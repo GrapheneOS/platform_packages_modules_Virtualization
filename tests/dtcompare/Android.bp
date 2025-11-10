@@ -15,5 +15,10 @@ rust_binary {
         "liblibfdt",
         "liblog_rust",
     ],
+    static_executable: true,
+    installable: false, // test only
+    sanitize: {
+        hwaddress: false,
+    },
     visibility: ["//packages/modules/Virtualization:__subpackages__"],
 }
