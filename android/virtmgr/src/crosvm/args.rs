@@ -980,6 +980,13 @@ impl CrosvmCommand {
                     }
                 }
 
+                if !vfio_devices.is_empty() {
+                    self.arg("--vfio-platform-pm");
+                    if context.config.protectedVm {
+                        self.arg("--dev-pm=pkvm-hvc");
+                    }
+                }
+
                 let dtbo_fd = virtualmachine::global_service()
                     .unwrap()
                     .getDtboFile()?
