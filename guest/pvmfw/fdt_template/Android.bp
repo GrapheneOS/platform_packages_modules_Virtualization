@@ -5,17 +5,17 @@ package {
 // We need to rename *.dts into *.cpp as cc_object doesn't accept *.dts as an
 // input
 genrule {
-    name: "pvmfw_platform_arm64.dts.renamed",
-    srcs: ["platform_arm64.dts"],
-    out: ["platform_arm64_dts.cpp"],
+    name: "pvmfw_fdt_template_arm64.dts.cpp",
+    srcs: ["arm64.dts"],
+    out: ["fdt_template_arm64.dts.cpp"],
     cmd: "cp $(in) $(out)",
     visibility: ["//visibility:private"],
 }
 
 genrule {
-    name: "pvmfw_platform_x86_64.dts.renamed",
-    srcs: ["platform_x86_64.dts"],
-    out: ["platform_x86_64_dts.cpp"],
+    name: "pvmfw_fdt_template_x86_64.dts.cpp",
+    srcs: ["x86_64.dts"],
+    out: ["fdt_template_x86_64.dts.cpp"],
     cmd: "cp $(in) $(out)",
     visibility: ["//visibility:private"],
 }
@@ -30,23 +30,22 @@ cc_defaults {
         // Suppress an error about the unused -c that precedes -S.
         "-Wno-unused-command-line-argument",
     ],
+    host_supported: true,
 }
 
 // Then run the macro processor to replace symbols like GIC_SPI into actual
 // numbers defined in the ARM DT binding headers
 cc_object {
-    name: "pvmfw_platform_arm64.dts.preprocessed",
+    name: "pvmfw_fdt_template_arm64.dts.ii",
     defaults: ["pvmfw_dt_preprocess_flags"],
     header_libs: ["arm_dt_bindings_headers"],
-    host_supported: true,
-    srcs: [":pvmfw_platform_arm64.dts.renamed"],
+    srcs: [":pvmfw_fdt_template_arm64.dts.cpp"],
 }
 
 cc_object {
-    name: "pvmfw_platform_x86_64.dts.preprocessed",
+    name: "pvmfw_fdt_template_x86_64.dts.ii",
     defaults: ["pvmfw_dt_preprocess_flags"],
-    host_supported: true,
-    srcs: [":pvmfw_platform_x86_64.dts.renamed"],
+    srcs: [":pvmfw_fdt_template_x86_64.dts.cpp"],
 }
 
 // Compile the preprocessed dts into binary and create a rust library source
@@ -60,8 +59,8 @@ cc_object {
 cc_genrule {
     name: "pvmfw_fdt_template_rs",
     srcs: [
-        ":pvmfw_platform_arm64.dts.preprocessed",
-        ":pvmfw_platform_x86_64.dts.preprocessed",
+        ":pvmfw_fdt_template_arm64.dts.ii",
+        ":pvmfw_fdt_template_x86_64.dts.ii",
     ],
     host_supported: true,
     out: ["lib.rs"],
