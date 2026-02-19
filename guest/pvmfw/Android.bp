@@ -86,13 +86,6 @@ rust_defaults {
     },
 }
 
-// Generates an empty file.
-genrule {
-    name: "empty_file",
-    out: ["empty_file"],
-    cmd: "touch $(out)",
-}
-
 rust_defaults {
     name: "libpvmfw.test.defaults",
     defaults: ["avf_build_flags_rust"],
