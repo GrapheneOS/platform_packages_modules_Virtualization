@@ -79,6 +79,9 @@ rust_library_rlib {
             enabled: false,
         },
     },
+    rustlibs: [
+        "liblibfdt_nostd",
+    ],
     srcs: [
         ":pvmfw_fdt_template_arm64.dtb",
         ":pvmfw_fdt_template_x86_64.dtb",
