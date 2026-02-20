@@ -1,0 +1,47 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+genrule {
+    name: "test_tree_one_memory_range",
+    defaults: ["dts_to_dtb"],
+    srcs: [
+        "test_tree_no_memory_node.dts",
+        "test_tree_one_memory_range.dts",
+    ],
+    out: ["test_tree_one_memory_range.dtb"],
+}
+
+genrule {
+    name: "test_tree_multiple_memory_ranges",
+    defaults: ["dts_to_dtb"],
+    srcs: [
+        "test_tree_no_memory_node.dts",
+        "test_tree_multiple_memory_ranges.dts",
+    ],
+    out: ["test_tree_multiple_memory_ranges.dtb"],
+}
+
+genrule {
+    name: "test_tree_empty_memory_range",
+    defaults: ["dts_to_dtb"],
+    srcs: [
+        "test_tree_no_memory_node.dts",
+        "test_tree_empty_memory_range.dts",
+    ],
+    out: ["test_tree_empty_memory_range.dtb"],
+}
+
+genrule {
+    name: "test_tree_no_memory_node",
+    defaults: ["dts_to_dtb"],
+    srcs: ["test_tree_no_memory_node.dts"],
+    out: ["test_tree_no_memory_node.dtb"],
+}
+
+genrule {
+    name: "test_tree_phandle",
+    defaults: ["dts_to_dtb"],
+    srcs: ["test_tree_phandle.dts"],
+    out: ["test_tree_phandle.dtb"],
+}
