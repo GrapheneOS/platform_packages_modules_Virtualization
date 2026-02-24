@@ -2372,11 +2372,15 @@ fn maybe_run_virtiosnd(config: &CrosvmConfig) -> io::Result<Option<SharedChild>>
         return Ok(None);
     }
 
-    let cfg_arg = format!(
+    let mut cfg_arg = format!(
         "backend=aaudio,num_input_devices={},num_output_devices={}",
         if audio.use_microphone { 1 } else { 0 },
         if audio.use_speaker { 1 } else { 0 },
     );
+
+    if config.protected {
+        cfg_arg.push_str(",unmap_guest_memory_on_fork=true");
+    }
 
     let mut command = Command::new(CROSVM_VU_SND_PATH);
     command
