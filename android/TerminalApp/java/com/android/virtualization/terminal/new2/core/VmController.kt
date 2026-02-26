@@ -35,10 +35,12 @@ import com.android.virtualization.debian.aidl.IDebianService
 import com.android.virtualization.terminal.AndroidToVmBridge
 import com.android.virtualization.terminal.CertificateUtils
 import com.android.virtualization.terminal.ConfigJson
+import com.android.virtualization.terminal.Constants
 import com.android.virtualization.terminal.GraphicsManager
 import com.android.virtualization.terminal.InstalledImage
 import com.android.virtualization.terminal.InstalledImage.Companion.roundUp
 import com.android.virtualization.terminal.Logger
+import com.android.virtualization.terminal.R
 import com.android.virtualization.terminal.new2.ui.main.SettingsViewModel
 import com.android.virtualization.terminal.new2.util.LoggingMutableStateFlow
 import java.io.IOException
@@ -64,7 +66,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 object VmController {
-    private val TAG = "VmController"
+    private const val TAG = Constants.TAG
 
     private lateinit var context: Context
     private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -172,7 +174,7 @@ object VmController {
         }
     }
 
-    fun start() {
+    fun start(customConfigPath: String? = null) {
         if (_vmState.value is VmState.Running || _vmState.value is VmState.Starting) return
 
         val intent = Intent(context, VmService::class.java)
@@ -185,46 +187,70 @@ object VmController {
                 _vmState.value = VmState.Starting
                 try {
                     val image = InstalledImage.getDefault(context)
-                    val json = ConfigJson.from(context, image.configPath)
+                    val configPath =
+                        if (customConfigPath != null) java.nio.file.Paths.get(customConfigPath)
+                        else image.configPath
+                    val json = ConfigJson.from(context, configPath)
                     val configBuilder = json.toConfigBuilder(context)
+                    val customImageConfigBuilder = json.toCustomImageConfigBuilder(context)
+
                     _guestAgentController.value =
                         GuestAgentController(context, image.isAidlGuestAgent(), repositoryScope)
 
-                    val sharedPref =
-                        context.getSharedPreferences(
-                            SettingsViewModel.PREFS_NAME,
-                            Context.MODE_PRIVATE,
-                        )
-                    val memoryMib =
-                        sharedPref.getInt(
-                            SettingsViewModel.KEY_MEMORY_MIB,
-                            SettingsViewModel.DEFAULT_MEMORY_MIB,
-                        )
-                    configBuilder.setMemoryBytes(memoryMib.toLong() * 1024 * 1024)
+                    if (customConfigPath == null) {
+                        val sharedPref =
+                            context.getSharedPreferences(
+                                SettingsViewModel.PREFS_NAME,
+                                Context.MODE_PRIVATE,
+                            )
+                        val memoryMib =
+                            sharedPref.getInt(
+                                SettingsViewModel.KEY_MEMORY_MIB,
+                                SettingsViewModel.DEFAULT_MEMORY_MIB,
+                            )
+                        configBuilder.setMemoryBytes(memoryMib.toLong() * 1024 * 1024)
 
-                    val customImageConfigBuilder = json.toCustomImageConfigBuilder(context)
+                        // Convert rootfs disk into a sparse file for storage ballooning.
+                        truncateDiskIfNecessary(image)
 
-                    // Convert rootfs disk into a sparse file for storage ballooning.
-                    truncateDiskIfNecessary(image)
+                        if (image.hasBackup()) {
+                            customImageConfigBuilder.addDisk(
+                                VirtualMachineCustomImageConfig.Disk.RWDisk(
+                                    image.backupFile.toString()
+                                )
+                            )
+                        }
 
-                    if (image.hasBackup()) {
-                        customImageConfigBuilder.addDisk(
-                            VirtualMachineCustomImageConfig.Disk.RWDisk(image.backupFile.toString())
+                        // Override config for Display
+                        setDisplayConfig(customImageConfigBuilder)
+                        setGpuConfig(context, customImageConfigBuilder)
+                        customImageConfigBuilder.setAudioConfig(
+                            VirtualMachineCustomImageConfig.AudioConfig.Builder()
+                                .setUseSpeaker(true)
+                                .setUseMicrophone(true)
+                                .build()
                         )
+                    } else {
+                        Log.i(
+                            TAG,
+                            "Custom config provided; skipping default memory, disk, and UI overrides.",
+                        )
+                        // Ensure console logging is enabled even if not in JSON
+                        configBuilder.setVmOutputCaptured(true)
+                        val currentParams = json.params
+                        if (currentParams == null || !currentParams.contains("console=")) {
+                            customImageConfigBuilder.addParam("console=ttyS0")
+                            Log.i(TAG, "Injected console=ttyS0 for guest logging.")
+                        }
+                        if (currentParams == null || !currentParams.contains("earlycon")) {
+                            customImageConfigBuilder.addParam("earlycon")
+                            Log.i(TAG, "Injected earlycon for guest logging.")
+                        }
                     }
-
-                    // Override config for Display
-                    setDisplayConfig(customImageConfigBuilder)
-                    setGpuConfig(context, customImageConfigBuilder)
-                    customImageConfigBuilder.setAudioConfig(
-                        VirtualMachineCustomImageConfig.AudioConfig.Builder()
-                            .setUseSpeaker(true)
-                            .setUseMicrophone(true)
-                            .build()
-                    )
                     configBuilder.setCustomImageConfig(customImageConfigBuilder.build())
 
                     val config = configBuilder.build()
+                    Log.d(TAG, "VM Config: $config")
 
                     val vmm = context.getSystemService(VirtualMachineManager::class.java)!!
                     val vmName = config.customImageConfig!!.name!!
@@ -242,7 +268,7 @@ object VmController {
                     try {
                         vmm.get(vmName)?.let {
                             if (it.status != VirtualMachine.STATUS_STOPPED) {
-                                Log.e(TAG, "stopping vm because it is not stopped")
+                                Log.i(TAG, "Stopping existing VM: $vmName")
                                 it.stop()
                             }
                         }
@@ -263,19 +289,20 @@ object VmController {
 
                     vm.setCallback(Executors.newSingleThreadExecutor(), callback)
                     vm.run()
+                    Log.i(TAG, "VM is running (CID: ${vm.cid})")
 
                     if (canUseTtydOverVsock()) {
                         Log.i(TAG, "Connect to ttyd using vsock")
                         val bridge = AndroidToVmBridge(virtualMachine!!.cid)
-                        val port = bridge.start()
-                        if (port == null) {
+                        val bridgePort = bridge.start()
+                        if (bridgePort == null) {
                             Log.e(TAG, "Failed to start bridge")
                             _vmState.value = VmState.Error("Failed to start bridge")
                         } else {
-                            Log.d(TAG, "localhost is running with port=" + port)
+                            Log.i(TAG, "vsock bridge started on localhost:$bridgePort")
                             _vmState.value =
                                 VmState.Running(
-                                    TerminalAddress("localhost", port, bridge.secretKey)
+                                    TerminalAddress("localhost", bridgePort, bridge.secretKey)
                                 )
                         }
                     }
@@ -283,16 +310,22 @@ object VmController {
                     val timeout = json.getBootTimeoutSecs() ?: 60
                     val effectiveTimeout = if (IS_EMULATOR) (timeout * 10) else timeout
 
-                    if (image.isAidlGuestAgent()) {
-                        repositoryScope.launch {
-                            delay(TimeUnit.SECONDS.toMillis(effectiveTimeout.toLong()))
-                            if (_vmState.value == VmState.Starting) {
-                                _vmState.value =
-                                    VmState.Error("Timed out waiting for terminal service")
+                    if (_vmState.value !is VmState.Running) {
+                        if (context.resources.getBoolean(R.bool.soong_generated_cidata)) {
+                            repositoryScope.launch {
+                                delay(TimeUnit.SECONDS.toMillis(effectiveTimeout.toLong()))
+                                if (_vmState.value == VmState.Starting) {
+                                    _vmState.value =
+                                        VmState.Error(
+                                            RuntimeException(
+                                                "Timed out waiting for terminal service"
+                                            )
+                                        )
+                                }
                             }
+                        } else {
+                            startTtydDiscovery(effectiveTimeout.toLong())
                         }
-                    } else if (!canUseTtydOverVsock()) {
-                        startTtydDiscovery(effectiveTimeout.toLong())
                     }
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed to start VM", e)
@@ -344,9 +377,6 @@ object VmController {
     }
 
     private fun startTtydDiscovery(timeoutSecs: Long) {
-        check(!canUseTtydOverVsock()) {
-            "startTtydDiscovery should only be called when ttyd over http is used"
-        }
         val executor = Executors.newSingleThreadExecutor()
         val nsdManager = context.getSystemService<NsdManager>(NsdManager::class.java)!!
         val queryInfo = NsdServiceInfo()
@@ -400,7 +430,10 @@ object VmController {
                 } catch (e: IllegalArgumentException) {
                     // Ignore if already unregistered
                 }
-                _vmState.value = VmState.Error("Timed out waiting for terminal service")
+                if (_vmState.value !is VmState.Running) {
+                    _vmState.value =
+                        VmState.Error(RuntimeException("Timed out waiting for terminal service"))
+                }
             }
         }
     }
@@ -475,7 +508,7 @@ private class VmCallback(
     private val vmState: MutableStateFlow<VmState>,
     private val guestAgentController: MutableStateFlow<GuestAgentController?>,
 ) : VirtualMachineCallback {
-    private val TAG = "VmController"
+    private val TAG = Constants.TAG
 
     override fun onPayloadStarted(vm: VirtualMachine) {}
 

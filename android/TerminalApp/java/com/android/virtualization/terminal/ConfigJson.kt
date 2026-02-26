@@ -21,6 +21,7 @@ import android.os.Environment
 import android.system.virtualmachine.VirtualMachineConfig
 import android.system.virtualmachine.VirtualMachineCustomImageConfig
 import android.util.DisplayMetrics
+import android.util.Log
 import android.view.WindowManager
 import com.android.virtualization.terminal.ConfigJson.AudioJson
 import com.android.virtualization.terminal.ConfigJson.DiskJson
@@ -41,33 +42,36 @@ import java.nio.file.Path
 
 /** This class and its inner classes model vm_config.json. */
 internal data class ConfigJson(
-    @SerializedName("protected") private val isProtected: Boolean,
+    @SerializedName("protected") private val isProtected: Boolean = false,
     private val name: String?,
-    private val cpu_topology: String?,
+    private val cpu_topology: String? = "one_cpu",
     private val platform_version: String?,
-    private val memory_mib: Int = 1024,
+    private val memory_mib: Int? = null,
     private val hugepages: Boolean = false,
     private val console_input_device: String?,
     private val bootloader: String?,
+    private val pflash: Array<String>?,
     private val kernel: String?,
     private val initrd: String?,
-    private val params: String?,
-    private val debuggable: Boolean,
-    private val console_out: Boolean,
-    private val connect_console: Boolean,
-    private val network: Boolean,
+    internal val params: String?,
+    private val debuggable: Boolean = false,
+    private val console_out: Boolean = false,
+    private val connect_console: Boolean = false,
+    private val network: Boolean = false,
     private val input: InputJson?,
     private val audio: AudioJson?,
     private val disks: Array<DiskJson>?,
     private val sharedPath: Array<SharedPathJson>?,
     private val display: DisplayJson?,
     private val gpu: GpuJson?,
-    private val auto_memory_balloon: Boolean,
+    private val auto_memory_balloon: Boolean = false,
     private val boot_timeout_secs: Int?,
+    private val smbios: SmbiosJson?,
 ) {
     private fun getCpuTopology(): Int {
         return when (cpu_topology) {
-            "one_cpu" -> VirtualMachineConfig.CPU_TOPOLOGY_ONE_CPU
+            "one_cpu",
+            null -> VirtualMachineConfig.CPU_TOPOLOGY_ONE_CPU
             "match_host" -> VirtualMachineConfig.CPU_TOPOLOGY_MATCH_HOST
             else -> throw RuntimeException("invalid cpu topology: $cpu_topology")
         }
@@ -86,7 +90,7 @@ internal data class ConfigJson(
     fun toConfigBuilder(context: Context): VirtualMachineConfig.Builder {
         return VirtualMachineConfig.Builder(context)
             .setProtectedVm(isProtected)
-            .setMemoryBytes(memory_mib.toLong() * 1024 * 1024)
+            .setMemoryBytes(memory_mib)
             .setShouldUseHugepages(hugepages)
             .setConsoleInputDevice(console_input_device)
             .setCpuTopology(getCpuTopology())
@@ -105,6 +109,7 @@ internal data class ConfigJson(
             .setBootloaderPath(bootloader)
             .setKernelPath(kernel)
             .setInitrdPath(initrd)
+            .setPflashPaths(pflash)
             .useNetwork(network)
             .useAutoMemoryBalloon(auto_memory_balloon)
 
@@ -138,6 +143,20 @@ internal data class ConfigJson(
         disks?.forEach { builder.addDisk(it.toConfig()) }
 
         sharedPath?.mapNotNull { it.toConfig(context) }?.forEach { builder.addSharedPath(it) }
+
+        smbios?.let {
+            builder.setSmbiosOptions(
+                VirtualMachineCustomImageConfig.SmbiosOptions(
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    it.oem_strings,
+                )
+            )
+        }
 
         return builder
     }
@@ -183,25 +202,25 @@ internal data class ConfigJson(
     }
 
     internal data class InputJson(
-        val touchscreen: Boolean,
-        val keyboard: Boolean,
-        val mouse: Boolean,
-        val switches: Boolean,
-        val trackpad: Boolean,
+        val touchscreen: Boolean = false,
+        val keyboard: Boolean = false,
+        val mouse: Boolean = false,
+        val switches: Boolean = false,
+        val trackpad: Boolean = false,
     )
 
-    internal data class AudioJson(private val microphone: Boolean, private val speaker: Boolean) {
+    internal data class AudioJson(private val microphone: Boolean?, private val speaker: Boolean?) {
 
         fun toConfig(): VirtualMachineCustomImageConfig.AudioConfig {
-            return VirtualMachineCustomImageConfig.AudioConfig.Builder()
-                .setUseMicrophone(microphone)
-                .setUseSpeaker(speaker)
-                .build()
+            val builder = VirtualMachineCustomImageConfig.AudioConfig.Builder()
+            microphone?.let { builder.setUseMicrophone(it) }
+            speaker?.let { builder.setUseSpeaker(it) }
+            return builder.build()
         }
     }
 
     internal data class DiskJson(
-        private val writable: Boolean,
+        private val writable: Boolean = false,
         private val image: String?,
         private val partitions: Array<PartitionJson>?,
     ) {
@@ -220,7 +239,7 @@ internal data class ConfigJson(
     }
 
     internal data class PartitionJson(
-        val writable: Boolean,
+        val writable: Boolean = false,
         val label: String?,
         val path: String?,
         val guid: String?,
@@ -264,35 +283,38 @@ internal data class ConfigJson(
         private val backend: String?,
         private val pci_address: String?,
         private val renderer_features: String?,
-        // TODO: GSON actaully ignores the default values
-        private val renderer_use_egl: Boolean = true,
-        private val renderer_use_gles: Boolean = true,
-        private val renderer_use_glx: Boolean = false,
-        private val renderer_use_surfaceless: Boolean = true,
-        private val renderer_use_vulkan: Boolean = false,
+        private val renderer_use_egl: Boolean?,
+        private val renderer_use_gles: Boolean?,
+        private val renderer_use_glx: Boolean?,
+        private val renderer_use_surfaceless: Boolean?,
+        private val renderer_use_vulkan: Boolean?,
         private val context_types: Array<String>?,
     ) {
         fun toConfig(): VirtualMachineCustomImageConfig.GpuConfig {
-            return VirtualMachineCustomImageConfig.GpuConfig.Builder()
-                .setBackend(backend)
-                .setPciAddress(pci_address)
-                .setRendererFeatures(renderer_features)
-                .setRendererUseEgl(renderer_use_egl)
-                .setRendererUseGles(renderer_use_gles)
-                .setRendererUseGlx(renderer_use_glx)
-                .setRendererUseSurfaceless(renderer_use_surfaceless)
-                .setRendererUseVulkan(renderer_use_vulkan)
-                .setContextTypes(context_types)
-                .build()
+            val builder = VirtualMachineCustomImageConfig.GpuConfig.Builder()
+            builder.setBackend(backend)
+            builder.setPciAddress(pci_address)
+            builder.setRendererFeatures(renderer_features)
+            renderer_use_egl?.let { builder.setRendererUseEgl(it) }
+            renderer_use_gles?.let { builder.setRendererUseGles(it) }
+            renderer_use_glx?.let { builder.setRendererUseGlx(it) }
+            renderer_use_surfaceless?.let { builder.setRendererUseSurfaceless(it) }
+            renderer_use_vulkan?.let { builder.setRendererUseVulkan(it) }
+            builder.setContextTypes(context_types)
+            return builder.build()
         }
     }
+
+    internal data class SmbiosJson(val oem_strings: Array<String>?)
 
     companion object {
         private const val DEBUG = true
         const val DEFAULT_BOOT_TIMEOUT_SECS: Int = 60
+        const val DEFAULT_MEMORY_MIB: Int = 1024
 
         /** Parses JSON file at jsonPath */
         fun from(context: Context, jsonPath: Path): ConfigJson {
+            Log.i("VmTerminalApp", "Parsing VM config at $jsonPath")
             try {
                 FileReader(jsonPath.toFile()).use { fileReader ->
                     val content = replaceKeywords(fileReader, context)
@@ -324,4 +346,11 @@ internal data class ConfigJson(
             }
         }
     }
+}
+
+private fun VirtualMachineConfig.Builder.setMemoryBytes(
+    memoryMib: Int?
+): VirtualMachineConfig.Builder {
+    val mib = memoryMib ?: ConfigJson.DEFAULT_MEMORY_MIB
+    return this.setMemoryBytes(mib.toLong() * 1024 * 1024)
 }
