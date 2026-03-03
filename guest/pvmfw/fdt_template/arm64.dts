@@ -442,8 +442,8 @@
 		reg = <0x0 0x1040000 PLACEHOLDER2>;
 	};
 
-	// Keep pvIOMMUs at the last for making test happy.
-	// Otherwise, phandle of other nodes are changed when unused pvIOMMU nodes
+	// Keep pvIOMMUs and power-domains at the last for making test happy.
+	// Otherwise, phandle of other nodes are changed when unused nodes
 	// are removed, so hardcoded phandles in test data would mismatch.
 	pviommu_0: pviommu0 {
 		compatible = "pkvm,pviommu";
@@ -503,6 +503,56 @@
 		compatible = "pkvm,pviommu";
 		id = <PLACEHOLDER>;
 		#iommu-cells = <1>;
+	};
+
+	dev_pd_0: dev_pd0 {
+		compatible = "pkvm,device-power";
+		#power-domain-cells = <0>;
+	};
+
+	dev_pd_1: dev_pd1 {
+		compatible = "pkvm,device-power";
+		#power-domain-cells = <0>;
+	};
+
+	dev_pd_2: dev_pd2 {
+		compatible = "pkvm,device-power";
+		#power-domain-cells = <0>;
+	};
+
+	dev_pd_3: dev_pd3 {
+		compatible = "pkvm,device-power";
+		#power-domain-cells = <0>;
+	};
+
+	dev_pd_4: dev_pd4 {
+		compatible = "pkvm,device-power";
+		#power-domain-cells = <0>;
+	};
+
+	dev_pd_5: dev_pd5 {
+		compatible = "pkvm,device-power";
+		#power-domain-cells = <0>;
+	};
+
+	dev_pd_6: dev_pd6 {
+		compatible = "pkvm,device-power";
+		#power-domain-cells = <0>;
+	};
+
+	dev_pd_7: dev_pd7 {
+		compatible = "pkvm,device-power";
+		#power-domain-cells = <0>;
+	};
+
+	dev_pd_8: dev_pd8 {
+		compatible = "pkvm,device-power";
+		#power-domain-cells = <0>;
+	};
+
+	dev_pd_9: dev_pd9 {
+		compatible = "pkvm,device-power";
+		#power-domain-cells = <0>;
 	};
 
 	// Do not add new node below
