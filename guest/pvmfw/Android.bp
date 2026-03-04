@@ -230,6 +230,24 @@ rust_defaults {
     ],
 }
 
+rust_test {
+    name: "libpvmfw.secretkeeper.test",
+    defaults: ["libpvmfw.secretkeeper.test.defaults"],
+}
+
+rust_defaults {
+    name: "libpvmfw.secretkeeper.test.defaults",
+    srcs: ["src/secretkeeper.rs"],
+    defaults: ["libpvmfw.test.defaults"],
+    rustlibs: [
+        "libbssl_crypto",
+        "libciborium",
+        "libcoset",
+        "libhex",
+        "liblog_rust",
+    ],
+}
+
 genrule {
     name: "test_pvmfw_devices_vm_dtbo",
     defaults: ["dts_to_dtb"],
