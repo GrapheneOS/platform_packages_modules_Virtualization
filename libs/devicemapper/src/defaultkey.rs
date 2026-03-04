@@ -48,6 +48,10 @@ pub struct DmDefaultKeyTargetBuilder<'a> {
     device_path: Option<&'a Path>,
     offset: u64,
     device_size: u64,
+    sector_size: Option<u32>,
+    allow_discards: bool,
+    iv_large_sectors: bool,
+    is_hw_wrapped: bool,
 }
 
 /// A builder that constructs `DmDefaultKeyTarget` struct.
@@ -60,6 +64,10 @@ impl Default for DmDefaultKeyTargetBuilder<'_> {
             device_path: None,
             offset: 0,
             device_size: 0,
+            sector_size: None,
+            allow_discards: false,
+            iv_large_sectors: false,
+            is_hw_wrapped: false,
         }
     }
 }
@@ -96,6 +104,30 @@ impl<'a> DmDefaultKeyTargetBuilder<'a> {
         self
     }
 
+    /// Sets the sector size.
+    pub fn sector_size(&mut self, sector_size: impl Into<Option<u32>>) -> &mut Self {
+        self.sector_size = sector_size.into();
+        self
+    }
+
+    /// Allows discard requests to be passed to the underlying device.
+    pub fn allow_discards(&mut self, allow_discards: bool) -> &mut Self {
+        self.allow_discards = allow_discards;
+        self
+    }
+
+    /// Enables large IV sectors.
+    pub fn iv_large_sectors(&mut self, iv_large_sectors: bool) -> &mut Self {
+        self.iv_large_sectors = iv_large_sectors;
+        self
+    }
+
+    /// Sets whether the key is hardware-wrapped.
+    pub fn is_hw_wrapped(&mut self, is_hw_wrapped: bool) -> &mut Self {
+        self.is_hw_wrapped = is_hw_wrapped;
+        self
+    }
+
     /// Constructs a `DmDefaultKeyTarget`.
     pub fn build(&self) -> Result<DmDefaultKeyTarget> {
         // The `DmDefaultKeyTarget` struct actually is a flattened data consisting of a header and
@@ -108,16 +140,24 @@ impl<'a> DmDefaultKeyTargetBuilder<'a> {
             .context("data device path is not encoded in utf8")?;
 
         ensure!(self.key.is_some(), "key is not set");
-        // Unwrap is safe because we already made sure key.is_some()
-        ensure!(
-            self.cipher.validata_key_size(self.key.unwrap().len()),
-            format!("Invalid key size for cipher:{}", self.cipher.get_kernel_crypto_name())
-        );
+        let key_len = self.key.unwrap().len();
+
+        if !self.is_hw_wrapped {
+            ensure!(
+                self.cipher.validata_key_size(key_len),
+                format!("Invalid key size for cipher:{}", self.cipher.get_kernel_crypto_name())
+            );
+        } else {
+            // Hardware wrapped keys may have different sizes depending on the hardware,
+            // so we only perform a minimal check.
+            ensure!(key_len > 0, "wrapped key cannot be empty");
+        }
+
         let key = hex::encode(self.key.unwrap());
 
         // Step2: serialize the information according to the spec, which is ...
         // DmTargetSpec{...}
-        // <cipher> <key> <iv_offset> <device path> <offset>
+        // <cipher> <key> <iv_offset> <device path> <offset> [<num_opt_args> <opt_args...>]
         let mut body = String::new();
         use std::fmt::Write;
         write!(&mut body, "{} ", self.cipher.get_kernel_crypto_name())?;
@@ -125,6 +165,28 @@ impl<'a> DmDefaultKeyTargetBuilder<'a> {
         write!(&mut body, "{} ", self.iv_offset)?;
         write!(&mut body, "{device_path} ")?;
         write!(&mut body, "{} ", self.offset)?;
+
+        let mut opt_args = Vec::new();
+        if self.allow_discards {
+            opt_args.push("allow_discards".to_string());
+        }
+        if let Some(sector_size) = self.sector_size {
+            opt_args.push(format!("sector_size:{}", sector_size));
+        }
+        if self.iv_large_sectors {
+            opt_args.push("iv_large_sectors".to_string());
+        }
+        if self.is_hw_wrapped {
+            opt_args.push("wrappedkey_v0".to_string());
+        }
+
+        if !opt_args.is_empty() {
+            write!(&mut body, "{} ", opt_args.len())?;
+            for arg in opt_args {
+                write!(&mut body, "{} ", arg)?;
+            }
+        }
+
         write!(&mut body, "\0")?; // null terminator
 
         let size = size_of::<DmTargetSpec>() + body.len();
