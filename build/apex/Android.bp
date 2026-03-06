@@ -91,14 +91,12 @@ apex_defaults {
                 "crosvm_vu_snd",
                 "virtmgr",
                 "virtualizationservice",
+                "early_virtmgr",
             ] + select(release_flag("RELEASE_AVF_ENABLE_DEVICE_ASSIGNMENT"), {
                 true: ["vfio_handler"],
                 default: [],
             }) + select(release_flag("RELEASE_AVF_ENABLE_NETWORK"), {
                 true: ["vmnic"],
-                default: [],
-            }) + select(release_flag("RELEASE_AVF_ENABLE_EARLY_VM"), {
-                true: ["early_virtmgr"],
                 default: [],
             }),
             filesystems: microdroid_filesystem_images,
@@ -114,14 +112,12 @@ apex_defaults {
                 "crosvm_vu_snd",
                 "virtmgr",
                 "virtualizationservice",
+                "early_virtmgr",
             ] + select(release_flag("RELEASE_AVF_ENABLE_DEVICE_ASSIGNMENT"), {
                 true: ["vfio_handler"],
                 default: [],
             }) + select(release_flag("RELEASE_AVF_ENABLE_NETWORK"), {
                 true: ["vmnic"],
-                default: [],
-            }) + select(release_flag("RELEASE_AVF_ENABLE_EARLY_VM"), {
-                true: ["early_virtmgr"],
                 default: [],
             }),
             filesystems: microdroid_filesystem_images,
