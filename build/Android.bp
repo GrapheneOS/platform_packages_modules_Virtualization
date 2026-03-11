@@ -20,11 +20,8 @@ package {
 
 rust_defaults {
     name: "avf_build_flags_rust",
-    cfgs: select(release_flag("RELEASE_AVF_ENABLE_DEVICE_ASSIGNMENT"), {
+    cfgs: ["dice_changes"] + select(release_flag("RELEASE_AVF_ENABLE_DEVICE_ASSIGNMENT"), {
         true: ["device_assignment"],
-        default: [],
-    }) + select(release_flag("RELEASE_AVF_ENABLE_DICE_CHANGES"), {
-        true: ["dice_changes"],
         default: [],
     }) + select(release_flag("RELEASE_AVF_ENABLE_LLPVM_CHANGES"), {
         true: ["llpvm_changes"],
@@ -71,16 +68,14 @@ rust_defaults {
 
 cc_defaults {
     name: "avf_build_flags_cc",
-    cflags: select(release_flag("RELEASE_AVF_ENABLE_DICE_CHANGES"), {
-        true: ["-DAVF_OPEN_DICE_CHANGES=1"],
-        default: [],
-    }) + select(release_flag("RELEASE_AVF_ENABLE_VENDOR_MODULES"), {
-        true: ["-DAVF_ENABLE_VENDOR_MODULES=1"],
-        default: [],
-    }) + select(release_flag("RELEASE_AVF_ENABLE_ADVANCE_MULTITENANCY"), {
-        true: ["-DAVF_ENABLE_ADVANCE_MULTITENANCY=1"],
-        default: [],
-    }),
+    cflags: ["-DAVF_OPEN_DICE_CHANGES=1"] +
+        select(release_flag("RELEASE_AVF_ENABLE_VENDOR_MODULES"), {
+            true: ["-DAVF_ENABLE_VENDOR_MODULES=1"],
+            default: [],
+        }) + select(release_flag("RELEASE_AVF_ENABLE_ADVANCE_MULTITENANCY"), {
+            true: ["-DAVF_ENABLE_ADVANCE_MULTITENANCY=1"],
+            default: [],
+        }),
 }
 
 genrule_defaults {
