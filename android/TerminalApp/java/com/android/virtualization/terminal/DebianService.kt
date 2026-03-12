@@ -15,6 +15,7 @@
  */
 package com.android.virtualization.terminal
 
+import android.annotation.RequiresNoPermission
 import android.content.Context
 import android.os.RemoteException
 import android.system.virtualizationcommon.IGuestAgent
@@ -22,8 +23,10 @@ import android.util.Log
 import androidx.annotation.Keep
 import com.android.virtualization.debian.aidl.IDebianService
 import com.android.virtualization.debian.aidl.IVmActivePortListener
+import com.android.virtualization.debian.aidl.IVmUrlCallback
 import com.android.virtualization.terminal.ForwarderHost.ForwardingCallback
 import com.android.virtualization.terminal.MainActivity.Companion.TAG
+import com.android.virtualization.terminal.new2.core.VmUriHandler
 import com.android.virtualization.terminal.proto.ActivePort
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +61,7 @@ internal class DebianService(
             }
         }
         service.setVmActivePortListener(vmActivePortsListener)
+        service.setVmUrlCallback(VmUrlCallback())
     }
 
     override fun shutdownDebian(): Boolean {
@@ -94,6 +98,16 @@ internal class DebianService(
                         .build()
                 }
             portsStateManager.updateActivePorts(portsList)
+        }
+    }
+
+    inner private class VmUrlCallback : IVmUrlCallback.Stub() {
+        private val vmUriHandler = VmUriHandler(context)
+
+        @RequiresNoPermission
+        override fun openUrl(url: String) {
+            Log.d(TAG, "Received openUrl request: $url")
+            vmUriHandler.openUrl(url)
         }
     }
 

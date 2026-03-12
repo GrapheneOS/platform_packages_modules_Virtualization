@@ -34,6 +34,7 @@ GUEST_PACKAGES=(
   vulkan-tools
   weston
   wl-clipboard
+  xdg-utils
   xwayland
 )
 

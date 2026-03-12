@@ -18,6 +18,7 @@ use debian_aidl_interface::{
         IDebianService::{BnDebianService, IDebianService, VSOCK_PORT},
         IVmActivePortListener::ActivePort::ActivePort,
         IVmActivePortListener::IVmActivePortListener,
+        IVmUrlCallback::IVmUrlCallback,
     },
     binder::{BinderFeatures, Interface, Result as BinderResult, Status, Strong},
 };
@@ -104,6 +105,16 @@ impl IDebianService for DebianService {
             };
         });
 
+        Ok(())
+    }
+
+    fn setVmUrlCallback(&self, callback: &Strong<dyn IVmUrlCallback>) -> BinderResult<()> {
+        let callback = callback.clone();
+        self.rt.spawn(async move {
+            if let Err(e) = crate::url_forwarder::run_server(callback).await {
+                error!("url_forwarder server failed: {e:?}");
+            }
+        });
         Ok(())
     }
 
