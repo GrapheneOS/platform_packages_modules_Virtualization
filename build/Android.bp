@@ -63,6 +63,9 @@ rust_defaults {
     }) + select(release_flag("RELEASE_AVF_VM_PROFILES"), {
         true: ["vm_profiles"],
         default: [],
+    }) + select(release_flag("RELEASE_AVF_ENABLE_UDS_CERTS_IN_VM_ATTESTATION2"), {
+        true: ["uds_certs_in_vm_attestation"],
+        default: [],
     }),
 }
 
