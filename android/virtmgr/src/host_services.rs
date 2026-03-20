@@ -21,29 +21,59 @@ use log::info;
 use rpc_servicemanager_aidl::aidl::android::os::IRpcProvider::Vsock::Vsock;
 use rpcbinder::RpcServer;
 
-pub fn get_service_connection_info(name: &str, cid: u32) -> binder::Result<Vsock> {
-    // We currently only support the stats service. It can be used as an example
-    // to support more host services with this proxy pattern.
-    let stats_service_instance =
-        <I::BpStats as I::IStats>::get_descriptor().to_owned() + "/default";
-    if name != stats_service_instance {
-        return Err(anyhow!("Unknown service"))
-            .with_log()
-            .or_binder_exception(ExceptionCode::SECURITY);
-    }
-
+// Helper function to reduce duplication when creating delegator binders.
+fn create_delegator_binder<I>(
+    name: &str,
+    create_bn: impl FnOnce(Strong<I>) -> SpIBinder,
+) -> binder::Result<SpIBinder>
+where
+    I: Interface + binder::FromIBinder + ?Sized,
+{
+    // Get the local service instance.
     // don't block this service while attempting to get a service for the client in the VM.
-    let local_svc: Strong<dyn I::IStats> = binder::check_interface(name)
-        .context("Failed to get {name} from IVirtualMachineService")
+    let local_svc: Strong<I> = binder::check_interface(name)
+        .context(format!("Failed to get {name} from IVirtualMachineService"))
         .or_service_specific_exception(-1)?;
 
     // Setup a delegator that wraps the service so we can proxy calls.
     // This is needed because we can't use a kernel binder from
     // another process for a new RpcServer.
-    let service =
-        I::BnStats::new_binder(StatsDelegator { delegate: local_svc }, BinderFeatures::default());
+    Ok(create_bn(local_svc))
+}
 
-    start_delegator_vsock_service(service.as_binder(), name, cid)
+pub fn get_service_connection_info(name: &str, cid: u32) -> binder::Result<Vsock> {
+    // We currently only support the stats and authgraph service. It can be used as an
+    // example to support more host services with this proxy pattern.
+    let stats_service_instance =
+        <I::BpStats as I::IStats>::get_descriptor().to_owned() + "/default";
+
+    let hat_seed_service_instance =
+        <I::BpAuthGraphKeyExchange as I::IAuthGraphKeyExchange>::get_descriptor().to_owned()
+            + "/face";
+
+    let service_binder = match name {
+        name if name == stats_service_instance => {
+            create_delegator_binder::<dyn I::IStats>(name, |delegate| {
+                I::BnStats::new_binder(StatsDelegator { delegate }, BinderFeatures::default())
+                    .as_binder()
+            })?
+        }
+        name if name == hat_seed_service_instance => {
+            create_delegator_binder::<dyn I::IAuthGraphKeyExchange>(name, |delegate| {
+                I::BnAuthGraphKeyExchange::new_binder(
+                    AuthGraphKeyExchangeDelegator { delegate },
+                    BinderFeatures::default(),
+                )
+                .as_binder()
+            })?
+        }
+        _ => {
+            return Err(anyhow!("Unknown service"))
+                .with_log()
+                .or_binder_exception(ExceptionCode::SECURITY)
+        }
+    };
+    start_delegator_vsock_service(service_binder, name, cid)
 }
 
 // TODO(b/198785815) create a rust/ndk delegator and use that instead of writing our own.
@@ -56,6 +86,55 @@ impl Interface for StatsDelegator {}
 impl I::IStats for StatsDelegator {
     fn reportVendorAtom(&self, atom: &I::VendorAtom) -> binder::Result<()> {
         self.delegate.reportVendorAtom(atom)
+    }
+}
+
+struct AuthGraphKeyExchangeDelegator {
+    delegate: Strong<dyn I::IAuthGraphKeyExchange>,
+}
+
+impl Interface for AuthGraphKeyExchangeDelegator {}
+
+impl I::IAuthGraphKeyExchange for AuthGraphKeyExchangeDelegator {
+    fn create(&self) -> binder::Result<I::SessionInitiationInfo> {
+        self.delegate.create()
+    }
+
+    fn init(
+        &self,
+        peer_pub_key: &I::PubKey,
+        peer_id: &I::Identity,
+        peer_nonce: &[u8],
+        peer_version: i32,
+    ) -> binder::Result<I::KeInitResult> {
+        self.delegate.init(peer_pub_key, peer_id, peer_nonce, peer_version)
+    }
+
+    fn finish(
+        &self,
+        peer_pub_key: &I::PubKey,
+        peer_id: &I::Identity,
+        peer_signature: &I::SessionIdSignature,
+        peer_nonce: &[u8],
+        peer_version: i32,
+        own_key: &I::Key,
+    ) -> binder::Result<I::SessionInfo> {
+        self.delegate.finish(
+            peer_pub_key,
+            peer_id,
+            peer_signature,
+            peer_nonce,
+            peer_version,
+            own_key,
+        )
+    }
+
+    fn authenticationComplete(
+        &self,
+        peer_signature: &I::SessionIdSignature,
+        shared_keys: &[I::Arc; 2],
+    ) -> binder::Result<[I::Arc; 2]> {
+        self.delegate.authenticationComplete(peer_signature, shared_keys)
     }
 }
 
