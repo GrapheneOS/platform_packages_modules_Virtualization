@@ -29,6 +29,9 @@
   // This would run on wider range of branch/targets than avf-postsubmit.
   "avf-postsubmit": [
     {
+      "name": "TrustyVmBenchmarks"
+    },
+    {
       "name": "MicrodroidHostTestCases"
     },
     {
