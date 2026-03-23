@@ -793,8 +793,8 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                         try {
                             // The tenant task (MicrodroidCgroupTenantNativeLib) automatically
                             // consumes memory on startup and hits the limit.
-                            Thread.sleep(4000); // Wait for cgroup monitor to react to tenant memory
-                            // allocation
+                            // When onPayloadReady is called, the allocations are done, just set the
+                            // test to completed.
                             testCompleted.complete(true);
                         } catch (Exception e) {
                             testCompleted.completeExceptionally(e);
@@ -840,7 +840,6 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                                     ITestService.Stub.asInterface(
                                             vm.connectToVsockServer(ITestService.PORT));
                             mTestService.consumeMemory(85 * 1024 * 1024);
-                            Thread.sleep(4000); // Wait for cgroup monitor to react
                             testCompleted.complete(true);
                         } catch (Exception e) {
                             testCompleted.completeExceptionally(e);

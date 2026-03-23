@@ -11,7 +11,7 @@
 
 extern "C" int AVmPayload_main() {
     std::vector<uint8_t*> gMemoryHogs;
-    size_t sizeBytes = 85 * 1024 * 1024;
+    size_t sizeBytes = 200 * 1024 * 1024;
     gMemoryHogs.reserve(sizeBytes / 4096);
     // Allocate page by page to handle OOM gracefully
     for (size_t i = 0; i < sizeBytes; i += 4096) {
