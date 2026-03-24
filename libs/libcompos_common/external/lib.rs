@@ -16,6 +16,7 @@
 
 //! Common items used by CompOS clients.
 
+pub mod key_cache;
 pub mod manifest_verification;
 pub mod verified_dex2oat;
 pub mod wrappers;

@@ -12,14 +12,21 @@ rust_defaults {
         "compos_aidl_interface-rust",
         "libanyhow",
         "libbinder_rs",
+        "libbssl_crypto",
+        "libcompos_manifest_proto",
         "libglob",
+        "libhex",
         "liblog_rust",
         "libhw_timeout_multiplier",
         "libnum_traits",
+        "libprotobuf",
         "librustutils",
         "libminijail_rust",
         "libvmclient",
         "libplatformproperties_rust",
+    ],
+    shared_libs: [
+        "libfsverity",
     ],
     proc_macros: ["libnum_derive"],
 }
@@ -50,7 +57,6 @@ rust_protobuf {
     ],
     source_stem: "compos_manifest",
     apex_available: [
-        "//apex_available:platform",
         "com.android.compos",
     ],
 }
@@ -67,7 +73,6 @@ cc_library_static {
         type: "full",
     },
     apex_available: [
-        "//apex_available:platform",
         "com.android.compos",
     ],
 }

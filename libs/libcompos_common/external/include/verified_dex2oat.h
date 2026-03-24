@@ -14,5 +14,6 @@
  * limitations under the License.
  */
 
+#include "verified_dex2oat/key_cache.h"
 #include "verified_dex2oat/manifest_verification.h"
 #include "verified_dex2oat/verified_dex2oat_compilation.h"
