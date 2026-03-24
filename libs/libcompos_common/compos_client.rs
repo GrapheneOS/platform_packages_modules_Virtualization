@@ -67,7 +67,7 @@ pub enum VmCpuTopology {
 }
 
 /// What the CompOS VM will be used for.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CompOsType {
     /// VM provides interfaces for verified dex2oat.
     Dex2Oat,

@@ -20,8 +20,10 @@
 use android_logger::LogId;
 use anyhow::{anyhow, bail, Context, Result};
 use binder::ProcessState;
-use clap::{Parser, ValueEnum};
-use compos_aidl_interface::aidl::com::android::compos::ICompOsService::ICompOsService;
+use clap::{Parser, Subcommand, ValueEnum};
+use compos_aidl_interface::aidl::com::android::compos::{
+    ICompOsService::ICompOsService, IVerifiedDex2OatService::IVerifiedDex2OatService,
+};
 use compos_common::compos_client::{
     CompOsService, CompOsType, ComposClient, VmCpuTopology, VmParameters,
 };
@@ -36,7 +38,8 @@ use compos_common::{
 use log::error;
 use std::fs;
 use std::fs::File;
-use std::io::Read;
+use std::io::{Read, Write};
+use std::os::unix::io::{FromRawFd, RawFd};
 use std::path::Path;
 
 const MAX_FILE_SIZE_BYTES: u64 = 100 * 1024;
@@ -44,7 +47,7 @@ const MAX_FILE_SIZE_BYTES: u64 = 100 * 1024;
 #[derive(Parser)]
 struct Args {
     /// Type of the VM instance
-    #[clap(long, value_enum)]
+    #[clap(long, value_enum, default_value = "current")]
     instance: Instance,
 
     /// Starts the VM in debug mode
@@ -54,6 +57,36 @@ struct Args {
     /// OS for the VM.
     #[clap(long, default_value = "microdroid")]
     os: String,
+
+    #[command(subcommand)]
+    command: Option<Commands>,
+}
+
+#[derive(Subcommand)]
+enum Commands {
+    /// Retrieves a specific CompOS key.
+    #[command(name = "retrieve-public-key")]
+    RetrievePublicKey {
+        /// The name of the key to fetch.
+        #[arg(short, long, value_parser = parse_compos_type, default_value = "odrefresh")]
+        compos_type: CompOsType,
+
+        // Optional file path to write the public key to.
+        #[arg(short, long, conflicts_with = "out_fd", required_unless_present = "out_fd")]
+        out_file_name: Option<String>,
+
+        /// Optional file descriptor to write the public key to.
+        #[arg(short, long)]
+        out_fd: Option<RawFd>,
+    },
+}
+
+fn parse_compos_type(s: &str) -> Result<CompOsType, String> {
+    match s {
+        "odrefresh" => Ok(CompOsType::OdRefresh),
+        "dex2oat" => Ok(CompOsType::Dex2Oat),
+        _ => Err(format!("Invalid CompOS type: {s}")),
+    }
 }
 
 #[derive(ValueEnum, Clone)]
@@ -79,43 +112,71 @@ fn main() {
 
 fn try_main() -> Result<()> {
     let args = Args::parse();
-    let (instance_dir, artifacts_dir) = match args.instance {
+    let (instance_subdir, artifacts_subdir) = match args.instance {
         Instance::Current => (CURRENT_INSTANCE_DIR, CURRENT_ARTIFACTS_SUBDIR),
         Instance::Pending => (CURRENT_INSTANCE_DIR, PENDING_ARTIFACTS_SUBDIR),
         Instance::Test => (TEST_INSTANCE_DIR, TEST_ARTIFACTS_SUBDIR),
     };
 
-    let instance_dir = Path::new(COMPOS_DATA_ROOT).join(instance_dir);
-    let artifacts_dir = Path::new(ODREFRESH_OUTPUT_ROOT_DIR).join(artifacts_dir);
+    let instance_dir = Path::new(COMPOS_DATA_ROOT).join(instance_subdir);
+    let artifacts_dir = Path::new(ODREFRESH_OUTPUT_ROOT_DIR).join(artifacts_subdir);
 
     if !instance_dir.is_dir() {
         bail!("{:?} is not a directory", instance_dir);
     }
 
-    let instance_id_file = instance_dir.join(INSTANCE_ID_FILE);
-    let instance_image = instance_dir.join(INSTANCE_IMAGE_FILE);
+    // We need to start the thread pool to be able to receive Binder callbacks
+    ProcessState::start_thread_pool();
+
+    match &args.command {
+        Some(Commands::RetrievePublicKey { out_file_name, out_fd, .. }) => {
+            let public_key = start_vm_and_retrieve_key(&args, &instance_dir)?;
+            if let Some(path) = out_file_name {
+                fs::write(path, public_key).context("Failed to write public key to file")?;
+            } else if let Some(fd) = out_fd {
+                // SAFETY: The caller provides a raw file descriptor. We trust it is valid.
+                let mut file = unsafe { File::from_raw_fd(*fd) };
+                file.write_all(&public_key).context("Failed to write public key to fd")?;
+            }
+            Ok(())
+        }
+        None => {
+            let public_key = start_vm_and_retrieve_key(&args, &instance_dir)?;
+            run_verify(&public_key, &artifacts_dir)
+        }
+    }
+}
+
+fn start_vm_and_retrieve_key(args: &Args, instance_dir: &Path) -> Result<Vec<u8>> {
+    let (compos_type, vm_name) = match &args.command {
+        Some(Commands::RetrievePublicKey { compos_type, .. }) => {
+            let name = match compos_type {
+                CompOsType::OdRefresh => "ComposOdRefreshKey",
+                CompOsType::Dex2Oat => "ComposGetDex2OatKey",
+            };
+            (*compos_type, name)
+        }
+        None => (CompOsType::OdRefresh, "ComposVerify"),
+    };
+
     let idsig = instance_dir.join(IDSIG_FILE);
     let idsig_manifest_apk = instance_dir.join(IDSIG_MANIFEST_APK_FILE);
     let idsig_manifest_ext_apk = instance_dir.join(IDSIG_MANIFEST_EXT_APK_FILE);
 
+    let instance_id_file = instance_dir.join(INSTANCE_ID_FILE);
     let instance_id: [u8; 64] = if cfg!(llpvm_changes) {
         fs::read(instance_id_file)?.try_into().map_err(|_| anyhow!("Failed to get instance_id"))?
     } else {
         [0u8; 64]
     };
-    let instance_image = File::open(instance_image).context("Failed to open instance image")?;
 
-    let info = artifacts_dir.join("compos.info");
-    let signature = artifacts_dir.join("compos.info.signature");
-
-    let info = read_small_file(&info).context("Failed to read compos.info")?;
-    let signature = read_small_file(&signature).context("Failed to read compos.info signature")?;
-
-    // We need to start the thread pool to be able to receive Binder callbacks
-    ProcessState::start_thread_pool();
+    let instance_image_path = instance_dir.join(INSTANCE_IMAGE_FILE);
+    let instance_image =
+        File::open(instance_image_path).context("Failed to open instance image")?;
 
     let virtmgr = vmclient::VirtualizationService::new()?;
     let virtualization_service = virtmgr.connect()?;
+
     let vm_instance = ComposClient::start(
         &*virtualization_service,
         instance_id,
@@ -124,26 +185,52 @@ fn try_main() -> Result<()> {
         &idsig_manifest_apk,
         &idsig_manifest_ext_apk,
         &VmParameters {
-            name: String::from("ComposVerify"),
-            base_os: args.os,
-            cpu_topology: VmCpuTopology::OneCpu, // This VM runs very little work at boot
+            name: vm_name.to_owned(),
+            base_os: args.os.clone(),
+            cpu_topology: VmCpuTopology::OneCpu,
             debug_mode: args.debug,
-            compos_type: CompOsType::OdRefresh,
+            compos_type,
             memory_mib: Option::default(),
             prefer_staged: bool::default(),
         },
     )?;
 
-    let service: binder::Strong<dyn ICompOsService> = vm_instance.connect_service()?;
-    let public_key = service.getPublicKey().context("Getting public key");
+    let (public_key, service) = retrieve_public_key(&vm_instance, compos_type)?;
+    vm_instance.shutdown(&service);
+    Ok(public_key)
+}
 
-    vm_instance.shutdown(&CompOsService::OdRefresh(service));
+fn run_verify(public_key: &[u8], artifacts_dir: &Path) -> Result<()> {
+    let info = artifacts_dir.join("compos.info");
+    let signature = artifacts_dir.join("compos.info.signature");
 
-    if !compos_verify_native::verify(&public_key?, &signature, &info) {
+    let info = read_small_file(&info).context("Failed to read compos.info")?;
+    let signature = read_small_file(&signature).context("Failed to read compos.info signature")?;
+
+    if !compos_verify_native::verify(public_key, &signature, &info) {
         bail!("Signature verification failed");
     }
 
     Ok(())
+}
+
+fn retrieve_public_key(
+    vm_instance: &ComposClient,
+    compos_type: CompOsType,
+) -> Result<(Vec<u8>, CompOsService)> {
+    match compos_type {
+        CompOsType::Dex2Oat => {
+            let service: binder::Strong<dyn IVerifiedDex2OatService> =
+                vm_instance.connect_service()?;
+            let key = service.getPublicKey().context("Getting dex2oat key")?;
+            Ok((key, CompOsService::Dex2Oat(service)))
+        }
+        CompOsType::OdRefresh => {
+            let service: binder::Strong<dyn ICompOsService> = vm_instance.connect_service()?;
+            let key = service.getPublicKey().context("Getting odrefresh key")?;
+            Ok((key, CompOsService::OdRefresh(service)))
+        }
+    }
 }
 
 fn read_small_file(file: &Path) -> Result<Vec<u8>> {
