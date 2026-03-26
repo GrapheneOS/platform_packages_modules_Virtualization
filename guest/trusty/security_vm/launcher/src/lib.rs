@@ -19,12 +19,14 @@ use android_system_virtualizationservice::aidl::android::system::virtualizations
     IVirtualizationService::IVirtualizationService, VirtualMachineConfig::VirtualMachineConfig,
     VirtualMachineRawConfig::VirtualMachineRawConfig,
 };
-use android_system_virtualizationservice::binder::{ParcelFileDescriptor, Strong};
+use android_system_virtualizationservice::binder::{self, ParcelFileDescriptor, Strong};
 use anyhow::{ensure, Context, Result};
 use hypervisor_props::is_protected_vm_supported;
-use log::{info, warn};
+use log::{info, trace, warn};
+use nix::fcntl::OFlag;
+use serde::Deserialize;
 use std::fs::File;
-use std::io::Read;
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use vmclient::VmInstance;
 
@@ -168,4 +170,54 @@ fn load_instance_id(path: &Path) -> Result<[u8; INSTANCE_ID_SIZE]> {
     file.read_exact(&mut buffer)
         .with_context(|| format!("read VM Instance ID file: {:?}", path))?;
     Ok(buffer)
+}
+
+/// Defines the structure of a single RPC service configuration in the JSON file.
+#[derive(Deserialize, Debug)]
+pub struct RpcServiceConfig {
+    port: i32,
+    accessor_name: String,
+    internal_rpc_service_name: String,
+}
+
+/// Creates a binder `accessor` that connects to a specific port of an RPC service
+/// within the given VM instance. It then registers this accessor with the
+/// Android service manager under a public name
+pub fn register_accessor_service(vm: &VmInstance, config: &RpcServiceConfig) -> Result<()> {
+    trace!("Registering service '{}' on port {}", &config.accessor_name, config.port);
+    let accessor = vm
+        .vm
+        .createAccessorBinder(&config.internal_rpc_service_name, config.port)
+        .with_context(|| format!("create accessor binder for '{config:?}'"))?;
+    let accessor_delegator = binder::delegate_accessor(&config.internal_rpc_service_name, accessor)
+        .with_context(|| format!("delegate accessor for '{}'", config.accessor_name))?;
+
+    // TODO(b/429217397): Use a proper way to register an accessor.
+    binder::add_service(&config.accessor_name, accessor_delegator)
+        .with_context(|| format!("add accessor service: {}", config.accessor_name))?;
+    info!("Registered service '{}' on port {}", config.accessor_name, config.port);
+    Ok(())
+}
+
+/// Creates a pipe and spawns a thread to forward the VM's output to stdout.
+pub fn create_log_writer(prefix: &str) -> Result<File> {
+    let (reader_fd, writer_fd) =
+        nix::unistd::pipe2(OFlag::O_CLOEXEC).context("Failed to create pipe for VM output")?;
+    let reader = File::from(reader_fd);
+    let writer = File::from(writer_fd);
+
+    std::thread::Builder::new()
+        .name(format!("vm-log-{prefix}"))
+        .spawn(move || {
+            let reader = BufReader::new(reader);
+            for line in reader.lines() {
+                let Ok(line) = line else {
+                    break;
+                };
+                // Prefix guest logs to distinguish them from launcher logs
+                info!("vm: {line}");
+            }
+        })
+        .context("Failed to spawn VM logging thread")?;
+    Ok(writer)
 }
