@@ -4,19 +4,18 @@ package {
 
 genrule {
     name: "security_vm_launcher-arm64_combined",
-    srcs: [
-        "security_vm_launcher-arm64.rc.base",
-    ] + select(soong_config_variable("trusty_system_vm", "placeholder_trusted_hal"), {
-        true: ["security_vm_launcher-arm64.rc.placeholder_args"],
-        default: ["security_vm_launcher-arm64.rc.ffa"],
-    }) + [
-        "security_vm_launcher-arm64.rc.suffix",
-    ] + select(soong_config_variable("trusty_system_vm", "placeholder_trusted_hal"), {
-        true: ["security_vm_launcher-arm64.rc.placeholder"],
-        default: [],
-    }),
+    srcs: ["security_vm_launcher.rc.template"],
     out: ["security_vm_launcher-arm64.rc"],
-    cmd: "cat $(in) > $(out)",
+    cmd: "sed " +
+        select(soong_config_variable("trusty_system_vm", "placeholder_trusted_hal"), {
+            true: "-e 's@{{extra_vm_launcher_args}}@" +
+                "--rpc-services-config /system_ext/etc/vm/trusty_vm/security_vm_rpc_services-with_placeholders_thal.json@' " +
+                "-e 's@{{extra_interfaces}}@" +
+                "    interface aidl android.os.IAccessor/sharedsecret/security_vm_shared_secret@' " +
+                "$(in) > $(out)",
+            default: "-e 's@{{extra_vm_launcher_args}}@--allow-ffa @' " +
+                "-e 's@{{extra_interfaces}}@@' $(in) > $(out)",
+        }),
 }
 
 prebuilt_etc {
