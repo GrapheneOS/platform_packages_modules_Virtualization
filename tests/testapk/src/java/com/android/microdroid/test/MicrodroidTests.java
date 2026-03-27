@@ -1194,7 +1194,6 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         VirtualMachineConfig config = newVmConfigBuilderWithPayloadBinary("binary.so").build();
         try {
             VirtualMachine vm = vmm.create("vm-name", config);
-            // TODO(b/261430346): what about non-primary user?
             assertThat(vm.getRootDir().getAbsolutePath())
                     .isEqualTo(
                             "/data/user_de/" + userId + "/com.android.microdroid.test/vm/vm-name");
@@ -1230,7 +1229,6 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         VirtualMachineConfig config = newVmConfigBuilderWithPayloadBinary("binary.so").build();
         try {
             VirtualMachine vm = vmm.create("vm-name", config);
-            // TODO(b/261430346): what about non-primary user?
             assertThat(vm.getRootDir().getAbsolutePath())
                     .isEqualTo("/data/user/" + userId + "/com.android.microdroid.test/vm/vm-name");
         } finally {
