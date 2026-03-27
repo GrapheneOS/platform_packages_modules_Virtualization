@@ -62,6 +62,7 @@ rust_defaults {
         "libserde",
         "libserde_bytes",
         "libserde_json",
+        "libtenant_management",
         "libthiserror",
         "libuuid",
         "libvsock",

@@ -1,0 +1,97 @@
+// Copyright 2026, The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! A library for managing encrypted tenants, shared between encrypted_store
+//! and microdroid_manager for non-CE and CE storage respectively.
+
+use anyhow::{Context, Result};
+use log::info;
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
+use std::str::FromStr;
+
+#[derive(Clone, Debug)]
+/// Specify a directory to create
+pub struct DirSpec {
+    /// Directory name
+    pub name: String,
+
+    /// Directory UID
+    pub uid: u32,
+
+    /// Directory GID
+    pub gid: u32,
+}
+
+impl FromStr for DirSpec {
+    type Err = anyhow::Error;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let parts: Vec<&str> = s.split(':').collect();
+        if parts.len() != 3 {
+            anyhow::bail!("Invalid format for --config-dir. Expected name:uid:gid, got {}", s);
+        }
+        let name = parts[0].trim().to_string();
+        let uid: u32 = parts[1].trim().parse().context("Invalid UID in --config-dir")?;
+        let gid: u32 = parts[2].trim().parse().context("Invalid GID in --config-dir")?;
+        Ok(DirSpec { name, uid, gid })
+    }
+}
+
+fn setup_dir(mountpoint: &Path, dir_spec: &DirSpec) -> Result<()> {
+    info!(
+        "Setting up directory: name={}, uid={}, gid={}",
+        dir_spec.name, dir_spec.uid, dir_spec.gid
+    );
+    let dir_path = mountpoint.join(&dir_spec.name);
+
+    if !dir_path.exists() {
+        fs::create_dir(&dir_path)
+            .with_context(|| format!("Failed to create directory {}", dir_path.display()))?;
+        fs::set_permissions(&dir_path, fs::Permissions::from_mode(0o700))
+            .with_context(|| format!("Failed to chmod directory {}", dir_path.display()))?;
+        nix::unistd::chown(
+            &dir_path,
+            Some(nix::unistd::Uid::from_raw(dir_spec.uid)),
+            Some(nix::unistd::Gid::from_raw(dir_spec.gid)),
+        )
+        .with_context(|| format!("Failed to chown directory {}", dir_path.display()))?;
+
+        info!(
+            "Created directory {} with uid {} and gid {}",
+            dir_path.display(),
+            dir_spec.uid,
+            dir_spec.gid
+        );
+    } else {
+        // Update the ownership of the directory if it already exists.
+        nix::unistd::chown(
+            &dir_path,
+            Some(nix::unistd::Uid::from_raw(dir_spec.uid)),
+            Some(nix::unistd::Gid::from_raw(dir_spec.gid)),
+        )
+        .with_context(|| format!("Failed to chown directory {}", dir_path.display()))?;
+    }
+    Ok(())
+}
+
+/// Create or update the directorys in dir_specs in mountpoint
+pub fn config_dirs(mountpoint: &Path, dir_specs: &Vec<DirSpec>) -> Result<()> {
+    for dir_spec in dir_specs {
+        setup_dir(mountpoint, dir_spec)?;
+    }
+    // TODO(basantwani) - Cleanup the directories that aren't configured.
+    Ok(())
+}

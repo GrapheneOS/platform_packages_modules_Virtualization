@@ -24,6 +24,7 @@ rust_defaults {
         "libdm_rust",
         "librpcbinder_rs",
         "librustutils",
+        "libtenant_management",
     ],
     multilib: {
         lib32: {
