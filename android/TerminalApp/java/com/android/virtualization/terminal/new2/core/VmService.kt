@@ -103,14 +103,24 @@ class VmService : LifecycleService() {
         val sharedPref = getSharedPreferences(SettingsViewModel.PREFS_NAME, Context.MODE_PRIVATE)
         val keepAwakeMinutes = sharedPref.getInt(SettingsViewModel.KEY_KEEP_AWAKE, 0)
 
-        if (isAppInForeground || keepAwakeMinutes == 0) {
+        val installState = Installer.installState.value
+        val vmState = VmController.vmState.value
+        val isInstalling = installState is InstallState.Installing
+        val isStarting = vmState is VmState.Starting
+
+        if (isInstalling || isStarting) {
+            if (wakeLock?.isHeld == false) {
+                wakeLock?.acquire()
+            }
+            wakeLockTimeoutJob?.cancel()
+            wakeLockTimeoutJob = null
+        } else if (isAppInForeground || keepAwakeMinutes == 0) {
             releaseWakeLock()
         } else {
             acquireWakeLock(keepAwakeMinutes)
         }
 
         // Update the main notification to show the "Keep awake" status
-        val vmState = VmController.vmState.value
         if (vmState.isAlive) {
             val notification = createRunNotification(vmState)
             getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
@@ -249,6 +259,7 @@ class VmService : LifecycleService() {
                         getSystemService(NotificationManager::class.java)
                             .notify(NOTIFICATION_ID, notification)
                     }
+                    updateWakeLockState()
                     checkStopSelf()
                 }
         }
@@ -262,6 +273,7 @@ class VmService : LifecycleService() {
                     getSystemService(NotificationManager::class.java)
                         .notify(NOTIFICATION_ID, notification)
                 }
+                updateWakeLockState()
                 checkStopSelf()
             }
         }
@@ -365,8 +377,14 @@ class VmService : LifecycleService() {
         val stopPending =
             PendingIntent.getService(this, 2, stopIntent, PendingIntent.FLAG_IMMUTABLE)
 
-        val isKeepingAwake = wakeLock?.isHeld == true
-        val channelId = if (isKeepingAwake) KEEP_AWAKE_CHANNEL_ID else CHANNEL_ID
+        val sharedPref = getSharedPreferences(SettingsViewModel.PREFS_NAME, Context.MODE_PRIVATE)
+        val keepAwakeMinutes = sharedPref.getInt(SettingsViewModel.KEY_KEEP_AWAKE, 0)
+        // WakeLock might be held by the system during installation or boot process (see
+        // updateWakeLockState) to prevent the CPU from sleeping.
+        // We only want to show the expanded "Keep awake" notification (with HIGH importance and
+        // actions) if the user explicitly requested it via settings.
+        val isUserRequestedKeepAwake = wakeLock?.isHeld == true && keepAwakeMinutes > 0
+        val channelId = if (isUserRequestedKeepAwake) KEEP_AWAKE_CHANNEL_ID else CHANNEL_ID
 
         val builder =
             Notification.Builder(this, channelId)
@@ -374,7 +392,7 @@ class VmService : LifecycleService() {
                 .setSmallIcon(R.drawable.ic_terminal)
                 .setContentIntent(getMainActivityPendingIntent())
 
-        if (isKeepingAwake) {
+        if (isUserRequestedKeepAwake) {
             val turnOffIntent =
                 Intent(this, VmService::class.java).apply { action = ACTION_TURN_OFF_KEEP_AWAKE }
             val turnOffPending =
