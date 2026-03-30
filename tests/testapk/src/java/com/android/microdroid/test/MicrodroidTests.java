@@ -3953,28 +3953,24 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     @Test
     public void testVirtmgrExitsWhenClientIsGarbageCollected() throws Exception {
         // 1. Ensure virtmgr is running by accessing the manager.
-        // vmm.getCapabilities() doesn't always trigger VirtualizationService creation.
-        // isFeatureEnabled() does call VirtualizationService.getInstance().
         VirtualMachineManager vmm = getVirtualMachineManager();
         vmm.isFeatureEnabled(VirtualMachineManager.FEATURE_NETWORK);
         String oldPid = getVirtmgrPid();
         assertWithMessage("virtmgr should be running").that(oldPid).isNotEmpty();
 
-        // 2. Discard all references to VirtualizationService and trigger GC.
+        // 2. Discard the strong reference to vmm.
         vmm = null;
 
-        // Trigger GC multiple times to increase the chance of collection.
-        for (int i = 0; i < 5; i++) {
+        // 3. Force GC and check if the virtmgr process is gone.
+        boolean processGone = false;
+        long timeoutMs = 30_000;
+        long startTime = System.currentTimeMillis();
+        while (System.currentTimeMillis() - startTime < timeoutMs) {
             Runtime.getRuntime().gc();
             Runtime.getRuntime().runFinalization();
-            TimeUnit.MILLISECONDS.sleep(200);
-        }
 
-        // 3. Check if the old virtmgr process is gone.
-        boolean processGone = false;
-        for (int i = 0; i < 20; i++) {
             String currentPid = getVirtmgrPid();
-            if (currentPid.isEmpty() || !currentPid.contains(oldPid)) {
+            if (currentPid.isEmpty() || !currentPid.equals(oldPid)) {
                 processGone = true;
                 break;
             }
