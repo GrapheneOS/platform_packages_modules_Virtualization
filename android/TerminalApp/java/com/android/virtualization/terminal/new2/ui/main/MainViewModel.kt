@@ -23,11 +23,13 @@ import android.hardware.input.InputManager
 import android.view.InputDevice
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.android.virtualization.terminal.R
 import com.android.virtualization.terminal.new2.core.InstallState
 import com.android.virtualization.terminal.new2.core.Installer
 import com.android.virtualization.terminal.new2.core.TerminalAddress
 import com.android.virtualization.terminal.new2.core.TerminalSession
 import com.android.virtualization.terminal.new2.core.TerminalSessionRepository
+import com.android.virtualization.terminal.new2.core.ThemeRepository
 import com.android.virtualization.terminal.new2.core.VmController
 import com.android.virtualization.terminal.new2.core.VmState
 import com.android.virtualization.terminal.new2.ui.MainActivity
@@ -113,6 +115,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _permissionRequired = MutableStateFlow(false)
     val permissionRequired: StateFlow<Boolean> = _permissionRequired.asStateFlow()
 
+    private val _snackbarMessage = MutableStateFlow<String?>(null)
+    val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
+
     fun refreshPermissionState() {
         val context = getApplication<Application>()
         // TODO(b/492409159): Remove this check if local network is no longer mandatory
@@ -128,6 +133,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         } else if (intent.action == MainActivity.ACTION_OPEN_SETTINGS_KEEP_AWAKE) {
             _settingsRequest.value = SettingsDestination.Advanced
             _showSettings.value = true
+        } else if (intent.action == Intent.ACTION_VIEW) {
+            intent.data?.let { uri ->
+                if (ThemeRepository.importTheme(getApplication(), uri)) {
+                    _settingsRequest.value = SettingsDestination.Theming
+                    _showSettings.value = true
+                } else {
+                    _snackbarMessage.value =
+                        getApplication<Application>()
+                            .getString(R.string.settings_theming_error_invalid)
+                }
+
+                // Clear the intent to avoid re-handling it on configuration changes.
+                intent.data = null
+                intent.action = null
+            }
         }
     }
 
@@ -140,6 +160,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearSettingsRequest() {
         _settingsRequest.value = null
+    }
+
+    fun clearSnackbarMessage() {
+        _snackbarMessage.value = null
     }
 
     fun toggleDisplay() {

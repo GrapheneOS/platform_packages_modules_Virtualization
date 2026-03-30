@@ -389,6 +389,48 @@
 
 
     <!-- ================================================================= -->
+    <!-- Settings - Theming                                                -->
+    <!-- ================================================================= -->
+
+    <!-- Settings menu title for theming options [CHAR LIMIT=none] -->
+    <string name="settings_theming_title">Theming</string>
+    <!-- Label for dark mode theme selection [CHAR LIMIT=none] -->
+    <string name="settings_theming_dark_title">Dark Theme</string>
+    <!-- Label for light mode theme selection [CHAR LIMIT=none] -->
+    <string name="settings_theming_light_title">Light Theme</string>
+    <!-- Option to use the theme selected for dark mode [CHAR LIMIT=none] -->
+    <string name="settings_theming_follow_dark">Use theme selected for Dark mode</string>
+    <!-- Option to use the theme selected for light mode [CHAR LIMIT=none] -->
+    <string name="settings_theming_follow_light">Use theme selected for Light mode</string>
+
+    <!-- Button to download themes from terminalcolors.com [CHAR LIMIT=none] -->
+    <string name="settings_theming_btn_download">Download more themes</string>
+    <!-- Hint shown below the download button to guide users to Alacritty themes [CHAR LIMIT=none] -->
+    <string name="settings_theming_download_hint">Please download themes in Alacritty format.</string>
+
+    <!-- Content description for delete theme button [CHAR LIMIT=none] -->
+
+    <string name="settings_theming_btn_delete_desc">Delete theme <xliff:g id="theme_name" example="Monokai">%s</xliff:g></string>
+    <!-- Title for delete theme confirmation dialog [CHAR LIMIT=none] -->
+    <string name="settings_theming_dlg_delete_title">Delete Theme?</string>
+    <!-- Message for delete theme confirmation dialog [CHAR LIMIT=none] -->
+    <string name="settings_theming_dlg_delete_message">Are you sure you want to delete the theme \"<xliff:g id="theme_name" example="Monokai">%s</xliff:g>\"?</string>
+
+    <!-- Error message for an invalid theme file [CHAR LIMIT=none] -->
+    <string name="settings_theming_error_invalid">Invalid theme</string>
+    <!-- Suffix for preset themes [CHAR LIMIT=none] -->
+    <string name="settings_theming_suffix_preset">\u0020(preset)</string>
+    <!-- Suffix for invalid themes [CHAR LIMIT=none] -->
+    <string name="settings_theming_suffix_invalid">\u0020(invalid)</string>
+    <!-- Default dark theme name with preset suffix [CHAR LIMIT=none] -->
+    <string name="settings_theming_default_dark_theme">Standard Dark (preset)</string>
+    <!-- Default light theme name with preset suffix [CHAR LIMIT=none] -->
+    <string name="settings_theming_default_light_theme">Standard Light (preset)</string>
+
+    <!-- Label for the intent filter that imports terminal themes [CHAR LIMIT=none] -->
+    <string name="settings_theming_intent_label">Import terminal theme</string>
+
+    <!-- ================================================================= -->
     <!-- Error Screen                                                      -->
     <!-- ================================================================= -->
 

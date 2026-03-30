@@ -21,7 +21,6 @@ import android.icu.number.Precision
 import android.icu.text.MeasureFormat
 import android.icu.util.MeasureUnit
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +39,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DisplaySettings
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Power
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Security
@@ -58,6 +58,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -104,6 +106,7 @@ import kotlinx.coroutines.launch
 
 enum class SettingsDestination(val title: Int, val icon: ImageVector) {
     PortControl(R.string.settings_port_title, Icons.Default.Security),
+    Theming(R.string.settings_theming_title, Icons.Default.Palette),
     Advanced(R.string.settings_advanced_title, Icons.Default.Tune),
     Recovery(R.string.settings_recovery_title, Icons.Default.Restore),
 }
@@ -135,6 +138,7 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: MainViewModel = viewModel()) {
     val isMobileMode = configuration.screenWidthDp < 600
     val settingsRequest by viewModel.settingsRequest.collectAsStateWithLifecycle()
     val settingsViewModel: SettingsViewModel = viewModel()
+    val snackbarHostState = remember { SnackbarHostState() }
 
     val destinations = remember { SettingsDestination.values().toList() }
 
@@ -176,6 +180,7 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: MainViewModel = viewModel()) {
                         selectedItem =
                             navigator.currentDestination?.contentKey as? SettingsDestination,
                         onBack = onBack,
+                        snackbarHostState = snackbarHostState,
                     )
                 }
             },
@@ -190,6 +195,7 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: MainViewModel = viewModel()) {
                             isMobileMode = isMobileMode,
                             onBack = { scope.launch { navigator.navigateBack() } },
                             onCloseSettings = onBack,
+                            snackbarHostState = snackbarHostState,
                         )
                     }
                 }
@@ -205,6 +211,7 @@ fun SettingsListPane(
     onItemClick: (SettingsDestination) -> Unit,
     selectedItem: SettingsDestination?,
     onBack: () -> Unit,
+    snackbarHostState: SnackbarHostState,
 ) {
     Scaffold(
         topBar = {
@@ -219,7 +226,8 @@ fun SettingsListPane(
                     }
                 },
             )
-        }
+        },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
     ) { innerPadding ->
         LazyColumn(modifier = Modifier.padding(innerPadding)) {
             items(destinations) { item ->
@@ -248,6 +256,7 @@ fun SettingsDetailPane(
     isMobileMode: Boolean,
     onBack: () -> Unit,
     onCloseSettings: () -> Unit,
+    snackbarHostState: SnackbarHostState,
 ) {
     Scaffold(
         topBar = {
@@ -264,11 +273,13 @@ fun SettingsDetailPane(
                     }
                 },
             )
-        }
+        },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding)) {
             when (destination) {
                 SettingsDestination.PortControl -> PortControlPage()
+                SettingsDestination.Theming -> ThemingPage(snackbarHostState)
                 SettingsDestination.Advanced -> AdvancedPage(onCloseSettings)
                 SettingsDestination.Recovery -> RecoveryPage()
             }
@@ -629,7 +640,9 @@ fun KeepAwakeDialog(currentMinutes: Int, onDismissRequest: () -> Unit, onConfirm
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismissRequest) { Text(stringResource(android.R.string.cancel)) }
+            TextButton(onClick = { onDismissRequest() }) {
+                Text(stringResource(android.R.string.cancel))
+            }
         },
     )
 }

@@ -61,11 +61,23 @@
             </intent-filter>
         </activity>
         <activity android:name=".new2.ui.MainActivity"
-                  android:exported="false"
-                  android:launchMode="singleTop"
+                  android:exported="true"
+                  android:launchMode="singleTask"
+                  android:documentLaunchMode="intoExisting"
                   android:configChanges="keyboard|keyboardHidden|navigation|uiMode|fontScale|density"
                   android:windowSoftInputMode="adjustResize"
-                  android:label="@string/app_name" />
+                  android:label="@string/app_name">
+            <intent-filter android:label="@string/settings_theming_intent_label">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="file" />
+                <data android:scheme="content" />
+                <data android:mimeType="*/*" />
+                <data android:pathPattern=".*\\.toml" />
+                <data android:pathSuffix=".toml" />
+            </intent-filter>
+        </activity>
         <activity android:name=".DisplayActivity"
             android:taskAffinity="com.android.virtualization.terminal.display"
             android:resizeableActivity="false"

@@ -22,6 +22,7 @@ import android.util.Log
 import android.view.Display.DEFAULT_DISPLAY
 import android.view.WindowManager.LayoutParams.TYPE_APPLICATION
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import com.android.virtualization.terminal.R
 import com.android.virtualization.terminal.new2.core.TerminalAddress
 import com.android.virtualization.terminal.new2.core.TtydView
@@ -30,6 +31,8 @@ import com.android.virtualization.terminal.new2.util.LoggingMutableStateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 
 sealed interface TerminalUiState {
     data object Initializing : TerminalUiState
@@ -52,9 +55,8 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
     private val _title = MutableStateFlow<String>(application.getString(R.string.app_name))
     val title: StateFlow<String> = _title.asStateFlow()
 
-    // TODO: explain reason for this
     private val context: Context by lazy {
-        val dm = application.getSystemService<DisplayManager>(DisplayManager::class.java)
+        val dm = application.getSystemService(DisplayManager::class.java)
         val disp = dm.getDisplay(DEFAULT_DISPLAY)
         application.createDisplayContext(disp).createWindowContext(TYPE_APPLICATION, null)
     }
@@ -72,6 +74,17 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
                     onTitleChanged = { title -> _title.value = title }
                     load(terminalAddress)
                 }
+
+            viewModelScope.launch {
+                combine(sharedThemeViewModel.currentTheme, uiState) { theme, state ->
+                        Pair(theme, state)
+                    }
+                    .collect { (theme, state) ->
+                        if (theme != null && state == TerminalUiState.Ready) {
+                            ttydView?.setTheme(theme)
+                        }
+                    }
+            }
         }
         return ttydView!!
     }
@@ -86,5 +99,19 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
         Log.d("TerminalViewModel", "Clearing TtydView")
         ttydView?.terminalClose()
         ttydView = null
+    }
+
+    private val sharedThemeViewModel: ThemeViewModel
+        get() = getSharedThemeViewModel(getApplication())
+
+    companion object {
+        private var _sharedThemeViewModel: ThemeViewModel? = null
+
+        fun getSharedThemeViewModel(application: Application): ThemeViewModel {
+            if (_sharedThemeViewModel == null) {
+                _sharedThemeViewModel = ThemeViewModel(application)
+            }
+            return _sharedThemeViewModel!!
+        }
     }
 }
