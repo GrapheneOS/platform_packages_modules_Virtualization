@@ -71,13 +71,15 @@ use microdroid_metadata::{Metadata, PayloadMetadata};
 use microdroid_payload_config::{
     ApkConfig, CgroupConfig, OsConfig, Task, TaskType, TenantConfig, VmPayloadConfig,
 };
+use nix::fcntl::AtFlags;
 use nix::mount::{umount2, MntFlags};
 use nix::sys::signal::{
     pthread_sigmask, sigaction, SaFlags, SigAction, SigHandler, SigSet, SigmaskHow, Signal,
 };
 use nix::sys::signalfd::{SfdFlags, SignalFd};
+use nix::sys::stat::{fchmodat, FchmodatFlags, Mode};
 use nix::sys::wait::{waitpid, WaitPidFlag, WaitStatus};
-use nix::unistd::Pid;
+use nix::unistd::{fchownat, Pid, Uid};
 use payload::load_metadata;
 #[cfg(vm_to_host_services)]
 use rpc_servicemanager::register_rpc_servicemanager;
@@ -90,7 +92,7 @@ use std::borrow::Cow::{Borrowed, Owned};
 use std::collections::{HashMap, HashSet};
 use std::env;
 use std::ffi::{CStr, CString};
-use std::fs::{self, create_dir, create_dir_all, remove_dir_all, File, OpenOptions};
+use std::fs::{self, create_dir, create_dir_all, File, OpenOptions};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::Shutdown;
 use std::os::fd::AsRawFd;
@@ -1490,7 +1492,7 @@ impl IGuestAgent for GuestAgent {
 
     fn userRemoved(&self, user_id: i32) -> binder::Result<()> {
         let user_path = GuestAgent::get_encrypted_store(user_id);
-        if let Err(e) = remove_dir_all(&user_path) {
+        if let Err(e) = force_remove_all(&user_path) {
             return Err(anyhow!("Cannot remove {} {e}", user_path.display()))
                 .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION);
         }
@@ -1514,6 +1516,27 @@ impl IGuestAgent for GuestAgent {
             .context("Failed to remove per user key")
             .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
     }
+}
+
+fn force_remove_all(path: &Path) -> std::io::Result<()> {
+    fchownat(None, path, Some(Uid::current()), None, AtFlags::empty())?;
+    fchmodat(
+        None,
+        path,
+        Mode::S_IRUSR | Mode::S_IWUSR | Mode::S_IXUSR,
+        FchmodatFlags::NoFollowSymlink,
+    )?;
+    if path.is_dir() {
+        for entry in fs::read_dir(path)? {
+            let entry = entry?;
+            let path = entry.path();
+            force_remove_all(&path)?;
+        }
+        fs::remove_dir(path)?;
+    } else {
+        fs::remove_file(path)?;
+    }
+    Ok(())
 }
 
 fn set_encrypted_store_per_user_key(
