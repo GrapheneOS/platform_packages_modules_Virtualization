@@ -78,7 +78,10 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                viewModel.handleIntent(intent)
+                // Handle the initial intent that started the activity.
+                // Wrapped in LaunchedEffect(Unit) to ensure it's only processed once
+                // and not on every recomposition.
+                LaunchedEffect(Unit) { viewModel.handleIntent(intent) }
                 MainScreen(viewModel)
             }
         }

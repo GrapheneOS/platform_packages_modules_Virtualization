@@ -76,6 +76,17 @@ fun MainScreen(viewModel: MainViewModel) {
     val context = LocalContext.current
     val activity = context as Activity
 
+    val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
+    // Handle snackbar messages from MainViewModel, such as theme import errors via
+    // external Intents. This is necessary because these events are processed in
+    // MainViewModel before any specific settings UI is shown.
+    LaunchedEffect(snackbarMessage) {
+        snackbarMessage?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearSnackbarMessage()
+        }
+    }
+
     PermissionChecker(viewModel, snackbarHostState)
 
     LaunchedEffect(uiState) {

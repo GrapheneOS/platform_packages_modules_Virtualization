@@ -165,6 +165,11 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
         return super.dispatchKeyEvent(event)
     }
 
+    fun setTheme(theme: TerminalTheme) {
+        val themeJs = theme.toJsObject()
+        evaluateJavascript("if (window.term) { term.options.theme = $themeJs; }", null)
+    }
+
     private fun updateFontSize() {
         evaluateJavascript(
             "term.options.fontSize = $fontSize; window.dispatchEvent(new Event('resize'));",
