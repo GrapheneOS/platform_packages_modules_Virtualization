@@ -90,6 +90,11 @@ fun TerminalTabBar(
                 .height(TAB_BAR_HEIGHT)
                 .background(MaterialTheme.colorScheme.surface),
     ) {
+        // TODO(b/497723620): Prevent IndexOutOfBoundsException when tabs are empty due to
+        // state mismatch between tabs and selectedTabId.
+        if (tabs.isEmpty()) {
+            return@Row
+        }
         key(tabs.size) {
             val selectedTabIndex = tabs.indexOfFirst { it.id == selectedTabId }.coerceAtLeast(0)
             SecondaryScrollableTabRow(
