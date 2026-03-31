@@ -36,7 +36,8 @@ pub static TIMEOUTS: LazyLock<Timeouts> = LazyLock::new(|| {
     let multiplier = hw_timeout_multiplier::vm_timeout_multiplier();
     // Note: the source of truth for this odrefresh timeout is art/odrefresh/odrefresh.cc.
     Timeouts {
-        odrefresh_max_execution_time: Duration::from_secs(if multiplier == 1 { 300 } else { 480 }),
+        // TODO(b/448607351): consider reverting to have a smaller timeout on real HW.
+        odrefresh_max_execution_time: Duration::from_secs(480),
         vm_max_time_to_ready: Duration::from_secs(15 * multiplier),
         vm_max_time_to_exit: Duration::from_secs(5 * multiplier),
     }
