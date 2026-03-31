@@ -306,7 +306,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (device.sources and InputDevice.SOURCE_MOUSE == InputDevice.SOURCE_MOUSE) {
                     mouseDeviceIds.add(id)
                 }
-                if (device.isFullKeyboard) {
+
+                // Some Bluetooth keyboards might be initially detected as NON_ALPHABETIC
+                // before the first key press. Thus, we check SOURCE_KEYBOARD instead of
+                // isFullKeyboard.
+                val isKeyboard =
+                    (device.sources and InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD
+                if (isKeyboard) {
                     keyboardDeviceIds.add(id)
                 }
             }

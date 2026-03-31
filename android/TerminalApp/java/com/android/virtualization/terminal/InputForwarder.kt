@@ -151,7 +151,13 @@ internal class InputForwarder(
         private fun hasPhysicalKeyboard(): Boolean {
             for (id in InputDevice.getDeviceIds()) {
                 val d = InputDevice.getDevice(id)
-                if (!d!!.isVirtual && d.isEnabled && d.isFullKeyboard) {
+
+                // Some Bluetooth keyboards might be initially detected as NON_ALPHABETIC
+                // before the first key press. Thus, we check SOURCE_KEYBOARD instead of
+                // isFullKeyboard.
+                val isKeyboard =
+                    (d!!.sources and InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD
+                if (!d.isVirtual && d.isEnabled && isKeyboard) {
                     return true
                 }
             }
