@@ -38,35 +38,13 @@ use std::os::android::fs::MetadataExt;
 use std::os::unix::fs::{FileTypeExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::str::FromStr;
 use std::sync::LazyLock;
+use tenant_management::{DirSpec, config_dirs};
 use encryptedstore_query::{needs_formatting, UNFORMATTED_STORAGE_MAGIC};
 
 const E2FSCK_BIN: &str = "/system/bin/e2fsck";
 const MK2FS_BIN: &str = "/system/bin/mke2fs";
 const RESIZE2FS_BIN: &str = "/system/bin/resize2fs";
-
-#[derive(Clone, Debug)]
-struct DirSpec {
-    name: String,
-    uid: u32,
-    gid: u32,
-}
-
-impl FromStr for DirSpec {
-    type Err = anyhow::Error;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let parts: Vec<&str> = s.split(':').collect();
-        if parts.len() != 3 {
-            anyhow::bail!("Invalid format for --config-dir. Expected name:uid:gid, got {}", s);
-        }
-        let name = parts[0].trim().to_string();
-        let uid: u32 = parts[1].trim().parse().context("Invalid UID in --config-dir")?;
-        let gid: u32 = parts[2].trim().parse().context("Invalid GID in --config-dir")?;
-        Ok(DirSpec { name, uid, gid })
-    }
-}
 
 #[derive(Parser, Debug)]
 #[command(name = "encryptedstore")]
@@ -462,51 +440,6 @@ fn mount(source: &Path, mountpoint: &Path) -> Result<()> {
         MsFlags::MS_NOSUID | MsFlags::MS_NODEV | MsFlags::MS_NOEXEC,
         Some(c"fscontext=u:object_r:encryptedstore_fs:s0,context=u:object_r:encryptedstore_file:s0,discard"),
     )?;
-    Ok(())
-}
-
-fn config_dirs(mountpoint: &Path, dir_specs: &Vec<DirSpec>) -> Result<()> {
-    for dir_spec in dir_specs {
-        setup_dir(mountpoint, dir_spec)?;
-    }
-    // TODO(basantwani) - Cleanup the directories that aren't configured.
-    Ok(())
-}
-
-fn setup_dir(mountpoint: &Path, dir_spec: &DirSpec) -> Result<()> {
-    info!(
-        "Setting up directory: name={}, uid={}, gid={}",
-        dir_spec.name, dir_spec.uid, dir_spec.gid
-    );
-    let dir_path = mountpoint.join(&dir_spec.name);
-
-    if !dir_path.exists() {
-        fs::create_dir(&dir_path)
-            .with_context(|| format!("Failed to create directory {}", dir_path.display()))?;
-        fs::set_permissions(&dir_path, fs::Permissions::from_mode(0o700))
-            .with_context(|| format!("Failed to chmod directory {}", dir_path.display()))?;
-        nix::unistd::chown(
-            &dir_path,
-            Some(nix::unistd::Uid::from_raw(dir_spec.uid)),
-            Some(nix::unistd::Gid::from_raw(dir_spec.gid)),
-        )
-        .with_context(|| format!("Failed to chown directory {}", dir_path.display()))?;
-
-        info!(
-            "Created directory {} with uid {} and gid {}",
-            dir_path.display(),
-            dir_spec.uid,
-            dir_spec.gid
-        );
-    } else {
-        // Update the ownership of the directory if it already exists.
-        nix::unistd::chown(
-            &dir_path,
-            Some(nix::unistd::Uid::from_raw(dir_spec.uid)),
-            Some(nix::unistd::Gid::from_raw(dir_spec.gid)),
-        )
-        .with_context(|| format!("Failed to chown directory {}", dir_path.display()))?;
-    }
     Ok(())
 }
 

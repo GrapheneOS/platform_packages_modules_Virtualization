@@ -107,6 +107,7 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
+use tenant_management::{config_dirs, DirSpec};
 use vm_secret::VmSecret;
 use vsock::{VsockAddr, VsockListener, VsockStream, VMADDR_CID_ANY};
 
@@ -544,9 +545,6 @@ fn try_run_payload(
         VmSecret::new(dice_artifacts, service, state).context("Failed to create VM secrets")?;
     let vm_secret = Arc::new(vm_secret);
 
-    let guest_agent = GuestAgent::new_binder(vm_secret.clone());
-    service.registerGuestAgent(&guest_agent)?;
-
     let mut zipfuse = Zipfuse::default();
 
     // Before reading a file from the APK, start zipfuse
@@ -650,6 +648,9 @@ fn try_run_payload(
         .filter_map(|t| if let TenantConfig::Apk(c) = t { Some(c.name.clone()) } else { None })
         .collect();
     mount_tenant_apks(&mut zipfuse, &tenant_apk_names).context("Failed to mount tenant apks")?;
+
+    let guest_agent = GuestAgent::new_binder(vm_secret.clone(), tenant_manager.clone());
+    service.registerGuestAgent(&guest_agent)?;
 
     // Wait until apex config is done. (e.g. linker configuration for apexes)
     wait_for_property_true(APEX_CONFIG_DONE_PROP).context("Failed waiting for apex config done")?;
@@ -1380,17 +1381,6 @@ fn find_library_path(package_name: &str, lib_name: &str, is_apex: bool) -> Resul
     bail!("None of the specified paths are valid files: {:?}", paths);
 }
 
-fn format_tenant_dir_specs(tenant_manager: &TenantManager) -> String {
-    let gid = TenantAttribute::gid();
-    tenant_manager
-        .list_tenants_info()
-        .map(|(package_name, tenant_attribute)| {
-            format!("{}:{}:{}", package_name, tenant_attribute.uid(), gid)
-        })
-        .collect::<Vec<_>>()
-        .join(",")
-}
-
 fn prepare_encryptedstore(
     key: &[u8],
     tenant_manager: &TenantManager,
@@ -1403,7 +1393,12 @@ fn prepare_encryptedstore(
         .arg(hex::encode(key))
         .args(["--mountpoint", ENCRYPTEDSTORE_MOUNTPOINT]);
 
-    let tenant_dir_specs = format_tenant_dir_specs(tenant_manager);
+    let tenant_dir_specs = get_tenant_dir_specs(tenant_manager)
+        .iter()
+        .map(|s| format!("{}:{}:{}", s.name, s.uid, s.gid))
+        .collect::<Vec<_>>()
+        .join(",");
+
     if !tenant_dir_specs.is_empty() {
         cmd.args(["--config-dir", &tenant_dir_specs]);
     }
@@ -1414,10 +1409,23 @@ fn prepare_encryptedstore(
     cmd.spawn().context("encryptedstore failed")
 }
 
+fn get_tenant_dir_specs(tenant_manager: &TenantManager) -> Vec<DirSpec> {
+    let gid = TenantAttribute::gid();
+    tenant_manager
+        .list_tenants_info()
+        .map(|(package_name, tenant_attribute)| DirSpec {
+            name: package_name.to_string(),
+            uid: tenant_attribute.uid(),
+            gid,
+        })
+        .collect()
+}
+
 /// Implementation of `IGuestAgent`
 struct GuestAgent {
     vm_secret: Arc<VmSecret>,
     user_key_descriptors: Mutex<HashMap<i32, [u8; 16]>>,
+    tenant_manager: Arc<TenantManager>,
 }
 
 impl Interface for GuestAgent {}
@@ -1455,6 +1463,12 @@ impl IGuestAgent for GuestAgent {
             .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)?;
 
         self.user_key_descriptors.lock().unwrap().insert(user_id, key_identifier);
+
+        let dir_specs = get_tenant_dir_specs(&self.tenant_manager);
+        config_dirs(&user_path, &dir_specs)
+            .context("Failed to create per user tenant directories")
+            .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)?;
+
         Ok(())
     }
 
@@ -1529,9 +1543,12 @@ fn set_encrypted_store_per_user_key(
 }
 
 impl GuestAgent {
-    fn new_binder(vm_secret: Arc<VmSecret>) -> Strong<dyn IGuestAgent> {
+    fn new_binder(
+        vm_secret: Arc<VmSecret>,
+        tenant_manager: Arc<TenantManager>,
+    ) -> Strong<dyn IGuestAgent> {
         BnGuestAgent::new_binder(
-            GuestAgent { vm_secret, user_key_descriptors: HashMap::new().into() },
+            GuestAgent { vm_secret, tenant_manager, user_key_descriptors: HashMap::new().into() },
             BinderFeatures::default(),
         )
     }
