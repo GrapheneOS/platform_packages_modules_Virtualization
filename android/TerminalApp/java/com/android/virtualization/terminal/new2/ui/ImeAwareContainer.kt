@@ -59,6 +59,7 @@ fun ImeAwareContainer(
     isFocused: Boolean = true,
     isFullscreen: Boolean = false,
     onImeVisibilityChanged: (Boolean) -> Unit = {},
+    toggledKeys: Set<ExtraKey> = emptySet(),
     onKeyAction: (ExtraKey, Int) -> Unit,
     content: @Composable (stablePadding: Dp) -> Unit,
 ) {
@@ -127,7 +128,7 @@ fun ImeAwareContainer(
                     WindowInsets.ime.exclude(WindowInsets.navigationBars)
                 }
             Box(modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(imeInsets)) {
-                ModifierKeys(onKeyAction = onKeyAction)
+                ModifierKeys(toggledKeys = toggledKeys, onKeyAction = onKeyAction)
             }
         }
     }

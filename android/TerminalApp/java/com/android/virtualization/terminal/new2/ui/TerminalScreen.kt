@@ -258,6 +258,14 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
     // during tab switching.
     var isFocused by remember { mutableStateOf(false) }
 
+    var toggledKeys by remember { mutableStateOf(setOf<ExtraKey>()) }
+    val resetToggledKeys = {
+        if (toggledKeys.isNotEmpty()) {
+            toggledKeys = emptySet()
+            ttydView.disableCtrlKey()
+        }
+    }
+
     // 1. Sync ViewModel state to UI (Show/Hide Keyboard)
     LaunchedEffect(tabId, storedImeVisibility, terminalUiState) {
         if (terminalUiState is TerminalUiState.Ready) {
@@ -278,17 +286,34 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
                 mainViewModel.setIsImeVisible(visible)
             }
         },
+        toggledKeys = toggledKeys,
         onKeyAction = { key, action ->
-            if (key == ExtraKey.CTRL) {
+            if (TOGGLEABLE_KEYS.contains(key)) {
                 if (action == KeyEvent.ACTION_DOWN) {
-                    ttydView.mapCtrlKey()
-                    ttydView.enableCtrlKey()
+                    if (toggledKeys.contains(key)) {
+                        toggledKeys = toggledKeys - key
+                        if (key == ExtraKey.CTRL) {
+                            ttydView.disableCtrlKey()
+                        }
+                    } else {
+                        toggledKeys = toggledKeys + key
+                        if (key == ExtraKey.CTRL) {
+                            ttydView.mapCtrlKey()
+                            ttydView.enableCtrlKey()
+                        }
+                    }
                 }
             } else {
                 // Many terminal emulators send esc for alt for historical reason. We should
                 // do the same.
-                val code = if (key == ExtraKey.ALT) KeyEvent.KEYCODE_ESCAPE else key.keyCode
-                code?.let { ttydView.dispatchKeyEvent(KeyEvent(action, it)) }
+                if (toggledKeys.contains(ExtraKey.ALT)) {
+                    ttydView.dispatchKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_ESCAPE))
+                }
+
+                key.keyCode?.let { ttydView.dispatchKeyEvent(KeyEvent(action, it)) }
+                if (action == KeyEvent.ACTION_UP) {
+                    resetToggledKeys()
+                }
             }
         },
     ) { stablePadding ->
@@ -301,14 +326,20 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
                     key(tabId) {
                         DisposableEffect(ttydView) {
                             ttydView.onResume()
-                            onDispose { ttydView.onPause() }
+                            ttydView.onKeyProcessed = { resetToggledKeys() }
+                            onDispose {
+                                ttydView.onPause()
+                                ttydView.onKeyProcessed = null
+                            }
                         }
                         AndroidView(
                             factory = {
                                 ttydView.apply {
                                     setOnFocusChangeListener { _, hasFocus ->
                                         isFocused = hasFocus
-                                        if (!hasFocus) disableCtrlKey()
+                                        if (!hasFocus) {
+                                            resetToggledKeys()
+                                        }
                                     }
                                 }
                             }

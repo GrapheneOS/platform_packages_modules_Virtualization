@@ -60,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.changedToUp
@@ -106,8 +107,13 @@ enum class ExtraKey(val label: String, val icon: ImageVector? = null, val keyCod
     F12("F12", keyCode = KeyEvent.KEYCODE_F12),
 }
 
+val TOGGLEABLE_KEYS = setOf(ExtraKey.CTRL, ExtraKey.ALT)
+
 @Composable
-fun ModifierKeys(onKeyAction: (ExtraKey, action: Int) -> Unit) {
+fun ModifierKeys(
+    toggledKeys: Set<ExtraKey> = emptySet(),
+    onKeyAction: (ExtraKey, action: Int) -> Unit,
+) {
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val page1Keys =
@@ -185,6 +191,7 @@ fun ModifierKeys(onKeyAction: (ExtraKey, action: Int) -> Unit) {
             ModifierKeysPage(
                 keys = pages[page],
                 isLandscape = isLandscape,
+                toggledKeys = toggledKeys,
                 onKeyAction = onKeyAction,
                 modifier = Modifier.padding(horizontal = 24.dp),
             )
@@ -236,6 +243,7 @@ private fun BoxScope.PagerArrow(
 private fun ModifierKeysPage(
     keys: List<ExtraKey>,
     isLandscape: Boolean,
+    toggledKeys: Set<ExtraKey>,
     onKeyAction: (ExtraKey, Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -248,6 +256,7 @@ private fun ModifierKeysPage(
                 rowKeys.forEach { key ->
                     ModifierKeyButton(
                         key = key,
+                        isToggled = toggledKeys.contains(key),
                         modifier = Modifier.weight(1f).height(40.dp),
                         onKeyAction = onKeyAction,
                     )
@@ -260,6 +269,7 @@ private fun ModifierKeysPage(
 @Composable
 private fun ModifierKeyButton(
     key: ExtraKey,
+    isToggled: Boolean = false,
     modifier: Modifier = Modifier,
     onKeyAction: (ExtraKey, Int) -> Unit,
 ) {
@@ -267,22 +277,29 @@ private fun ModifierKeyButton(
 
     Box(
         modifier =
-            modifier.repeatingClickable(
-                interactionSource = remember { MutableInteractionSource() },
-                enabled = true,
-                onInitialPress = {
-                    haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
-                    onKeyAction(key, KeyEvent.ACTION_DOWN)
-                },
-                onRepeatPress = { onKeyAction(key, KeyEvent.ACTION_DOWN) },
-                onRelease = { onKeyAction(key, KeyEvent.ACTION_UP) },
-            ),
+            modifier
+                .background(
+                    if (isToggled) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+                )
+                .repeatingClickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    enabled = true,
+                    onInitialPress = {
+                        haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                        onKeyAction(key, KeyEvent.ACTION_DOWN)
+                    },
+                    onRepeatPress = { onKeyAction(key, KeyEvent.ACTION_DOWN) },
+                    onRelease = { onKeyAction(key, KeyEvent.ACTION_UP) },
+                ),
         contentAlignment = Alignment.Center,
     ) {
+        val tint =
+            if (isToggled) MaterialTheme.colorScheme.onPrimaryContainer
+            else MaterialTheme.colorScheme.onSurfaceVariant
         if (key.icon != null) {
-            Icon(key.icon, contentDescription = key.label)
+            Icon(key.icon, contentDescription = key.label, tint = tint)
         } else {
-            Text(text = key.label, style = MaterialTheme.typography.labelSmall)
+            Text(text = key.label, style = MaterialTheme.typography.labelSmall, color = tint)
         }
     }
 }

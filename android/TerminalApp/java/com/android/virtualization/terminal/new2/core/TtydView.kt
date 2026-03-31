@@ -50,6 +50,7 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
     var onTerminalDisconnected: (() -> Unit)? = null
     var onSessionDiscard: (() -> Unit)? = null
     var onTitleChanged: ((String) -> Unit)? = null
+    var onKeyProcessed: (() -> Unit)? = null
     private var fontSize = (context.resources.configuration.fontScale * DEFAULT_FONT_SIZE).toInt()
 
     private val scaleGestureDetector =
@@ -92,6 +93,11 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
                 @android.webkit.JavascriptInterface
                 fun onTerminalDisconnected() {
                     post { this@TtydView.onTerminalDisconnected?.invoke() }
+                }
+
+                @android.webkit.JavascriptInterface
+                fun onKeyProcessed() {
+                    post { this@TtydView.onKeyProcessed?.invoke() }
                 }
 
                 @android.webkit.JavascriptInterface
@@ -318,6 +324,8 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
             super.onPageFinished(view, url)
             mapTouchToMouseEvent()
             applyTerminalDisconnectCallback()
+            view.evaluateJavascript(JS_GLOBAL_KEY_HANDLER, null)
+
             // TODO: explain reason for this
             val js =
                 """
@@ -357,5 +365,18 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
         private const val DEFAULT_FONT_SIZE = 13
         private const val MIN_FONT_SIZE = 5
         private const val MAX_FONT_SIZE = 200
+
+        private const val JS_GLOBAL_KEY_HANDLER =
+            """
+            (function() {
+                if (window.terminalAppKeyHandlerAttached) {
+                    return;
+                }
+                window.addEventListener('keyup', function(e) {
+                    window.TerminalApp.onKeyProcessed();
+                }, true);
+                window.terminalAppKeyHandlerAttached = true;
+            })();
+        """
     }
 }
