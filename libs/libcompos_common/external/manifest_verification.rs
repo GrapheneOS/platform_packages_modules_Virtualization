@@ -38,8 +38,9 @@ use compos_bindgen::{
     AVerifiedDex2Oat_Verifier_Status_AVERIFIED_DEX2OAT_VERIFIER_UNEXPECTED_ARGUMENT as FFIVerifierStatus_UNEXPECTED_ARGUMENT,
 };
 use compos_common::COMPOS_MANIFEST_MAGIC_PREFIX;
-use compos_manifest_proto::manifest::signature::signed_manifest::secure_compile_manifest::CompilerArgument;
+use compos_manifest_proto::manifest::secure_compile_manifest::CompilerArgument;
 use compos_manifest_proto::manifest::signature::Signature as SignatureOneof;
+use compos_manifest_proto::manifest::SecureCompileManifest;
 use compos_manifest_proto::manifest::Signature;
 use compos_manifest_proto::manifest::SignatureAlgorithm;
 #[cfg(not(test))]
@@ -539,8 +540,7 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_verify(
             );
         };
 
-    let manifest_field = signed_manifest.manifest.as_ref();
-    let secure_manifest = if let Some(manifest_payload) = manifest_field {
+    let secure_manifest_bytes = if let Some(ref manifest_payload) = signed_manifest.manifest {
         manifest_payload
     } else {
         set_error_and_return!(
@@ -558,8 +558,7 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_verify(
         );
     }
 
-    let secure_manifest_bytes = secure_manifest.write_to_bytes().unwrap();
-    let digest = digest::Sha256::hash(&secure_manifest_bytes);
+    let digest = digest::Sha256::hash(secure_manifest_bytes);
     // Use the "magic word" to prepend the sha256 hash of the manifest bytes. Then verify the
     // signature.
     let msg_to_verify = [COMPOS_MANIFEST_MAGIC_PREFIX.as_bytes(), &digest].concat();
@@ -581,6 +580,14 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_verify(
             format!("manifest signature invalid: {e:?}")
         );
     }
+
+    // Parse SecureCompileManifest from bytes.
+    let secure_manifest = match SecureCompileManifest::parse_from_bytes(secure_manifest_bytes) {
+        Ok(m) => m,
+        Err(_) => {
+            set_error_and_return!(context, FFIVerifierStatus_FAILURE, "Failed to parse manifest");
+        }
+    };
 
     // Verify compiler args.
     let mut manifest_iter = secure_manifest.compiler_arguments.iter();
@@ -666,9 +673,10 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_verify(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use compos_manifest_proto::manifest::signature::signed_manifest::secure_compile_manifest::CompilerArgument;
-    use compos_manifest_proto::manifest::signature::signed_manifest::SecureCompileManifest as Manifest;
+    use compos_manifest_proto::manifest::secure_compile_manifest::CompilerArgument;
     use compos_manifest_proto::manifest::signature::SignedManifest;
+    use compos_manifest_proto::manifest::SecureCompileManifest as Manifest;
+    use compos_manifest_proto::manifest::Signature;
     use std::os::fd::AsRawFd;
     use std::ptr;
     use tempfile;
@@ -712,13 +720,13 @@ mod tests {
     ) {
         let mut manifest = Manifest::new();
         manifest.compiler_arguments = compiler_args.to_vec();
+        let manifest_bytes = manifest.write_to_bytes().unwrap();
 
         let mut signed_manifest = SignedManifest::new();
         signed_manifest.algorithm = Some(SignatureAlgorithm::ED25519.into());
-        signed_manifest.manifest = protobuf::MessageField::some(manifest);
+        signed_manifest.manifest = Some(manifest_bytes.clone());
 
         // Sign the manifest with the provided key.
-        let manifest_bytes = signed_manifest.manifest.as_ref().unwrap().write_to_bytes().unwrap();
         let digest = bssl_crypto::digest::Sha256::hash(&manifest_bytes);
         let msg_to_sign = [COMPOS_MANIFEST_MAGIC_PREFIX.as_bytes(), &digest].concat();
         let signature = key_pair.sign(&msg_to_sign);
@@ -727,8 +735,8 @@ mod tests {
         let mut signature_proto = Signature::new();
         signature_proto.signature = Some(SignatureOneof::ComposSignedManifest(signed_manifest));
 
-        let manifest_bytes = signature_proto.write_to_bytes().unwrap();
-        std::fs::write(path, manifest_bytes).unwrap();
+        let signature_proto_bytes = signature_proto.write_to_bytes().unwrap();
+        std::fs::write(path, signature_proto_bytes).unwrap();
     }
 
     #[test]
