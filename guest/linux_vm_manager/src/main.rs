@@ -16,6 +16,7 @@
 
 mod debian_service;
 mod guest_agent;
+mod url_forwarder;
 
 use guest_agent::GuestAgent;
 use debian_aidl_interface::binder::Strong;

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Wrapper to translate positional URL argument to unix socket payload.
+# This is primarily to allow for something like 'x-www-browser <url>'
+echo -n "$1" | socat - UNIX-CONNECT:/run/url_forwarder/url_forwarder.sock

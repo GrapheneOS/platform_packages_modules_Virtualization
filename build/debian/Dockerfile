@@ -11,7 +11,8 @@ RUN apt-get update && \
     curl \
     gnupg
 
-RUN apt-get install -y --no-install-recommends \
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
     # Base packages
     apt-utils \
     automake \

@@ -34,6 +34,7 @@ GUEST_PACKAGES=(
   vulkan-tools
   weston
   wl-clipboard
+  xdg-utils
   xwayland
 )
 
@@ -42,7 +43,11 @@ GUEST_PACKAGES=(
 # Remove default kernel packages to make room for our custom kernel
 remove_default_kernels() {
   echo "--- Removing default kernel packages ---"
-  apt purge -y linux-image-*
+  # AVF boots the kernel directly. We purge grub/shim because they are
+  # unnecessary and their post-install scripts (grub-install) fail in chroot.
+  # --allow-remove-essential is required because x86 cloud images mark
+  # these as essential packages.
+  apt purge -y --allow-remove-essential linux-image-* grub-* shim-*
 }
 
 # Install required packages and optimize the process

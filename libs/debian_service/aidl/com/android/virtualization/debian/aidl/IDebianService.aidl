@@ -16,6 +16,7 @@
 package com.android.virtualization.debian.aidl;
 
 import com.android.virtualization.debian.aidl.IVmActivePortListener;
+import com.android.virtualization.debian.aidl.IVmUrlCallback;
 
 // Controls debian guest agents from Terminal App
 interface IDebianService {
@@ -34,4 +35,7 @@ interface IDebianService {
      * Reads the current clipboard content from the guest.
      */
     String readClipboard();
+
+    /** Passes a callback to the guest, for when the guest wants to open a url in the host. */
+    oneway void setVmUrlCallback(IVmUrlCallback callback);
 }

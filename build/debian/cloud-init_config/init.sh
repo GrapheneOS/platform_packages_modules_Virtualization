@@ -36,6 +36,18 @@ apply_avf_configs() {
 	_restart_services
 }
 
+setup_url_forwarder() {
+	# Register as the default desktop application for web URLs.
+	xdg-mime default url_forwarder.desktop x-scheme-handler/http x-scheme-handler/https
+
+	# Register as a system-wide browser alternative.
+	chmod +x /usr/bin/url_forwarder_wrapper
+	update-alternatives --install /usr/bin/x-www-browser x-www-browser /usr/bin/url_forwarder_wrapper 200
+	update-alternatives --install /usr/bin/www-browser www-browser /usr/bin/url_forwarder_wrapper 200
+	update-alternatives --install /usr/bin/gnome-www-browser gnome-www-browser /usr/bin/url_forwarder_wrapper 200
+}
+
 install_localdebs
 apply_avf_configs
+setup_url_forwarder
 sync
