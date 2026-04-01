@@ -161,6 +161,22 @@
     <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"Чтобы применить изменения, перезапустите терминал."</string>
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"Перезапустить сейчас"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"Позже"</string>
+    <string name="settings_theming_title" msgid="3492991542904668500">"Темы"</string>
+    <string name="settings_theming_dark_title" msgid="2838813019095650400">"Тёмная тема"</string>
+    <string name="settings_theming_light_title" msgid="802420526965083485">"Светлая тема"</string>
+    <string name="settings_theming_follow_dark" msgid="1950894914514922618">"Использовать тёмную тему"</string>
+    <string name="settings_theming_follow_light" msgid="9058867046037385530">"Использовать светлую тему"</string>
+    <string name="settings_theming_btn_download" msgid="5198342078664934474">"Скачать другие темы"</string>
+    <string name="settings_theming_download_hint" msgid="2384995866294706745">"Скачивайте темы в формате Alacritty."</string>
+    <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"Удалить тему \"<xliff:g id="THEME_NAME">%s</xliff:g>\""</string>
+    <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"Удалить тему?"</string>
+    <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"Удалить тему \"<xliff:g id="THEME_NAME">%s</xliff:g>\"?"</string>
+    <string name="settings_theming_error_invalid" msgid="602865748856200614">"Недействительная тема."</string>
+    <string name="settings_theming_suffix_preset" msgid="2830858685642242046">" (предустановленная)"</string>
+    <string name="settings_theming_suffix_invalid" msgid="4594250661282501205">" (недействительная)"</string>
+    <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"Стандартная тёмная (предустановленная)"</string>
+    <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"Стандартная светлая (предустановленная)"</string>
+    <string name="settings_theming_intent_label" msgid="8903269210322901503">"Импортировать тему терминала"</string>
     <string name="error_title" msgid="405150657301906598">"Неустранимая ошибка"</string>
     <string name="error_desc" msgid="4588252235686826721">"Не удалось исправить ошибку.\nПопробуйте перезапустить терминал или воспользуйтесь одним из вариантов восстановления.\nЕсли ни один из способов не поможет, включите или отключите режим \"Для разработчиков\" на терминале Linux."</string>
     <string name="error_text_code" msgid="7922136134602989675">"Код ошибки: <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>

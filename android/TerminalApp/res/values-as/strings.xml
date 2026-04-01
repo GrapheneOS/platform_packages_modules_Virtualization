@@ -161,6 +161,38 @@
     <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"প্ৰয়োগ কৰিবলৈ, টাৰ্মিনেল ৰিষ্টাৰ্ট কৰিবই লাগিব।"</string>
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"এতিয়াই ৰিষ্টার্ট কৰক"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"পাছত"</string>
+    <!-- no translation found for settings_theming_title (3492991542904668500) -->
+    <skip />
+    <!-- no translation found for settings_theming_dark_title (2838813019095650400) -->
+    <skip />
+    <!-- no translation found for settings_theming_light_title (802420526965083485) -->
+    <skip />
+    <!-- no translation found for settings_theming_follow_dark (1950894914514922618) -->
+    <skip />
+    <!-- no translation found for settings_theming_follow_light (9058867046037385530) -->
+    <skip />
+    <!-- no translation found for settings_theming_btn_download (5198342078664934474) -->
+    <skip />
+    <!-- no translation found for settings_theming_download_hint (2384995866294706745) -->
+    <skip />
+    <!-- no translation found for settings_theming_btn_delete_desc (1131519656238195903) -->
+    <skip />
+    <!-- no translation found for settings_theming_dlg_delete_title (2794445024784240525) -->
+    <skip />
+    <!-- no translation found for settings_theming_dlg_delete_message (1700099392258822606) -->
+    <skip />
+    <!-- no translation found for settings_theming_error_invalid (602865748856200614) -->
+    <skip />
+    <!-- no translation found for settings_theming_suffix_preset (2830858685642242046) -->
+    <skip />
+    <!-- no translation found for settings_theming_suffix_invalid (4594250661282501205) -->
+    <skip />
+    <!-- no translation found for settings_theming_default_dark_theme (3172698164736935469) -->
+    <skip />
+    <!-- no translation found for settings_theming_default_light_theme (9067210731402525838) -->
+    <skip />
+    <!-- no translation found for settings_theming_intent_label (8903269210322901503) -->
+    <skip />
     <string name="error_title" msgid="405150657301906598">"পুনৰুদ্ধাৰ কৰিব নোৱৰা আসোঁৱাহ"</string>
     <string name="error_desc" msgid="4588252235686826721">"এটা আসোঁৱাহৰ পৰা পুনৰুদ্ধাৰ কৰিব পৰা নগ’ল।\nআপুনি টাৰ্মিনেলটো ৰিষ্টাৰ্ট কৰি চাব পাৰে বা পুনৰুদ্ধাৰৰ বিকল্পসমূহৰ মাজৰ পৰা এটা ব্যৱহাৰ কৰি চাব পাৰে।\nযদি আটাইবোৰ প্ৰয়াস বিফল হয়, বিকাশকৰ্তাৰ বিকল্পসমূহৰ পৰা Linux টাৰ্মিনেল অন/অফ কৰি আটাইবোৰ ডেটা মচি পেলাওক।"</string>
     <string name="error_text_code" msgid="7922136134602989675">"আসোঁৱাহ ক’ড: <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>

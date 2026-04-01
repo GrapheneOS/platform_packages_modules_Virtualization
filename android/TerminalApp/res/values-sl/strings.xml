@@ -161,6 +161,22 @@
     <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"Če želite to uveljaviti, morate znova zagnati terminal."</string>
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"Znova zaženi zdaj"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"Pozneje"</string>
+    <string name="settings_theming_title" msgid="3492991542904668500">"Nastavljanje teme"</string>
+    <string name="settings_theming_dark_title" msgid="2838813019095650400">"Temna tema"</string>
+    <string name="settings_theming_light_title" msgid="802420526965083485">"Svetla tema"</string>
+    <string name="settings_theming_follow_dark" msgid="1950894914514922618">"Uporabi temo, izbrano za temni način"</string>
+    <string name="settings_theming_follow_light" msgid="9058867046037385530">"Uporabi temo, izbrano za svetli način"</string>
+    <string name="settings_theming_btn_download" msgid="5198342078664934474">"Prenesi več tem"</string>
+    <string name="settings_theming_download_hint" msgid="2384995866294706745">"Prenesite teme v obliki Alacritty."</string>
+    <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"Izbris teme <xliff:g id="THEME_NAME">%s</xliff:g>"</string>
+    <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"Želite izbrisati temo?"</string>
+    <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"Ali ste prepričani, da želite izbrisati temo »<xliff:g id="THEME_NAME">%s</xliff:g>«?"</string>
+    <string name="settings_theming_error_invalid" msgid="602865748856200614">"Neveljavna tema"</string>
+    <string name="settings_theming_suffix_preset" msgid="2830858685642242046">" (prednastavljeno)"</string>
+    <string name="settings_theming_suffix_invalid" msgid="4594250661282501205">" (neveljavno)"</string>
+    <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"Standardna temna (prednastavljeno)"</string>
+    <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"Standardna svetla (prednastavljeno)"</string>
+    <string name="settings_theming_intent_label" msgid="8903269210322901503">"Uvozi temo terminala"</string>
     <string name="error_title" msgid="405150657301906598">"Nepopravljiva napaka"</string>
     <string name="error_desc" msgid="4588252235686826721">"Obnovitev po napaki ni uspela.\nPoskusite znova zagnati terminal ali uporabiti eno od možnosti obnovitve.\nČe noben poskus ne uspe, izbrišite vse podatke tako, da v možnostih za razvijalce vklopite/izklopite terminal Linux."</string>
     <string name="error_text_code" msgid="7922136134602989675">"Koda napake: <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>

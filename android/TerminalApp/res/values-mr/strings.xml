@@ -161,6 +161,22 @@
     <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"लागू करण्यासाठी, टर्मिनल रीस्टार्ट करणे आवश्यक आहे."</string>
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"आताच रीस्टार्ट करा"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"नंतर"</string>
+    <string name="settings_theming_title" msgid="3492991542904668500">"थीमिंग"</string>
+    <string name="settings_theming_dark_title" msgid="2838813019095650400">"गडद थीम"</string>
+    <string name="settings_theming_light_title" msgid="802420526965083485">"फिकट थीम"</string>
+    <string name="settings_theming_follow_dark" msgid="1950894914514922618">"गडद मोडसाठी निवडलेली थीम वापरा"</string>
+    <string name="settings_theming_follow_light" msgid="9058867046037385530">"फिकट मोडसाठी निवडलेली थीम वापरा"</string>
+    <string name="settings_theming_btn_download" msgid="5198342078664934474">"आणखी थीम डाउनलोड करा"</string>
+    <string name="settings_theming_download_hint" msgid="2384995866294706745">"कृपया Alacritty फॉरमॅटमध्ये थीम डाउनलोड करा."</string>
+    <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"<xliff:g id="THEME_NAME">%s</xliff:g> थीम हटवा"</string>
+    <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"थीम हटवायची आहे का?"</string>
+    <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"तुम्हाला \"<xliff:g id="THEME_NAME">%s</xliff:g>\" ही थीम नक्की हटवायची आहे का?"</string>
+    <string name="settings_theming_error_invalid" msgid="602865748856200614">"थीम चुकीची आहे"</string>
+    <string name="settings_theming_suffix_preset" msgid="2830858685642242046">" (प्रीसेट)"</string>
+    <string name="settings_theming_suffix_invalid" msgid="4594250661282501205">" (चुकीची)"</string>
+    <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"साधारण गडद (प्रीसेट)"</string>
+    <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"साधारण फिकट (प्रीसेट)"</string>
+    <string name="settings_theming_intent_label" msgid="8903269210322901503">"टर्मिनल थीम इंपोर्ट करा"</string>
     <string name="error_title" msgid="405150657301906598">"रिकव्‍हर न करता येणारी एरर"</string>
     <string name="error_desc" msgid="4588252235686826721">"एररमधून रिकव्हर करता आले नाही.\nतुम्ही टर्मिनल रीस्टार्ट करण्याचा प्रयत्न करू शकता किंवा रिकव्हरी पर्यायांपैकी एखादा पर्याय वापरून पाहू शकता.\nसर्व प्रयत्न अयशस्वी झाल्यास, डेव्हलपर पर्यायांमधून Linux टर्मिनल सुरू/बंद करून सर्व डेटा पुसून टाका."</string>
     <string name="error_text_code" msgid="7922136134602989675">"एरर कोड: <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>
