@@ -48,7 +48,7 @@ rust_ffi_shared {
         "libanyhow",
         "liblog_rust",
         "libvm_launcher",
-        "libjni",
+        "libjni_legacy",
         "libonce_cell",
         "libvmclient",
     ],
