@@ -45,21 +45,6 @@
         android:supportsRtl="true"
         android:enabled="false"
         android:name=".Application">
-        <activity android:name=".LauncherActivity"
-                  android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
-        <activity android:name=".MainActivity"
-                  android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|uiMode|screenLayout|smallestScreenSize|fontScale|density"
-                  android:exported="true">
-            <intent-filter>
-                <action android:name="android.virtualization.VM_TERMINAL" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-        </activity>
         <activity android:name=".new2.ui.MainActivity"
                   android:exported="true"
                   android:launchMode="singleTask"
@@ -67,6 +52,10 @@
                   android:configChanges="keyboard|keyboardHidden|navigation|uiMode|fontScale|density"
                   android:windowSoftInputMode="adjustResize"
                   android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
             <intent-filter android:label="@string/settings_theming_intent_label">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -78,35 +67,9 @@
                 <data android:pathSuffix=".toml" />
             </intent-filter>
         </activity>
-        <activity android:name=".DisplayActivity"
-            android:taskAffinity="com.android.virtualization.terminal.display"
-            android:resizeableActivity="false"
-            android:theme="@style/FullscreenTheme"
-            android:supportsPictureInPicture="true"
-            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|uiMode|screenLayout|smallestScreenSize" />
-        <activity android:name=".SettingsActivity"
-            android:label="@string/action_settings" />
-        <activity android:name=".SettingsPortForwardingActivity"
-            android:label="@string/settings_port_title" />
-        <activity android:name=".SettingsRecoveryActivity"
-            android:label="@string/settings_recovery_title" />
-        <activity android:name=".ErrorActivity"
-            android:label="@string/error_title"
-            android:process=":error" />
-        <activity android:name=".UpgradeActivity"
-            android:label="@string/upgrade_title" />
         <property
             android:name="android.window.PROPERTY_ACTIVITY_EMBEDDING_SPLITS_ENABLED"
             android:value="true" />
-        <provider
-            android:name="androidx.startup.InitializationProvider"
-            android:authorities="${applicationId}.androidx-startup"
-            android:exported="false"
-            tools:node="merge">
-            <meta-data
-                android:name="${applicationId}.SplitInitializer"
-                android:value="androidx.startup" />
-        </provider>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="com.android.virtualization.terminal.fileprovider"
@@ -116,28 +79,7 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/share_file_path" />
         </provider>
-        <activity android:name=".InstallerActivity"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-            </intent-filter>
-        </activity>
         <service android:name=".new2.core.VmService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Run VM instances" />
-        </service>
-
-        <service android:name=".InstallerService"
-            android:foregroundServiceType="specialUse"
-            android:value="Prepares Linux image"
-            android:exported="false"
-            android:stopWithTask="true" />
-
-        <service
-            android:name=".VmLauncherService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property

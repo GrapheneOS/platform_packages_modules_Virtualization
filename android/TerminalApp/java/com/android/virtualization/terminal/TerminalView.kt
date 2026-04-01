@@ -31,7 +31,7 @@ import android.view.accessibility.AccessibilityNodeProvider
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.webkit.WebView
-import com.android.virtualization.terminal.MainActivity.Companion.TAG
+import com.android.virtualization.terminal.Constants.TAG
 import java.io.IOException
 
 open class TerminalView constructor(context: Context, attrs: AttributeSet?) :

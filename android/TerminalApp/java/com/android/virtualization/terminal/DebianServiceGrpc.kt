@@ -19,8 +19,8 @@ import android.content.Context
 import android.util.Log
 import androidx.annotation.Keep
 import com.android.internal.annotations.GuardedBy
+import com.android.virtualization.terminal.Constants.TAG
 import com.android.virtualization.terminal.ForwarderHost.ForwardingCallback
-import com.android.virtualization.terminal.MainActivity.Companion.TAG
 import com.android.virtualization.terminal.proto.DebianServiceGrpc.DebianServiceImplBase
 import com.android.virtualization.terminal.proto.ForwardingRequestItem
 import com.android.virtualization.terminal.proto.QueueOpeningRequest

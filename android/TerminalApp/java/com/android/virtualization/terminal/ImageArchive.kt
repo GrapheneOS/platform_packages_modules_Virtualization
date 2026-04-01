@@ -19,7 +19,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Environment
 import android.util.Log
-import com.android.virtualization.terminal.MainActivity.Companion.TAG
+import com.android.virtualization.terminal.Constants.TAG
 import java.io.BufferedInputStream
 import java.io.FileInputStream
 import java.io.FileOutputStream

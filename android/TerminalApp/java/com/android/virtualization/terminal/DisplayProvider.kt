@@ -27,8 +27,8 @@ import android.view.SurfaceControl
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.WindowManagerPolicyConstants.APPLICATION_MEDIA_OVERLAY_SUBLAYER
+import com.android.virtualization.terminal.Constants.TAG
 import com.android.virtualization.terminal.DisplayProvider.CursorHandler
-import com.android.virtualization.terminal.MainActivity.Companion.TAG
 import com.android.virtualization.terminal.new2.core.VmController
 import com.android.virtualization.terminal.new2.ui.main.DisplayResolution
 import java.io.IOException

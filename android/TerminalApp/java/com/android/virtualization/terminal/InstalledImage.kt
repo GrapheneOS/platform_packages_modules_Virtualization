@@ -22,7 +22,7 @@ import android.system.Os
 import android.system.OsConstants
 import android.util.Log
 import androidx.annotation.VisibleForTesting
-import com.android.virtualization.terminal.MainActivity.Companion.TAG
+import com.android.virtualization.terminal.Constants.TAG
 import java.io.BufferedReader
 import java.io.FileReader
 import java.io.IOException
