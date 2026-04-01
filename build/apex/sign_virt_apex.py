@@ -399,12 +399,15 @@ def AddHashFooter(args, key, image_path, additional_images=()):
     algorithm = info['Algorithm']
     original_image_salt = original_image_descriptor['Salt']
 
+    flags = info.get('Flags', '0')
+
     cmd = ['avbtool', 'add_hash_footer',
            '--key', key,
            '--algorithm', algorithm,
            '--partition_name', original_image_partition_name,
            '--salt', original_image_salt,
            '--partition_size', partition_size,
+           '--flags', flags,
            '--image', image_path]
     AppendPropArgument(cmd, descriptors)
     if args.signing_args:
@@ -428,6 +431,7 @@ def AddHashTreeFooter(args, key, image_path):
         hash_algorithm = descriptor['Hash Algorithm']
         salt = descriptor['Salt']
         partition_size = str(image_size)
+        flags = info.get('Flags', '0')
         cmd = ['avbtool', 'add_hashtree_footer',
                '--key', key,
                '--algorithm', algorithm,
@@ -436,6 +440,7 @@ def AddHashTreeFooter(args, key, image_path):
                '--do_not_generate_fec',
                '--hash_algorithm', hash_algorithm,
                '--salt', salt,
+               '--flags', flags,
                '--image', image_path]
         AppendPropArgument(cmd, descriptors)
         if args.signing_args:
@@ -533,11 +538,14 @@ def MakeVbmetaImage(args, key, vbmeta_img, images=None, chained_partitions=None)
         rollback_index = info['Rollback Index']
         rollback_index_location = info['Rollback Index Location']
 
+        flags = info.get('Flags', '0')
+
         cmd = ['avbtool', 'make_vbmeta_image',
                '--key', key,
                '--algorithm', algorithm,
                '--rollback_index', rollback_index,
                '--rollback_index_location', rollback_index_location,
+               '--flags', flags,
                '--output', vbmeta_img]
         if images:
             for img in images:
