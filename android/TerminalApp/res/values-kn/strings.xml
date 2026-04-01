@@ -161,6 +161,22 @@
     <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"ಅನ್ವಯಿಸಲು, ಟರ್ಮಿನಲ್ ಅನ್ನು ಮರುಪ್ರಾರಂಭಿಸಬೇಕು."</string>
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"ಇದೀಗ ಮರುಪ್ರಾರಂಭಿಸಿ"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"ನಂತರ"</string>
+    <string name="settings_theming_title" msgid="3492991542904668500">"ಥೀಮಿಂಗ್"</string>
+    <string name="settings_theming_dark_title" msgid="2838813019095650400">"ಡಾರ್ಕ್‌ ಥೀಮ್"</string>
+    <string name="settings_theming_light_title" msgid="802420526965083485">"ಲೈಟ್ ಥೀಮ್‌"</string>
+    <string name="settings_theming_follow_dark" msgid="1950894914514922618">"ಕತ್ತಲೆ ಮೋಡ್‌ಗಾಗಿ ಆಯ್ಕೆಮಾಡಿದ ಥೀಮ್ ಅನ್ನು ಬಳಸಿ"</string>
+    <string name="settings_theming_follow_light" msgid="9058867046037385530">"ಬೆಳಕಿನ ಮೋಡ್‌ಗಾಗಿ ಆಯ್ಕೆಮಾಡಿದ ಥೀಮ್ ಅನ್ನು ಬಳಸಿ"</string>
+    <string name="settings_theming_btn_download" msgid="5198342078664934474">"ಇನ್ನಷ್ಟು ಥೀಮ್‌ಗಳನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ"</string>
+    <string name="settings_theming_download_hint" msgid="2384995866294706745">"Alacritty ಫಾರ್ಮ್ಯಾಟ್‌ನಲ್ಲಿ ಥೀಮ್‌ಗಳನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ."</string>
+    <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"ಥೀಮ್ <xliff:g id="THEME_NAME">%s</xliff:g> ಅನ್ನು ಅಳಿಸಿ"</string>
+    <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"ಥೀಮ್ ಅಳಿಸಬೇಕೆ?"</string>
+    <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"\"<xliff:g id="THEME_NAME">%s</xliff:g>\" ಥೀಮ್ ಅನ್ನು ಅಳಿಸಲು ನೀವು ಖಚಿತವಾಗಿ ಬಯಸುತ್ತೀರಾ?"</string>
+    <string name="settings_theming_error_invalid" msgid="602865748856200614">"ಅಮಾನ್ಯವಾದ ಥೀಮ್"</string>
+    <string name="settings_theming_suffix_preset" msgid="2830858685642242046">" (ಪ್ರಿಸೆಟ್‌)"</string>
+    <string name="settings_theming_suffix_invalid" msgid="4594250661282501205">" (ಅಮಾನ್ಯ)"</string>
+    <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"ಪ್ರಮಾಣಿತ ಡಾರ್ಕ್ (ಪ್ರಿಸೆಟ್)"</string>
+    <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"ಸ್ಟ್ಯಾಂಡರ್ಡ್ ಲೈಟ್ (ಪ್ರಿಸೆಟ್‌)"</string>
+    <string name="settings_theming_intent_label" msgid="8903269210322901503">"ಟರ್ಮಿನಲ್ ಥೀಮ್ ಅನ್ನು ಇಂಪೋರ್ಟ್ ಮಾಡಿ"</string>
     <string name="error_title" msgid="405150657301906598">"ಮರುಪಡೆಯಲಾಗದ ದೋಷ"</string>
     <string name="error_desc" msgid="4588252235686826721">"ದೋಷದಿಂದ ಚೇತರಿಸಿಕೊಳ್ಳಲು ವಿಫಲವಾಗಿದೆ.\nನೀವು ಟರ್ಮಿನಲ್ ಅನ್ನು ಮರುಪ್ರಾರಂಭಿಸಲು ಪ್ರಯತ್ನಿಸಬಹುದು ಅಥವಾ ಮರುಪ್ರಾಪ್ತಿ ಆಯ್ಕೆಗಳಲ್ಲಿ ಒಂದನ್ನು ಪ್ರಯತ್ನಿಸಬಹುದು.\nಎಲ್ಲಾ ಪ್ರಯತ್ನಗಳು ವಿಫಲವಾದರೆ, ಡೆವಲಪರ್ ಆಯ್ಕೆಗಳಿಂದ Linux ಟರ್ಮಿನಲ್ ಅನ್ನು ಆನ್/ಆಫ್ ಮಾಡುವ ಮೂಲಕ ಎಲ್ಲಾ ಡೇಟಾವನ್ನು ಅಳಿಸಿಹಾಕು."</string>
     <string name="error_text_code" msgid="7922136134602989675">"ದೋಷ ಕೋಡ್: <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>

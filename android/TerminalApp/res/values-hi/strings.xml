@@ -161,6 +161,22 @@
     <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"इसे लागू करने के लिए, टर्मिनल को रीस्टार्ट करना होगा."</string>
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"अभी रीस्टार्ट करें"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"बाद में रीस्टार्ट करें"</string>
+    <string name="settings_theming_title" msgid="3492991542904668500">"थीम सेटिंग"</string>
+    <string name="settings_theming_dark_title" msgid="2838813019095650400">"गहरे रंग वाली थीम"</string>
+    <string name="settings_theming_light_title" msgid="802420526965083485">"हल्के रंग वाली थीम"</string>
+    <string name="settings_theming_follow_dark" msgid="1950894914514922618">"गहरे रंग वाले मोड के लिए चुनी गई थीम का इस्तेमाल करें"</string>
+    <string name="settings_theming_follow_light" msgid="9058867046037385530">"हल्के रंग वाले मोड के लिए चुनी गई थीम का इस्तेमाल करें"</string>
+    <string name="settings_theming_btn_download" msgid="5198342078664934474">"ज़्यादा थीम डाउनलोड करें"</string>
+    <string name="settings_theming_download_hint" msgid="2384995866294706745">"कृपया Alacritty के फ़ॉर्मैट में थीम डाउनलोड करें."</string>
+    <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"<xliff:g id="THEME_NAME">%s</xliff:g> थीम हटाएं"</string>
+    <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"क्या आपको थीम मिटानी है?"</string>
+    <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"क्या आपको वाकई \"<xliff:g id="THEME_NAME">%s</xliff:g>\" थीम मिटानी है?"</string>
+    <string name="settings_theming_error_invalid" msgid="602865748856200614">"थीम अमान्य है"</string>
+    <string name="settings_theming_suffix_preset" msgid="2830858685642242046">" (प्रीसेट)"</string>
+    <string name="settings_theming_suffix_invalid" msgid="4594250661282501205">" (अमान्य)"</string>
+    <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"गहरे रंग वाली स्टैंडर्ड थीम (प्रीसेट)"</string>
+    <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"हल्के रंग वाली स्टैंडर्ड थीम (प्रीसेट)"</string>
+    <string name="settings_theming_intent_label" msgid="8903269210322901503">"टर्मिनल थीम इंपोर्ट करें"</string>
     <string name="error_title" msgid="405150657301906598">"ऐसी गड़बड़ी जिसकी वजह से डेटा वापस नहीं पाया जा सकता"</string>
     <string name="error_desc" msgid="4588252235686826721">"किसी गड़बड़ी की वजह से डेटा वापस नहीं पाया जा सका.\nटर्मिनल को रीस्टार्ट करके देखें या डेटा वापस पाने के किसी एक विकल्प को आज़माएं.\nअगर सभी कोशिशें बेकार हो जाती हैं, तो \'डेवलपर के लिए सेटिंग और टूल\' से Linux टर्मिनल को चालू/बंद करके, सारा डेटा मिटा दें."</string>
     <string name="error_text_code" msgid="7922136134602989675">"गड़बड़ी का कोड: <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>

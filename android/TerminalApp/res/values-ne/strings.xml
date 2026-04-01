@@ -161,6 +161,22 @@
     <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"यो परिवर्तन लागू गर्न टर्मिनल रिस्टार्ट गर्नु पर्ने हुन्छ।"</string>
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"अहिले नै रिस्टार्ट गर्नुहोस्"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"पछि"</string>
+    <string name="settings_theming_title" msgid="3492991542904668500">"थिमिङ"</string>
+    <string name="settings_theming_dark_title" msgid="2838813019095650400">"अँध्यारो थिम"</string>
+    <string name="settings_theming_light_title" msgid="802420526965083485">"उज्यालो थिम"</string>
+    <string name="settings_theming_follow_dark" msgid="1950894914514922618">"अँध्यारो मोडका लागि चयन गरिएको थिम प्रयोग गर्नुहोस्"</string>
+    <string name="settings_theming_follow_light" msgid="9058867046037385530">"उज्यालो मोडका लागि चयन गरिएको थिम प्रयोग गर्नुहोस्"</string>
+    <string name="settings_theming_btn_download" msgid="5198342078664934474">"थप थिमहरू डाउनलोड गर्नुहोस्"</string>
+    <string name="settings_theming_download_hint" msgid="2384995866294706745">"कृपया थिमहरू Alacritty फर्म्याटमा डाउनलोड गर्नुहोस्।"</string>
+    <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"<xliff:g id="THEME_NAME">%s</xliff:g> थिम मेटाउनुहोस्"</string>
+    <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"थिम मेटाउने हो?"</string>
+    <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"तपाईंले \"<xliff:g id="THEME_NAME">%s</xliff:g>\" थिम मेटाउन खोज्नुभएकै हो?"</string>
+    <string name="settings_theming_error_invalid" msgid="602865748856200614">"अवैध थिम"</string>
+    <string name="settings_theming_suffix_preset" msgid="2830858685642242046">" (प्रिसेट)"</string>
+    <string name="settings_theming_suffix_invalid" msgid="4594250661282501205">" (अवैध)"</string>
+    <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"डिफल्ट अँध्यारो थिम (प्रिसेट)"</string>
+    <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"डिफल्ट लाइट (प्रिसेट)"</string>
+    <string name="settings_theming_intent_label" msgid="8903269210322901503">"टर्मिनल थिम इम्पोर्ट गर्नुहोस्"</string>
     <string name="error_title" msgid="405150657301906598">"रिकभर गर्न नदिने त्रुटि"</string>
     <string name="error_desc" msgid="4588252235686826721">"कुनै त्रुटिका कारण रिकभर गर्न सकिएन।\nतपाईं टर्मिनल रिस्टार्ट गरी हेर्न वा रिकभर गर्ने विकल्पहरूमध्ये कुनै एउटा विकल्प अपनाई हेर्न सक्नुहुन्छ।\nसबै विकल्प अपनाउँदा पनि त्रुटि समाधान भएन भने विकासकर्ता मोडबाट Linux टर्मिनल अन/अफ गरी सबै डेटा मेटाउनुहोस्।"</string>
     <string name="error_text_code" msgid="7922136134602989675">"त्रुटिको कोड: <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>

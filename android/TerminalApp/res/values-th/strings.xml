@@ -161,6 +161,22 @@
     <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"ต้องรีสตาร์ทเทอร์มินัลเพื่อให้มีผล"</string>
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"รีสตาร์ทเลย"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"ไว้ทีหลัง"</string>
+    <string name="settings_theming_title" msgid="3492991542904668500">"การกำหนดธีม"</string>
+    <string name="settings_theming_dark_title" msgid="2838813019095650400">"ธีมมืด"</string>
+    <string name="settings_theming_light_title" msgid="802420526965083485">"ธีมสว่าง"</string>
+    <string name="settings_theming_follow_dark" msgid="1950894914514922618">"ใช้ธีมที่เลือกไว้สำหรับโหมดมืด"</string>
+    <string name="settings_theming_follow_light" msgid="9058867046037385530">"ใช้ธีมที่เลือกไว้สำหรับโหมดสว่าง"</string>
+    <string name="settings_theming_btn_download" msgid="5198342078664934474">"ดาวน์โหลดธีมเพิ่มเติม"</string>
+    <string name="settings_theming_download_hint" msgid="2384995866294706745">"โปรดดาวน์โหลดธีมในรูปแบบ Alacritty"</string>
+    <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"ลบธีม <xliff:g id="THEME_NAME">%s</xliff:g>"</string>
+    <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"ลบธีมใช่ไหม"</string>
+    <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"แน่ใจไหมว่าต้องการลบธีม \"<xliff:g id="THEME_NAME">%s</xliff:g>\""</string>
+    <string name="settings_theming_error_invalid" msgid="602865748856200614">"ธีมไม่ถูกต้อง"</string>
+    <string name="settings_theming_suffix_preset" msgid="2830858685642242046">" (ค่าที่กำหนดล่วงหน้า)"</string>
+    <string name="settings_theming_suffix_invalid" msgid="4594250661282501205">" (ไม่ถูกต้อง)"</string>
+    <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"มืดมาตรฐาน (ค่าที่กำหนดล่วงหน้า)"</string>
+    <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"สว่างมาตรฐาน (ค่าที่กำหนดล่วงหน้า)"</string>
+    <string name="settings_theming_intent_label" msgid="8903269210322901503">"นำเข้าธีมเทอร์มินัล"</string>
     <string name="error_title" msgid="405150657301906598">"ข้อผิดพลาดที่กู้คืนไม่ได้"</string>
     <string name="error_desc" msgid="4588252235686826721">"กู้คืนจากข้อผิดพลาดไม่สำเร็จ\nคุณสามารถลองรีสตาร์ทเทอร์มินัลหรือลองใช้ตัวเลือกการกู้คืนได้\nหากพยายามดำเนินการทุกอย่างแล้วแต่ไม่สำเร็จ ให้ล้างข้อมูลทั้งหมดโดยเปิด/ปิดเทอร์มินัล Linux จากตัวเลือกสำหรับนักพัฒนาแอป"</string>
     <string name="error_text_code" msgid="7922136134602989675">"รหัสข้อผิดพลาด: <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>

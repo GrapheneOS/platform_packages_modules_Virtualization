@@ -80,7 +80,7 @@
     <string name="notif_installer_title" msgid="6291650228407922121">"جارٍ تثبيت Terminal بنظام التشغيل Linux"</string>
     <string name="notif_installer_desc" msgid="6325205637105342778">"سيتم تشغيل Terminal بنظام التشغيل Linux بعد اكتمال عملية التثبيت"</string>
     <string name="notif_port_title_request" msgid="7779691701150579835">"تم فتح منفذ جديد"</string>
-    <string name="notif_port_content_request" msgid="5762561378331864279">"تم فتح المنفذ <xliff:g id="PORT_NUMBER">%1$d</xliff:g>‏ (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>) الآن. السماح بإعادة التوجيه؟"</string>
+    <string name="notif_port_content_request" msgid="5762561378331864279">"تم فتح المنفذ <xliff:g id="PORT_NUMBER">%1$d</xliff:g>‏ (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>) الآن. هل المطلوب السماح بإعادة التوجيه؟"</string>
     <string name="notif_port_action_accept" msgid="3820564627354207468">"قبول"</string>
     <string name="notif_port_action_deny" msgid="8360517228582217225">"رفض"</string>
     <string name="notif_btn_retry" msgid="6376023692126285362">"إعادة المحاولة"</string>
@@ -161,6 +161,38 @@
     <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"لتطبيق التغييرات، يجب إعادة تشغيل Terminal."</string>
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"إعادة التشغيل الآن"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"لاحقًا"</string>
+    <!-- no translation found for settings_theming_title (3492991542904668500) -->
+    <skip />
+    <!-- no translation found for settings_theming_dark_title (2838813019095650400) -->
+    <skip />
+    <!-- no translation found for settings_theming_light_title (802420526965083485) -->
+    <skip />
+    <!-- no translation found for settings_theming_follow_dark (1950894914514922618) -->
+    <skip />
+    <!-- no translation found for settings_theming_follow_light (9058867046037385530) -->
+    <skip />
+    <!-- no translation found for settings_theming_btn_download (5198342078664934474) -->
+    <skip />
+    <!-- no translation found for settings_theming_download_hint (2384995866294706745) -->
+    <skip />
+    <!-- no translation found for settings_theming_btn_delete_desc (1131519656238195903) -->
+    <skip />
+    <!-- no translation found for settings_theming_dlg_delete_title (2794445024784240525) -->
+    <skip />
+    <!-- no translation found for settings_theming_dlg_delete_message (1700099392258822606) -->
+    <skip />
+    <!-- no translation found for settings_theming_error_invalid (602865748856200614) -->
+    <skip />
+    <!-- no translation found for settings_theming_suffix_preset (2830858685642242046) -->
+    <skip />
+    <!-- no translation found for settings_theming_suffix_invalid (4594250661282501205) -->
+    <skip />
+    <!-- no translation found for settings_theming_default_dark_theme (3172698164736935469) -->
+    <skip />
+    <!-- no translation found for settings_theming_default_light_theme (9067210731402525838) -->
+    <skip />
+    <!-- no translation found for settings_theming_intent_label (8903269210322901503) -->
+    <skip />
     <string name="error_title" msgid="405150657301906598">"خطأ غير قابل للإصلاح"</string>
     <string name="error_desc" msgid="4588252235686826721">"تعذَّر استرداد البيانات من خطأ.\nيمكنك محاولة إعادة تشغيل الوحدة الطرفية أو تجربة أحد خيارات استرداد الحساب.\nإذا فشلت كل المحاولات، يمكنك حجب كل البيانات من خلال تفعيل وحدة Linux الطرفية أو إيقافها من \"خيارات المطوّرين\"."</string>
     <string name="error_text_code" msgid="7922136134602989675">"رمز الخطأ: <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>

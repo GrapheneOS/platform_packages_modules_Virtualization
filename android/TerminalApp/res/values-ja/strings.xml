@@ -167,6 +167,22 @@
     <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"適用するには、ターミナルを再起動してください。"</string>
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"今すぐ再起動"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"後で"</string>
+    <string name="settings_theming_title" msgid="3492991542904668500">"テーマ設定"</string>
+    <string name="settings_theming_dark_title" msgid="2838813019095650400">"ダークモード"</string>
+    <string name="settings_theming_light_title" msgid="802420526965083485">"ライトモード"</string>
+    <string name="settings_theming_follow_dark" msgid="1950894914514922618">"ダークモード用に選択したテーマを使用する"</string>
+    <string name="settings_theming_follow_light" msgid="9058867046037385530">"ライトモード用に選択したテーマを使用する"</string>
+    <string name="settings_theming_btn_download" msgid="5198342078664934474">"他のテーマをダウンロード"</string>
+    <string name="settings_theming_download_hint" msgid="2384995866294706745">"Alacritty 形式でテーマをダウンロードしてください。"</string>
+    <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"テーマ「<xliff:g id="THEME_NAME">%s</xliff:g>」を削除"</string>
+    <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"テーマを削除しますか？"</string>
+    <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"テーマ「<xliff:g id="THEME_NAME">%s</xliff:g>」を削除してもよろしいですか？"</string>
+    <string name="settings_theming_error_invalid" msgid="602865748856200614">"テーマが無効です"</string>
+    <string name="settings_theming_suffix_preset" msgid="2830858685642242046">" （プリセット）"</string>
+    <string name="settings_theming_suffix_invalid" msgid="4594250661282501205">" （無効）"</string>
+    <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"標準ダーク（プリセット）"</string>
+    <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"標準ライト（プリセット）"</string>
+    <string name="settings_theming_intent_label" msgid="8903269210322901503">"ターミナル テーマをインポート"</string>
     <string name="error_title" msgid="405150657301906598">"修復不可能なエラー"</string>
     <string name="error_desc" msgid="4588252235686826721">"エラーを修復できませんでした。\nターミナルを再起動するか、いずれかの復元オプションをお試しください。\nそれでも修復できない場合は、開発者向けオプションで Linux ターミナルをオン / オフにして、すべてのデータをワイプしてください。"</string>
     <string name="error_text_code" msgid="7922136134602989675">"エラーコード: <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>
