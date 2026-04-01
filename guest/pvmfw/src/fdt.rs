@@ -1190,6 +1190,7 @@ pub fn sanitize_device_tree<'a>(
     vm_ref_dt: Option<&[u8]>,
     guest_page_size: usize,
     hyp_page_size: Option<usize>,
+    secretkeeper_public_key_override: Option<&[u8]>,
 ) -> Result<&'a mut Fdt, RebootReason> {
     let vm_ref_dt = if let Some(buffer) = vm_ref_dt {
         Some(Fdt::from_slice(buffer).map_err(|e| {
@@ -1208,8 +1209,14 @@ pub fn sanitize_device_tree<'a>(
         None
     };
 
-    let info =
-        parse_device_tree(fdt, vm_dtbo.as_deref(), vm_ref_dt, guest_page_size, hyp_page_size)?;
+    let info = parse_device_tree(
+        fdt,
+        vm_dtbo.as_deref(),
+        vm_ref_dt,
+        guest_page_size,
+        hyp_page_size,
+        secretkeeper_public_key_override,
+    )?;
 
     fdt.clone_from(FDT_TEMPLATE).map_err(|e| {
         error!("Failed to instantiate FDT from the template DT: {e}");
@@ -1256,6 +1263,7 @@ fn parse_device_tree(
     vm_ref_dt: Option<&Fdt>,
     guest_page_size: usize,
     hyp_page_size: Option<usize>,
+    secretkeeper_public_key_override: Option<&[u8]>,
 ) -> Result<DeviceTreeInfo, RebootReason> {
     let initrd_range = read_initrd_range_props(fdt).map_err(|e| {
         error!("Failed to read initrd range from DT: {e}");
@@ -1364,11 +1372,16 @@ fn parse_device_tree(
         RebootReason::InvalidFdt
     })?;
 
-    let avf_props = if let Some(vm_ref_dt) = vm_ref_dt {
-        let props = extract_node_props(fdt, c"/avf", false).map_err(|e| {
+    let mut avf_props = if let Some(vm_ref_dt) = vm_ref_dt {
+        let mut props = extract_node_props(fdt, c"/avf", false).map_err(|e| {
             error!("Failed to read /avf properties: {e}");
             RebootReason::InvalidFdt
         })?;
+        if secretkeeper_public_key_override.is_some() {
+            if let Some(overridden) = props.remove(c"secretkeeper_public_key") {
+                warn!("Dropped /avf/secretkeeper_public_key value {overridden:?}");
+            }
+        }
         prune_props_based_on_node(props, vm_ref_dt, c"/avf").map_err(|e| {
             error!("Failed to validate /avf properties: {e}");
             RebootReason::InvalidFdt
@@ -1376,6 +1389,10 @@ fn parse_device_tree(
     } else {
         Default::default()
     };
+    if let Some(k) = secretkeeper_public_key_override {
+        avf_props.insert(c"secretkeeper_public_key".to_owned(), k.to_vec());
+        warn!("Injected /avf/secretkeeper_public_key value {k:?}");
+    }
 
     let android_fw_props = if let Some(vm_ref_dt) = vm_ref_dt {
         let props = extract_node_props(fdt, c"/firmware/android", false).map_err(|e| {

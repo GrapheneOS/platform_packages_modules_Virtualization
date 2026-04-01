@@ -30,6 +30,7 @@ mod gpt;
 mod instance;
 mod memory;
 mod rollback;
+mod secretkeeper;
 
 use crate::config::reserved_mem::{ResMem, ResMemEntryInfo};
 use crate::config::Entries;
@@ -39,6 +40,7 @@ use crate::dice::{DiceChainInfo, PartialInputs};
 use crate::entry::RebootReason;
 use crate::fdt::{modify_for_next_stage, read_instance_id, sanitize_device_tree};
 use crate::rollback::perform_rollback_protection;
+use crate::secretkeeper::derive_secretkeeper_public_key;
 use alloc::borrow::Cow;
 use alloc::boxed::Box;
 use alloc::vec;
@@ -114,6 +116,26 @@ fn main<'a>(
         (Some(dat), debug, sz)
     };
 
+    // TODO(b/496245512) Derive key pair and populate resmem & ref DT in bootloader.
+    // On desktop_trusty platforms, override the secretkeeper_public_key entry with
+    // a key derived from the session key seed. Accordingly, on these platforms return
+    // and error if there's a failure to get the seed, no seed entry found, or a
+    // failure in the derivation causing no key to be returned.
+    let sk_public_key = if cfg!(feature = "platform_has_desktop_trusty") {
+        let seed = get_session_key_seed(config.reserved_mem.as_deref(), guest_page_size)?
+            .ok_or_else(|| {
+                error!("Session key seed was None.");
+                RebootReason::InvalidConfig
+            })?;
+        let key = derive_secretkeeper_public_key(seed).ok_or_else(|| {
+            error!("Secretkeeper public key derivation returned None.");
+            RebootReason::InvalidConfig
+        })?;
+        Some(key)
+    } else {
+        None
+    };
+
     let hyp_page_size = hypervisor_backends::get_granule_size();
     let fdt = sanitize_device_tree(
         untrusted_fdt,
@@ -121,6 +143,7 @@ fn main<'a>(
         config.vm_ref_dt,
         guest_page_size,
         hyp_page_size,
+        sk_public_key.as_deref(),
     )?;
 
     let mut reserved_mem_info: Vec<ResMemEntryInfo> = if let (Some(vb_data), Some(reserved_mem)) =
@@ -349,4 +372,26 @@ fn salt_from_instance_id(fdt: &Fdt) -> Result<Option<Hidden>, RebootReason> {
     ctx.update(b"InstanceId:");
     ctx.update(id);
     Ok(Some(ctx.digest()))
+}
+
+// Parse the reserved memory entry, and return the session key seed.
+fn get_session_key_seed(
+    reserved_mem: Option<&[u8]>,
+    guest_page_size: usize,
+) -> Result<Option<&[u8]>, RebootReason> {
+    let Some(mem) = reserved_mem else {
+        return Ok(None);
+    };
+
+    let res_mem = ResMem::new(mem, guest_page_size).map_err(|e| {
+        error!("Failed to parse reserved memory for session key: {e}");
+        RebootReason::InvalidConfig
+    })?;
+
+    let entry = res_mem.into_iter().find(|x| {
+        x.vm_name.to_str().is_ok_and(|n| n == "desktop-trusty")
+            && x.compat.to_str().is_ok_and(|c| c == "google,session-key-seed")
+    });
+
+    Ok(entry.map(|item| item.blob))
 }

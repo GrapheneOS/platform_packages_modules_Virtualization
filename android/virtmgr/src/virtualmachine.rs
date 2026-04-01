@@ -985,7 +985,16 @@ fn maybe_create_reference_dt_overlay(
         .or_service_specific_exception(-1)?;
 
     let want_updatable = extract_want_updatable(config);
-    let defer_rollback_protection = want_updatable && secretkeeper::is_supported();
+    // On desktop where secretkeeper runs within the security_vm, avoid
+    // wait_on_interface(SECRETKEEPER_IDENTIFIER) call which results in
+    // deadlock.
+    // TODO(crmullins): Make want_updatable false for Security VM.
+    let vm_runs_secretkeeper = match config {
+        aidl::VirtualMachineConfig::AppConfig(_) => false,
+        aidl::VirtualMachineConfig::RawConfig(config) => config.name == "security_vm",
+    };
+    let defer_rollback_protection =
+        want_updatable && secretkeeper::is_supported() && !vm_runs_secretkeeper;
     let secretkeeper_public_key = if defer_rollback_protection {
         let sk: Strong<dyn aidl::ISecretkeeper> =
             binder::wait_for_interface(SECRETKEEPER_IDENTIFIER)?;
