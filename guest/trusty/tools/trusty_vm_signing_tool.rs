@@ -7,7 +7,7 @@ use elf::endian::AnyEndian;
 use elf::section::SectionHeader;
 use elf::ElfBytes;
 use std::io::{Read, Seek, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::str;
 use tempfile::NamedTempFile;
@@ -40,11 +40,27 @@ fn run_command(cmd: &[&str]) -> Result<String> {
     }
 }
 
+/// Runs avbtool info_image to extract the public key from a signed image.
+fn run_avb_info(config: &Config, temp_path: &Path) -> Result<()> {
+    let output_pubkey_path = config.output_pubkey.as_ref().unwrap();
+    let cmd = vec![
+        config.avbtool.to_str().unwrap(),
+        "info_image",
+        "--image",
+        temp_path.to_str().unwrap(),
+        "--output_pubkey",
+        output_pubkey_path.to_str().unwrap(),
+    ];
+    let out = run_command(&cmd).expect("Failed to run avbtool info_image.");
+    println!("{}", out);
+    Ok(())
+}
+
 fn main() -> Result<()> {
     let config = Config::parse();
 
-    let path = config.elf_file;
-    let mut file_data = std::fs::read(&path).expect("Could not read file.");
+    let path = &config.elf_file;
+    let mut file_data = std::fs::read(path).expect("Could not read file.");
     let slice = file_data.as_mut_slice();
     let file = ElfBytes::<AnyEndian>::minimal_parse(slice).expect("Failed to parse elf.");
 
@@ -78,15 +94,22 @@ fn main() -> Result<()> {
     temp.write_all(bin).expect("Failed to write to temp file.");
     temp.flush().expect("Failed to flush temp file.");
 
+    if config.output_pubkey.is_some() {
+        return run_avb_info(&config, temp.path());
+    }
+
+    let key = config.key.as_ref().expect("--key is required for signing");
+    let algorithm = config.algorithm.as_ref().expect("--algorithm is required for signing");
+
     let mut cmd = vec![
         config.avbtool.to_str().unwrap(),
         "resign_image",
         "--image",
         temp.path().to_str().unwrap(),
         "--key",
-        config.key.to_str().unwrap(),
+        key.to_str().unwrap(),
         "--algorithm",
-        &config.algorithm,
+        algorithm,
     ];
     if let Some(ref helper) = config.signing_helper_with_files {
         cmd.push("--signing_helper_with_files");
@@ -122,11 +145,18 @@ struct Config {
     #[clap(long, required = true, help = "File path for avbtool")]
     avbtool: PathBuf,
 
-    #[clap(long, required = true, help = "The signing key to use")]
-    key: PathBuf,
+    #[clap(long, help = "Output path for the extracted public key")]
+    output_pubkey: Option<PathBuf>,
 
-    #[clap(long, required = true, help = "The algorithm to use with key")]
-    algorithm: String,
+    #[clap(long, required_unless_present = "output_pubkey", help = "The signing key to use")]
+    key: Option<PathBuf>,
+
+    #[clap(
+        long,
+        required_unless_present = "output_pubkey",
+        help = "The algorithm to use with key"
+    )]
+    algorithm: Option<String>,
 
     #[clap(long("signing_helper_with_files"), help = "Signing helper script to use")]
     signing_helper_with_files: Option<String>,
