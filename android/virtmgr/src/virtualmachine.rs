@@ -32,6 +32,7 @@ use crate::selinux::{
     check_host_service_permission, check_tee_service_permission, getfilecon, getprevcon, SeContext,
 };
 use crate::{get_calling_pid, get_calling_uid};
+use crate::vm_profiles::{VmProfiles, get_vm_profiles_paths};
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use apkverify::{HashAlgorithm, V4Signature};
 use avflog::LogResult;
@@ -148,6 +149,8 @@ static CALLING_EXE_PATH: LazyLock<Option<PathBuf>> = LazyLock::new(|| {
         }
     }
 });
+
+static COMBINED_VM_PROFILES: LazyLock<VmProfiles> = LazyLock::new(build_combined_vm_profiles);
 
 fn create_or_update_idsig_file(
     input_fd: &ParcelFileDescriptor,
@@ -799,6 +802,24 @@ impl VirtualizationService {
             .with_log()
             .or_binder_exception(ExceptionCode::SECURITY)?;
         }
+
+        let vm_profile = if let Some(name) = &config.profileName {
+            let vm_profile = COMBINED_VM_PROFILES.get(name);
+            if vm_profile.is_none() {
+                return Err(anyhow!("Unknown VM profile {name}")).or_service_specific_exception(-1);
+            }
+            vm_profile
+        } else {
+            #[cfg(vm_profiles)]
+            warn!("VM profile is missing. It is recommended to specify one");
+            None
+        };
+
+        // TODO(ioffe): pass the vm_profile to RunContext
+        if vm_profile.is_some() {
+            warn!("VM profiles are not implemented");
+        }
+
         let kernel = maybe_clone_file(config.kernel.as_ref())?;
         let initrd = maybe_clone_file(config.initrd.as_ref())?;
 
@@ -1222,6 +1243,19 @@ fn get_supported_os_names() -> Result<HashSet<String>> {
     extract_os_names_from_configs("/apex/com.android.virt/etc/microdroid*.json")
 }
 
+fn build_combined_vm_profiles() -> VmProfiles {
+    if !cfg!(vm_profiles) {
+        return Default::default();
+    }
+    match VmProfiles::build_profiles(get_vm_profiles_paths()) {
+        Ok(vm_profiles) => vm_profiles,
+        Err(e) => {
+            error!("Failed to build combined vm profiles: {e:#?}");
+            Default::default()
+        }
+    }
+}
+
 fn is_valid_os(os_name: &str) -> bool {
     SUPPORTED_OS_NAMES.contains(os_name)
 }
@@ -1330,6 +1364,7 @@ fn load_app_config(
     vm_config.osName = config.osName.clone();
     vm_config.instanceId = config.instanceId;
     vm_config.ramdump = config.ramdump;
+    vm_config.profileName = config.profileName.clone();
 
     vm_config.allowVgicItsInPvm = avf_aconfig::microdroid_pvm_gic_its();
 
@@ -2153,6 +2188,19 @@ fn check_no_additional_tenants_idsig(config: &aidl::VirtualMachineConfig) -> bin
         .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
 }
 
+fn check_no_vm_profiles(config: &aidl::VirtualMachineConfig) -> binder::Result<()> {
+    let profile = match config {
+        aidl::VirtualMachineConfig::RawConfig(config) => &config.profileName,
+        aidl::VirtualMachineConfig::AppConfig(config) => &config.profileName,
+    };
+    if profile.is_some() {
+        Err(anyhow!("vm_profiles feature is not supported"))
+            .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
+    } else {
+        Ok(())
+    }
+}
+
 fn check_config_features(config: &aidl::VirtualMachineConfig) -> binder::Result<()> {
     if !cfg!(vendor_modules) {
         check_no_vendor_modules(config)?;
@@ -2168,6 +2216,9 @@ fn check_config_features(config: &aidl::VirtualMachineConfig) -> binder::Result<
     }
     if !cfg!(advance_multitenancy) {
         check_no_additional_tenants_idsig(config)?;
+    }
+    if !cfg!(vm_profiles) {
+        check_no_vm_profiles(config)?;
     }
     Ok(())
 }

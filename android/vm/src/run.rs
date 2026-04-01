@@ -147,6 +147,8 @@ pub fn command_run_app(
 
     let payload_config_str = format!("{:?}!{:?}", config.apk, payload);
 
+    let profile_name = config.common.profile().cloned();
+
     let mut custom_config = CustomConfig {
         gdbPort: config.debug.gdb.map(u16::from).unwrap_or(0) as i32, // 0 means no gdb
         vendorImage: vendor,
@@ -211,6 +213,7 @@ pub fn command_run_app(
         // adb shell into it, hence automatically start the adbd service.
         autoStartAdbd: true,
         ramdump: config.debug.ramdump,
+        profileName: profile_name,
         ..Default::default()
     });
     run(

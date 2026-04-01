@@ -23,6 +23,8 @@
 //! Order in which vm_profile.json files take precedent.
 //! An order in which the vm_profiles.json files are scanned is defined like this:
 //!     * /apex/com.android.virt/etc/vm_profiles.json
+//!     * /system/etc/avf/vm_profiles.json
+//!     * /system_ext/etc/avf/vm_profiles.json
 //!     * /product/etc/avf/vm_profiles.json
 //!     * /vendor/etc/avf/vm_profiles.json
 //! If same profile is defined in the multiple files, the last file scanned in the ordered above
@@ -36,8 +38,10 @@
 //!         * match the CPU topology of the host.
 //!     * Whether VM uses virtcpufreq feature (only supported if CPU topology matches host).
 //!
-//! TODO(ioffe): mention how VM profile can be specified for a VM, and how it interacts with cases
-//! when CPU topology is explicitly defined.
+//! The VM profile can be specified in the VirtualMachineAppConfig and VirtualMachineRawConfig, and
+//! will take precedence over the scheduling configuration defined in the cpuOptions.
+//! When using the /apex/com.android.virt/bin/vm cli the VM profile can be specified via --profile
+//! arg.
 use anyhow::{ensure, Context, Result};
 use indexmap::IndexMap;
 use log::{info, warn};
@@ -45,6 +49,23 @@ use serde::{Deserialize, Serialize};
 use std::fs::File;
 use std::ops::Deref;
 use std::path::Path;
+
+const VIRT_APEX_VM_PROFILES_JSON_PATH: &str = "/apex/com.android.virt/etc/vm_profiles.json";
+const SYSTEM_VM_PROFILES_JSON_PATH: &str = "/system/etc/avf/vm_profiles.json";
+const SYSTEM_EXT_VM_PROFILES_JSON_PATH: &str = "/system_ext/etc/avf/vm_profiles.json";
+const PRODUCT_VM_PROFILES_JSON_PATH: &str = "/product/etc/avf/vm_profiles.json";
+const VENDOR_VM_PROFILES_JSON_PATH: &str = "/vendor/etc/avf/vm_profiles.json";
+
+/// Returns list of the locations for the vm_profile.json files.
+pub fn get_vm_profiles_paths() -> Vec<&'static Path> {
+    vec![
+        Path::new(VIRT_APEX_VM_PROFILES_JSON_PATH),
+        Path::new(SYSTEM_VM_PROFILES_JSON_PATH),
+        Path::new(SYSTEM_EXT_VM_PROFILES_JSON_PATH),
+        Path::new(PRODUCT_VM_PROFILES_JSON_PATH),
+        Path::new(VENDOR_VM_PROFILES_JSON_PATH),
+    ]
+}
 
 /// Represent a CPU topology of a scheduling part of a VM profile.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -59,7 +80,6 @@ pub enum CpuTopology {
 
 /// Represent a scheduling part of a VM profile.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[allow(dead_code)]
 pub struct VmSchedProfile {
     /// CPU topology of this VM profile.
     pub cpu_topology: CpuTopology,
@@ -68,7 +88,6 @@ pub struct VmSchedProfile {
 }
 
 impl VmSchedProfile {
-    #[allow(dead_code)]
     fn validate(&self) -> Result<()> {
         if self.use_virtfreq {
             ensure!(
@@ -82,7 +101,6 @@ impl VmSchedProfile {
 
 /// Represents a VM profile.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[allow(dead_code)]
 pub struct VmProfile {
     /// Name of this VM profile.
     pub name: String,
@@ -91,7 +109,6 @@ pub struct VmProfile {
 }
 
 impl VmProfile {
-    #[allow(dead_code)]
     fn validate(&self) -> Result<()> {
         ensure!(!self.name.is_empty(), "name can't be empty");
         self.sched.validate()
@@ -99,8 +116,7 @@ impl VmProfile {
 }
 
 /// Represents a list of VM profiles collected from different locations.
-#[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[allow(dead_code)]
+#[derive(Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub struct VmProfiles(Vec<VmProfile>);
 
 impl Deref for VmProfiles {
@@ -115,7 +131,6 @@ impl VmProfiles {
     /// If several different vm_profiles.json have vm profiles with the same name defined, then the
     /// last one in the `vm_profile_file_paths` wins.
     /// Non-existent files are skipped.
-    #[allow(dead_code)]
     pub fn build_profiles(vm_profile_file_paths: Vec<&Path>) -> Result<Self> {
         let mut merged_profiles = IndexMap::new();
         for path in &vm_profile_file_paths {
@@ -130,7 +145,6 @@ impl VmProfiles {
     }
 
     /// Returns a VmProfile with given name, or None if there is no profile with such name.
-    #[allow(dead_code)]
     pub fn get(&self, name: &str) -> Option<&VmProfile> {
         self.0.iter().find(|p| p.name == *name)
     }

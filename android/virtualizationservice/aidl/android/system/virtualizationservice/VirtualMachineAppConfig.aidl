@@ -191,4 +191,12 @@ parcelable VirtualMachineAppConfig {
      * This is only valid if the VM debug level is higher than NONE.
      */
     boolean ramdump = true;
+
+    /**
+     * Name of the profile for this VM.
+     *
+     * The VM profile provides a grouping of VM properties (for now only scheduling related) that
+     * can be overridden by OEM/SoC. See android/virtmgr/src/vm_profiles.rs for full documentation.
+     */
+    @nullable String profileName;
 }
