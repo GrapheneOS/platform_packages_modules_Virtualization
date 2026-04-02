@@ -55,7 +55,7 @@ impl<'a> RollbackConfig<'a> {
         Ok(Self { entries })
     }
 
-    pub fn entries(&self) -> &[RollbackConfigEntry] {
+    pub fn entries(&self) -> &[RollbackConfigEntry<'_>] {
         &self.entries
     }
 }

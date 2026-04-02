@@ -445,7 +445,7 @@ struct DirIter {
 }
 
 impl fuse::filesystem::DirectoryIterator for DirIter {
-    fn next(&mut self) -> Option<fuse::filesystem::DirEntry> {
+    fn next(&mut self) -> Option<fuse::filesystem::DirEntry<'_>> {
         if self.cur >= self.inner.len() {
             return None;
         }

@@ -188,7 +188,7 @@ unsafe fn try_main(fdt_addr: usize) -> Result<()> {
 
 fn find_socket_device<T: Hal>(
     pci_root: &mut PciRoot<impl ConfigurationAccess>,
-) -> Result<VirtIOSocket<T>> {
+) -> Result<VirtIOSocket<'_, T>> {
     PciTransportIterator::<T, _>::new(pci_root)
         .find(|t| DeviceType::Socket == t.device_type())
         .map(VirtIOSocket::<T>::new)

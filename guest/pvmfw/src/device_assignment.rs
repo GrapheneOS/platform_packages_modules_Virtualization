@@ -377,7 +377,7 @@ impl VmDtbo {
         Self::parse_physical_devices_with_iommus(&physical_node, &phys_iommus)
     }
 
-    fn node(&self, path: &DtPathTokens) -> Result<Option<FdtNode>> {
+    fn node(&self, path: &DtPathTokens) -> Result<Option<FdtNode<'_>>> {
         let mut node = self.as_ref().root();
         for token in &path.tokens {
             let Some(subnode) = node.subnode_raw(token)? else {
@@ -388,7 +388,9 @@ impl VmDtbo {
         Ok(Some(node))
     }
 
-    fn collect_overlayable_nodes_with_phandle(&self) -> Result<BTreeMap<Phandle, DtPathTokens>> {
+    fn collect_overlayable_nodes_with_phandle(
+        &self,
+    ) -> Result<BTreeMap<Phandle, DtPathTokens<'_>>> {
         let mut paths = BTreeMap::new();
         let mut path: DtPathTokens = Default::default();
         let root = self.as_ref().root();
@@ -407,7 +409,7 @@ impl VmDtbo {
 
     fn collect_phandle_references_from_overlayable_nodes(
         &self,
-    ) -> Result<BTreeMap<DtPathTokens, Vec<Phandle>>> {
+    ) -> Result<BTreeMap<DtPathTokens<'_>, Vec<Phandle>>> {
         const CELL_SIZE: usize = core::mem::size_of::<u32>();
 
         let vm_dtbo = self.as_ref();

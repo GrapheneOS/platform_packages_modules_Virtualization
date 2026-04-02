@@ -96,7 +96,7 @@ impl Descriptors<'_> {
     }
 
     /// Get an iterator over the descriptors.
-    pub fn iter(&self) -> slice::Iter<Descriptor> {
+    pub fn iter(&self) -> slice::Iter<'_, Descriptor<'_>> {
         self.descriptors.iter()
     }
 }
@@ -112,7 +112,7 @@ impl<'a> IntoIterator for Descriptors<'a> {
 
 impl Descriptor<'_> {
     /// Parse the descriptor as a hashtree descriptor.
-    pub fn to_hashtree(&self) -> Result<HashtreeDescriptor, VbMetaImageParseError> {
+    pub fn to_hashtree(&self) -> Result<HashtreeDescriptor<'_>, VbMetaImageParseError> {
         match self {
             Self::Hashtree(data) => {
                 // SAFETY: data contains the entire descriptor.

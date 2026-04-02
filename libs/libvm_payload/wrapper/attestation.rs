@@ -224,7 +224,7 @@ impl AttestationResult {
     /// The certificate chain consists of a sequence of DER-encoded X.509 certificates that form
     /// the attestation key's certificate chain. It starts with the leaf certificate covering the
     /// attested public key and ends with the root certificate.
-    pub fn certificate_chain(&self) -> CertIterator {
+    pub fn certificate_chain(&self) -> CertIterator<'_> {
         // SAFETY: We own the `AVmAttestationResult` pointer, so it is valid.
         let count = unsafe { AVmAttestationResult_getCertificateCount(self.as_const_ptr()) };
 
