@@ -68,10 +68,7 @@ rust_binary {
         "libclap",
         "libenv_logger",
         "liblog_rust",
-        "libserde",
         "libserde_json",
-        "libvmclient",
-        "libnix",
     ],
     bootstrap: true,
     system_ext_specific: true,
@@ -85,9 +82,11 @@ rust_library {
     rustlibs: [
         "android.system.virtualizationservice-rust",
         "libanyhow",
+        "libserde",
         "libhypervisor_props",
         "liblog_rust",
         "libvmclient",
+        "libnix",
     ],
 }
 
