@@ -192,17 +192,15 @@ Result<void> start_test_service() {
         std::vector<uint8_t*> mMemoryHogs;
 
         ScopedAStatus consumeMemory(int32_t sizeBytes) override {
-            std::thread([this, sizeBytes]() {
-                mMemoryHogs.reserve(mMemoryHogs.size() + (sizeBytes / 4096));
-                for (size_t i = 0; i < sizeBytes; i += 4096) {
-                    uint8_t* page = (uint8_t*)malloc(4096);
-                    if (!page) {
-                        break;
-                    }
-                    page[0] = rand() % 256;
-                    mMemoryHogs.push_back(page);
+            mMemoryHogs.reserve(mMemoryHogs.size() + (sizeBytes / 4096));
+            for (size_t i = 0; i < sizeBytes; i += 4096) {
+                uint8_t* page = (uint8_t*)malloc(4096);
+                if (!page) {
+                    break;
                 }
-            }).detach();
+                page[0] = rand() % 256;
+                mMemoryHogs.push_back(page);
+            }
             return ScopedAStatus::ok();
         }
 
