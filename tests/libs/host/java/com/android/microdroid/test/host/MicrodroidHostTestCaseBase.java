@@ -78,7 +78,8 @@ public abstract class MicrodroidHostTestCaseBase extends BaseHostJUnit4Test {
                     Map.entry("microdroid_16k", "microdroid_16k"),
                     Map.entry("android15_66", "microdroid_gki-android15-6.6"),
                     // TODO: b/402758258 - remove this os when GKI supports PKVM-IA
-                    Map.entry("android16_612_desktop", "microdroid_gki-android16-6.12-desktop"));
+                    Map.entry("android16_612_desktop", "microdroid_gki-android16-6.12-desktop"),
+                    Map.entry("android17_618", "microdroid_gki-android17-6.18"));
 
     /* Keep this sync with AssignableDevice.aidl */
     public static final class AssignableDevice {

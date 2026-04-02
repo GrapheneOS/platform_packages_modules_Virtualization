@@ -610,7 +610,7 @@ def GenVbmetaImage(args, image, output, partition_name, salt):
 
 
 # TODO: b/402758258 - remove android16-6.12-desktop when GKI supports PKVM-IA
-gki_versions = ['android15-6.6', 'android16-6.12', 'android16-6.12-desktop']
+gki_versions = ['android15-6.6', 'android16-6.12', 'android16-6.12-desktop', 'android17-6.18']
 
 # dict of (key, file) for re-sign/verification. keys are un-versioned for readability.
 virt_apex_non_gki_files = {

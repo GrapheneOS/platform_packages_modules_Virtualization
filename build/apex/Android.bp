@@ -152,6 +152,12 @@ apex_defaults {
             "microdroid_gki-android16-6.12_kernel",
             "microdroid_gki-android16-6.12.json",
         ],
+        "android17_618": [
+            "microdroid_gki-android17-6.18_initrd_debuggable",
+            "microdroid_gki-android17-6.18_initrd_normal",
+            "microdroid_gki-android17-6.18_kernel",
+            "microdroid_gki-android17-6.18.json",
+        ],
         // TODO: b/402758258 - remove this variant when GKI supports PKVM-IA
         "android16_612-desktop-experimental": [
             "microdroid_gki-android16-6.12-desktop_initrd_debuggable",
