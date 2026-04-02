@@ -16,14 +16,14 @@
 
 use android_system_virtualizationservice::aidl::android::system::virtualizationservice::CpuOptions::CpuTopology::CpuTopology;
 use android_system_virtualizationservice::binder::ProcessState;
-use anyhow::{bail, ensure, Context, Result};
+use anyhow::{bail, Context, Result};
 use clap::Parser;
 use env_logger::Builder;
 use log::{error, info, LevelFilter};
 use std::fs::File;
 use std::io::Write;
-use std::path::{Path, PathBuf};
-use vm_launcher::{VmConfig, run_vm, register_accessor_service, create_log_writer, RpcServiceConfig};
+use std::path::PathBuf;
+use vm_launcher::{VmConfig, run_vm, register_accessors, create_log_writer};
 
 const GUEST_FFA_TEE_SERVICE: &str = "guest_ffa_tee_service";
 
@@ -146,17 +146,7 @@ fn main() -> Result<()> {
         ProcessState::start_thread_pool();
 
         for config_path in args.rpc_services_config {
-            let configs = parse_rpc_service_configs(&config_path)?;
-            ensure!(
-                !configs.is_empty(),
-                "RPC services config file at '{:?}' is empty",
-                config_path
-            );
-
-            info!("Registering {} RPC service(s) from {}...", configs.len(), config_path.display());
-            for config in &configs {
-                register_accessor_service(&vm, config)?;
-            }
+            register_accessors(&vm, config_path.as_path())?;
         }
 
         ProcessState::join_thread_pool();
@@ -167,11 +157,4 @@ fn main() -> Result<()> {
         error!("VM ended: {death_reason:?}");
         Ok(())
     }
-}
-
-/// Parses a JSON file containing an array of RPC service configurations.
-fn parse_rpc_service_configs(path: &Path) -> Result<Vec<RpcServiceConfig>> {
-    let file =
-        File::open(path).with_context(|| format!("open RPC services config at '{path:?}'"))?;
-    serde_json::from_reader(file).with_context(|| format!("parse JSON from '{path:?}'"))
 }
