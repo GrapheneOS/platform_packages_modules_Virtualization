@@ -10,7 +10,7 @@ rust_ffi_shared {
     rustlibs: [
         "libandroid_logger",
         "libforwarder",
-        "libjni",
+        "libjni_legacy",
         "liblog_rust",
         "libnix",
         "libvmm_sys_util",

@@ -403,7 +403,7 @@ rust_ffi_shared {
         "libanyhow",
         "liblog_rust",
         "libhwtrust",
-        "libjni",
+        "libjni_legacy",
     ],
     shared_libs: [
         "libcrypto",
