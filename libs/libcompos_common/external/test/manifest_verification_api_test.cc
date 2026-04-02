@@ -30,22 +30,17 @@
 #include <cstdio> // For remove()
 #include <filesystem>
 #include <fstream>
-#include <iomanip>
-#include <map>
-#include <sstream>
 #include <vector>
 
 #include "libfsverity.h"
 #include "proto/manifest.pb.h"
 #include "verified_dex2oat/manifest_verification.h"
 
+using com::android::compos::proto::SecureCompileManifest;
 using com::android::compos::proto::Signature;
 using com::android::compos::proto::SignatureAlgorithm;
 using SignedManifest = com::android::compos::proto::Signature_SignedManifest;
-using SecureCompileManifest =
-        com::android::compos::proto::Signature_SignedManifest_SecureCompileManifest;
-using CompilerArgument = com::android::compos::proto::
-        Signature_SignedManifest_SecureCompileManifest_CompilerArgument;
+using CompilerArgument = com::android::compos::proto::SecureCompileManifest_CompilerArgument;
 
 constexpr char kTestDir[] = "/data/local/tmp/manifest_verification_test";
 constexpr char kPublicKeyDir[] = "/data/misc/apexdata/com.android.compos";
@@ -161,12 +156,12 @@ Signature CreateFakeManifestProto(const std::vector<Argument>& args, EVP_PKEY* p
     SignedManifest* signed_manifest = sig_proto.mutable_compos_signed_manifest();
     signed_manifest->set_algorithm(SignatureAlgorithm::ED25519);
 
-    SecureCompileManifest* manifest = signed_manifest->mutable_manifest();
+    SecureCompileManifest manifest;
     for (const auto& entry : args) {
         const std::string& arg_str = entry.argument;
         const std::vector<std::vector<uint8_t>>& hashes = entry.hashes;
 
-        CompilerArgument* comp_arg = manifest->add_compiler_arguments();
+        CompilerArgument* comp_arg = manifest.add_compiler_arguments();
         comp_arg->set_compiler_flag(arg_str);
 
         for (const auto& hash : hashes) {
@@ -176,10 +171,12 @@ Signature CreateFakeManifestProto(const std::vector<Argument>& args, EVP_PKEY* p
         }
     }
 
-    // Sign the manifest.
+    // Serialize the SecureCompileManifest
     std::string manifest_bytes;
-    manifest->SerializeToString(&manifest_bytes);
+    manifest.SerializeToString(&manifest_bytes);
+    signed_manifest->set_manifest(manifest_bytes);
 
+    // Sign the manifest.
     unsigned char hash[SHA256_DIGEST_LENGTH];
     SHA256((const unsigned char*)manifest_bytes.data(), manifest_bytes.length(), hash);
 

@@ -75,10 +75,9 @@ use compos_aidl_interface::aidl::com::android::compos::IVerifiedDex2OatTaskCallb
     GuestFailureDetails::GuestFailureDetails, IVerifiedDex2OatTaskCallback,
 };
 use compos_manifest_proto::manifest::{
-    signature::signed_manifest::secure_compile_manifest::compiler_argument::FileDetails as ProtoFileDetails,
-    signature::signed_manifest::secure_compile_manifest::CompilerArgument,
-    signature::signed_manifest::SecureCompileManifest, signature::SignedManifest, Signature,
-    SignatureAlgorithm,
+    secure_compile_manifest::compiler_argument::FileDetails as ProtoFileDetails,
+    secure_compile_manifest::CompilerArgument, signature::SignedManifest, SecureCompileManifest,
+    Signature, SignatureAlgorithm,
 };
 
 use binder::Strong;
@@ -501,15 +500,13 @@ fn record_manifest(manifest_args: Vec<ManifestCompilerArg>, manifest_path: &Path
     let mut secure_compile_manifest = SecureCompileManifest::new();
     // Compilation is done, record verity digests for all files.
     secure_compile_manifest.compiler_arguments.extend(manifest_args.into_iter().map(|m| m.arg));
-    let secure_compile_manifest_sha256: [u8; 32] = {
-        let secure_compile_manifest_bytes = match secure_compile_manifest.write_to_bytes() {
-            Ok(b) => b,
-            Err(e) => {
-                bail!("Failed to serialize manifest: {:?}", e);
-            }
-        };
-        digest::Sha256::hash(&secure_compile_manifest_bytes)
+    let secure_compile_manifest_bytes = match secure_compile_manifest.write_to_bytes() {
+        Ok(b) => b,
+        Err(e) => {
+            bail!("Failed to serialize manifest: {:?}", e);
+        }
     };
+    let secure_compile_manifest_sha256 = digest::Sha256::hash(&secure_compile_manifest_bytes);
     let bytes_to_sign =
         [compos_common::COMPOS_MANIFEST_MAGIC_PREFIX.as_bytes(), &secure_compile_manifest_sha256]
             .concat();
@@ -520,7 +517,7 @@ fn record_manifest(manifest_args: Vec<ManifestCompilerArg>, manifest_path: &Path
         }
     };
     let mut signed_manifest = SignedManifest::new();
-    signed_manifest.manifest = protobuf::MessageField::some(secure_compile_manifest);
+    signed_manifest.manifest = Some(secure_compile_manifest_bytes);
     signed_manifest.signature = Some(signature_bytes);
     signed_manifest.algorithm = Some(protobuf::EnumOrUnknown::new(SignatureAlgorithm::ED25519));
 
@@ -1152,7 +1149,9 @@ mod test {
         let signature =
             Signature::parse_from_bytes(&manifest_bytes).expect("Failed to parse signature");
         let signed_manifest = signature.compos_signed_manifest();
-        let manifest = signed_manifest.manifest.as_ref().expect("Missing manifest");
+        let secure_manifest_bytes = signed_manifest.manifest.as_ref().expect("Missing manifest");
+        let manifest = SecureCompileManifest::parse_from_bytes(secure_manifest_bytes)
+            .expect("Failed to parse secure manifest");
 
         assert_eq!(manifest.compiler_arguments.len(), args.len());
 
@@ -1303,7 +1302,9 @@ mod test {
             signed_manifest.algorithm.unwrap().enum_value().unwrap(),
             SignatureAlgorithm::ED25519
         );
-        let manifest = signed_manifest.manifest.as_ref().expect("Missing manifest");
+        let manifest_bytes = signed_manifest.manifest.as_ref().expect("Missing manifest");
+        let manifest = SecureCompileManifest::parse_from_bytes(manifest_bytes)
+            .expect("Failed to parse secure manifest");
         assert_eq!(manifest.compiler_arguments.len(), 2);
         assert_eq!(manifest.compiler_arguments[0].compiler_flag.as_ref().unwrap(), "--flag1");
         assert!(manifest.compiler_arguments[0].file_info.is_empty());

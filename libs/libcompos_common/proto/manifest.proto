@@ -20,27 +20,8 @@ package com.android.compos.proto;
 
 message Signature {
     message SignedManifest {
-        message SecureCompileManifest {
-            message CompilerArgument {
-                message FileDetails {
-                    // The fs-verity digest of the file, encoded as lower-case hex.
-                    optional string verity_digest = 1;
-                }
-
-                /*
-                 * When there is file(s) present there is an escapable '!' that is used as a
-                 * placeholder that will be replaced with a file descriptor.
-                 * Example: "--class-loader-context-fds=!,!"
-                 * Example 2: "--boot-image=\!"
-                 */
-                optional string compiler_flag = 1;
-
-                // Present iff the compiler_flag value references files.
-                repeated FileDetails file_info = 2;
-            }
-            repeated CompilerArgument compiler_arguments = 1;
-        }
-        optional SecureCompileManifest manifest = 1;
+        // The serialized bytes of the `SecureCompileManifest`` proto.
+        optional bytes manifest = 1;
         // The signature of the 'manifest' field.
         optional bytes signature = 2;
 
@@ -51,6 +32,27 @@ message Signature {
     oneof signature {
         SignedManifest compos_signed_manifest = 1;
     }
+}
+
+message SecureCompileManifest {
+    message CompilerArgument {
+        message FileDetails {
+            // The fs-verity digest of the file, encoded as lower-case hex.
+            optional string verity_digest = 1;
+        }
+
+        /*
+         * When there is file(s) present there is an escapable '!' that is used as a
+         * placeholder that will be replaced with a file descriptor.
+         * Example: "--class-loader-context-fds=!,!"
+         * Example 2: "--boot-image=\!"
+         */
+        optional string compiler_flag = 1;
+
+        // Present iff the compiler_flag value references files.
+        repeated FileDetails file_info = 2;
+    }
+    repeated CompilerArgument compiler_arguments = 1;
 }
 
 enum SignatureAlgorithm {
