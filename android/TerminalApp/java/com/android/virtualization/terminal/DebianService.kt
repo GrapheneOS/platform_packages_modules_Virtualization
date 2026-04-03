@@ -28,7 +28,6 @@ import com.android.virtualization.debian.aidl.IVmUrlCallback
 import com.android.virtualization.terminal.Constants.TAG
 import com.android.virtualization.terminal.ForwarderHost.ForwardingCallback
 import com.android.virtualization.terminal.new2.core.VmUriHandler
-import com.android.virtualization.terminal.proto.ActivePort
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -107,13 +106,8 @@ internal class DebianService(
 
     inner private class VmActivePortsListener : IVmActivePortListener.Stub() {
         override fun reportActivePorts(ports: List<IVmActivePortListener.ActivePort>) {
-            val portsList: List<com.android.virtualization.terminal.proto.ActivePort> =
-                ports.map {
-                    com.android.virtualization.terminal.proto.ActivePort.newBuilder()
-                        .setPort(it.port)
-                        .setComm(it.comm)
-                        .build()
-                }
+            val portsList: List<com.android.virtualization.terminal.ActivePort> =
+                ports.map { com.android.virtualization.terminal.ActivePort(it.port, it.comm) }
             portsStateManager.updateActivePorts(portsList)
         }
     }

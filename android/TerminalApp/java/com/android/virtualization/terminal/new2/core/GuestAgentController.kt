@@ -22,13 +22,8 @@ import com.android.virtualization.debian.aidl.IDebianService
 import com.android.virtualization.terminal.ClipboardController
 import com.android.virtualization.terminal.DebianService
 import com.android.virtualization.terminal.DebianServiceBase
-import com.android.virtualization.terminal.DebianServiceGrpc
 import com.android.virtualization.terminal.PortsStateManager
 import com.android.virtualization.terminal.StorageBalloonWorker
-import io.grpc.InsecureServerCredentials
-import io.grpc.Server
-import io.grpc.okhttp.OkHttpServerBuilder
-import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,7 +38,6 @@ class GuestAgentController(
     private val aidlGuestAgent: Boolean,
     private val scope: CoroutineScope,
 ) {
-    private var server: Server? = null
     private var debianService: DebianServiceBase? = null
     private var clipboardController: ClipboardController? = null
     private val portsStateManager = PortsStateManager.getInstance(context)
@@ -57,22 +51,6 @@ class GuestAgentController(
                 updatePortsState()
             }
         }
-
-    @Synchronized
-    fun startServer(): Int {
-        if (aidlGuestAgent) {
-            Log.w(TAG, "Ignoring gRPC setup. soong generated CIDATA implies AIDL communication.")
-            return 0
-        }
-        if (debianService != null) {
-            Log.w(TAG, "GuestAgentController is started again. It might had been crashed.")
-            stop()
-        }
-        val port = startDebianServerGrpc()
-        portsStateManager.registerListener(portsListener)
-        updatePortsState()
-        return port
-    }
 
     @Synchronized
     fun start(cid: Int, guestAgent: IGuestAgent, service: IDebianService) {
@@ -141,31 +119,8 @@ class GuestAgentController(
         _ports.value = openPorts
     }
 
-    private fun startDebianServerGrpc(): Int {
-        try {
-            // TODO(b/372666638): gRPC for java doesn't support vsock for now.
-            val port = 0
-            val service = DebianServiceGrpc(context)
-            debianService = service
-            server =
-                OkHttpServerBuilder.forPort(port, InsecureServerCredentials.create())
-                    .addService(service)
-                    .build()
-                    .start()
-        } catch (e: IOException) {
-            Log.d(TAG, "grpc server error", e)
-            throw RuntimeException("cannot start grpc server", e)
-        }
-
-        StorageBalloonWorker.start(context, debianService!!)
-
-        return server!!.port
-    }
-
     private fun stopDebianServer() {
         debianService?.stop()
-        server?.shutdown()
-        server = null
         debianService = null
     }
 

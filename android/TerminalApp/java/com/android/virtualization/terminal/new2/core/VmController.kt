@@ -201,9 +201,6 @@ object VmController {
                     )
                 }
 
-                val port = _guestAgentController.value!!.startServer()
-                customImageConfigBuilder.addParam("debian_server_port=$port")
-
                 // Override config for Display
                 setDisplayConfig(customImageConfigBuilder)
                 setGpuConfig(context, customImageConfigBuilder)

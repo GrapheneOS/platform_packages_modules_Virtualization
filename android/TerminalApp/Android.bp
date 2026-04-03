@@ -22,7 +22,6 @@ android_app {
         "apache-commons-compress",
         "avf_aconfig_flags_java",
         "com.google.android.material_material",
-        "debian-service-grpclib-lite",
         "debian_aidl_interface-java",
         "gson",
         // TODO(b/331708504): will be removed when AVF framework handles surface
