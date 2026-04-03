@@ -947,6 +947,12 @@ public class VirtualMachine implements AutoCloseable {
             mInputEventExecutor.shutdownNow();
             mInputEventExecutor = null;
         }
+
+        Pair<InputEventType, MotionEvent> pendingEvent;
+        while ((pendingEvent = mInputEventQueue.poll()) != null) {
+            pendingEvent.second.recycle();
+        }
+
         if (mMemoryManagementCallbacks != null) {
             mContext.unregisterComponentCallbacks(mMemoryManagementCallbacks);
         }
@@ -1121,6 +1127,9 @@ public class VirtualMachine implements AutoCloseable {
     /** @hide */
     public boolean sendMouseEvent(MotionEvent event) {
         try {
+            if (mInputEventExecutor == null) {
+                return false;
+            }
             mInputEventQueue.add(
                     Pair.create(InputEventType.MOUSE, MotionEvent.obtainNoHistory(event)));
             return true;
@@ -1221,6 +1230,9 @@ public class VirtualMachine implements AutoCloseable {
     /** @hide */
     public boolean sendMultiTouchEvent(MotionEvent event) {
         try {
+            if (mInputEventExecutor == null) {
+                return false;
+            }
             mInputEventQueue.add(
                     Pair.create(InputEventType.TOUCH, MotionEvent.obtainNoHistory(event)));
             return true;
@@ -1338,6 +1350,9 @@ public class VirtualMachine implements AutoCloseable {
     /** @hide */
     public boolean sendTrackpadEvent(MotionEvent event) {
         try {
+            if (mInputEventExecutor == null) {
+                return false;
+            }
             mInputEventQueue.add(
                     Pair.create(InputEventType.TRACKPAD, MotionEvent.obtainNoHistory(event)));
             return true;
@@ -1753,6 +1768,9 @@ public class VirtualMachine implements AutoCloseable {
                         () -> {
                             while (true) {
                                 try {
+                                    if (Thread.currentThread().isInterrupted()) {
+                                        break;
+                                    }
                                     Pair<InputEventType, MotionEvent> event =
                                             mInputEventQueue.take();
                                     switch (event.first) {
@@ -1767,12 +1785,12 @@ public class VirtualMachine implements AutoCloseable {
                                             break;
                                     }
                                     event.second.recycle();
+                                } catch (InterruptedException e) {
+                                    Log.d(TAG, "Input event executor interrupted");
+                                    Thread.currentThread().interrupt();
+                                    break;
                                 } catch (Exception e) {
-                                    Log.w(
-                                            TAG,
-                                            "Exception in input event executor. Maybe shutting"
-                                                    + " down? "
-                                                    + e.toString());
+                                    Log.w(TAG, "Exception in input event executor: ", e);
                                 }
                             }
                         });
