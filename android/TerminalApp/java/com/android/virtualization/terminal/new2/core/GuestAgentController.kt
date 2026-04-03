@@ -87,6 +87,9 @@ class GuestAgentController(
             stop() // Safely stop existing before recreating
         }
         debianService = DebianService(context, scope, cid, guestAgent, service)
+        debianService?.startStreamingLogs("journald")
+        debianService?.startStreamingLogs("syslog")
+        debianService?.startStreamingLogs("dmesg")
         clipboardController = ClipboardController(context, service)
         portsStateManager.registerListener(portsListener)
         updatePortsState()

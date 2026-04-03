@@ -23,6 +23,7 @@ import android.util.Log
 import androidx.annotation.Keep
 import com.android.virtualization.debian.aidl.IDebianService
 import com.android.virtualization.debian.aidl.IVmActivePortListener
+import com.android.virtualization.debian.aidl.IVmLogCallback
 import com.android.virtualization.debian.aidl.IVmUrlCallback
 import com.android.virtualization.terminal.Constants.TAG
 import com.android.virtualization.terminal.ForwarderHost.ForwardingCallback
@@ -84,8 +85,24 @@ internal class DebianService(
         }
     }
 
+    override fun startStreamingLogs(source: String) {
+        Log.d(TAG, "startStreamingLogs called for source: $source")
+        try {
+            service.startStreamingLogs(source, VmLogCallback(source))
+        } catch (e: RemoteException) {
+            Log.e(TAG, "Exception while starting log streaming for $source", e)
+        }
+    }
+
     override fun stop() {
         ForwarderHost.shutdown()
+    }
+
+    inner private class VmLogCallback(private val source: String) : IVmLogCallback.Stub() {
+        @RequiresNoPermission
+        override fun onLogLine(line: String) {
+            Log.i("GuestLog:$source", line)
+        }
     }
 
     inner private class VmActivePortsListener : IVmActivePortListener.Stub() {

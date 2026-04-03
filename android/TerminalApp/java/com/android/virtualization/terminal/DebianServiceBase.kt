@@ -20,5 +20,7 @@ internal interface DebianServiceBase {
 
     fun setAvailableStorageBytes(availableBytes: Long): Boolean
 
+    fun startStreamingLogs(source: String)
+
     fun stop()
 }

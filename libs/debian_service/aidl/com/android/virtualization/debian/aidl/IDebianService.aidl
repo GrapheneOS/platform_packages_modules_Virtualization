@@ -16,6 +16,7 @@
 package com.android.virtualization.debian.aidl;
 
 import com.android.virtualization.debian.aidl.IVmActivePortListener;
+import com.android.virtualization.debian.aidl.IVmLogCallback;
 import com.android.virtualization.debian.aidl.IVmUrlCallback;
 
 // Controls debian guest agents from Terminal App
@@ -38,4 +39,11 @@ interface IDebianService {
 
     /** Passes a callback to the guest, for when the guest wants to open a url in the host. */
     oneway void setVmUrlCallback(IVmUrlCallback callback);
+
+    /**
+     * Starts streaming logs from the guest using a callback.
+     * @param source The source of the logs (e.g. "syslog", "journald", etc.)
+     * @param callback The callback to receive log lines.
+     */
+    oneway void startStreamingLogs(String source, IVmLogCallback callback);
 }

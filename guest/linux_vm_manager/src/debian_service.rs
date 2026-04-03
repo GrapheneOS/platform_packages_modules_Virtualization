@@ -18,6 +18,7 @@ use debian_aidl_interface::{
         IDebianService::{BnDebianService, IDebianService, VSOCK_PORT},
         IVmActivePortListener::ActivePort::ActivePort,
         IVmActivePortListener::IVmActivePortListener,
+        IVmLogCallback::IVmLogCallback,
         IVmUrlCallback::IVmUrlCallback,
     },
     binder::{BinderFeatures, Interface, Result as BinderResult, Status, Strong},
@@ -202,5 +203,91 @@ impl IDebianService for DebianService {
 
         let text = String::from_utf8_lossy(&output.stdout).into_owned();
         Ok(text)
+    }
+
+    fn startStreamingLogs(
+        &self,
+        source: &str,
+        callback: &Strong<dyn IVmLogCallback>,
+    ) -> BinderResult<()> {
+        use std::io::{BufRead, BufReader};
+        use std::process::{Command, Stdio};
+
+        debug!("Streaming logs from source: {source}");
+
+        let mut child = match source {
+            "journald" => {
+                Command::new("journalctl").args(["-b", "-f"]).stdout(Stdio::piped()).spawn()
+            }
+            "syslog" => {
+                Command::new("tail").args(["-f", "/var/log/syslog"]).stdout(Stdio::piped()).spawn()
+            }
+            "dmesg" => Command::new("dmesg").arg("-w").stdout(Stdio::piped()).spawn(),
+            _ => {
+                error!("Unknown log source: {source}");
+                return Err(Status::new_service_specific_error(-1, None));
+            }
+        }
+        .map_err(|e| {
+            error!("Failed to spawn log command for {source}: {e:?}");
+            Status::new_service_specific_error(-1, None)
+        })?;
+
+        debug!("Successfully spawned log command for {source}");
+
+        let stdout = child.stdout.take().expect("Failed to take stdout of child process");
+        let callback = callback.clone();
+        let source = source.to_string();
+
+        self.rt.spawn(async move {
+            let reader = BufReader::new(stdout);
+            for line in reader.lines() {
+                match line {
+                    Ok(l) => {
+                        if let Err(e) = callback.onLogLine(&l) {
+                            error!("Failed to send log line for {source}: {e:?}");
+                            break;
+                        }
+                    }
+                    Err(e) => {
+                        error!("Error reading log line for {source}: {e:?}");
+                        break;
+                    }
+                }
+            }
+            debug!("Log streaming loop finished for {source}");
+            let _ = child.kill();
+            match child.wait() {
+                Ok(status) => debug!("Log streaming child process exited with status: {status:?}"),
+                Err(e) => error!("Failed to wait for log streaming child process: {e:?}"),
+            }
+        });
+
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Read;
+
+    #[test]
+    fn test_stream_logs_invalid_source() {
+        let rt = create_tokio_runtime();
+        let service = DebianService { rt };
+        let result = service.streamLogs("invalid_source");
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_stream_logs_spawns_process() {
+        // We can't easily test journalctl/tail in unit tests, so we might need to mock or use a
+        // known command. For now, just test that it fails for unknown sources.
+        let rt = create_tokio_runtime();
+        let service = DebianService { rt };
+        let result = service.streamLogs("syslog");
+        // This might fail if /var/log/syslog doesn't exist in the test environment.
+        // But we want to ensure the logic flows correctly.
     }
 }

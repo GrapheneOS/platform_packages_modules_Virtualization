@@ -125,6 +125,10 @@ internal class DebianServiceGrpc(context: Context) : DebianServiceImplBase(), De
         return true
     }
 
+    override fun startStreamingLogs(source: String) {
+        Log.w(TAG, "Log streaming is not supported in gRPC mode")
+    }
+
     override fun openStorageBalloonRequestQueue(
         request: StorageBalloonQueueOpeningRequest?,
         responseObserver: StreamObserver<StorageBalloonRequestItem?>,
