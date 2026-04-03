@@ -46,6 +46,7 @@ class VmService : LifecycleService() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var wakeLockTimeoutJob: Job? = null
     private var isAppInForeground = true
+    private var lastUpdateProgress = -1L
 
     private val appLifecycleObserver =
         object : DefaultLifecycleObserver {
@@ -255,9 +256,13 @@ class VmService : LifecycleService() {
                 }
                 .collect { (state, progress) ->
                     if (state is InstallState.Installing) {
-                        val notification = createInstallNotification(state, progress)
-                        getSystemService(NotificationManager::class.java)
-                            .notify(NOTIFICATION_ID, notification)
+                        val notification = createInstallNotificationIfNeeded(state, progress)
+                        if (notification != null) {
+                            getSystemService(NotificationManager::class.java)
+                                .notify(NOTIFICATION_ID, notification)
+                        }
+                    } else {
+                        lastUpdateProgress = -1L
                     }
                     updateWakeLockState()
                     checkStopSelf()
@@ -344,11 +349,29 @@ class VmService : LifecycleService() {
         return PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
     }
 
-    private fun createInstallNotification(
+    private fun createInstallNotificationIfNeeded(
         state: InstallState.Installing,
         progress: Long,
-    ): Notification {
-        val total = state.totalBytes.toInt()
+    ): Notification? {
+        val totalBytes = state.totalBytes
+        val isComplete = progress >= totalBytes
+
+        val progressPercent = if (totalBytes > 0) (progress * 100.0 / totalBytes) else 0.0
+        val lastProgressPercent =
+            if (totalBytes > 0 && lastUpdateProgress >= 0) {
+                (lastUpdateProgress * 100.0 / totalBytes)
+            } else {
+                -1.0
+            }
+        val meaningfulProgress = (progressPercent - lastProgressPercent) >= 1.0
+
+        if (!isComplete && lastUpdateProgress != -1L && !meaningfulProgress) {
+            return null
+        }
+
+        lastUpdateProgress = progress
+
+        val total = totalBytes.toInt()
         val current = progress.toInt()
         val cancelIntent =
             Intent(this, VmService::class.java).apply { action = ACTION_CANCEL_INSTALL }
