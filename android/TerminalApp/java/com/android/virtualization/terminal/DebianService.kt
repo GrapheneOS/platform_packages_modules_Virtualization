@@ -24,8 +24,8 @@ import androidx.annotation.Keep
 import com.android.virtualization.debian.aidl.IDebianService
 import com.android.virtualization.debian.aidl.IVmActivePortListener
 import com.android.virtualization.debian.aidl.IVmUrlCallback
+import com.android.virtualization.terminal.Constants.TAG
 import com.android.virtualization.terminal.ForwarderHost.ForwardingCallback
-import com.android.virtualization.terminal.MainActivity.Companion.TAG
 import com.android.virtualization.terminal.new2.core.VmUriHandler
 import com.android.virtualization.terminal.proto.ActivePort
 import kotlinx.coroutines.CoroutineScope

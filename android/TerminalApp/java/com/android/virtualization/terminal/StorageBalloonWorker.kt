@@ -22,7 +22,7 @@ import android.util.Log
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
-import com.android.virtualization.terminal.MainActivity.Companion.TAG
+import com.android.virtualization.terminal.Constants.TAG
 import java.util.concurrent.TimeUnit
 
 class StorageBalloonWorker(appContext: Context, workerParams: WorkerParameters) :

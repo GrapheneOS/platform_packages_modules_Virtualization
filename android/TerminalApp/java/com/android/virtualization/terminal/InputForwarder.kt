@@ -25,7 +25,7 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
-import com.android.virtualization.terminal.MainActivity.Companion.TAG
+import com.android.virtualization.terminal.Constants.TAG
 
 /** Forwards input events (touch, mouse, ...) from Android to VM */
 internal class InputForwarder(

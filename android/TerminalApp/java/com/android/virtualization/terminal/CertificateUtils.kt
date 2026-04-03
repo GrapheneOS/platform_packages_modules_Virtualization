@@ -20,6 +20,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import android.util.Log
+import com.android.virtualization.terminal.Constants.TAG
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -45,19 +46,19 @@ object CertificateUtils {
             ks.load(null)
 
             if (!ks.containsAlias(ALIAS)) {
-                Log.d(MainActivity.TAG, "there is no keypair, will generate it")
+                Log.d(TAG, "there is no keypair, will generate it")
                 createKey()
             } else if (ks.getCertificate(ALIAS) !is X509Certificate) {
-                Log.d(MainActivity.TAG, "certificate isn't X509Certificate or it is invalid")
+                Log.d(TAG, "certificate isn't X509Certificate or it is invalid")
                 createKey()
             } else {
                 try {
                     (ks.getCertificate(ALIAS) as X509Certificate).checkValidity()
                 } catch (e: CertificateExpiredException) {
-                    Log.d(MainActivity.TAG, "certificate is invalid", e)
+                    Log.d(TAG, "certificate is invalid", e)
                     createKey()
                 } catch (e: CertificateNotYetValidException) {
-                    Log.d(MainActivity.TAG, "certificate is invalid", e)
+                    Log.d(TAG, "certificate is invalid", e)
                     createKey()
                 }
             }

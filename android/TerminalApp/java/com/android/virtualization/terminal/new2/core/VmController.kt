@@ -39,7 +39,6 @@ import com.android.virtualization.terminal.GraphicsManager
 import com.android.virtualization.terminal.InstalledImage
 import com.android.virtualization.terminal.InstalledImage.Companion.roundUp
 import com.android.virtualization.terminal.Logger
-import com.android.virtualization.terminal.TerminalThreadFactory
 import com.android.virtualization.terminal.new2.ui.main.SettingsViewModel
 import com.android.virtualization.terminal.new2.util.LoggingMutableStateFlow
 import java.io.IOException
@@ -381,8 +380,7 @@ object VmController {
         check(!canUseTtydOverVsock()) {
             "startTtydDiscovery should only be called when ttyd over http is used"
         }
-        val executor =
-            Executors.newSingleThreadExecutor(TerminalThreadFactory(context.applicationContext))
+        val executor = Executors.newSingleThreadExecutor()
         val nsdManager = context.getSystemService<NsdManager>(NsdManager::class.java)!!
         val queryInfo = NsdServiceInfo()
         queryInfo.serviceType = "_http._tcp"

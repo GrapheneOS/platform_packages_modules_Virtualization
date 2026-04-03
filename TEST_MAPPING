@@ -90,9 +90,6 @@
       "keywords": ["internal"]
     },
     {
-      "name": "TerminalAppTests"
-    },
-    {
       "name": "vm_accessor_test"
     },
     {

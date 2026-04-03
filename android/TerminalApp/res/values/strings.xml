@@ -47,16 +47,12 @@
     <!-- Installer                                                         -->
     <!-- ================================================================= -->
 
-    <!-- Installer activity title [CHAR LIMIT=none] -->
-    <string name="installer_title">Install Linux terminal</string>
     <!-- Installer activity description format [CHAR LIMIT=none] -->
     <string name="installer_desc">To launch Linux terminal, you need to download roughly <xliff:g id="expected_size" example="350GB">\u200E%1$s\u200E</xliff:g> of data over the network.\nWould you like to proceed?</string>
     <!-- Checkbox at the installer activity to download when Wi-Fi is available to prevent from paying network traffic [CHAR LIMIT=none] -->
     <string name="installer_chkbox_wifi_only">Download using Wi-Fi only</string>
     <!-- Button at the installer activity to confirm installation [CHAR LIMIT=16] -->
     <string name="installer_btn_install">Install</string>
-    <!-- Button at the installer activity to when installation is already in progress [CHAR LIMIT=16] -->
-    <string name="installer_btn_installing">Installing</string>
     <!-- Button to cancel installation [CHAR LIMIT=20] -->
     <string name="installer_btn_cancel">Cancel installation</string>
     <!-- Title of the confirmation dialog to cancel installation. [CHAR LIMIT=none] -->
@@ -67,8 +63,6 @@
     <string name="installer_dlg_btn_cancel_install">Stop Download</string>
     <!-- Button text to dismiss the cancel dialog and continue installation. [CHAR LIMIT=16] -->
     <string name="installer_dlg_btn_continue_install">Continue</string>
-    <!-- Toast error message for install failure due to the network issue [CHAR LIMIT=none] -->
-    <string name="installer_snkbar_error_network">Failed to install due to a network issue</string>
     <!-- Toast error message for install failure because Wi-Fi isn't available although required [CHAR LIMIT=none] -->
     <string name="installer_snkbar_error_no_wifi">Failed to install because Wi-Fi is not available</string>
     <!-- Toast error message for install failure due to the unidentified issue [CHAR LIMIT=none] -->
@@ -95,14 +89,6 @@
     <string name="terminal_hint_empty_line">Empty line</string>
     <!-- Description of the hint supported by the terminal UI elements. This is read by talkback. [CHAR LIMIT=none] -->
     <string name="terminal_hint_double_tap_to_edit">Double-tap to type input</string>
-    <!-- Default title of a terminal tab [CHAR LIMIT=10] -->
-    <string name="terminal_tab_title_default">Tab</string>
-    <!-- Toast message to notify that terminal connection is failed due to an internal error [CHAR LIMIT=none] -->
-    <string name="terminal_toast_connection_error">Session is lost due to an internal error.</string>
-    <!-- Toast message to notify that preparing terminal to start [CHAR LIMIT=none] -->
-    <string name="terminal_message_vm_creation">Preparing terminal</string>
-    <!-- Toast message to notify that terminal is crashed [CHAR LIMIT=none] -->
-    <string name="terminal_message_vm_error">Terminal crashed</string>
     <!-- Message shown while connecting to the terminal service. [CHAR LIMIT=none] -->
     <string name="terminal_message_connecting">Connecting to terminal...</string>
     <!-- Message shown when the terminal session is disconnected. [CHAR LIMIT=none] -->
@@ -119,8 +105,6 @@
     <string name="terminal_dlg_message_close_tab">Are you sure you want to close this tab?</string>
     <!-- Button text to confirm closing a tab. [CHAR LIMIT=16] -->
     <string name="terminal_dlg_btn_close">Close</string>
-    <!-- Content description for the settings button in the terminal screen. [CHAR LIMIT=20] -->
-    <string name="terminal_hint_btn_settings">Settings</string>
 
 
     <!-- ================================================================= -->
@@ -163,27 +147,12 @@
     <!-- Service & Notifications                                           -->
     <!-- ================================================================= -->
 
-    <!-- Notification action button for settings [CHAR LIMIT=20] -->
-    <string name="notif_action_settings">Settings</string>
-    <!-- Notification title for foreground service notification [CHAR LIMIT=none] -->
-    <string name="notif_title_running">Terminal is running</string>
-    <!-- Notification content for foreground service notification [CHAR LIMIT=none] -->
-    <string name="notif_content_running">Click to open terminal</string>
     <!-- Notification action button for closing the virtual machine [CHAR LIMIT=20] -->
     <string name="notif_action_close">Close</string>
-    <!-- Notification title for foreground service notification during closing [CHAR LIMIT=none] -->
-    <string name="notif_title_closing">Terminal is closing</string>
-    <!-- Notification action button for force-closing the virtual machine [CHAR LIMIT=30] -->
-    <string name="notif_action_force_close">Force close</string>
     <!-- This is the name of the notification channel for long-runnint tasks [CHAR LIMIT=none] -->
     <string name="notif_channel_long_running">Long running tasks</string>
     <!-- This is the name of the notification channel for system events [CHAR LIMIT=none] -->
     <string name="notif_channel_system_events">System events</string>
-
-    <!-- Notification title for installer [CHAR LIMIT=64] -->
-    <string name="notif_installer_title">Installing Linux terminal</string>
-    <!-- Notification description for installer [CHAR LIMIT=none] -->
-    <string name="notif_installer_desc">Linux terminal will start after the installation is finished</string>
 
     <!-- Notification title for a new active port [CHAR LIMIT=none] -->
     <string name="notif_port_title_request">New Port Opened</string>
@@ -290,12 +259,8 @@
 
     <!-- Settings menu title for port forwarding [CHAR LIMIT=none] -->
     <string name="settings_port_title">Port control</string>
-    <!-- Settings menu subtitle for port forwarding [CHAR LIMIT=none] -->
-    <string name="settings_port_subtitle">Allow/deny listening ports</string>
     <!-- Title for active ports setting in port forwarding [CHAR LIMIT=none] -->
     <string name="settings_port_title_active_ports">Listening ports</string>
-    <!-- Text content for active ports setting in port forwarding [CHAR LIMIT=none] -->
-    <string name="settings_port_text_active_ports_format"><xliff:g id="port_number" example="8000">%1$d</xliff:g> (<xliff:g id="process_name" example="undefined">%2$s</xliff:g>)</string>
     <!-- Title for other enabled ports setting in port forwarding [CHAR LIMIT=none] -->
     <string name="settings_port_title_saved_ports">Saved allowed ports</string>
     <!-- Description of add button for other enabled ports. Used for talkback. [CHAR LIMIT=16] -->
@@ -326,34 +291,20 @@
 
     <!-- Settings menu title for recoverying image [CHAR LIMIT=none] -->
     <string name="settings_recovery_title">Recovery</string>
-    <!-- Settings menu subtitle for recoverying image [CHAR LIMIT=none] -->
-    <string name="settings_recovery_subtitle">Partition recovery options</string>
     <!-- Settings menu title for resetting the terminal [CHAR LIMIT=none] -->
     <string name="settings_recovery_title_reset">Reset to initial version</string>
-    <!-- Settings menu subtitle for resetting the terminal [CHAR LIMIT=none] -->
-    <string name="settings_recovery_subtitle_reset">Remove all data</string>
     <!-- Dialog title for resetting the terminal [CHAR LIMIT=none] -->
     <string name="settings_recovery_dlg_title_reset">Reset terminal</string>
     <!-- Dialog button confirm for resetting the terminal [CHAR LIMIT=16] -->
     <string name="settings_recovery_dlg_btn_reset">Reset</string>
-    <!-- Dialog button cancel for resetting the terminal [CHAR LIMIT=16] -->
-    <string name="settings_recovery_dlg_btn_cancel">Cancel</string>
     <!-- Dialog option to back up previous image(/mnt/backup is the path which is supposed not to be translated) [CHAR LIMIT=none] -->
     <string name="settings_recovery_dlg_option_backup">Back up data to <xliff:g id="path" example="/mnt/backup">/mnt/backup</xliff:g></string>
     <!-- Title of the confirmation dialog to remove backup data. [CHAR LIMIT=none] -->
     <string name="settings_recovery_dlg_title_remove_backup">Remove backup data</string>
     <!-- Message of the confirmation dialog to remove backup data. [CHAR LIMIT=none] -->
     <string name="settings_recovery_dlg_message_remove_backup">Remove <xliff:g id="path" example="/mnt/backup">/mnt/backup</xliff:g></string>
-    <!-- Snankbar to indicate recovery error due to backup [CHAR LIMIT=none] -->
-    <string name="settings_recovery_snkbar_error_backup">Failed to recover due to a backup error</string>
-    <!-- Snankbar to indicate recovery error [CHAR LIMIT=none] -->
-    <string name="settings_recovery_snkbar_error_generic">Recovery failed</string>
-    <!-- Snankbar to indicate recovery error during removing backup [CHAR LIMIT=none] -->
-    <string name="settings_recovery_snkbar_error_remove_backup">Failed to remove backup data</string>
     <!-- Settings menu title for removing backup data [CHAR LIMIT=none] -->
     <string name="settings_recovery_title_remove_backup">Remove backup data</string>
-    <!-- Settings menu sub title for removing backup data(/mnt/backup is the path which is supposed not to be translated) [CHAR LIMIT=none] -->
-    <string name="settings_recovery_subtitle_remove_backup">Remove <xliff:g id="path" example="/mnt/backup">/mnt/backup</xliff:g></string>
 
     <!-- Title of the confirmation dialog before resetting. [CHAR LIMIT=none] -->
     <string name="settings_recovery_dlg_title_reset_confirm">Reset Terminal?</string>
@@ -369,10 +320,6 @@
 
     <!-- Settings menu title for selecting the graphics acceleration type [CHAR LIMIT=none] -->
     <string name="settings_graphics_title">Graphics Acceleration</string>
-    <!-- Settings menu sub title for selecting the graphics acceleration type [CHAR LIMIT=none] -->
-    <string name="settings_graphics_subtitle">Change the renderer for graphics acceleration.</string>
-    <!-- Toast after selecting the graphics acceleration type [CHAR LIMIT=none] -->
-    <string name="settings_graphics_toast_reboot_required">Please restart Terminal app to apply the change.</string>
     <!-- Software-based renderer [CHAR LIMIT=none] -->
     <string name="settings_graphics_renderer_software">Software renderer</string>
     <!-- Hardware-based renderer [CHAR LIMIT=none] -->
@@ -436,10 +383,6 @@
 
     <!-- Error page that shows error page [CHAR LIMIT=none] -->
     <string name="error_title">Unrecoverable error</string>
-    <!-- Error page that shows error page [CHAR LIMIT=none] -->
-    <string name="error_desc">Failed to recover from an error.\nYou can try restarting terminal or try one of the recovery options.\nIf all attempts fail, wipe all data by turning on/off Linux terminal from developer options."</string>
-    <!-- Error page that shows detailed error code (error reason) for bugreport. [CHAR LIMIT=none] -->
-    <string name="error_text_code">Error code: <xliff:g id="error_code" example="ACCESS_DENIED">%s</xliff:g></string>
     <!-- Button at the error activity for bugreport [CHAR LIMIT=16] -->
     <string name="error_btn_report_bug">Report bug</string>
 
@@ -448,14 +391,10 @@
     <!-- Upgrade Screen                                                    -->
     <!-- ================================================================= -->
 
-    <!-- Upgrade page's title. Tells users that you'll need to upgrade [CHAR LIMIT=none] -->
-    <string name="upgrade_title">Upgrade to newer terminal</string>
     <!-- Upgrade page's description. Tell users that can't use as-is, and also explains next step. (/mnt/backup is the path which is supposed not to be translated) [CHAR LIMIT=none] -->
     <string name="upgrade_desc">Linux terminal you were using is out of date. Please upgrade to proceed.\nData will be backed at <xliff:g id="path" example="/mnt/backup">/mnt/backup</xliff:g></string>
     <!-- Upgrade page's button to start upgrade. [CHAR LIMIT=16] -->
     <string name="upgrade_btn_upgrade">Upgrade</string>
-    <!-- Upgrade page's error toast message when upgrade failed. [CHAR LIMIT=none] -->
-    <string name="upgrade_snkbar_error">Upgrade failed</string>
     <!-- Hint for mouse lock release -->
     <string name="mouse_lock_release_hint">Press Ctrl+Alt to release mouse lock</string>
 </resources>
