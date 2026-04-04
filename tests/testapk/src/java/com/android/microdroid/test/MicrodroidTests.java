@@ -3949,16 +3949,20 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         assertThat(e).hasMessageThat().contains(expectedContents);
     }
 
+    private String startVirtmgrAndGetPid() throws Exception {
+        VirtualMachineManager vmm = getVirtualMachineManager();
+        vmm.isFeatureEnabled(VirtualMachineManager.FEATURE_NETWORK);
+        return getVirtmgrPid();
+    }
+
     @Test
     public void testVirtmgrExitsWhenClientIsGarbageCollected() throws Exception {
         // 1. Ensure virtmgr is running by accessing the manager.
-        VirtualMachineManager vmm = getVirtualMachineManager();
-        vmm.isFeatureEnabled(VirtualMachineManager.FEATURE_NETWORK);
-        String oldPid = getVirtmgrPid();
+        String oldPid = startVirtmgrAndGetPid();
         assertWithMessage("virtmgr should be running").that(oldPid).isNotEmpty();
 
         // 2. Discard the strong reference to vmm.
-        vmm = null;
+        // Implicitly done because startVirtmgrAndGetPid returned.
 
         // 3. Force GC and check if the virtmgr process is gone.
         boolean processGone = false;
