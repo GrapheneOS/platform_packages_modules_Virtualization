@@ -105,6 +105,9 @@ public class InstalledImage private constructor(val installDir: Path) {
     @Throws(IOException::class)
     fun uninstallFully() {
         cidataBuildId = null
+        // Deleting marker first to ensure that the next installation check
+        // is guaranteed to return 'not installed'.
+        Files.delete(marker)
         FileUtils.deleteContentsAndDir(installDir.toFile())
     }
 
