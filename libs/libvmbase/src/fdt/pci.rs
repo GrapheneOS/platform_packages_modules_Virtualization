@@ -93,7 +93,7 @@ pub fn initialize_from_fdt(fdt: &Fdt) -> Result<PciRoot<impl ConfigurationAccess
 }
 
 /// Finds an FDT node with compatible=pci-host-cam-generic.
-fn pci_node(fdt: &Fdt) -> Result<FdtNode, PciError> {
+fn pci_node(fdt: &Fdt) -> Result<FdtNode<'_>, PciError> {
     fdt.compatible_nodes(c"pci-host-cam-generic")
         .map_err(PciError::FdtErrorPci)?
         .next()

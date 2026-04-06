@@ -463,7 +463,7 @@ mod tests {
         cbor_util::serialize(&handover).unwrap()
     }
 
-    fn from_serialized_handover(bytes: &[u8]) -> diced_open_dice::BccHandover {
+    fn from_serialized_handover(bytes: &[u8]) -> diced_open_dice::BccHandover<'_> {
         bcc_handover_parse(bytes).unwrap()
     }
 }

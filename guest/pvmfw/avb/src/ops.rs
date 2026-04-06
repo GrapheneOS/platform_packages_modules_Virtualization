@@ -54,7 +54,7 @@ impl<'a, 'key> PvmfwAvbVerifier<'a, 'key> {
     pub(crate) fn verify_partition(
         &mut self,
         partition_name: PartitionName,
-    ) -> SlotVerifyResult<SlotVerifyData<'a>> {
+    ) -> SlotVerifyResult<'_, SlotVerifyData<'a>> {
         self.verify_partition_impl(partition_name, None)
     }
 
@@ -62,7 +62,7 @@ impl<'a, 'key> PvmfwAvbVerifier<'a, 'key> {
         &mut self,
         partition_name: PartitionName,
         expected_length: usize,
-    ) -> SlotVerifyResult<SlotVerifyData<'a>> {
+    ) -> SlotVerifyResult<'_, SlotVerifyData<'a>> {
         self.verify_partition_impl(partition_name, Some(expected_length))
     }
 
@@ -70,7 +70,7 @@ impl<'a, 'key> PvmfwAvbVerifier<'a, 'key> {
         &mut self,
         partition_name: PartitionName,
         expected_length: Option<usize>,
-    ) -> SlotVerifyResult<SlotVerifyData<'a>> {
+    ) -> SlotVerifyResult<'_, SlotVerifyData<'a>> {
         // Note that this call manages to verify the initrd images using hashes contained in the
         // (unique) VBMeta from the end of self.kernel because if
         //
