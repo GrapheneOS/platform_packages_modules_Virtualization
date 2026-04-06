@@ -69,6 +69,7 @@ fun InstallScreen(snackbarHostState: SnackbarHostState, viewModel: InstallViewMo
     val state by viewModel.installState.collectAsStateWithLifecycle()
     val wifiOnly by viewModel.wifiOnly.collectAsStateWithLifecycle()
     val isUpgrade by viewModel.isUpgrade.collectAsStateWithLifecycle()
+    val totalImageSizeBytes by viewModel.totalImageSizeBytes.collectAsStateWithLifecycle()
 
     var showCancelDialog by remember { mutableStateOf(false) }
 
@@ -90,7 +91,7 @@ fun InstallScreen(snackbarHostState: SnackbarHostState, viewModel: InstallViewMo
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         InstallScreenHeader(
-            totalSizeBytes = state.getTotalImageSize(),
+            totalSizeBytes = totalImageSizeBytes,
             showDescription = !viewModel.autoInstall && !state.isStarted(),
             isUpgrade = isUpgrade,
         )
@@ -108,6 +109,7 @@ fun InstallScreen(snackbarHostState: SnackbarHostState, viewModel: InstallViewMo
                 wifiOnly = wifiOnly,
                 autoInstall = viewModel.autoInstall,
                 onWifiOnlyChange = { viewModel.setWifiOnly(it) },
+                totalSizeBytes = totalImageSizeBytes,
                 onCancel = { showCancelDialog = true },
             )
         }
@@ -191,10 +193,10 @@ private fun InstallScreenProgress(
     wifiOnly: Boolean,
     autoInstall: Boolean,
     onWifiOnlyChange: (Boolean) -> Unit,
+    totalSizeBytes: Long,
     onCancel: () -> Unit,
 ) {
     val context = LocalContext.current
-    val totalSizeBytes = state.getTotalImageSize()
     val formattedSize = Formatter.formatFileSize(context, totalSizeBytes)
 
     val currentBytesFlow: kotlinx.coroutines.flow.StateFlow<Long>?

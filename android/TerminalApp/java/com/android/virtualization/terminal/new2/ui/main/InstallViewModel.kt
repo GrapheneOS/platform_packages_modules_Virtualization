@@ -53,6 +53,9 @@ class InstallViewModel : ViewModel() {
     /** Whether to only download/install when connected to Wi-Fi. */
     val wifiOnly: StateFlow<Boolean> = Installer.wifiOnly
 
+    /** Total image size to be installed */
+    val totalImageSizeBytes: StateFlow<Long> = Installer.totalImageSizeBytes
+
     /** Whether the installation should proceed automatically (e.g., from a local image). */
     val autoInstall: Boolean
         get() = ImageArchive.isLocalImage()

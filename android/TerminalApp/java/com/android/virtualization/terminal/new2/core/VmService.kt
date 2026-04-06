@@ -353,7 +353,9 @@ class VmService : LifecycleService() {
         state: InstallState.Installing,
         progress: Long,
     ): Notification? {
-        val totalBytes = state.totalBytes
+        // Ideally we should also monitor image size change from estimated to real one,
+        // but this would be sufficient for progress bar at notification.
+        val totalBytes = Installer.totalImageSizeBytes.value
         val isComplete = progress >= totalBytes
 
         val progressPercent = if (totalBytes > 0) (progress * 100.0 / totalBytes) else 0.0

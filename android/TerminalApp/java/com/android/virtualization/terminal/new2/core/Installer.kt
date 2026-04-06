@@ -35,6 +35,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -100,6 +101,9 @@ object Installer {
     private val _wifiOnly = MutableStateFlow(true)
     val wifiOnly = _wifiOnly.asStateFlow()
 
+    private val _totalImageSizeBytes = MutableStateFlow(ESTIMATED_DOWNLOAD_SIZE)
+    val totalImageSizeBytes = _totalImageSizeBytes.asStateFlow()
+
     private var networkMonitor: NetworkMonitor? = null
     private var installJob: Job? = null
 
@@ -113,7 +117,9 @@ object Installer {
 
         networkMonitor = NetworkMonitor(context)
 
+        _installState.value = InstallState.Checking
         repositoryScope.launch { checkInstallStatus() }
+        repositoryScope.launch { checkInstallSize() }
     }
 
     fun install() {
@@ -137,7 +143,6 @@ object Installer {
                     val progressFlow = MutableStateFlow(0L)
                     _installState.value =
                         InstallState.Installing(
-                            ESTIMATED_DOWNLOAD_SIZE,
                             progressFlow.asStateFlow(),
                             networkMonitor?.isWifiConnected?.value ?: false,
                         )
@@ -155,7 +160,7 @@ object Installer {
             networkMonitor ?: throw IllegalStateException("NetworkMonitor not initialized")
         val progressFlow = MutableStateFlow(0L)
         _installState.value =
-            InstallState.Installing(0L, progressFlow.asStateFlow(), monitor.isWifiConnected.value)
+            InstallState.Installing(progressFlow.asStateFlow(), monitor.isWifiConnected.value)
         try {
             downloadAndInstall(monitor, progressFlow)
             _installState.value = InstallState.Installed
@@ -168,7 +173,9 @@ object Installer {
                 }
             _installState.value = InstallState.Error(e, cause)
         } catch (e: CancellationException) {
-            handleCancellation()
+            // NotInstalled is also correct for canceled upgrade, because upgrade starts
+            // with uninstall.
+            _installState.value = InstallState.NotInstalled
         }
     }
 
@@ -178,10 +185,7 @@ object Installer {
     }
 
     fun retryCheck() {
-        val state = _installState.value
-        if (state is InstallState.Error) {
-            repositoryScope.launch { checkInstallStatus() }
-        }
+        repositoryScope.launch { checkInstallStatus() }
     }
 
     suspend fun uninstall(backupRootfs: Boolean) {
@@ -233,10 +237,8 @@ object Installer {
         while (true) {
             try {
                 val archive = ImageArchive.getDefault()
-                val totalSize = archive.getSize()
                 _installState.value =
                     InstallState.Installing(
-                        totalSize,
                         progressFlow.asStateFlow(),
                         monitor.isWifiConnected.value,
                     )
@@ -264,50 +266,45 @@ object Installer {
         return false
     }
 
-    private fun handleCancellation() {
-        val currentState = _installState.value
-        val totalSize =
-            when (currentState) {
-                is InstallState.Installing -> currentState.totalBytes
-                is InstallState.InstallSuspended -> currentState.totalBytes
-                else -> ESTIMATED_DOWNLOAD_SIZE
+    private suspend fun checkInstallStatus(): Unit =
+        withContext(Dispatchers.IO) {
+            if (!_installState.value.isUnset()) {
+                return@withContext
             }
-        _installState.value = InstallState.NotInstalled(totalSize)
-    }
 
-    private suspend fun checkInstallStatus() {
-        _installState.value = InstallState.Checking
-        if (installedImage.isInstalled()) {
-            if (installedImage.isCompatible(context)) {
-                _installState.value = InstallState.Installed
-            } else {
+            val state =
+                if (installedImage.isInstalled()) {
+                    if (installedImage.isCompatible(context)) {
+                        InstallState.Installed
+                    } else {
+                        InstallState.NeedsUpgrade
+                    }
+                } else {
+                    InstallState.NotInstalled
+                }
+            _installState.update {
+                if (it.isUnset()) {
+                    state
+                } else {
+                    it
+                }
+            }
+        }
+
+    private suspend fun checkInstallSize(): Unit =
+        withContext(Dispatchers.IO) {
+            val e = 0
+            for (retryCount in 1..3) {
                 try {
-                    val downloadSize = ImageArchive.getDefault().getSize()
-                    _installState.value = InstallState.NeedsUpgrade(downloadSize)
+                    _totalImageSizeBytes.value = ImageArchive.getDefault().getSize()
+                    return@withContext
                 } catch (e: IOException) {
-                    _installState.value = InstallState.NeedsUpgrade(ESTIMATED_DOWNLOAD_SIZE)
+                    delay(1000)
                 }
             }
-            return
-        }
 
-        var retryCount = 0
-        while (true) {
-            try {
-                val downloadSize = ImageArchive.getDefault().getSize()
-                _installState.value = InstallState.NotInstalled(downloadSize)
-                return
-            } catch (e: IOException) {
-                if (retryCount >= 2) {
-                    Log.w("Installer", "Failed to get image size, using estimate", e)
-                    _installState.value = InstallState.NotInstalled(ESTIMATED_DOWNLOAD_SIZE)
-                    return
-                }
-                retryCount++
-                delay(1000)
-            }
+            Log.w("Installer", "Failed to get image size, using estimate")
         }
-    }
 
     private fun canInstall(): Boolean {
         if (ImageArchive.isLocalImage()) {
@@ -337,10 +334,7 @@ object Installer {
                 val currentState = Installer._installState.value
                 if (currentState is InstallState.Installing) {
                     Installer._installState.value =
-                        InstallState.InstallSuspended(
-                            currentState.totalBytes,
-                            currentState.progress,
-                        )
+                        InstallState.InstallSuspended(currentState.progress)
                 }
                 try {
                     (Installer as Object).wait()
@@ -355,11 +349,7 @@ object Installer {
             val monitor = networkMonitor
             if (currentState is InstallState.InstallSuspended && monitor != null) {
                 Installer._installState.value =
-                    InstallState.Installing(
-                        currentState.totalBytes,
-                        currentState.progress,
-                        monitor.isWifiConnected.value,
-                    )
+                    InstallState.Installing(currentState.progress, monitor.isWifiConnected.value)
             }
         }
     }

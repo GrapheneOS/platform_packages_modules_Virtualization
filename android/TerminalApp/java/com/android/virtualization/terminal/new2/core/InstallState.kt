@@ -20,17 +20,13 @@ import kotlinx.coroutines.flow.StateFlow
 sealed interface InstallState {
     data object Checking : InstallState
 
-    data class NotInstalled(val totalSizeBytes: Long) : InstallState
+    data object NotInstalled : InstallState
 
-    data class NeedsUpgrade(val totalSizeBytes: Long) : InstallState
+    data object NeedsUpgrade : InstallState
 
-    data class Installing(
-        val totalBytes: Long,
-        val progress: StateFlow<Long>,
-        val onWifi: Boolean,
-    ) : InstallState
+    data class Installing(val progress: StateFlow<Long>, val onWifi: Boolean) : InstallState
 
-    data class InstallSuspended(val totalBytes: Long, val progress: StateFlow<Long>) : InstallState
+    data class InstallSuspended(val progress: StateFlow<Long>) : InstallState
 
     data object Installed : InstallState
 
@@ -44,17 +40,11 @@ sealed interface InstallState {
 
     data class Error(val cause: Throwable, val errorCause: ErrorCause) : InstallState
 
-    fun isStarted(): Boolean {
-        return this is Installing || this is InstallSuspended
+    fun isUnset(): Boolean {
+        return this is Checking || this is Error
     }
 
-    fun getTotalImageSize(): Long {
-        return when (this) {
-            is NotInstalled -> totalSizeBytes
-            is NeedsUpgrade -> totalSizeBytes
-            is Installing -> totalBytes
-            is InstallSuspended -> totalBytes
-            else -> 0L
-        }
+    fun isStarted(): Boolean {
+        return this is Installing || this is InstallSuspended
     }
 }
