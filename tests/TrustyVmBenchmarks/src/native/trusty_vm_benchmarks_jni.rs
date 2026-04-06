@@ -24,7 +24,7 @@ use log::{debug, error, info};
 use once_cell::sync::Lazy;
 use std::path::PathBuf;
 use std::sync::Mutex;
-use vm_launcher::{run_vm, VmConfig};
+use vm_launcher::{create_log_writer, run_vm, VmConfig};
 
 static RUNNING_VM: Lazy<Mutex<Option<vmclient::VmInstance>>> = Lazy::new(|| Mutex::new(None));
 
@@ -68,12 +68,18 @@ fn try_boot_vm(mut env: JNIEnv, kernel_path: JString, vm_name: String) -> Result
     let kernel_path: String = env.get_string(&kernel_path)?.into();
 
     debug!("Starting {vm_name} VM for benchmark");
+    let console_out = create_log_writer("test_trusty_vm")?;
+
+    // Creates only one pipe and one thread for efficiency.
+    let log_out = console_out.try_clone().context("Failed to clone console_out fd for log_out")?;
 
     let config = VmConfig {
         kernel: PathBuf::from(kernel_path),
         protected: true,
         name: vm_name,
         memory_size_mib: 16,
+        console_out: Some(console_out),
+        log: Some(log_out),
         ..Default::default()
     };
 
