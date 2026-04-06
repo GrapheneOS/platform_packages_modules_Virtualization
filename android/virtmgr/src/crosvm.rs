@@ -875,7 +875,6 @@ impl CrosvmCommand {
                 gpu_args.push("vulkan=true".to_string());
             }
         }
-        let name = &config.name;
         if let Some(config) = &config.displayConfig {
             if !cfg!(paravirtualized_devices) {
                 warn!("Display configuration not supported. Ignoring");
@@ -889,7 +888,7 @@ impl CrosvmCommand {
                 try_into_non_zero_u32(config.verticalDpi)?,
                 try_into_non_zero_u32(config.refreshRate)?,
             ));
-            self.arg(format!("--android-display-service={name}"));
+            self.arg(format!("--android-display-service=cid:{}", context.cid));
         }
         if !gpu_args.is_empty() {
             self.arg(format!("--gpu={}", gpu_args.join(",")));

@@ -124,9 +124,8 @@ interface IVirtualizationServiceInternal {
     void claimVmInstance(in byte[64] instanceId);
 
     // TODO(b/330257000): Remove these functions when a display service is running with binder RPC.
-    void setDisplayService(IBinder ibinder);
-    void clearDisplayService();
-    IBinder waitDisplayService();
+    void setDisplayService(int cid, IBinder displayService);
+    IBinder waitDisplayService(int cid);
 
     /**
      * Create TAP network interface for a VM.

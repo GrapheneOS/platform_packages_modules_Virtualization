@@ -344,59 +344,52 @@ impl Interface for VirtualizationServiceInternal {
 impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
     fn setDisplayService(
         &self,
+        cid: i32,
         ibinder: &binder::SpIBinder,
     ) -> std::result::Result<(), binder::Status> {
         check_manage_access()?;
         check_use_custom_virtual_machine()?;
 
+        let cid = cid as Cid;
         let service = self.clone();
         let mut dr = DeathRecipient::new(move || {
-            warn!("Display service died. Clearing it.");
-            if let Err(e) = service.clearDisplayService() {
-                error!("Failed to clear display service from death recipient: {:?}", e);
-            }
+            warn!("Display service for CID {cid} died. Clearing it.");
+            let mut state = service.state.lock().unwrap();
+            state.display_services.remove(&cid);
+            service.display_service_set.notify_all();
         });
 
         let mut binder = ibinder.clone();
         binder.link_to_death(&mut dr)?;
 
-        let state = &mut *self.state.lock().unwrap();
-        if let Some((mut old_binder, mut old_dr)) = state.display_service.take() {
+        let mut state = self.state.lock().unwrap();
+        if let Some((mut old_binder, mut old_dr)) =
+            state.display_services.insert(cid, (ibinder.clone(), dr))
+        {
             if old_binder.is_binder_alive() {
-                if let Err(e) = old_binder.unlink_to_death(&mut old_dr) {
-                    error!("Failed to unlink old display service: {:?}", e);
-                }
-            }
-        }
-        state.display_service = Some((ibinder.clone(), dr));
-        self.display_service_set.notify_all();
-        Ok(())
-    }
-
-    fn clearDisplayService(&self) -> std::result::Result<(), binder::Status> {
-        check_manage_access()?;
-        check_use_custom_virtual_machine()?;
-        let state = &mut *self.state.lock().unwrap();
-        if let Some((mut binder, mut dr)) = state.display_service.take() {
-            if binder.is_binder_alive() {
-                if let Err(e) = binder.unlink_to_death(&mut dr) {
-                    error!("Failed to unlink display service: {:?}", e);
-                }
+                let _ = old_binder.unlink_to_death(&mut old_dr);
             }
         }
         self.display_service_set.notify_all();
         Ok(())
     }
 
-    fn waitDisplayService(&self) -> std::result::Result<binder::SpIBinder, binder::Status> {
+    fn waitDisplayService(
+        &self,
+        cid: i32,
+    ) -> std::result::Result<binder::SpIBinder, binder::Status> {
         check_manage_access()?;
         check_use_custom_virtual_machine()?;
+        let cid = cid as Cid;
         let state = self
             .display_service_set
-            .wait_while(self.state.lock().unwrap(), |state| state.display_service.is_none())
+            .wait_while(self.state.lock().unwrap(), |state| {
+                !state.display_services.contains_key(&cid)
+            })
             .unwrap();
-        Ok((state.display_service)
-            .as_ref()
+        Ok(state
+            .display_services
+            .get(&cid)
             .map(|(binder, _dr)| binder.clone())
             .expect("Display service cannot be None in this context"))
     }
@@ -432,20 +425,24 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
     ) -> binder::Result<()> {
         check_manage_access()?;
         let state_weak = Arc::downgrade(&self.state);
+        let condvar = self.display_service_set.clone();
         self.state
             .lock()
             .unwrap()
-            .register_virtual_machine(cid as Cid, vm, state_weak)
+            .register_virtual_machine(cid as Cid, vm, state_weak, condvar)
             .or_binder_exception(ExceptionCode::ILLEGAL_STATE)
     }
 
     fn unregisterVirtualMachine(&self, cid: i32) -> binder::Result<()> {
         check_manage_access()?;
-        self.state
+        let res = self
+            .state
             .lock()
             .unwrap()
             .unregister_virtual_machine(cid as Cid)
-            .or_binder_exception(ExceptionCode::ILLEGAL_STATE)
+            .or_binder_exception(ExceptionCode::ILLEGAL_STATE);
+        self.display_service_set.notify_all();
+        res
     }
 
     fn forwardAtom(
@@ -815,7 +812,7 @@ struct GlobalState {
     /// State relating to secrets held by (optional) Secretkeeper instance on behalf of VMs.
     sk_state: Option<maintenance::State>,
 
-    display_service: Option<(binder::SpIBinder, DeathRecipient)>,
+    display_services: HashMap<Cid, (binder::SpIBinder, DeathRecipient)>,
 }
 
 impl GlobalState {
@@ -890,6 +887,7 @@ impl GlobalState {
         cid: Cid,
         vm: &Strong<dyn IVirtualMachine>,
         state_weak: Weak<Mutex<GlobalState>>,
+        condvar: Arc<Condvar>,
     ) -> Result<()> {
         let vm_clone = vm.clone();
         let mut dr = DeathRecipient::new(move || {
@@ -908,6 +906,8 @@ impl GlobalState {
             }
 
             state.virtual_machines.remove(&cid);
+            state.display_services.remove(&cid);
+            condvar.notify_all();
             info!("Virtual machine with CID {cid} unregistered due to death");
 
             let temp_dir = format!("{TEMPORARY_DIRECTORY}/{cid}").into();
@@ -926,6 +926,7 @@ impl GlobalState {
     }
 
     fn unregister_virtual_machine(&mut self, cid: Cid) -> Result<()> {
+        self.display_services.remove(&cid);
         if self.virtual_machines.remove(&cid).is_some() {
             info!("Virtual machine with CID {cid} unregistered");
             let temp_dir = format!("{TEMPORARY_DIRECTORY}/{cid}").into();

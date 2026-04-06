@@ -283,7 +283,23 @@ struct AndroidDisplayContext {
     std::shared_ptr<DisplayService> disp_service;
     ErrorCallback error_callback;
 
-    AndroidDisplayContext(ErrorCallback cb) : error_callback(cb) {
+    AndroidDisplayContext(const char* name, ErrorCallback cb) : error_callback(cb) {
+        std::string service_name(name);
+        int32_t cid = 0;
+        if (service_name.compare(0, 4, "cid:") == 0) {
+            const char* cid_str = service_name.c_str() + 4;
+            char* endptr;
+            cid = strtol(cid_str, &endptr, 10);
+            if (*endptr != '\0') {
+                errorf("Failed to parse CID from %s", service_name.c_str());
+                return;
+            }
+        } else {
+            errorf("Invalid display service name (missing 'cid:' prefix): %s",
+                   service_name.c_str());
+            return;
+        }
+
         auto disp_service = ::ndk::SharedRefBase::make<DisplayService>();
 
         // Creates DisplayService and register it to the virtualizationservice. This is needed
@@ -295,9 +311,9 @@ struct AndroidDisplayContext {
             errorf("Failed to find virtualization service");
             return;
         }
-        auto status = virt_service->setDisplayService(disp_service->asBinder());
+        auto status = virt_service->setDisplayService(cid, disp_service->asBinder());
         if (!status.isOk()) {
-            errorf("Failed to register display service");
+            errorf("Failed to register display service: %s", status.getMessage());
             return;
         }
 
@@ -307,14 +323,8 @@ struct AndroidDisplayContext {
     }
 
     ~AndroidDisplayContext() {
-        if (virt_service == nullptr) {
-            errorf("Not connected to virtualization service");
-            return;
-        }
-        auto status = this->virt_service->clearDisplayService();
-        if (!status.isOk()) {
-            errorf("Failed to clear display service");
-        }
+        // No explicit cleanup needed as the service will be cleared via death recipient in
+        // virtualizationservice when crosvm exits.
     }
 
     void errorf(const char* format, ...) {
@@ -330,8 +340,8 @@ struct AndroidDisplayContext {
 };
 
 extern "C" struct AndroidDisplayContext* create_android_display_context(
-        const char*, ErrorCallback error_callback) {
-    return new AndroidDisplayContext(error_callback);
+        const char* name, ErrorCallback error_callback) {
+    return new AndroidDisplayContext(name, error_callback);
 }
 
 extern "C" void destroy_android_display_context(struct AndroidDisplayContext* ctx) {
