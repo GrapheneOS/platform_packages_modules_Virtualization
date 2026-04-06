@@ -416,4 +416,5 @@ cc_library_shared {
     srcs: ["src/native/cgroup_tenant.cpp"],
     header_libs: ["vm_payload_headers"],
     shared_libs: ["libvm_payload#current"],
+    static_libs: ["liblog"],
 }
