@@ -176,8 +176,10 @@ fn load_instance_id(path: &Path) -> Result<[u8; INSTANCE_ID_SIZE]> {
 #[derive(Deserialize, Debug)]
 pub struct RpcServiceConfig {
     port: i32,
-    accessor_name: String,
-    internal_rpc_service_name: String,
+    /// Accessor name
+    pub accessor_name: String,
+    /// Internal rpc service name
+    pub internal_rpc_service_name: String,
 }
 
 /// Parses a JSON file containing an array of RPC service configurations.

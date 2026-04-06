@@ -22,9 +22,11 @@ use jni::sys::jboolean;
 use jni::JNIEnv;
 use log::{debug, error, info};
 use once_cell::sync::Lazy;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use vm_launcher::{create_log_writer, run_vm, VmConfig};
+use vm_launcher::{
+    create_log_writer, parse_rpc_service_configs, register_accessors, run_vm, VmConfig,
+};
 
 static RUNNING_VM: Lazy<Mutex<Option<vmclient::VmInstance>>> = Lazy::new(|| Mutex::new(None));
 
@@ -47,6 +49,7 @@ pub extern "system" fn Java_com_android_trusty_vm_benchmarks_TrustyJni_bootVm(
     mut env: JNIEnv,
     _class: JClass,
     kernel_path: JString,
+    rpc_service_config: JString,
     vm_name: JString,
 ) -> jboolean {
     let vm_name: String = match env.get_string(&vm_name) {
@@ -57,14 +60,19 @@ pub extern "system" fn Java_com_android_trusty_vm_benchmarks_TrustyJni_bootVm(
         }
     };
 
-    try_boot_vm(env, kernel_path, vm_name.clone())
+    try_boot_vm(env, kernel_path, rpc_service_config, vm_name.clone())
         .inspect(|_| info!("{vm_name} VM booted successfully."))
         .inspect_err(|e| error!("Failed to boot {vm_name} VM: {e:?}"))
         .is_ok()
         .into()
 }
 
-fn try_boot_vm(mut env: JNIEnv, kernel_path: JString, vm_name: String) -> Result<()> {
+fn try_boot_vm(
+    mut env: JNIEnv,
+    kernel_path: JString,
+    rpc_service_config: JString,
+    vm_name: String,
+) -> Result<()> {
     let kernel_path: String = env.get_string(&kernel_path)?.into();
 
     debug!("Starting {vm_name} VM for benchmark");
@@ -84,9 +92,38 @@ fn try_boot_vm(mut env: JNIEnv, kernel_path: JString, vm_name: String) -> Result
     };
 
     let vm = run_vm(config).context("failed to boot VM")?;
+    let rpc_service_config_str: String = env.get_string(&rpc_service_config)?.into();
+
+    if !rpc_service_config_str.is_empty() {
+        let rpc_service_config_path = Path::new(&rpc_service_config_str);
+        check_vm_connectivity(&vm, rpc_service_config_path)
+            .context("failed to check connectivity to vm")?;
+    }
+
     let mut guard =
         RUNNING_VM.lock().map_err(|e| anyhow!("RUNNING_VM mutex is poisoned {:?}", e))?;
     *guard = Some(vm);
+    Ok(())
+}
+
+fn check_vm_connectivity(vm: &vmclient::VmInstance, rpc_service_config_path: &Path) -> Result<()> {
+    register_accessors(vm, rpc_service_config_path)?;
+    let configs = parse_rpc_service_configs(rpc_service_config_path)?;
+
+    let rpc_service_name = configs[0].internal_rpc_service_name.clone();
+    let accessor_service_name = configs[0].accessor_name.clone();
+
+    let _accessor_provider =
+        binder::AccessorProvider::new(std::slice::from_ref(&rpc_service_name), move |s| {
+            binder::wait_for_service(&accessor_service_name.clone())
+                .and_then(|service| binder::Accessor::from_binder(s, service))
+        })
+        .with_context(|| {
+            format!("failed to create accessor provider for '{}'", &rpc_service_name)
+        })?;
+
+    let _vm_service = binder::get_service(&rpc_service_name)
+        .with_context(|| format!("failed to access service {}", &rpc_service_name))?;
     Ok(())
 }
 
