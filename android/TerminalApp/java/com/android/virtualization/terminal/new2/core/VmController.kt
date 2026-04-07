@@ -217,17 +217,28 @@ object VmController {
                 val vmm = context.getSystemService(VirtualMachineManager::class.java)!!
                 val vmName = config.customImageConfig!!.name!!
 
+                // We must unconditionally delete the VM directory before calling create().
+                // vmm.get() can fail (throwing VirtualMachineException) if the VM directory
+                // exists but its contents are corrupted or incomplete (e.g., missing instance_id
+                // due to an interrupted creation in a previous run). If we only rely on get()
+                // to trigger deletion, these orphaned directories will be left behind, causing
+                // vmm.create() to fail with a "VirtualMachineException: virtual machine already
+                // exists".
+                // Thus, we stop it if running, ignore any get() errors, and always call delete().
                 try {
-                    vmm.get(vmName)?.let { // Clean up existing VM if it's not stopped
+                    vmm.get(vmName)?.let {
                         if (it.status != VirtualMachine.STATUS_STOPPED) {
                             Log.e(TAG, "stopping vm because it is not stopped")
                             it.stop()
                         }
-                        // TODO: revisit this to see if we can omit this step.
-                        vmm.delete(vmName)
                     }
                 } catch (e: VirtualMachineException) {
-                    // Ignore if VM doesn't exist
+                    /* ignore */
+                }
+                try {
+                    vmm.delete(vmName)
+                } catch (e: VirtualMachineException) {
+                    /* ignore */
                 }
 
                 val vm = vmm.create(vmName, config)
