@@ -45,12 +45,13 @@ internal class DisplayProvider(
     private val width: Int,
     private val height: Int,
     initialResolution: DisplayResolution,
+    private val cid: Int,
 ) {
     private var cursorHandler: CursorHandler? = null
     private val displayService: ICrosvmAndroidDisplayService by lazy {
         val b = ServiceManager.waitForService("android.system.virtualizationservice")
         val virtService = IVirtualizationServiceInternal.Stub.asInterface(b)
-        val b2 = virtService.waitDisplayService()
+        val b2 = virtService.waitDisplayService(cid)
         ICrosvmAndroidDisplayService.Stub.asInterface(b2)
     }
 

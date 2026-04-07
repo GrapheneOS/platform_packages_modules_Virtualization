@@ -27,8 +27,7 @@ struct android_display_context {
 };
 
 __attribute__((visibility("default"))) struct android_display_context*
-create_android_display_context(const char* name, size_t name_len,
-                               android_display_log_callback_type error_callback);
+create_android_display_context(const char* name, android_display_log_callback_type error_callback);
 
 __attribute__((visibility("default"))) void destroy_android_display_context(
         android_display_log_callback_type error_callback, struct android_display_context* ctx);

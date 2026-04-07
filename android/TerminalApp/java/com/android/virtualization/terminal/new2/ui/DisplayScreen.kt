@@ -230,6 +230,7 @@ fun DisplayScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                                 vmDisplayWidth,
                                 vmDisplayHeight,
                                 resolution,
+                                vm.cid,
                             )
 
                         // Use a dummy view for touch receiver to prevent InputForwarder from
