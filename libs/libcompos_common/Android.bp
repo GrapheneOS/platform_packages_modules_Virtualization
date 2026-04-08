@@ -44,21 +44,30 @@ rust_library {
 rust_protobuf {
     name: "libcompos_manifest_proto",
     crate_name: "compos_manifest_proto",
-    protos: ["proto/manifest.proto"],
+    protos: [
+        "proto/manifest.proto",
+        "proto/compos_key_cache.proto",
+    ],
     source_stem: "compos_manifest",
     apex_available: [
+        "//apex_available:platform",
         "com.android.compos",
     ],
 }
 
 cc_library_static {
     name: "libcompos_manifest_proto_cc",
-    srcs: ["proto/manifest.proto"],
+    host_supported: true,
+    srcs: [
+        "proto/manifest.proto",
+        "proto/compos_key_cache.proto",
+    ],
     proto: {
         export_proto_headers: true,
         type: "full",
     },
     apex_available: [
+        "//apex_available:platform",
         "com.android.compos",
     ],
 }
