@@ -32,7 +32,6 @@ use crate::selinux::{
     check_host_service_permission, check_tee_service_permission, getfilecon, getprevcon, SeContext,
 };
 use crate::{get_calling_pid, get_calling_uid};
-use android_system_virtualizationcommon::aidl::android::system::virtualizationcommon::ICEStoreKEK::ICEStoreKEK;
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use apkverify::{HashAlgorithm, V4Signature};
 use avflog::LogResult;
@@ -1589,10 +1588,24 @@ impl Interface for VirtualMachine {
                 return Ok(());
             };
 
-            match guest_agent.startDumpVsockServer(&args) {
-                Ok(port) => port,
-                Err(e) => {
-                    writeln!(writer, "skipping dump: failed to start dump vsock server: {e:?}")
+            match guest_agent.getAgentExtension(<crate::aidl::BnMicrodroidGuestAgent as binder::binder_impl::Remotable>::get_descriptor()) {
+                Ok(Some(binder)) => match binder.into_interface::<dyn crate::aidl::IMicrodroidGuestAgent>() {
+                    Ok(agent) => match agent.startDumpVsockServer(&args) {
+                        Ok(port) => port,
+                        Err(e) => {
+                            writeln!(writer, "skipping dump: failed to start dump vsock server: {e:?}")
+                                .or(Err(StatusCode::UNKNOWN_ERROR))?;
+                            return Ok(());
+                        }
+                    },
+                    Err(_) => {
+                        writeln!(writer, "skipping dump: invalid microdroid guest agent")
+                            .or(Err(StatusCode::UNKNOWN_ERROR))?;
+                        return Ok(());
+                    }
+                },
+                _ => {
+                    writeln!(writer, "skipping dump: microdroid guest agent extension not found")
                         .or(Err(StatusCode::UNKNOWN_ERROR))?;
                     return Ok(());
                 }
@@ -1826,9 +1839,9 @@ impl aidl::IVirtualMachine for VirtualMachine {
             .or_service_specific_exception(-1)
     }
 
-    fn getGuestAgent(&self) -> binder::Result<Option<Strong<dyn aidl::IGuestAgent>>> {
-        let guest_agent = self.instance.guest_agent.lock().unwrap();
-        Ok(guest_agent.clone())
+    fn getGuestAgentPort(&self) -> binder::Result<i32> {
+        let port = *self.instance.guest_agent_port.lock().unwrap();
+        port.ok_or_else(|| binder::Status::new_service_specific_error(-1, None))
     }
 
     fn addDisplay(&self, config: &aidl::DisplayConfig) -> binder::Result<()> {
@@ -1903,14 +1916,10 @@ impl VirtualMachineCallbacks {
     }
 
     /// Call all registered callbacks to say that the guest agent is registered
-    pub fn notify_guest_agent_registered(
-        &self,
-        cid: Cid,
-        guest_agent: &Strong<dyn aidl::IGuestAgent>,
-    ) {
+    pub fn notify_guest_agent_registered(&self, cid: Cid, port: i32) {
         let callbacks = &*self.0.lock().unwrap();
         for callback in callbacks {
-            if let Err(e) = callback.onGuestAgentRegistered(cid as i32, guest_agent) {
+            if let Err(e) = callback.onGuestAgentRegistered(cid as i32, port) {
                 error!("Error notifying guest agent registered event from VM CID {cid}: {e:?}");
             }
         }
@@ -2258,15 +2267,14 @@ impl aidl::IVirtualMachineService for VirtualMachineService {
 
     fn registerGuestAgent(
         &self,
+        port: i32,
         guest_agent: &Strong<dyn aidl::IGuestAgent>,
     ) -> binder::Result<()> {
         let vm = &self.vm_instance;
         let cid = vm.cid;
-        info!("VM with CID {cid} has registered guest agent");
-        let wrapper = GuestAgentWrapper::new(guest_agent);
-        let wrapped_agent = aidl::BnGuestAgent::new_binder(wrapper, BinderFeatures::default());
-        vm.set_guest_agent(&wrapped_agent);
-        vm.callbacks.notify_guest_agent_registered(cid, &wrapped_agent);
+        info!("VM with CID {cid} has registered guest agent on port {port}");
+        vm.set_guest_agent(port, guest_agent);
+        vm.callbacks.notify_guest_agent_registered(cid, port);
         Ok(())
     }
 
@@ -2316,74 +2324,6 @@ impl aidl::IEncryptedStoreKEK for EncryptedStoreKEKWrapper {
 
     fn onKEKCreated(&self, kek: &[u8]) -> binder::Result<()> {
         self.wrapped_kek.onKEKCreated(kek)
-    }
-}
-
-// We need a wrapper for ICEStoreWrapper because of the same reason as IEncryptedStoreKEKWrapper.
-struct CEStoreKEKWrapper {
-    wrapped_kek: Strong<dyn aidl::ICEStoreKEK>,
-}
-
-impl CEStoreKEKWrapper {
-    fn new(kek: &Strong<dyn aidl::ICEStoreKEK>) -> Self {
-        Self { wrapped_kek: kek.clone() }
-    }
-}
-
-impl Interface for CEStoreKEKWrapper {}
-
-impl aidl::ICEStoreKEK for CEStoreKEKWrapper {
-    fn getKEK(&self) -> binder::Result<Option<Vec<u8>>> {
-        self.wrapped_kek.getKEK()
-    }
-
-    fn onKEKCreated(&self, kek: &[u8]) -> binder::Result<()> {
-        self.wrapped_kek.onKEKCreated(kek)
-    }
-}
-
-// We need a wrapper for IGuestAgent because of the same reason as IEncryptedStoreKEKWrapper.
-struct GuestAgentWrapper {
-    wrapped: Strong<dyn aidl::IGuestAgent>,
-}
-
-impl GuestAgentWrapper {
-    fn new(agent: &Strong<dyn aidl::IGuestAgent>) -> Self {
-        Self { wrapped: agent.clone() }
-    }
-}
-
-impl Interface for GuestAgentWrapper {}
-
-impl aidl::IGuestAgent for GuestAgentWrapper {
-    fn shutdownAsync(&self) -> binder::Result<()> {
-        self.wrapped.shutdownAsync()
-    }
-
-    fn startDumpVsockServer(&self, args: &[String]) -> binder::Result<i32> {
-        self.wrapped.startDumpVsockServer(args)
-    }
-
-    fn trimAsync(&self) -> binder::Result<()> {
-        self.wrapped.trimAsync()
-    }
-
-    fn userUnlocked(&self, user_id: i32, kek: &Strong<dyn ICEStoreKEK>) -> binder::Result<()> {
-        let kek_wrapper =
-            aidl::BnCEStoreKEK::new_binder(CEStoreKEKWrapper::new(kek), BinderFeatures::default());
-        self.wrapped.userUnlocked(user_id, &kek_wrapper)
-    }
-
-    fn startOrStopAdbd(&self, start: bool) -> binder::Result<()> {
-        self.wrapped.startOrStopAdbd(start)
-    }
-
-    fn userRemoved(&self, user_id: i32) -> binder::Result<()> {
-        self.wrapped.userRemoved(user_id)
-    }
-
-    fn userLocked(&self, user_id: i32) -> binder::Result<()> {
-        self.wrapped.userLocked(user_id)
     }
 }
 

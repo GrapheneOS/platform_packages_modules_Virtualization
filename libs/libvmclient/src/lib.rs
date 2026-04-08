@@ -366,6 +366,12 @@ impl VmInstance {
         self.vm.connectVsock(port as i32)
     }
 
+    /// Gets the guest agent of the VM.
+    pub fn get_guest_agent(&self) -> BinderResult<Strong<dyn IGuestAgent>> {
+        let port = self.vm.getGuestAgentPort()?;
+        self.connect_service::<dyn IGuestAgent>(port as u32).map_err(Into::into)
+    }
+
     /// Adds memory backed by the `fd` starting from the `offset` to the guest address space at the
     /// given range.
     ///
@@ -503,11 +509,7 @@ impl IVirtualMachineCallback for VirtualMachineCallback {
         Ok(())
     }
 
-    fn onGuestAgentRegistered(
-        &self,
-        _cid: i32,
-        _guest_agent: &Strong<dyn IGuestAgent>,
-    ) -> BinderResult<()> {
+    fn onGuestAgentRegistered(&self, _cid: i32, _port: i32) -> BinderResult<()> {
         // Nothing to do.. for now.
         Ok(())
     }

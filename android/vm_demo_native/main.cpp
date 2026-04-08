@@ -15,6 +15,7 @@
  */
 #include <aidl/android/system/virtualizationcommon/DeathReason.h>
 #include <aidl/android/system/virtualizationcommon/ErrorCode.h>
+#include <aidl/android/system/virtualizationcommon/IGuestAgent.h>
 #include <aidl/android/system/virtualizationservice/BnVirtualMachineCallback.h>
 #include <aidl/android/system/virtualizationservice/IVirtualMachine.h>
 #include <aidl/android/system/virtualizationservice/IVirtualMachineCallback.h>
@@ -482,9 +483,7 @@ public:
         return ScopedAStatus::ok();
     }
 
-    ScopedAStatus onGuestAgentRegistered(int32_t, const std::shared_ptr<IGuestAgent>&) {
-        return ScopedAStatus::ok();
-    }
+    ScopedAStatus onGuestAgentRegistered(int32_t, int32_t) override { return ScopedAStatus::ok(); }
 
     Result<void> wait_for_state(VirtualMachineState state) {
         std::unique_lock lock(mMutex);

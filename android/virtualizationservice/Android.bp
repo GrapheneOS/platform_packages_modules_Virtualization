@@ -46,6 +46,7 @@ rust_defaults {
         "libnix",
         "librand",
         "librkpd_client",
+        "librpcbinder_rs",
         "librusqlite",
         "librustutils",
         "libstatslog_virtualization_rust",

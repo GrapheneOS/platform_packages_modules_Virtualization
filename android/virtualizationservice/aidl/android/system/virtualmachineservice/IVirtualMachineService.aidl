@@ -34,7 +34,7 @@ interface IVirtualMachineService {
     /**
      * Registers IGuestAgent
      */
-    void registerGuestAgent(in IGuestAgent guestAgent) = 1;
+    void registerGuestAgent(int port, in IGuestAgent guestAgent) = 1;
 
     /**
      * Notifies that the payload has started.

@@ -68,7 +68,6 @@ import android.system.OsConstants;
 import android.system.virtualizationcommon.DeathReason;
 import android.system.virtualizationcommon.ErrorCode;
 import android.system.virtualizationcommon.IEncryptedStoreKEK;
-import android.system.virtualizationcommon.IGuestAgent;
 import android.system.virtualizationservice.DisplayConfig;
 import android.system.virtualizationservice.IVirtualMachine;
 import android.system.virtualizationservice.IVirtualMachineCallback;
@@ -2303,21 +2302,6 @@ public class VirtualMachine implements AutoCloseable {
         }
     }
 
-    /** @hide */
-    @Nullable
-    public IGuestAgent getGuestAgent() throws VirtualMachineException {
-        synchronized (mLock) {
-            try {
-                if (mVirtualMachine != null) {
-                    return mVirtualMachine.getGuestAgent();
-                }
-            } catch (RemoteException e) {
-                Log.d(TAG, "Failed to get guest agent");
-            }
-        }
-        return null;
-    }
-
     /**
      * Connect to a VM's binder service via vsock and return the root IBinder object. Guest VMs are
      * expected to set up vsock servers in their payload. After the host app receives the {@link
@@ -2868,8 +2852,8 @@ public class VirtualMachine implements AutoCloseable {
         }
 
         @Override
-        public void onGuestAgentRegistered(int cid, IGuestAgent guestAgent) {
-            executeCallback((cb, vm) -> cb.onGuestAgentRegistered(vm, guestAgent));
+        public void onGuestAgentRegistered(int cid, int port) {
+            executeCallback((cb, vm) -> cb.onGuestAgentRegistered(vm, port));
         }
 
         @VirtualMachineCallback.ErrorCode

@@ -27,5 +27,5 @@ interface IVirtualMachineService {
      * The transaction ID should be matched with the one in
      * virtualmachineservice/IVirtualMachineService.aidl
      */
-    void registerGuestAgent(in IGuestAgent guestAgent) = 1;
+    void registerGuestAgent(int port, in IGuestAgent guestAgent) = 1;
 }

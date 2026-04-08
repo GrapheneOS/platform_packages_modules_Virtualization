@@ -20,7 +20,6 @@ import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.SuppressLint;
 import android.annotation.SystemApi;
-import android.system.virtualizationcommon.IGuestAgent;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -169,6 +168,5 @@ public interface VirtualMachineCallback {
      *
      * @hide
      */
-    default void onGuestAgentRegistered(
-            @NonNull VirtualMachine vm, @NonNull IGuestAgent guestAgent) {}
+    default void onGuestAgentRegistered(@NonNull VirtualMachine vm, int port) {}
 }

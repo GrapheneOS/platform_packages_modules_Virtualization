@@ -15,7 +15,7 @@
 use anyhow::anyhow;
 use debian_aidl_interface::{
     aidl::com::android::virtualization::debian::aidl::{
-        IDebianService::{BnDebianService, IDebianService, VSOCK_PORT},
+        IDebianService::{BnDebianService, IDebianService},
         IVmActivePortListener::ActivePort::ActivePort,
         IVmActivePortListener::IVmActivePortListener,
         IVmLogCallback::IVmLogCallback,
@@ -24,10 +24,8 @@ use debian_aidl_interface::{
     binder::{BinderFeatures, Interface, Result as BinderResult, Status, Strong},
 };
 use log::{debug, error, warn};
-use rpcbinder::RpcServer;
 use std::future::Future;
 use tokio::runtime::Runtime;
-use vsock::VMADDR_CID_ANY;
 
 pub struct DebianService {
     rt: Runtime,
@@ -36,17 +34,12 @@ pub struct DebianService {
 impl Interface for DebianService {}
 
 impl DebianService {
-    pub fn new_rpc_server() -> RpcServer {
+    pub fn new_binder() -> binder::SpIBinder {
         let rt = create_tokio_runtime();
         let service = DebianService { rt };
 
         let binder = BnDebianService::new_binder(service, BinderFeatures::default());
-
-        let vsock_port = VSOCK_PORT.try_into().unwrap();
-        let (server, _) = RpcServer::new_vsock(binder.as_binder(), VMADDR_CID_ANY, vsock_port)
-            .expect("Failed to start debian service rpc server");
-        server.set_max_threads(4);
-        server
+        binder.as_binder()
     }
 }
 

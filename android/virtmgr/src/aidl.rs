@@ -22,9 +22,9 @@ pub use android_system_virtualizationcommon::aidl::android::system::virtualizati
     Certificate::Certificate,
     DeathReason::DeathReason,
     ErrorCode::ErrorCode,
-    ICEStoreKEK::{BnCEStoreKEK, ICEStoreKEK},
     IEncryptedStoreKEK::{BnEncryptedStoreKEK, IEncryptedStoreKEK},
-    IGuestAgent::{BnGuestAgent, IGuestAgent},
+    IGuestAgent::IGuestAgent,
+    IMicrodroidGuestAgent::{BnMicrodroidGuestAgent, IMicrodroidGuestAgent},
 };
 pub use android_system_virtualizationservice::aidl::android::system::virtualizationservice::{
     AssignableDevice::AssignableDevice,

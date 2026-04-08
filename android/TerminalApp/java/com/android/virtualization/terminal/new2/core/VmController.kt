@@ -278,19 +278,43 @@ object VmController {
                             _guestAgentController.value?.stop()
                         }
 
-                        override fun onGuestAgentRegistered(
-                            vm: VirtualMachine,
-                            guestAgent: IGuestAgent,
-                        ) {
-                            Log.d(TAG, "Guest agent registered. Imply AIDL connection")
+                        override fun onGuestAgentRegistered(vm: VirtualMachine, port: Int) {
+                            Log.d(
+                                TAG,
+                                "Guest agent registered on port $port. Imply AIDL connection",
+                            )
 
-                            var binder: IBinder? = null
+                            var guestAgentBinder: IBinder? = null
                             try {
-                                binder = vm.connectToVsockServer(IDebianService.VSOCK_PORT)
+                                guestAgentBinder = vm.connectToVsockServer(port.toLong())
                             } catch (e: Exception) {
                                 _vmState.value =
                                     VmState.Error(
                                         RuntimeException("Failed to connect to guest agent", e)
+                                    )
+                                return
+                            }
+                            val guestAgent = IGuestAgent.Stub.asInterface(guestAgentBinder)
+
+                            var binder: IBinder? = null
+                            try {
+                                binder = guestAgent.getAgentExtension(IDebianService.DESCRIPTOR)
+                            } catch (e: Exception) {
+                                _vmState.value =
+                                    VmState.Error(
+                                        RuntimeException(
+                                            "Failed to get extension from guest agent",
+                                            e,
+                                        )
+                                    )
+                                return
+                            }
+                            if (binder == null) {
+                                _vmState.value =
+                                    VmState.Error(
+                                        RuntimeException(
+                                            "Guest agent returned null for Debian service extension"
+                                        )
                                     )
                                 return
                             }

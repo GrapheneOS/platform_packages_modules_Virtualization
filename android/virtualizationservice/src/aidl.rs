@@ -48,6 +48,9 @@ use rustutils::android::{
 };
 use serde::Deserialize;
 use service_vm_comm::Response;
+use android_system_virtualizationcommon::aidl::android::system::virtualizationcommon::IGuestAgent::IGuestAgent;
+use android_system_virtualizationcommon::aidl::android::system::virtualizationcommon::IMicrodroidGuestAgent::{IMicrodroidGuestAgent, BpMicrodroidGuestAgent};
+use rpcbinder::RpcSession;
 use std::collections::{HashMap, HashSet};
 use std::ffi::CStr;
 use std::fs::{self, create_dir, remove_dir_all, set_permissions, File, Permissions};
@@ -689,16 +692,34 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
         let cid = cid as Cid;
         let vm = self.state.lock().unwrap().virtual_machines.get(&cid).map(|(vm, _)| vm.clone());
         if let Some(vm) = vm {
-            if let Some(guest_agent) = vm.getGuestAgent()? {
-                guest_agent.startOrStopAdbd(start)
-            } else {
-                Err(anyhow!("VM with CID {cid} doesn't have guest agent registered"))
-                    .or_binder_exception(ExceptionCode::ILLEGAL_STATE)
-            }
+            let agent = get_microdroid_guest_agent(cid, &vm)?;
+            agent.startOrStopAdbd(start)
         } else {
             Err(anyhow!("Unknown CID {cid}")).or_binder_exception(ExceptionCode::ILLEGAL_STATE)
         }
     }
+}
+
+fn get_microdroid_guest_agent(
+    cid: Cid,
+    vm: &Strong<dyn IVirtualMachine>,
+) -> binder::Result<Strong<dyn IMicrodroidGuestAgent>> {
+    let port = vm.getGuestAgentPort()? as u32;
+    let session = RpcSession::new();
+    let guest_agent: Strong<dyn IGuestAgent> = session
+        .setup_vsock_client(cid, port)
+        .map_err(|e| anyhow!("Failed to setup vsock client: {:?}", e))
+        .or_binder_exception(ExceptionCode::ILLEGAL_STATE)?;
+
+    let ext_binder = guest_agent
+        .getAgentExtension(<BpMicrodroidGuestAgent as IMicrodroidGuestAgent>::get_descriptor())?
+        .ok_or_else(|| anyhow!("VM with CID {cid} doesn't have IMicrodroidGuestAgent extension"))
+        .or_binder_exception(ExceptionCode::ILLEGAL_STATE)?;
+
+    ext_binder
+        .into_interface::<dyn IMicrodroidGuestAgent>()
+        .map_err(|_| anyhow!("Failed to cast extension to IMicrodroidGuestAgent"))
+        .or_binder_exception(ExceptionCode::ILLEGAL_STATE)
 }
 
 impl IVirtualizationMaintenance for VirtualizationServiceInternal {

@@ -1357,8 +1357,20 @@ fn trigger_trim(instance: &Arc<VmInstance>) {
     // When the host is under memory pressure, send a trim request
     // Full contention detected, send a trim request
     if let Some(guest_agent) = &*instance.guest_agent.lock().unwrap() {
-        if let Err(e) = guest_agent.trimAsync() {
-            error!("IGuestAgent::trimAsync failed: {e:#}");
+        match guest_agent.getAgentExtension(
+            <crate::aidl::BnMicrodroidGuestAgent as binder::binder_impl::Remotable>::get_descriptor(
+            ),
+        ) {
+            Ok(Some(binder)) => {
+                if let Ok(agent) = binder.into_interface::<dyn crate::aidl::IMicrodroidGuestAgent>()
+                {
+                    if let Err(e) = agent.trimAsync() {
+                        error!("IMicrodroidGuestAgent::trimAsync failed: {e:#}");
+                    }
+                }
+            }
+            Ok(None) => {}
+            Err(e) => error!("Failed to get MicrodroidGuestAgent extension: {e:#}"),
         }
     }
 }
@@ -1533,6 +1545,8 @@ pub struct VmInstance {
     pub callbacks: VirtualMachineCallbacks,
     /// Guest agent running on the VM
     pub guest_agent: Mutex<Option<Strong<dyn aidl::IGuestAgent>>>,
+    /// Port number where the guest agent is listening
+    pub guest_agent_port: Mutex<Option<i32>>,
     /// Recorded metrics of VM such as timestamp or cpu / memory usage.
     pub vm_metric: Mutex<VmMetric>,
     // Whether virtio-balloon is enabled
@@ -1604,6 +1618,7 @@ impl VmInstance {
             requester_debug_pid,
             callbacks: Default::default(),
             guest_agent: Mutex::new(None),
+            guest_agent_port: Mutex::new(None),
             vm_metric: Mutex::new(Default::default()),
             payload_state: Mutex::new(PayloadState::Starting),
             payload_state_updated: Condvar::new(),
@@ -2069,10 +2084,11 @@ impl VmInstance {
     }
 
     /// Sets the guest agent for this VM.
-    pub fn set_guest_agent(&self, guest_agent: &Strong<dyn aidl::IGuestAgent>) {
+    pub fn set_guest_agent(&self, port: i32, guest_agent: &Strong<dyn aidl::IGuestAgent>) {
         *self.guest_agent.lock().unwrap() = Some(guest_agent.clone());
+        *self.guest_agent_port.lock().unwrap() = Some(port);
         self.vm_state_changed_condvar.notify_all();
-        info!("VM with CID {} has registered a guest agent", self.cid);
+        info!("VM with CID {} has registered a guest agent on port {}", self.cid, port);
     }
 
     /// Adds memory to the guest VM.
