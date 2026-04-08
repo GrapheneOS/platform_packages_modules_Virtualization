@@ -130,13 +130,14 @@ fetch_debian_image() {
   mkdir -p "${DEBIAN_BASE_DIR}" "${local_cache_dir}"
 
   # Get the latest expected checksum
-  wget -q -O "${local_cached_sha}" "${sha_url}"
+  wget -v -O "${local_cached_sha}" "${sha_url}"
   local expected_sha=$(grep "${remote_img_name}" "${local_cached_sha}" | awk '{print $1}')
 
   # Use aria2c for fast download with automatic checksum verification
   # -x16, -s16: use 16 connections for speed
   log_info "Fetching ${remote_img_name} via aria2c..."
-  aria2c --checksum=sha-512="${expected_sha}" \
+  aria2c --log=- --log-level=warn \
+         --checksum=sha-512="${expected_sha}" \
          -x16 -s16 \
          -d "${local_cache_dir}" -o "${remote_img_name}" \
          "${url}"
