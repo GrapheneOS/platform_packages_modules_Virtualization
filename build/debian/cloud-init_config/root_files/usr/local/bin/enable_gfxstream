@@ -2,7 +2,7 @@
 cat << EOF > /home/droid/weston.env
 MESA_LOADER_DRIVER_OVERRIDE=zink
 VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/gfxstream_vk_icd.json
-MESA_VK_WSI_DEBUG=sw,linear
+MESA_VK_WSI_DEBUG=sw
 XWAYLAND_NO_GLAMOR=1
 EOF
 sudo systemd-run --quiet --collect -E XDG_SESSION_TYPE=wayland --uid=1000 -p PAMName=login -p TTYPath=/dev/tty1 sleep 1d
@@ -14,7 +14,6 @@ unset LIBGL_ALWAYS_SOFTWARE
 
 export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/gfxstream_vk_icd.json
 
-# remove them after TILING_OPTIMAL-based swap chain is used.
-export MESA_VK_WSI_DEBUG=sw,linear
+export MESA_VK_WSI_DEBUG=sw
 export XWAYLAND_NO_GLAMOR=1
 export LIBGL_KOPPER_DRI2=1
