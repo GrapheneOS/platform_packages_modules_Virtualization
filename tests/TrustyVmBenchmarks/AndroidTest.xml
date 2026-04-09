@@ -15,6 +15,7 @@
 -->
 <configuration description="Runs Trusty VM benchmarks.">
     <option name="config-descriptor:metadata" key="component" value="security" />
+    <target_preparer class="com.android.tradefed.targetprep.DisableSELinuxTargetPreparer"/>
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="test-file-name" value="TrustyVmBenchmarks.apk" />
     </target_preparer>
@@ -30,6 +31,8 @@
         <option name="cleanup" value="true" />
         <option name="push"
             value="trusty_security_vm.elf->/data/local/tmp/trusty_vm/trusty_security_vm.elf" />
+        <option name="push"
+            value="test_rpc_service_config.json->/data/local/tmp/trusty_vm/security_vm_rpc_service_config.json" />
     </target_preparer>
     <test class="com.android.tradefed.testtype.AndroidJUnitTest" >
         <option name="package" value="com.android.trusty.vm.benchmarks" />

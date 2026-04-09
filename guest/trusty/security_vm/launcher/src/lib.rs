@@ -176,14 +176,23 @@ fn load_instance_id(path: &Path) -> Result<[u8; INSTANCE_ID_SIZE]> {
 #[derive(Deserialize, Debug)]
 pub struct RpcServiceConfig {
     port: i32,
-    accessor_name: String,
-    internal_rpc_service_name: String,
+    /// Accessor name
+    pub accessor_name: String,
+    /// Internal rpc service name
+    pub internal_rpc_service_name: String,
+}
+
+/// Parses a JSON file containing an array of RPC service configurations.
+pub fn parse_rpc_service_configs(path: &Path) -> Result<Vec<RpcServiceConfig>> {
+    let file =
+        File::open(path).with_context(|| format!("open RPC services config at '{path:?}'"))?;
+    serde_json::from_reader(file).with_context(|| format!("parse JSON from '{path:?}'"))
 }
 
 /// Creates a binder `accessor` that connects to a specific port of an RPC service
 /// within the given VM instance. It then registers this accessor with the
 /// Android service manager under a public name
-pub fn register_accessor_service(vm: &VmInstance, config: &RpcServiceConfig) -> Result<()> {
+fn register_accessor(vm: &VmInstance, config: &RpcServiceConfig) -> Result<()> {
     trace!("Registering service '{}' on port {}", &config.accessor_name, config.port);
     let accessor = vm
         .vm
@@ -220,4 +229,16 @@ pub fn create_log_writer(prefix: &str) -> Result<File> {
         })
         .context("Failed to spawn VM logging thread")?;
     Ok(writer)
+}
+
+/// Parses the RpcServiceConfigs from the file and registers the accessors
+pub fn register_accessors(vm: &VmInstance, config_path: &Path) -> Result<()> {
+    let configs = parse_rpc_service_configs(config_path)?;
+    ensure!(!configs.is_empty(), "RPC services config file at '{:?}' is empty", config_path);
+
+    info!("Registering {} RPC service(s) from {}...", configs.len(), config_path.display());
+    for config in &configs {
+        register_accessor(vm, config)?;
+    }
+    Ok(())
 }

@@ -40,33 +40,34 @@ import java.util.Map;
 @RunWith(JUnit4.class)
 public class TrustyVmBenchmarks {
     private static final String TAG = "TrustyVmBenchmarks";
-    private static final String VM_KERNEL_PATH = "/data/local/tmp/trusty_vm/trusty_security_vm.elf";
     private static final int ITERATIONS = 5;
 
     @Test
     public void memoryStats() throws Exception {
-        File kernelFile = new File(VM_KERNEL_PATH);
-        String fileName = kernelFile.getName();
-        int dotIndex = fileName.lastIndexOf('.');
-        String vmName = fileName.substring(0, dotIndex);
-        assertWithMessage(VM_KERNEL_PATH + " file does not exist")
+        TrustyVmLauncherConfig config = TrustyVmLauncherConfig.SECURITY_VM;
+        File kernelFile = new File(config.kernelPath);
+        assertWithMessage(config.kernelPath + " file does not exist")
                 .that(kernelFile.exists())
                 .isTrue();
-        assume().withMessage(vmName + " kernel is empty")
+        assume().withMessage(config.vmName + " kernel is empty")
                 .that(kernelFile.length())
                 .isGreaterThan(0L);
+
         List<Double> rssValues = new ArrayList<>();
         List<Double> dirtyValues = new ArrayList<>();
 
         for (int iter = 0; iter < ITERATIONS; iter++) {
-            boolean booted = TrustyJni.bootVm(VM_KERNEL_PATH, vmName);
-            assertWithMessage(vmName + " failed to boot").that(booted).isTrue();
-            Log.d(TAG, vmName + " started successfully");
+            boolean booted =
+                    TrustyJni.bootVm(config.kernelPath, config.rpcServiceConfigPath, config.vmName);
+            assertWithMessage(config.vmName + " failed to boot").that(booted).isTrue();
+            Log.d(TAG, config.vmName + " started successfully");
 
             double[] stats;
-            stats = getMemoryStats(vmName);
+            stats = getMemoryStats(config.vmName);
 
-            assertWithMessage(vmName + " failed to shutdown").that(TrustyJni.shutdownVm()).isTrue();
+            assertWithMessage(config.vmName + " failed to shutdown")
+                    .that(TrustyJni.shutdownVm())
+                    .isTrue();
 
             rssValues.add(stats[0]);
             dirtyValues.add(stats[1]);
@@ -76,8 +77,8 @@ public class TrustyVmBenchmarks {
         double medianDirty = calculateMedian(dirtyValues);
 
         Bundle status = new Bundle();
-        status.putDouble(vmName + "/memory/rss_mb", medianRss);
-        status.putDouble(vmName + "/memory/dirty_mb", medianDirty);
+        status.putDouble(config.vmName + "/memory/rss_mb", medianRss);
+        status.putDouble(config.vmName + "/memory/dirty_mb", medianDirty);
         getInstrumentation().sendStatus(0, status);
     }
 
