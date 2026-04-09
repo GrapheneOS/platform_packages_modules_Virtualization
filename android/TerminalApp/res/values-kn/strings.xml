@@ -23,17 +23,14 @@
     <string name="permission_snkbar_message_missing" msgid="4744825588569702643">"ಈ ಕೆಳಗಿನ ಅನುಮತಿಗಳು ಕಾಣೆಯಾಗಿವೆ. ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಅವುಗಳನ್ನು ಅನುಮತಿಸಿ: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
     <string name="permission_screen_title_required_nearby_devices" msgid="4359578610884771259">"ಸಮೀಪದಲ್ಲಿರುವ ಸಾಧನಗಳ ಅನುಮತಿಯ ಅಗತ್ಯವಿದೆ"</string>
     <string name="permission_screen_message_required_nearby_devices" msgid="3325660162281238504">"ಟರ್ಮಿನಲ್ ಸರಿಯಾಗಿ ಕಾರ್ಯನಿರ್ವಹಿಸಲು ಸಮೀಪದಲ್ಲಿರುವ ಸಾಧನಗಳ ಅನುಮತಿಯ ಅಗತ್ಯವಿದೆ."</string>
-    <string name="installer_title" msgid="1318592751395646215">"Linux ಟರ್ಮಿನಲ್ ಅನ್ನು ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಿ"</string>
     <string name="installer_desc" msgid="3104802716504777741">"Linux ಟರ್ಮಿನಲ್ ಅನ್ನು ಪ್ರಾರಂಭಿಸಲು, ನೀವು ನೆಟ್‌ವರ್ಕ್‌ನಲ್ಲಿ ಸುಮಾರು <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> ಡೇಟಾವನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಬೇಕಾಗುತ್ತದೆ.\nನೀವು ಮುಂದುವರಿಸಲು ಬಯಸುತ್ತೀರಾ?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"ವೈ-ಫೈ ಬಳಸಿ ಮಾತ್ರ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಿ"</string>
-    <string name="installer_btn_installing" msgid="5333153036855770130">"ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಲಾಗುತ್ತಿದೆ"</string>
     <string name="installer_btn_cancel" msgid="3560257458966328733">"ಇನ್‌ಸ್ಟಾಲೇಶನ್ ರದ್ದುಮಾಡಿ"</string>
     <string name="installer_dlg_title_cancel_install" msgid="2347901416414323603">"ಇನ್‌ಸ್ಟಾಲೇಶನ್ ರದ್ದುಮಾಡಬೇಕೆ?"</string>
     <string name="installer_dlg_message_cancel_install" msgid="7122895060756794760">"ಡೌನ್‌ಲೋಡ್ ಮಾಡುವುದನ್ನು ನಿಲ್ಲಿಸಲಾಗುತ್ತದೆ ಮತ್ತು ಪ್ರಗತಿಯು ಕಳೆದುಹೋಗುತ್ತದೆ."</string>
     <string name="installer_dlg_btn_cancel_install" msgid="7061500109118550183">"ಡೌನ್‌ಲೋಡ್ ನಿಲ್ಲಿಸಿ"</string>
     <string name="installer_dlg_btn_continue_install" msgid="4038480932377540963">"ಮುಂದುವರಿಸಿ"</string>
-    <string name="installer_snkbar_error_network" msgid="4231423523038307349">"ನೆಟ್‌ವರ್ಕ್ ಸಮಸ್ಯೆಯಿಂದಾಗಿ ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಲು ವಿಫಲವಾಗಿದೆ"</string>
     <string name="installer_snkbar_error_no_wifi" msgid="152342982965575969">"ವೈ-ಫೈ ಲಭ್ಯವಿಲ್ಲದ ಕಾರಣ ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಲು ವಿಫಲವಾಗಿದೆ"</string>
     <string name="installer_snkbar_error_unknown" msgid="2448220084258837513">"ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಲು ವಿಫಲವಾಗಿದೆ. ಪುನಃ ಪ್ರಯತ್ನಿಸಿ"</string>
     <string name="installer_snkbar_error_no_space" msgid="2980013654869871281">"ಡಿಸ್ಕ್ ಸ್ಪೇಸ್‌ನಲ್ಲಿ ಸಾಕಷ್ಟು ಸ್ಥಳಾವಕಾಶವಿಲ್ಲದ ಕಾರಣ ಇನ್‌ಸ್ಟಾಲ್ ವಿಫಲವಾಗಿದೆ."</string>
@@ -44,10 +41,6 @@
     <string name="terminal_hint_input" msgid="1959459646864329623">"ಕರ್ಸರ್‌"</string>
     <string name="terminal_hint_empty_line" msgid="8470507412532518466">"ಖಾಲಿ ಸಾಲು"</string>
     <string name="terminal_hint_double_tap_to_edit" msgid="1037121969537824275">"ಇನ್‌ಪುಟ್ ಟೈಪ್ ಮಾಡಲು ಡಬಲ್-ಟ್ಯಾಪ್ ಮಾಡಿ"</string>
-    <string name="terminal_tab_title_default" msgid="2298207563933215808">"ಟ್ಯಾಬ್"</string>
-    <string name="terminal_toast_connection_error" msgid="1069884195887106767">"ಆಂತರಿಕ ದೋಷದಿಂದಾಗಿ ಸೆಶನ್ ವಿಫಲವಾಗಿದೆ."</string>
-    <string name="terminal_message_vm_creation" msgid="5459093018440897949">"ಟರ್ಮಿನಲ್‌ ಅನ್ನು ಸಿದ್ಧಪಡಿಸಲಾಗುತ್ತಿದೆ"</string>
-    <string name="terminal_message_vm_error" msgid="8124185076605626227">"ಟರ್ಮಿನಲ್ ಕ್ರ್ಯಾಶ್ ಆಗಿದೆ"</string>
     <string name="terminal_message_connecting" msgid="72536438793490067">"ಟರ್ಮಿನಲ್‌ಗೆ ಕನೆಕ್ಟ್ ಮಾಡಲಾಗುತ್ತಿದೆ..."</string>
     <string name="terminal_message_disconnected" msgid="8719198973044940614">"ಟರ್ಮಿನಲ್ ಡಿಸ್‌ಕನೆಕ್ಟ್ ಆಗಿದೆ."</string>
     <string name="terminal_message_initializing" msgid="7698390216220661908">"ಟರ್ಮಿನಲ್ ಅನ್ನು ಪ್ರಾರಂಭಿಸಲಾಗುತ್ತಿದೆ..."</string>
@@ -56,7 +49,6 @@
     <string name="terminal_dlg_title_close_tab" msgid="2050519010340063337">"ಟ್ಯಾಬ್ ಅನ್ನು ಮುಚ್ಚಬೇಕೆ?"</string>
     <string name="terminal_dlg_message_close_tab" msgid="1213619281725952067">"ನೀವು ಖಂಡಿತವಾಗಿಯೂ ಈ ಟ್ಯಾಬ್ ಅನ್ನು ಮುಚ್ಚಲು ಬಯಸುತ್ತೀರಾ?"</string>
     <string name="terminal_dlg_btn_close" msgid="4405346002372728095">"ಮುಚ್ಚಿರಿ"</string>
-    <string name="terminal_hint_btn_settings" msgid="772228287207588692">"ಸೆಟ್ಟಿಂಗ್‌ಗಳು"</string>
     <string name="dispctrl_hint_exit_zoom" msgid="7232909119093538640">"ಝೂಮ್/ಪ್ಯಾನ್ ಮೋಡ್‌ನಿಂದ ನಿರ್ಗಮಿಸಿ"</string>
     <string name="dispctrl_hint_enter_zoom" msgid="5027238651229217214">"ಝೂಮ್/ಪ್ಯಾನ್ ಮೋಡ್ ಅನ್ನು ಪ್ರವೇಶಿಸಿ"</string>
     <string name="dispctrl_hint_hide_keyboard" msgid="2504262077594922683">"ಕೀಬೋರ್ಡ್ ಮರೆಮಾಡಿ"</string>
@@ -69,16 +61,9 @@
     <string name="dispctrl_hint_options" msgid="2890925103856317346">"ಡಿಸ್‌ಪ್ಲೇ ಆಯ್ಕೆಗಳು"</string>
     <string name="modifierkeys_hint_prev_page" msgid="4608921241544139080">"ಹಿಂದಿನ ಪುಟ"</string>
     <string name="modifierkeys_hint_next_page" msgid="290308355838833285">"ಮುಂದಿನ ಪುಟ"</string>
-    <string name="notif_action_settings" msgid="158205162374999382">"ಸೆಟ್ಟಿಂಗ್‌ಗಳು"</string>
-    <string name="notif_title_running" msgid="1954614514730583070">"ಟರ್ಮಿನಲ್‌ ರನ್‌ ಆಗುತ್ತಿದೆ"</string>
-    <string name="notif_content_running" msgid="5145776582337851274">"ಟರ್ಮಿನಲ್‌ ಅನ್ನು ತೆರೆಯಲು ಕ್ಲಿಕ್ ಮಾಡಿ"</string>
     <string name="notif_action_close" msgid="4558449096473933447">"ಮುಚ್ಚಿರಿ"</string>
-    <string name="notif_title_closing" msgid="3080672573336507749">"ಟರ್ಮಿನಲ್ ಮುಚ್ಚಲಾಗುತ್ತಿದೆ"</string>
-    <string name="notif_action_force_close" msgid="8929641408869070020">"ಬಲವಂತವಾಗಿ ಮುಚ್ಚಿ"</string>
     <string name="notif_channel_long_running" msgid="185537295740208377">"ದೀರ್ಘಾವಧಿಯ ಕಾರ್ಯಗಳು"</string>
     <string name="notif_channel_system_events" msgid="3104042511095878110">"ಸಿಸ್ಟಮ್ ಈವೆಂಟ್‌ಗಳು"</string>
-    <string name="notif_installer_title" msgid="6291650228407922121">"Linux ಟರ್ಮಿನಲ್ ಅನ್ನು ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಲಾಗುತ್ತಿದೆ"</string>
-    <string name="notif_installer_desc" msgid="6325205637105342778">"ಇನ್‌ಸ್ಟಾಲೇಶನ್ ಮುಗಿದ ನಂತರ Linux ಟರ್ಮಿನಲ್ ಪ್ರಾರಂಭವಾಗುತ್ತದೆ"</string>
     <string name="notif_port_title_request" msgid="7779691701150579835">"ಹೊಸ ಪೋರ್ಟ್ ತೆರೆಯಲಾಗಿದೆ"</string>
     <string name="notif_port_content_request" msgid="5762561378331864279">"ಪೋರ್ಟ್ <xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>) ಈಗ ತೆರೆದಿದೆ. ಫಾರ್ವರ್ಡ್ ಮಾಡಲು ಅನುಮತಿಸಬೇಕೆ?"</string>
     <string name="notif_port_action_accept" msgid="3820564627354207468">"ಸಮ್ಮತಿಸಿ"</string>
@@ -120,9 +105,7 @@
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"ಆಫ್ ಮಾಡಿ"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"ಸೆಟ್ಟಿಂಗ್‌ಗಳು"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"ಪೋರ್ಟ್ ನಿಯಂತ್ರಣ"</string>
-    <string name="settings_port_subtitle" msgid="8603892509810549436">"ಆಲಿಸುವ ಪೋರ್ಟ್‌ಗಳನ್ನು ಅನುಮತಿಸಿ/ನಿರಾಕರಿಸಿ"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"ಆಲಿಸುವ ಪೋರ್ಟ್‌ಗಳು"</string>
-    <string name="settings_port_text_active_ports_format" msgid="5113357101707586864">"<xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>)"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"ಅನುಮತಿಸಲಾದ ಪೋರ್ಟ್‌ಗಳನ್ನು ಸೇವ್ ಮಾಡಲಾಗಿದೆ"</string>
     <string name="settings_port_btn_add" msgid="5837833933842937774">"ಸೇರಿಸಿ"</string>
     <string name="settings_port_btn_delete" msgid="6435164142887621535">"<xliff:g id="PORT_NUMBER">%d</xliff:g> ಅನ್ನು ಅಳಿಸಿ"</string>
@@ -135,26 +118,17 @@
     <string name="settings_port_dlg_error_existing" msgid="1821993705509289688">"ಪೋರ್ಟ್ ಈಗಾಗಲೇ ಅಸ್ತಿತ್ವದಲ್ಲಿದೆ"</string>
     <string name="settings_port_message_empty" msgid="9197003967311264281">"ಯಾವುದೇ ಪೋರ್ಟ್ ತೆರೆದಿಲ್ಲ"</string>
     <string name="settings_recovery_title" msgid="6586840079226383285">"ರಿಕವರಿ"</string>
-    <string name="settings_recovery_subtitle" msgid="2859387415348236128">"ಪಾರ್ಟಿಶನ್ ರಿಕವರಿ ಆಯ್ಕೆಗಳು"</string>
     <string name="settings_recovery_title_reset" msgid="1444631721892180834">"ಆರಂಭಿಕ ಆವೃತ್ತಿಗೆ ರೀಸೆಟ್ ಮಾಡಿ"</string>
-    <string name="settings_recovery_subtitle_reset" msgid="5058735949145969993">"ಎಲ್ಲಾ ಡೇಟಾವನ್ನು ತೆಗೆದುಹಾಕಿ"</string>
     <string name="settings_recovery_dlg_title_reset" msgid="4134032634578348207">"ಟರ್ಮಿನಲ್‌ ಅನ್ನು ರೀಸೆಟ್‌ ಮಾಡಿ"</string>
     <string name="settings_recovery_dlg_btn_reset" msgid="4785899192976879993">"ರೀಸೆಟ್ ಮಾಡಿ"</string>
-    <string name="settings_recovery_dlg_btn_cancel" msgid="2827583460114727454">"ರದ್ದುಮಾಡಿ"</string>
     <string name="settings_recovery_dlg_option_backup" msgid="6673986997439944131">"ಡೇಟಾವನ್ನು <xliff:g id="PATH">/mnt/backup</xliff:g> ಗೆ ಬ್ಯಾಕಪ್‌ ಮಾಡಿ"</string>
     <string name="settings_recovery_dlg_title_remove_backup" msgid="4140921418062326033">"ಬ್ಯಾಕಪ್‌ ಡೇಟಾವನ್ನು ತೆಗೆದುಹಾಕಿ"</string>
     <string name="settings_recovery_dlg_message_remove_backup" msgid="1194814751247447332">"<xliff:g id="PATH">/mnt/backup</xliff:g> ಅನ್ನು ತೆಗೆದುಹಾಕಿ"</string>
-    <string name="settings_recovery_snkbar_error_backup" msgid="4025716504427217009">"ಬ್ಯಾಕಪ್ ದೋಷದಿಂದಾಗಿ ರಿಕವರಿ ಆಗಲು ವಿಫಲವಾಗಿದೆ"</string>
-    <string name="settings_recovery_snkbar_error_generic" msgid="6371428856521643554">"ರಿಕವರಿ ವಿಫಲವಾಗಿದೆ"</string>
-    <string name="settings_recovery_snkbar_error_remove_backup" msgid="7947943378755548793">"ಬ್ಯಾಕಪ್ ಡೇಟಾವನ್ನು ತೆಗೆದುಹಾಕಲು ವಿಫಲವಾಗಿದೆ"</string>
     <string name="settings_recovery_title_remove_backup" msgid="366592364579970048">"ಬ್ಯಾಕಪ್‌ ಡೇಟಾವನ್ನು ತೆಗೆದುಹಾಕಿ"</string>
-    <string name="settings_recovery_subtitle_remove_backup" msgid="5606741806157149896">"<xliff:g id="PATH">/mnt/backup</xliff:g> ಅನ್ನು ತೆಗೆದುಹಾಕಿ"</string>
     <string name="settings_recovery_dlg_title_reset_confirm" msgid="4757660230389635241">"ಟರ್ಮಿನಲ್‌ ಅನ್ನು ರೀಸೆಟ್‌ ಮಾಡಬೇಕೇ?"</string>
     <string name="settings_recovery_dlg_message_reset_confirm" msgid="3836389956069677997">"ಟರ್ಮಿನಲ್ ಅನ್ನು ಅದರ ಆರಂಭಿಕ ಆವೃತ್ತಿಗೆ ರೀಸೆಟ್ ಮಾಡಲು ನೀವು ಖಚಿತವಾಗಿ ಬಯಸುತ್ತೀರಾ?"</string>
     <string name="settings_recovery_dlg_message_reset_warning" msgid="4385303861371558628">"ನೀವು ಟರ್ಮಿನಲ್ ಚಿತ್ರವನ್ನು ಮತ್ತೊಮ್ಮೆ ಡೌನ್‌ಲೋಡ್ ಮಾಡಬೇಕಾಗುತ್ತದೆ."</string>
     <string name="settings_graphics_title" msgid="6759950044864342703">"ಗ್ರಾಫಿಕ್ಸ್ ಆ್ಯಕ್ಸಿಲಿರೇಶನ್"</string>
-    <string name="settings_graphics_subtitle" msgid="2653183845991407292">"ಗ್ರಾಫಿಕ್ಸ್ ಆ್ಯಕ್ಸಿಲಿರೇಶನ್‌ಗಾಗಿ ರೆಂಡರರ್ ಅನ್ನು ಬದಲಾಯಿಸಿ."</string>
-    <string name="settings_graphics_toast_reboot_required" msgid="2137707319428040603">"ಬದಲಾವಣೆಯನ್ನು ಅನ್ವಯಿಸಲು ಟರ್ಮಿನಲ್ ಆ್ಯಪ್ ಅನ್ನು ಮರುಪ್ರಾರಂಭಿಸಿ."</string>
     <string name="settings_graphics_renderer_software" msgid="7063975624150283761">"ಸಾಫ್ಟ್‌ವೇರ್ ರೆಂಡರರ್"</string>
     <string name="settings_graphics_renderer_gpu" msgid="6477160098761221443">"GPU-ವೇಗವರ್ಧಿತ ರೆಂಡರರ್"</string>
     <string name="settings_graphics_dlg_title_restart" msgid="1151250622175027452">"ಮರುಪ್ರಾರಂಭದ ಅಗತ್ಯವಿದೆ"</string>
@@ -178,12 +152,8 @@
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"ಸ್ಟ್ಯಾಂಡರ್ಡ್ ಲೈಟ್ (ಪ್ರಿಸೆಟ್‌)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"ಟರ್ಮಿನಲ್ ಥೀಮ್ ಅನ್ನು ಇಂಪೋರ್ಟ್ ಮಾಡಿ"</string>
     <string name="error_title" msgid="405150657301906598">"ಮರುಪಡೆಯಲಾಗದ ದೋಷ"</string>
-    <string name="error_desc" msgid="4588252235686826721">"ದೋಷದಿಂದ ಚೇತರಿಸಿಕೊಳ್ಳಲು ವಿಫಲವಾಗಿದೆ.\nನೀವು ಟರ್ಮಿನಲ್ ಅನ್ನು ಮರುಪ್ರಾರಂಭಿಸಲು ಪ್ರಯತ್ನಿಸಬಹುದು ಅಥವಾ ಮರುಪ್ರಾಪ್ತಿ ಆಯ್ಕೆಗಳಲ್ಲಿ ಒಂದನ್ನು ಪ್ರಯತ್ನಿಸಬಹುದು.\nಎಲ್ಲಾ ಪ್ರಯತ್ನಗಳು ವಿಫಲವಾದರೆ, ಡೆವಲಪರ್ ಆಯ್ಕೆಗಳಿಂದ Linux ಟರ್ಮಿನಲ್ ಅನ್ನು ಆನ್/ಆಫ್ ಮಾಡುವ ಮೂಲಕ ಎಲ್ಲಾ ಡೇಟಾವನ್ನು ಅಳಿಸಿಹಾಕು."</string>
-    <string name="error_text_code" msgid="7922136134602989675">"ದೋಷ ಕೋಡ್: <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"ಬಗ್ ವರದಿ ಮಾಡಿ"</string>
-    <string name="upgrade_title" msgid="2882073508237099774">"ಹೊಸ ಟರ್ಮಿನಲ್‌ಗೆ ಅಪ್‌ಗ್ರೇಡ್ ಮಾಡಿ"</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"ನೀವು ಬಳಸುತ್ತಿದ್ದ Linux ಟರ್ಮಿನಲ್ ಅವಧಿ ಮೀರಿದೆ. ಮುಂದುವರಿಯಲು ಅಪ್‌ಗ್ರೇಡ್ ಮಾಡಿ.\nಡೇಟಾವನ್ನು <xliff:g id="PATH">/mnt/backup</xliff:g> ನಲ್ಲಿ ಬ್ಯಾಕಪ್ ಮಾಡಲಾಗುತ್ತದೆ"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"ಅಪ್‌ಗ್ರೇಡ್ ಮಾಡಿ"</string>
-    <string name="upgrade_snkbar_error" msgid="3298797514229673139">"ಅಪ್‌ಗ್ರೇಡ್ ವಿಫಲವಾಗಿದೆ"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"ಮೌಸ್ ಲಾಕ್ ಅನ್ನು ಬಿಡುಗಡೆ ಮಾಡಲು Ctrl+Alt ಒತ್ತಿರಿ"</string>
 </resources>

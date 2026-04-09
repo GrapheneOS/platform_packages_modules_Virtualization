@@ -23,17 +23,14 @@
     <string name="permission_snkbar_message_missing" msgid="4744825588569702643">"A következő engedélyek hiányoznak. Adja meg őket a Beállításokban: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
     <string name="permission_screen_title_required_nearby_devices" msgid="4359578610884771259">"A Közeli eszközök engedély megadása szükséges"</string>
     <string name="permission_screen_message_required_nearby_devices" msgid="3325660162281238504">"A terminál megfelelő működéséhez szükség van a Közeli eszközök engedélyre."</string>
-    <string name="installer_title" msgid="1318592751395646215">"Linux-terminál telepítése"</string>
     <string name="installer_desc" msgid="3104802716504777741">"A Linux-terminál elindításához körülbelül <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> adatmennyiséget kell letöltenie a hálózaton keresztül.\nFolytatja?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"Letöltés csak Wi-Fi-kapcsolattal"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"Telepítés"</string>
-    <string name="installer_btn_installing" msgid="5333153036855770130">"Telepítés…"</string>
     <string name="installer_btn_cancel" msgid="3560257458966328733">"Telepítés leállítása"</string>
     <string name="installer_dlg_title_cancel_install" msgid="2347901416414323603">"Megszakítja a telepítést?"</string>
     <string name="installer_dlg_message_cancel_install" msgid="7122895060756794760">"A letöltés leáll, és az eddigi letöltés elveszik."</string>
     <string name="installer_dlg_btn_cancel_install" msgid="7061500109118550183">"Megszakítás"</string>
     <string name="installer_dlg_btn_continue_install" msgid="4038480932377540963">"Tovább"</string>
-    <string name="installer_snkbar_error_network" msgid="4231423523038307349">"Hálózati probléma miatt nem sikerült a telepítés"</string>
     <string name="installer_snkbar_error_no_wifi" msgid="152342982965575969">"Nem sikerült a telepítés, mert nincs Wi-Fi-kapcsolat"</string>
     <string name="installer_snkbar_error_unknown" msgid="2448220084258837513">"Nem sikerült a telepítés. Próbálkozzon újra."</string>
     <string name="installer_snkbar_error_no_space" msgid="2980013654869871281">"A telepítés nem sikerült, mert nincs elég lemezterület."</string>
@@ -44,10 +41,6 @@
     <string name="terminal_hint_input" msgid="1959459646864329623">"Kurzor"</string>
     <string name="terminal_hint_empty_line" msgid="8470507412532518466">"Üres sor"</string>
     <string name="terminal_hint_double_tap_to_edit" msgid="1037121969537824275">"A bevitel beírásához koppintson duplán"</string>
-    <string name="terminal_tab_title_default" msgid="2298207563933215808">"Lap"</string>
-    <string name="terminal_toast_connection_error" msgid="1069884195887106767">"A munkamenet belső hiba miatt elveszett."</string>
-    <string name="terminal_message_vm_creation" msgid="5459093018440897949">"A terminál előkészítése…"</string>
-    <string name="terminal_message_vm_error" msgid="8124185076605626227">"A terminál összeomlott"</string>
     <string name="terminal_message_connecting" msgid="72536438793490067">"Csatlakozás a terminálhoz…"</string>
     <string name="terminal_message_disconnected" msgid="8719198973044940614">"Terminál leválasztva."</string>
     <string name="terminal_message_initializing" msgid="7698390216220661908">"A terminál inicializálása…"</string>
@@ -56,7 +49,6 @@
     <string name="terminal_dlg_title_close_tab" msgid="2050519010340063337">"Bezárja a lapot?"</string>
     <string name="terminal_dlg_message_close_tab" msgid="1213619281725952067">"Biztosan bezárja ezt a lapot?"</string>
     <string name="terminal_dlg_btn_close" msgid="4405346002372728095">"Bezárás"</string>
-    <string name="terminal_hint_btn_settings" msgid="772228287207588692">"Beállítások"</string>
     <string name="dispctrl_hint_exit_zoom" msgid="7232909119093538640">"Kilépés a nagyítási/pásztázási módból"</string>
     <string name="dispctrl_hint_enter_zoom" msgid="5027238651229217214">"Belépés a nagyítási/pásztázási módba"</string>
     <string name="dispctrl_hint_hide_keyboard" msgid="2504262077594922683">"Billentyűzet elrejtése"</string>
@@ -69,16 +61,9 @@
     <string name="dispctrl_hint_options" msgid="2890925103856317346">"Megjelenítési beállítások"</string>
     <string name="modifierkeys_hint_prev_page" msgid="4608921241544139080">"Előző oldal"</string>
     <string name="modifierkeys_hint_next_page" msgid="290308355838833285">"Következő oldal"</string>
-    <string name="notif_action_settings" msgid="158205162374999382">"Beállítások"</string>
-    <string name="notif_title_running" msgid="1954614514730583070">"A terminál fut"</string>
-    <string name="notif_content_running" msgid="5145776582337851274">"Kattintson a terminál megnyitásához"</string>
     <string name="notif_action_close" msgid="4558449096473933447">"Bezárás"</string>
-    <string name="notif_title_closing" msgid="3080672573336507749">"A terminál bezárul"</string>
-    <string name="notif_action_force_close" msgid="8929641408869070020">"Bezárás kényszerítése"</string>
     <string name="notif_channel_long_running" msgid="185537295740208377">"Hosszan futó feladatok"</string>
     <string name="notif_channel_system_events" msgid="3104042511095878110">"Rendszeresemények"</string>
-    <string name="notif_installer_title" msgid="6291650228407922121">"Linux-terminál telepítése…"</string>
-    <string name="notif_installer_desc" msgid="6325205637105342778">"A Linux-terminál a telepítés befejezése után indul el"</string>
     <string name="notif_port_title_request" msgid="7779691701150579835">"Új port megnyitva"</string>
     <string name="notif_port_content_request" msgid="5762561378331864279">"A(z) <xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>) port mostantól nyitva van. Engedélyezi az átirányítást?"</string>
     <string name="notif_port_action_accept" msgid="3820564627354207468">"Elfogadás"</string>
@@ -120,9 +105,7 @@
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"Kikapcsolás"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"Beállítások"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"Portvezérlés"</string>
-    <string name="settings_port_subtitle" msgid="8603892509810549436">"Figyelő portok engedélyezése/letiltása"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Figyelő portok"</string>
-    <string name="settings_port_text_active_ports_format" msgid="5113357101707586864">"<xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>)"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"Mentett engedélyezett portok"</string>
     <string name="settings_port_btn_add" msgid="5837833933842937774">"Hozzáadás"</string>
     <string name="settings_port_btn_delete" msgid="6435164142887621535">"<xliff:g id="PORT_NUMBER">%d</xliff:g> törlése"</string>
@@ -135,26 +118,17 @@
     <string name="settings_port_dlg_error_existing" msgid="1821993705509289688">"A port már létezik"</string>
     <string name="settings_port_message_empty" msgid="9197003967311264281">"Nincs nyitott port"</string>
     <string name="settings_recovery_title" msgid="6586840079226383285">"Helyreállítás"</string>
-    <string name="settings_recovery_subtitle" msgid="2859387415348236128">"Partíció-helyreállítási lehetőségek"</string>
     <string name="settings_recovery_title_reset" msgid="1444631721892180834">"Visszaállítás az eredeti verzióra"</string>
-    <string name="settings_recovery_subtitle_reset" msgid="5058735949145969993">"Összes adat eltávolítása"</string>
     <string name="settings_recovery_dlg_title_reset" msgid="4134032634578348207">"Terminál visszaállítása"</string>
     <string name="settings_recovery_dlg_btn_reset" msgid="4785899192976879993">"Visszaállítás"</string>
-    <string name="settings_recovery_dlg_btn_cancel" msgid="2827583460114727454">"Mégse"</string>
     <string name="settings_recovery_dlg_option_backup" msgid="6673986997439944131">"Adatok biztonsági mentése ide: <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
     <string name="settings_recovery_dlg_title_remove_backup" msgid="4140921418062326033">"Biztonsági mentés adatainak eltávolítása"</string>
     <string name="settings_recovery_dlg_message_remove_backup" msgid="1194814751247447332">"<xliff:g id="PATH">/mnt/backup</xliff:g> eltávolítása"</string>
-    <string name="settings_recovery_snkbar_error_backup" msgid="4025716504427217009">"A helyreállítás a biztonsági mentés hibája miatt sikertelen volt"</string>
-    <string name="settings_recovery_snkbar_error_generic" msgid="6371428856521643554">"Sikertelen helyreállítás"</string>
-    <string name="settings_recovery_snkbar_error_remove_backup" msgid="7947943378755548793">"A biztonsági mentés adatainak eltávolítása sikertelen volt"</string>
     <string name="settings_recovery_title_remove_backup" msgid="366592364579970048">"Biztonsági mentés adatainak eltávolítása"</string>
-    <string name="settings_recovery_subtitle_remove_backup" msgid="5606741806157149896">"<xliff:g id="PATH">/mnt/backup</xliff:g> eltávolítása"</string>
     <string name="settings_recovery_dlg_title_reset_confirm" msgid="4757660230389635241">"Visszaállítja a Terminált?"</string>
     <string name="settings_recovery_dlg_message_reset_confirm" msgid="3836389956069677997">"Biztosan visszaállítja a Terminált az eredeti verzióra?"</string>
     <string name="settings_recovery_dlg_message_reset_warning" msgid="4385303861371558628">"Újra le kell majd töltenie a Terminál képét."</string>
     <string name="settings_graphics_title" msgid="6759950044864342703">"Grafikus gyorsítás"</string>
-    <string name="settings_graphics_subtitle" msgid="2653183845991407292">"Módosíthatja a megjelenítőt a grafikus gyorsításra."</string>
-    <string name="settings_graphics_toast_reboot_required" msgid="2137707319428040603">"A módosítás alkalmazásához indítsa újra a Terminál alkalmazást."</string>
     <string name="settings_graphics_renderer_software" msgid="7063975624150283761">"Szoftveres megjelenítő"</string>
     <string name="settings_graphics_renderer_gpu" msgid="6477160098761221443">"GPU-gyorsítású megjelenítő"</string>
     <string name="settings_graphics_dlg_title_restart" msgid="1151250622175027452">"Újraindítás szükséges"</string>
@@ -178,12 +152,8 @@
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"Normál világos (előre beállított)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"Termináltéma importálása"</string>
     <string name="error_title" msgid="405150657301906598">"Helyrehozhatatlan hiba"</string>
-    <string name="error_desc" msgid="4588252235686826721">"Nem sikerült a hiba utáni helyreállítás.\nPróbálkozhat a terminál újraindításával, vagy kipróbálhatja valamelyik helyreállítási lehetőséget.\nHa minden próbálkozás sikertelen, a fejlesztői beállítások közötti Linux-terminál be-/kikapcsolásával visszaállíthatatlanul törölheti az összes adatot."</string>
-    <string name="error_text_code" msgid="7922136134602989675">"Hibakód: <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"Hiba bejelentése"</string>
-    <string name="upgrade_title" msgid="2882073508237099774">"Frissítés újabb terminálra"</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"Az Ön által használt Linux-terminál elavult. A folytatáshoz frissítse a rendszert.\nAz adatokról a következő útvonalra készít biztonsági mentést a rendszer: <xliff:g id="PATH">/mnt/backup</xliff:g>."</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"Frissítés"</string>
-    <string name="upgrade_snkbar_error" msgid="3298797514229673139">"Nem sikerült a frissítés"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"Az egér zárolásának feloldásához nyomja meg a Ctrl + Alt billentyűkombinációt"</string>
 </resources>
