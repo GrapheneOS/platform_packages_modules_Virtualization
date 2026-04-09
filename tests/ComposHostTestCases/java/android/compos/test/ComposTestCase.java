@@ -30,6 +30,7 @@ import android.platform.test.annotations.RootPermissionTest;
 
 import com.android.microdroid.test.host.CommandRunner;
 import com.android.microdroid.test.host.MicrodroidHostTestCaseBase;
+import com.android.tradefed.device.ITestDevice;
 import com.android.tradefed.device.TestDevice;
 import com.android.tradefed.log.LogUtil.CLog;
 import com.android.tradefed.result.FileInputStreamSource;
@@ -147,6 +148,30 @@ public final class ComposTestCase extends MicrodroidHostTestCaseBase {
         assumeKernelSupported(os);
         setPropertyOrThrow(getDevice(), SYSTEM_SERVER_COMPILER_FILTER_PROP_NAME, "speed-profile");
         testOdrefresh(os);
+    }
+
+    @Test
+    @Parameters(method = "osVersions")
+    @TestCaseName("{method}_os_{0}")
+    public void testHugePages(String os) throws Exception {
+        assumeKernelSupported(os);
+
+        ITestDevice device = getDevice();
+        CommandRunner android = new CommandRunner(device);
+
+        final String SHMEM_ENABLED_PATH = "/sys/kernel/mm/transparent_hugepage/shmem_enabled";
+        String thpShmemStr = android.run("cat", SHMEM_ENABLED_PATH);
+
+        assumeFalse("shmem already enabled, skip", thpShmemStr.contains("[advise]"));
+        assumeTrue("Unsupported shmem, skip", thpShmemStr.contains("[never]"));
+
+        android.run("echo advise > " + SHMEM_ENABLED_PATH);
+
+        try {
+            testOdrefresh(os);
+        } finally {
+            android.run("echo never >" + SHMEM_ENABLED_PATH);
+        }
     }
 
     private void testOdrefresh(String os) throws Exception {
