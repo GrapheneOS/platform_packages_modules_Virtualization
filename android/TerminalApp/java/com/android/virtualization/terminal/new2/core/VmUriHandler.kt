@@ -20,18 +20,12 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
-import com.android.system.virtualmachine.flags.Flags
 
 /** Handles URI requests (e.g. opening URLs in an Android browser) from the Guest VM. */
 class VmUriHandler(private val context: Context) {
 
     /** Opens the given URL in an Android activity. */
     fun openUrl(url: String) {
-        if (!Flags.forwardGuestUris()) {
-            Log.d(TAG, "Forwarding guest URIs is not enabled.")
-            return
-        }
-
         Log.i(TAG, "Opening URL: $url")
         try {
             val uri = Uri.parse(url)

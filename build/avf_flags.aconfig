@@ -63,9 +63,3 @@ flag {
   bug: "448356313"
 }
 
-flag {
-  name: "forward_guest_uris"
-  namespace: "virtualization"
-  description: "Flag used to guard forwarding guest URIs to the host"
-  bug: "489848246"
-}
