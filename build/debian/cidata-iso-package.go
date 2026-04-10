@@ -159,3 +159,8 @@ func (c *cidataIsoPackage) GenerateAndroidBuildActions(ctx android.ModuleContext
 	file_name := fmt.Sprintf("%s_%s.iso", ctx.ModuleName(), ctx.Arch().ArchType)
 	ctx.DistForGoalWithFilename("ferrochrome_dist", iso, file_name)
 }
+
+// Create all variants of cidataIsoPackage, so that their respective dist artifacts are not missed.
+func (c *cidataIsoPackage) SplitAllVariants() bool {
+	return true
+}
