@@ -76,13 +76,11 @@ pub struct CrosvmConfig {
     pub audio: Option<AudioConfig>,
     pub protected: bool,
     pub detect_hangup: bool,
-    pub device_tree_overlays: Vec<File>,
-    pub start_suspended: bool,
     pub command: CrosvmCommand,
 }
 
 /// Shared path between host and guest VM.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct SharedPathConfig {
     pub path: String,
     pub host_uid: i32,
@@ -95,7 +93,7 @@ pub struct SharedPathConfig {
 }
 
 /// Configuration for setting up a vhost-user snd device
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct AudioConfig {
     pub use_microphone: bool,
     pub use_speaker: bool,
@@ -112,6 +110,10 @@ pub struct RunContext<'a> {
     pub console_in: Option<&'a ParcelFileDescriptor>,
     pub log_out: Option<&'a ParcelFileDescriptor>,
     pub devicetree_dump_out: Option<&'a ParcelFileDescriptor>,
+    pub device_tree_overlays: Vec<File>,
+    pub shared_paths: Vec<SharedPathConfig>,
+    pub audio: Option<AudioConfig>,
+    pub start_suspended: bool,
 }
 
 /// Parses RunContext into raw arguments which will be used to construct a crosvm command. The
@@ -135,8 +137,8 @@ pub struct CleanerContext {
 }
 
 impl CrosvmCommand {
-    pub fn build_from(context: &RunContext) -> Result<Self> {
-        Self::check_platform_version(context)?;
+    pub fn build_from(context: RunContext) -> Result<Self> {
+        Self::check_platform_version(&context)?;
 
         let mut command = Self {
             arg0: OsString::new(),
@@ -154,31 +156,37 @@ impl CrosvmCommand {
             .arg("--disable-sandbox") // TODO(qwandor): Remove --disable-sandbox.
             .args(["--cid", &context.cid.to_string()]);
 
-        command.add_name_arg(context);
-        command.add_pvm_arg(context)?;
-        command.add_kernel_arg(context)?;
-        command.add_pflash_arg(context)?;
-        command.add_cpu_arg(context)?;
+        command.add_name_arg(&context);
+        command.add_pvm_arg(&context)?;
+        command.add_kernel_arg(&context)?;
+        command.add_pflash_arg(&context)?;
+        command.add_cpu_arg(&context)?;
         #[cfg(target_arch = "aarch64")]
-        command.add_aarch64_specific_args(context);
-        command.add_memory_arg(context);
-        command.add_balloon_arg(context);
-        command.add_console_arg(context)?;
-        command.add_log_arg(context)?;
+        command.add_aarch64_specific_args(&context);
+        command.add_memory_arg(&context);
+        command.add_balloon_arg(&context);
+        command.add_console_arg(&context)?;
+        command.add_log_arg(&context)?;
         command.add_failure_pipe()?;
-        command.add_ramdump_arg(context)?;
-        command.add_disk_arg(context)?;
-        command.add_gpu_arg(context)?;
-        command.add_input_devices_arg(context)?;
-        command.add_usb_arg(context);
-        command.add_network_arg(context)?;
-        command.add_file_backed_mapping_arg(context)?;
-        command.add_assigned_devices_arg(context)?;
-        command.add_dump_dtb_arg(context)?;
-        command.add_gdb_arg(context)?;
-        command.add_smbios_arg(context)?;
-        command.add_gunyah_specific_arg(context)?;
-        command.add_teeservices_arg(context)?;
+        command.add_ramdump_arg(&context)?;
+        command.add_disk_arg(&context)?;
+        command.add_gpu_arg(&context)?;
+        command.add_input_devices_arg(&context)?;
+        command.add_usb_arg(&context);
+        command.add_network_arg(&context)?;
+        command.add_file_backed_mapping_arg(&context)?;
+        command.add_assigned_devices_arg(&context)?;
+        command.add_dump_dtb_arg(&context)?;
+        command.add_gdb_arg(&context)?;
+        command.add_smbios_arg(&context)?;
+        command.add_gunyah_specific_arg(&context)?;
+        command.add_teeservices_arg(&context)?;
+
+        command.add_device_tree_overlays_arg(context.device_tree_overlays);
+        command.add_shared_paths_arg(&context.shared_paths);
+        command.add_audio_arg(&context.audio);
+        command.add_suspended_arg(context.start_suspended);
+
         Ok(command)
     }
 
@@ -195,11 +203,45 @@ impl CrosvmCommand {
     }
 
     #[allow(unused)]
-    fn add_preserved_fd<F: Into<OwnedFd>>(&mut self, file: F) -> String {
+    pub(crate) fn add_preserved_fd<F: Into<OwnedFd>>(&mut self, file: F) -> String {
         let fd = file.into();
         let raw_fd = fd.as_raw_fd();
         self.preserved_fds.push(fd);
         format!("/proc/self/fd/{raw_fd}")
+    }
+
+    pub fn add_control_socket_arg(&mut self, socket_fd: OwnedFd) {
+        let arg = self.add_preserved_fd(socket_fd);
+        self.arg("--socket").arg(arg);
+    }
+
+    fn add_device_tree_overlays_arg(&mut self, overlays: Vec<File>) {
+        for dt_overlay in overlays {
+            let arg = self.add_preserved_fd(dt_overlay);
+            self.arg("--device-tree-overlay").arg(arg);
+        }
+    }
+
+    fn add_shared_paths_arg(&mut self, shared_paths: &[SharedPathConfig]) {
+        for shared_path in shared_paths {
+            self.arg("--vhost-user").arg(format!("fs,socket={}", shared_path.socket_path));
+        }
+    }
+
+    fn add_audio_arg(&mut self, audio: &Option<AudioConfig>) {
+        if let Some(audio) = audio {
+            if cfg!(paravirtualized_devices) {
+                self.arg("--vhost-user").arg(format!("sound,socket={}", audio.socket_path));
+            } else {
+                warn!("Audio configuration not supported. Ignore sound args.");
+            }
+        }
+    }
+
+    fn add_suspended_arg(&mut self, suspended: bool) {
+        if suspended {
+            self.arg("--suspended");
+        }
     }
 
     fn add_cleaner(&mut self, name: &str, cleaner: Box<Cleaner>) -> Result<()> {

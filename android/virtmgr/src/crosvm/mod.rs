@@ -158,8 +158,24 @@ impl VmState {
             vhost_user_devices.extend(run_virtiofs(&config)?);
             vhost_user_devices.extend(maybe_run_virtiosnd(&config)?);
 
+            for shared_path in &config.shared_paths {
+                if let Err(e) = wait_for_file(&shared_path.socket_path, 5) {
+                    bail!("Error waiting for file: {}", e);
+                }
+            }
+            if let Some(audio) = &config.audio {
+                if let Err(e) = wait_for_file(&audio.socket_path, 5) {
+                    bail!("Error waiting for file: {}", e);
+                }
+            }
+
+            // Prepare the final command line arguments.
+            let control_sock = create_crosvm_control_listener(&instance.crosvm_control_socket_path)
+                .context("failed to create control listener")?;
+            config.command.add_control_socket_arg(control_sock);
+
             // If this fails and returns an error, `self` will be left in the `Failed` state.
-            let child = Arc::new(run_vm(config, &instance.crosvm_control_socket_path)?);
+            let child = Arc::new(run_vm(config.command)?);
 
             // It is too late to add a system API to control the ballooning behavior, so we
             // automically enable it only when the payload is granted
@@ -1301,53 +1317,16 @@ fn maybe_run_virtiosnd(config: &CrosvmConfig) -> io::Result<Option<SharedChild>>
 }
 
 /// Starts an instance of `crosvm` to manage a new VM.
-fn run_vm(config: CrosvmConfig, crosvm_control_socket_path: &Path) -> Result<SharedChild, Error> {
-    let mut command = Command::new(CROSVM_PATH);
+fn run_vm(command: CrosvmCommand) -> Result<SharedChild, Error> {
+    let mut cmd = Command::new(CROSVM_PATH);
 
-    command.arg0(config.command.arg0);
-    command.args(config.command.args);
+    cmd.arg0(command.arg0);
+    cmd.args(command.args);
+    cmd.preserved_fds(command.preserved_fds);
 
-    // Keep track of what file descriptors should be mapped to the crosvm process.
-    let mut preserved_fds = Vec::new();
-    preserved_fds.extend(config.command.preserved_fds);
+    print_crosvm_args(&cmd);
 
-    let control_sock = create_crosvm_control_listener(crosvm_control_socket_path)
-        .context("failed to create control listener")?;
-    command.arg("--socket").arg(add_preserved_fd(&mut preserved_fds, control_sock));
-
-    config.device_tree_overlays.into_iter().for_each(|dt_overlay| {
-        let arg = add_preserved_fd(&mut preserved_fds, dt_overlay);
-        command.arg("--device-tree-overlay").arg(arg);
-    });
-
-    for shared_path in &config.shared_paths {
-        if let Err(e) = wait_for_file(&shared_path.socket_path, 5) {
-            bail!("Error waiting for file: {}", e);
-        }
-        command.arg("--vhost-user").arg(format!("fs,socket={}", shared_path.socket_path));
-    }
-
-    if let Some(audio) = &config.audio {
-        if cfg!(paravirtualized_devices) {
-            if let Err(e) = wait_for_file(&audio.socket_path, 5) {
-                bail!("Error waiting for file: {}", e);
-            }
-            command.arg("--vhost-user").arg(format!("sound,socket={}", audio.socket_path));
-        } else {
-            warn!("Audio configuration not supported. Ignore sound args.");
-        }
-    }
-
-    debug!("Preserving FDs {preserved_fds:?}");
-    command.preserved_fds(preserved_fds);
-
-    if config.start_suspended {
-        command.arg("--suspended");
-    }
-
-    print_crosvm_args(&command);
-
-    let result = SharedChild::spawn(&mut command)?;
+    let result = SharedChild::spawn(&mut cmd)?;
     debug!("Spawned crosvm({}).", result.id());
     Ok(result)
 }
@@ -1392,15 +1371,6 @@ fn print_crosvm_args(command: &Command) {
             })
             .collect::<Vec<_>>()
     );
-}
-
-/// Adds the file descriptor for `file` to `preserved_fds`, and returns a string of the form
-/// "/proc/self/fd/N" where N is the file descriptor.
-fn add_preserved_fd<F: Into<OwnedFd>>(preserved_fds: &mut Vec<OwnedFd>, file: F) -> String {
-    let fd = file.into();
-    let raw_fd = fd.as_raw_fd();
-    preserved_fds.push(fd);
-    format!("/proc/self/fd/{raw_fd}")
 }
 
 /// Creates and binds a unix seqpacket listening socket to be passed as crosvm's `--socket`
