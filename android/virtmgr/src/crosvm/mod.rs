@@ -16,14 +16,14 @@
 
 mod args;
 
-pub use args::{AudioConfig, CrosvmCommand, CrosvmConfig, RunContext, SharedPathConfig};
-use args::{Cleaner, CleanerContext};
+pub use args::CrosvmCommand;
 
 use crate::aidl;
 use crate::atom::write_vm_exited_stats_sync;
+use crate::debug_config::DebugConfig;
 use crate::virtualmachine::{self, Cid, VirtualMachineCallbacks};
 use anyhow::{anyhow, bail, ensure, Context, Error, Result};
-use binder::{DeathRecipient, Strong};
+use binder::{DeathRecipient, ParcelFileDescriptor, Strong};
 use command_fds::CommandFdExt;
 use libc::{sysconf, _SC_CLK_TCK};
 use log::{debug, error, info, warn};
@@ -73,6 +73,12 @@ const CROSVM_GUEST_PANIC_STATUS: i32 = 34;
 const CROSVM_WATCHDOG_REBOOT_STATUS: i32 = 36;
 
 const MILLIS_PER_SEC: i64 = 1000;
+
+/// virtio-console input usage is uncommon in AVF and it consumes a lot of memory (one page per
+/// entry), so make the RX as small as possible.
+/// The `virtio_drivers` crate requires a size of at least 2.
+pub const CONSOLE_RX_QUEUE_SIZE: u32 = 2;
+pub const CONSOLE_TX_QUEUE_SIZE: u32 = 32;
 
 /// If the VM doesn't move to the Started state within this amount time, a hang-up error is
 /// triggered.
@@ -1402,9 +1408,207 @@ fn path_to_cstring(path: &Path) -> CString {
     panic!("bad path: {path:?}");
 }
 
+/// All information needed for running crosvm
+pub struct CrosvmConfig {
+    pub cid: Cid,
+    pub name: String,
+    pub shared_paths: Vec<SharedPathConfig>,
+    pub audio: Option<AudioConfig>,
+    pub protected: bool,
+    pub detect_hangup: bool,
+    pub command: CrosvmCommand,
+}
+
+/// Shared path between host and guest VM.
+#[derive(Debug, Clone)]
+pub struct SharedPathConfig {
+    pub path: String,
+    pub host_uid: i32,
+    pub host_gid: i32,
+    pub guest_uid: i32,
+    pub guest_gid: i32,
+    pub mask: i32,
+    pub tag: String,
+    pub socket_path: String,
+}
+
+/// Configuration for setting up a vhost-user snd device
+#[derive(Debug, Clone)]
+pub struct AudioConfig {
+    pub use_microphone: bool,
+    pub use_speaker: bool,
+    pub socket_path: String,
+}
+
+/// All information needed for running crosvm
+pub struct RunContext<'a> {
+    pub config: &'a aidl::VirtualMachineRawConfig,
+    pub debug_config: &'a DebugConfig,
+    pub cid: Cid,
+    pub temp_dir: &'a Path,
+    pub console_out: Option<&'a ParcelFileDescriptor>,
+    pub console_in: Option<&'a ParcelFileDescriptor>,
+    pub log_out: Option<&'a ParcelFileDescriptor>,
+    pub devicetree_dump_out: Option<&'a ParcelFileDescriptor>,
+    pub device_tree_overlays: Vec<File>,
+    pub shared_paths: Vec<SharedPathConfig>,
+    pub audio: Option<AudioConfig>,
+    pub swiotlb_mib: u32,
+    pub ramdump_mib: u32,
+    pub start_suspended: bool,
+}
+
+pub type Cleaner = dyn FnOnce(&CleanerContext) -> Result<()> + Send;
+
+pub struct CleanerContext {
+    pub failure_reason: Mutex<String>,
+}
+
+// This is a duplicate of the check done by pvmfw.
+// We do it in virtmgr just to fail fast without even trying to boot a VM with invalid name.
+pub fn is_valid_vm_name(name: &str) -> bool {
+    name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
+pub struct SwiotlbEstimateInputs {
+    pub guest_page_size: u32,
+    pub block_count: u32,
+    pub console_count: u32,
+    pub balloon: bool,
+}
+
+/// Estimate needed size of SWIOTLB based on crosvm and Linux kernel implementation details and
+/// workload guesses.
+///
+/// Since it is based on implementations details of other projects, it is bound to go stale.
+///
+/// Optimized for microdroid. Custom VMs may want to set an explicit swiotlb size in their
+/// configs.
+pub fn estimate_swiotlb_usage_mib(inputs: SwiotlbEstimateInputs) -> u32 {
+    fn align(x: u32, alignment: u32) -> u32 {
+        (x + alignment) & alignment
+    }
+    // virtio split queue data structure size, based on virtio spec.
+    let virtq_size = |entries: u32| -> u32 {
+        // Assume any extra space in the last page is wasted.
+        align(
+            align(16 * entries, 16) + align(6 + 2 * entries, 2) + align(6 + 8 * entries, 4),
+            inputs.guest_page_size,
+        )
+    };
+
+    let mut total = 0;
+
+    // virtio vsock.
+    total += [
+        // event queue.
+        virtq_size(256),
+        // tx queue.
+        virtq_size(256),
+        // rx queue.
+        virtq_size(256),
+        // Linux eagerly fills the rx queue with requests, one page each.
+        256 * inputs.guest_page_size,
+    ]
+    .iter()
+    .sum::<u32>();
+
+    // virtio console.
+    total += inputs.console_count
+        * [
+            // tx queue.
+            virtq_size(CONSOLE_TX_QUEUE_SIZE),
+            // rx queue.
+            virtq_size(CONSOLE_RX_QUEUE_SIZE),
+            // Linux eagerly fills the rx queue with requests, one page each.
+            CONSOLE_RX_QUEUE_SIZE * inputs.guest_page_size,
+        ]
+        .iter()
+        .sum::<u32>();
+
+    // virtio block.
+    total += inputs.block_count
+        * [
+            // crosvm gives 16 queues.
+            16 * virtq_size(256),
+        ]
+        .iter()
+        .sum::<u32>();
+
+    // virtio balloon.
+    if inputs.balloon {
+        // Expected queues: inflate, deflate, stats, reporting
+        total += 4 * virtq_size(128);
+    }
+
+    // Guess at workload dependant peak memory needs.
+    //
+    // This was chosen by making it just large enough to boot Microdroid, then adding 2 MiB. Maybe
+    // should add more based on vCPU count and/or page size.
+    total += 4 * 1024 * 1024;
+
+    total.div_ceil(1024 * 1024)
+}
+
+pub fn get_swiotlb_mib(config: &aidl::VirtualMachineRawConfig) -> u32 {
+    if !config.protectedVm {
+        0
+    } else if config.swiotlbMib > 0 {
+        config.swiotlbMib.try_into().unwrap()
+    } else {
+        estimate_swiotlb_usage_mib(SwiotlbEstimateInputs {
+            guest_page_size: 4096, // TODO: Use real page size.
+            block_count: config.disks.len().try_into().unwrap(),
+            console_count: 3,
+            balloon: config.balloon,
+        })
+    }
+}
+
+pub fn get_ramdump_mib(config: &aidl::VirtualMachineRawConfig, debug_config: &DebugConfig) -> u32 {
+    let using_gki =
+        if !cfg!(vendor_module) { false } else { config.osName.starts_with("microdroid_gki-") };
+    if debug_config.is_ramdump_needed() && !using_gki {
+        17 + get_swiotlb_mib(config)
+    } else {
+        0
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_estimate_swiotlb() {
+        // Basic microdroid configuration.
+        assert_eq!(
+            estimate_swiotlb_usage_mib(SwiotlbEstimateInputs {
+                guest_page_size: 4096,
+                block_count: 3,
+                console_count: 3,
+                balloon: true,
+            }),
+            6
+        );
+        // Basic 16k microdroid configuration.
+        assert_eq!(
+            estimate_swiotlb_usage_mib(SwiotlbEstimateInputs {
+                guest_page_size: 16 * 1024,
+                block_count: 3,
+                console_count: 3,
+                balloon: true,
+            }),
+            10
+        );
+    }
+
+    #[test]
+    fn test_is_valid_vm_name() {
+        assert!(is_valid_vm_name("val_id-na42me"));
+        assert!(!is_valid_vm_name("\\invalid_%name%"));
+        assert!(!is_valid_vm_name("a_🐸_in_vm_name"));
+    }
 
     #[test]
     fn test_shared_memory_handler() {

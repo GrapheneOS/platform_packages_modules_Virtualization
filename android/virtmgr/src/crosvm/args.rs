@@ -27,14 +27,16 @@
 //! - **Encapsulation**: Most types and functions are marked `pub` to allow re-exporting by the
 //!   parent `crosvm` module, while maintaining a clear interface.
 
+use super::{
+    AudioConfig, Cleaner, CleanerContext, RunContext, SharedPathConfig, CONSOLE_RX_QUEUE_SIZE,
+    CONSOLE_TX_QUEUE_SIZE,
+};
 use crate::aidl;
 use crate::atom::get_num_cpus;
 use crate::composite;
-use crate::debug_config::DebugConfig;
-use crate::virtualmachine::{self, Cid};
+use crate::virtualmachine;
 use anyhow::{anyhow, bail, Context, Result};
 use avflog::LogResult;
-use binder::ParcelFileDescriptor;
 use log::{error, info, warn};
 use rustutils::android::system_properties;
 use semver::{Version, VersionReq};
@@ -45,7 +47,6 @@ use std::io::Read;
 use std::num::NonZeroU32;
 use std::os::unix::io::{AsRawFd, OwnedFd};
 use std::path::Path;
-use std::sync::Mutex;
 use std::thread::JoinHandle;
 
 /// Version of the platform that crosvm currently implements. The format follows SemVer. This
@@ -62,60 +63,6 @@ const CONSOLE_HVC0: &str = "hvc0";
 /// Serial (emulated uart)
 const CONSOLE_TTYS0: &str = "ttyS0";
 
-/// virtio-console input usage is uncommon in AVF and it consumes a lot of memory (one page per
-/// entry), so make the RX as small as possible.
-/// The `virtio_drivers` crate requires a size of at least 2.
-const CONSOLE_RX_QUEUE_SIZE: u32 = 2;
-const CONSOLE_TX_QUEUE_SIZE: u32 = 32;
-
-/// All information needed for running crosvm
-pub struct CrosvmConfig {
-    pub cid: Cid,
-    pub name: String,
-    pub shared_paths: Vec<SharedPathConfig>,
-    pub audio: Option<AudioConfig>,
-    pub protected: bool,
-    pub detect_hangup: bool,
-    pub command: CrosvmCommand,
-}
-
-/// Shared path between host and guest VM.
-#[derive(Debug, Clone)]
-pub struct SharedPathConfig {
-    pub path: String,
-    pub host_uid: i32,
-    pub host_gid: i32,
-    pub guest_uid: i32,
-    pub guest_gid: i32,
-    pub mask: i32,
-    pub tag: String,
-    pub socket_path: String,
-}
-
-/// Configuration for setting up a vhost-user snd device
-#[derive(Debug, Clone)]
-pub struct AudioConfig {
-    pub use_microphone: bool,
-    pub use_speaker: bool,
-    pub socket_path: String,
-}
-
-/// All information needed for running crosvm
-pub struct RunContext<'a> {
-    pub config: &'a aidl::VirtualMachineRawConfig,
-    pub debug_config: &'a DebugConfig,
-    pub cid: Cid,
-    pub temp_dir: &'a Path,
-    pub console_out: Option<&'a ParcelFileDescriptor>,
-    pub console_in: Option<&'a ParcelFileDescriptor>,
-    pub log_out: Option<&'a ParcelFileDescriptor>,
-    pub devicetree_dump_out: Option<&'a ParcelFileDescriptor>,
-    pub device_tree_overlays: Vec<File>,
-    pub shared_paths: Vec<SharedPathConfig>,
-    pub audio: Option<AudioConfig>,
-    pub start_suspended: bool,
-}
-
 /// Parses RunContext into raw arguments which will be used to construct a crosvm command. The
 /// parsing is done when the virtual machine is created, and the construction of the crosvm command
 /// is done when the virtual machine is started.
@@ -128,12 +75,6 @@ pub struct CrosvmCommand {
     // requirement of Vec.
     pub(crate) cleaners: Option<HashMap<String, Box<Cleaner>>>,
     pub(crate) balloon_enabled: bool,
-}
-
-pub type Cleaner = dyn FnOnce(&CleanerContext) -> Result<()> + Send;
-
-pub struct CleanerContext {
-    pub failure_reason: Mutex<String>,
 }
 
 impl CrosvmCommand {
@@ -336,9 +277,6 @@ impl CrosvmCommand {
         }
 
         if !config.name.is_empty() {
-            if !is_valid_vm_name(&config.name) {
-                bail!("Invalid VM name \"{}\"", config.name);
-            }
             let hostname_param = format!("hostname={}", config.name);
             self.args(["--params", &hostname_param]);
         }
@@ -469,12 +407,10 @@ impl CrosvmCommand {
             .and_then(NonZeroU32::new)
             .unwrap_or(NonZeroU32::new(256).unwrap());
 
-        let swiotlb_size_mib = Self::get_swiotlb_mib(config);
-
         // b/346770542 for consistent "usable" memory across protected and non-protected VMs.
-        memory_mib = memory_mib.saturating_add(swiotlb_size_mib);
+        memory_mib = memory_mib.saturating_add(context.swiotlb_mib);
         // For consistent "usable" memory across debuggable and non-debuggable VMs.
-        memory_mib = memory_mib.saturating_add(Self::get_ramdump_mib(context));
+        memory_mib = memory_mib.saturating_add(context.ramdump_mib);
         self.args(["--mem", &memory_mib.get().to_string()]);
 
         // b/316956218: Some pKVM versions incorrectly advertise KVM_CAP_READONLY_MEM, even for
@@ -484,8 +420,8 @@ impl CrosvmCommand {
         // TODO(b/462545596): Enable on x86 once crosvm supports it. It is inentional that we
         // continue to pad the RAM size with `swiotlb_size_mib`.
         #[cfg(target_arch = "aarch64")]
-        if swiotlb_size_mib > 0 {
-            self.args(["--swiotlb", &swiotlb_size_mib.to_string()]);
+        if context.swiotlb_mib > 0 {
+            self.args(["--swiotlb", &context.swiotlb_mib.to_string()]);
         }
 
         if context.config.hugePages {
@@ -708,35 +644,8 @@ impl CrosvmCommand {
         Ok(())
     }
 
-    /// The size of memory (in MiB) reserved for ramdump.
-    fn get_ramdump_mib(context: &RunContext) -> u32 {
-        let config = context.config;
-        let using_gki =
-            if !cfg!(vendor_module) { false } else { config.osName.starts_with("microdroid_gki-") };
-        if context.debug_config.is_ramdump_needed() && !using_gki {
-            17 + Self::get_swiotlb_mib(config)
-        } else {
-            0
-        }
-    }
-
-    fn get_swiotlb_mib(config: &aidl::VirtualMachineRawConfig) -> u32 {
-        if !config.protectedVm {
-            0
-        } else if config.swiotlbMib > 0 {
-            config.swiotlbMib.try_into().unwrap()
-        } else {
-            estimate_swiotlb_usage_mib(SwiotlbEstimateInputs {
-                guest_page_size: 4096, // TODO: Use real page size.
-                block_count: config.disks.len().try_into().unwrap(),
-                console_count: 3,
-                balloon: config.balloon,
-            })
-        }
-    }
-
     fn add_ramdump_arg(&mut self, context: &RunContext) -> Result<()> {
-        let reserve = Self::get_ramdump_mib(context);
+        let reserve = context.ramdump_mib;
         if reserve > 0 {
             // `ramdump_write` is sent to crosvm and will be the backing store for the /dev/hvc1
             // where VM will emit ramdump to. `ramdump_read` will be sent back to the client (i.e.
@@ -1213,126 +1122,4 @@ pub(super) fn try_into_non_zero_u32(value: i32) -> Result<NonZeroU32> {
 fn create_pipe() -> Result<(File, File), anyhow::Error> {
     let (read_fd, write_fd) = nix::unistd::pipe2(nix::fcntl::OFlag::O_CLOEXEC)?;
     Ok((read_fd.into(), write_fd.into()))
-}
-
-// This is a duplicate of the check done by pvmfw.
-// We do it in virtmgr just to fail fast without even trying to boot a VM with invalid name.
-pub(super) fn is_valid_vm_name(name: &str) -> bool {
-    name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
-}
-
-pub(super) struct SwiotlbEstimateInputs {
-    pub(super) guest_page_size: u32,
-    pub(super) block_count: u32,
-    pub(super) console_count: u32,
-    pub(super) balloon: bool,
-}
-
-/// Estimate needed size of SWIOTLB based on crosvm and Linux kernel implementation details and
-/// workload guesses.
-///
-/// Since it is based on implementations details of other projects, it is bound to go stale.
-///
-/// Optimized for microdroid. Custom VMs may want to set an explicit swiotlb size in their
-/// configs.
-pub(super) fn estimate_swiotlb_usage_mib(inputs: SwiotlbEstimateInputs) -> u32 {
-    fn align(x: u32, alignment: u32) -> u32 {
-        (x + alignment) & alignment
-    }
-    // virtio split queue data structure size, based on virtio spec.
-    let virtq_size = |entries: u32| -> u32 {
-        // Assume any extra space in the last page is wasted.
-        align(
-            align(16 * entries, 16) + align(6 + 2 * entries, 2) + align(6 + 8 * entries, 4),
-            inputs.guest_page_size,
-        )
-    };
-
-    let mut total = 0;
-
-    // virtio vsock.
-    total += [
-        // event queue.
-        virtq_size(256),
-        // tx queue.
-        virtq_size(256),
-        // rx queue.
-        virtq_size(256),
-        // Linux eagerly fills the rx queue with requests, one page each.
-        256 * inputs.guest_page_size,
-    ]
-    .iter()
-    .sum::<u32>();
-
-    // virtio console.
-    total += inputs.console_count
-        * [
-            // tx queue.
-            virtq_size(CONSOLE_TX_QUEUE_SIZE),
-            // rx queue.
-            virtq_size(CONSOLE_RX_QUEUE_SIZE),
-            // Linux eagerly fills the rx queue with requests, one page each.
-            CONSOLE_RX_QUEUE_SIZE * inputs.guest_page_size,
-        ]
-        .iter()
-        .sum::<u32>();
-
-    // virtio block.
-    total += inputs.block_count
-        * [
-            // crosvm gives 16 queues.
-            16 * virtq_size(256),
-        ]
-        .iter()
-        .sum::<u32>();
-
-    // virtio balloon.
-    if inputs.balloon {
-        // Expected queues: inflate, deflate, stats, reporting
-        total += 4 * virtq_size(128);
-    }
-
-    // Guess at workload dependant peak memory needs.
-    //
-    // This was chosen by making it just large enough to boot Microdroid, then adding 2 MiB. Maybe
-    // should add more based on vCPU count and/or page size.
-    total += 4 * 1024 * 1024;
-
-    total.div_ceil(1024 * 1024)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_estimate_swiotlb() {
-        // Basic microdroid configuration.
-        assert_eq!(
-            estimate_swiotlb_usage_mib(SwiotlbEstimateInputs {
-                guest_page_size: 4096,
-                block_count: 3,
-                console_count: 3,
-                balloon: true,
-            }),
-            6
-        );
-        // Basic 16k microdroid configuration.
-        assert_eq!(
-            estimate_swiotlb_usage_mib(SwiotlbEstimateInputs {
-                guest_page_size: 16 * 1024,
-                block_count: 3,
-                console_count: 3,
-                balloon: true,
-            }),
-            10
-        );
-    }
-
-    #[test]
-    fn test_is_valid_vm_name() {
-        assert!(is_valid_vm_name("val_id-na42me"));
-        assert!(!is_valid_vm_name("\\invalid_%name%"));
-        assert!(!is_valid_vm_name("a_🐸_in_vm_name"));
-    }
 }
