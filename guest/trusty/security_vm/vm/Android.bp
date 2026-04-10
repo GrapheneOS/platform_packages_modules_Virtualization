@@ -57,6 +57,8 @@ cc_binary {
         // section corrupts the integrity of the security VM, preventing it from
         // loading. This flag prevents the creation of that section.
         "-Wl,--pack-dyn-relocs=none",
+        // Fixes -z bti-report: file does not have GNU_PROPERTY_AARCH64_FEATURE_1_BTI property
+        "-Wl,-z,bti-report=none",
     ],
     sanitize: {
         memtag_heap: false,
