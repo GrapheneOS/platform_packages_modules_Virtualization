@@ -23,17 +23,14 @@
     <string name="permission_snkbar_message_missing" msgid="4744825588569702643">"নিম্নলিখিত অনুমতিগুলি নেই। সেটিংস থেকে এগুলিকে অনুমতি দিন: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
     <string name="permission_screen_title_required_nearby_devices" msgid="4359578610884771259">"আশেপাশের ডিভাইস সংক্রান্ত অনুমতি প্রয়োজন"</string>
     <string name="permission_screen_message_required_nearby_devices" msgid="3325660162281238504">"সঠিকভাবে কাজ করার জন্য, টার্মিনালের আশেপাশের ডিভাইস সংক্রান্ত অনুমতি প্রয়োজন।"</string>
-    <string name="installer_title" msgid="1318592751395646215">"Linux টার্মিনাল ইনস্টল করুন"</string>
     <string name="installer_desc" msgid="3104802716504777741">"Linux টার্মিনাল চালু করতে, নেটওয়ার্কের মাধ্যমে মোটামুটি <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g>-র ডেটা ডাউনলোড করতে হবে।\nআপনি কি এগোতে চান?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"শুধুমাত্র ওয়াই-ফাই ব্যবহার করে ডাউনলোড করুন"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"ইনস্টল করুন"</string>
-    <string name="installer_btn_installing" msgid="5333153036855770130">"ইনস্টল করা হচ্ছে"</string>
     <string name="installer_btn_cancel" msgid="3560257458966328733">"ইনস্টলেশন বাতিল করুন"</string>
     <string name="installer_dlg_title_cancel_install" msgid="2347901416414323603">"ইনস্টলেশন বাতিল করুন"</string>
     <string name="installer_dlg_message_cancel_install" msgid="7122895060756794760">"ডাউনলোড করা বন্ধ হয়ে যাবে এবং প্রোগ্রেস মুছে যাবে।"</string>
     <string name="installer_dlg_btn_cancel_install" msgid="7061500109118550183">"ডাউনলোড বন্ধ করুন"</string>
     <string name="installer_dlg_btn_continue_install" msgid="4038480932377540963">"চালিয়ে যান"</string>
-    <string name="installer_snkbar_error_network" msgid="4231423523038307349">"নেটওয়ার্কের সমস্যা থাকায় ইনস্টল করা যায়নি"</string>
     <string name="installer_snkbar_error_no_wifi" msgid="152342982965575969">"ওয়াই-ফাই উপলভ্য না থাকায় ইনস্টল করা যায়নি"</string>
     <string name="installer_snkbar_error_unknown" msgid="2448220084258837513">"ইনস্টল করা যায়নি। আবার চেষ্টা করুন"</string>
     <string name="installer_snkbar_error_no_space" msgid="2980013654869871281">"ডিস্ক স্টোরেজে পর্যাপ্ত জায়গা না থাকায় ইনস্টল করা যায়নি।"</string>
@@ -44,10 +41,6 @@
     <string name="terminal_hint_input" msgid="1959459646864329623">"কার্সর"</string>
     <string name="terminal_hint_empty_line" msgid="8470507412532518466">"খালি লাইন"</string>
     <string name="terminal_hint_double_tap_to_edit" msgid="1037121969537824275">"ইনপুট টাইপ করতে ডবল ট্যাপ করুন"</string>
-    <string name="terminal_tab_title_default" msgid="2298207563933215808">"ট্যাব"</string>
-    <string name="terminal_toast_connection_error" msgid="1069884195887106767">"ইন্টার্নাল সমস্যার কারণে সেশন বন্ধ হয়ে গেছে।"</string>
-    <string name="terminal_message_vm_creation" msgid="5459093018440897949">"টার্মিনাল প্রস্তুত করা হচ্ছে"</string>
-    <string name="terminal_message_vm_error" msgid="8124185076605626227">"টার্মিনাল ক্র্যাশ করেছে"</string>
     <string name="terminal_message_connecting" msgid="72536438793490067">"টার্মিনালে কানেক্ট করা হচ্ছে..."</string>
     <string name="terminal_message_disconnected" msgid="8719198973044940614">"টার্মিনাল ডিসকানেক্ট হয়ে গেছে।"</string>
     <string name="terminal_message_initializing" msgid="7698390216220661908">"টার্মিনাল আরম্ভ করা হচ্ছে..."</string>
@@ -56,7 +49,6 @@
     <string name="terminal_dlg_title_close_tab" msgid="2050519010340063337">"ট্যাব বন্ধ করবেন?"</string>
     <string name="terminal_dlg_message_close_tab" msgid="1213619281725952067">"আপনি কি নিশ্চিত যে আপনি এই ট্যাবটি বন্ধ করতে চান?"</string>
     <string name="terminal_dlg_btn_close" msgid="4405346002372728095">"বন্ধ করুন"</string>
-    <string name="terminal_hint_btn_settings" msgid="772228287207588692">"সেটিংস"</string>
     <string name="dispctrl_hint_exit_zoom" msgid="7232909119093538640">"জুম/প্যান মোড থেকে বেরিয়ে আসুন"</string>
     <string name="dispctrl_hint_enter_zoom" msgid="5027238651229217214">"জুম/প্যান মোডে যান"</string>
     <string name="dispctrl_hint_hide_keyboard" msgid="2504262077594922683">"কীবোর্ড লুকান"</string>
@@ -69,16 +61,9 @@
     <string name="dispctrl_hint_options" msgid="2890925103856317346">"ডিসপ্লে বিকল্প"</string>
     <string name="modifierkeys_hint_prev_page" msgid="4608921241544139080">"আগের পৃষ্ঠা"</string>
     <string name="modifierkeys_hint_next_page" msgid="290308355838833285">"পরের পৃষ্ঠা"</string>
-    <string name="notif_action_settings" msgid="158205162374999382">"সেটিংস"</string>
-    <string name="notif_title_running" msgid="1954614514730583070">"টার্মিনাল চলছে"</string>
-    <string name="notif_content_running" msgid="5145776582337851274">"টার্মিনাল খুলতে ক্লিক করুন"</string>
     <string name="notif_action_close" msgid="4558449096473933447">"বন্ধ করুন"</string>
-    <string name="notif_title_closing" msgid="3080672573336507749">"টার্মিনাল বন্ধ হচ্ছে"</string>
-    <string name="notif_action_force_close" msgid="8929641408869070020">"জোর করে বন্ধ করুন"</string>
     <string name="notif_channel_long_running" msgid="185537295740208377">"দীর্ঘ সময় ধরে চালানো টাস্ক"</string>
     <string name="notif_channel_system_events" msgid="3104042511095878110">"সিস্টেম ইভেন্ট"</string>
-    <string name="notif_installer_title" msgid="6291650228407922121">"Linux টার্মিনাল ইনস্টল করা হচ্ছে"</string>
-    <string name="notif_installer_desc" msgid="6325205637105342778">"ইনস্টলেশন সম্পূর্ণ হওয়ার পরে Linux টার্মিনাল চালু হবে"</string>
     <string name="notif_port_title_request" msgid="7779691701150579835">"নতুন পোর্ট খোলা হয়েছে"</string>
     <string name="notif_port_content_request" msgid="5762561378331864279">"পোর্ট <xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>) এখন খোলা আছে। ফরওয়ার্ড করার অনুমতি দেবেন?"</string>
     <string name="notif_port_action_accept" msgid="3820564627354207468">"সম্মতি জানান"</string>
@@ -120,9 +105,7 @@
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"বন্ধ করুন"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"সেটিংস"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"পোর্ট কন্ট্রোল"</string>
-    <string name="settings_port_subtitle" msgid="8603892509810549436">"লিসিনিং পোর্টের অনুমতি দিন/অনুমতি দেবেন না"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"লিসিনিং পোর্ট"</string>
-    <string name="settings_port_text_active_ports_format" msgid="5113357101707586864">"<xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>)"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"অনুমতি দেওয়া পোর্ট সেভ করা হয়েছে"</string>
     <string name="settings_port_btn_add" msgid="5837833933842937774">"যোগ করুন"</string>
     <string name="settings_port_btn_delete" msgid="6435164142887621535">"<xliff:g id="PORT_NUMBER">%d</xliff:g> মুছুন"</string>
@@ -135,71 +118,42 @@
     <string name="settings_port_dlg_error_existing" msgid="1821993705509289688">"পোর্ট আগে থেকেই রয়েছে"</string>
     <string name="settings_port_message_empty" msgid="9197003967311264281">"কোনও পোর্ট খোলা নেই"</string>
     <string name="settings_recovery_title" msgid="6586840079226383285">"আগের অবস্থায় ফেরানো"</string>
-    <string name="settings_recovery_subtitle" msgid="2859387415348236128">"পার্টিশন আগের অবস্থায় ফেরানোর বিকল্পসমূহ"</string>
     <string name="settings_recovery_title_reset" msgid="1444631721892180834">"প্রাথমিক ভার্সনে রিসেট করুন"</string>
-    <string name="settings_recovery_subtitle_reset" msgid="5058735949145969993">"সব ডেটা সরান"</string>
     <string name="settings_recovery_dlg_title_reset" msgid="4134032634578348207">"টার্মিনাল রিসেট করুন"</string>
     <string name="settings_recovery_dlg_btn_reset" msgid="4785899192976879993">"রিসেট করুন"</string>
-    <string name="settings_recovery_dlg_btn_cancel" msgid="2827583460114727454">"বাতিল করুন"</string>
     <string name="settings_recovery_dlg_option_backup" msgid="6673986997439944131">"<xliff:g id="PATH">/mnt/backup</xliff:g>-এ ডেটা ব্যাক-আপ নিন"</string>
     <string name="settings_recovery_dlg_title_remove_backup" msgid="4140921418062326033">"ব্যাকআপ ডেটা সরান"</string>
     <string name="settings_recovery_dlg_message_remove_backup" msgid="1194814751247447332">"<xliff:g id="PATH">/mnt/backup</xliff:g> সরান"</string>
-    <string name="settings_recovery_snkbar_error_backup" msgid="4025716504427217009">"ব্যাক-আপ সম্পর্কিত সমস্যার জন্য ডেটা আগের অবস্থায় ফেরানো যায়নি"</string>
-    <string name="settings_recovery_snkbar_error_generic" msgid="6371428856521643554">"আগের অবস্থায় ফেরানো যায়নি"</string>
-    <string name="settings_recovery_snkbar_error_remove_backup" msgid="7947943378755548793">"ব্যাক-আপ ডেটা সরানো যায়নি"</string>
     <string name="settings_recovery_title_remove_backup" msgid="366592364579970048">"ব্যাকআপ ডেটা সরান"</string>
-    <string name="settings_recovery_subtitle_remove_backup" msgid="5606741806157149896">"<xliff:g id="PATH">/mnt/backup</xliff:g> সরান"</string>
     <string name="settings_recovery_dlg_title_reset_confirm" msgid="4757660230389635241">"টার্মিনাল রিসেট করবেন?"</string>
     <string name="settings_recovery_dlg_message_reset_confirm" msgid="3836389956069677997">"আপনি কি সত্যিই Terminal-কে তার প্রাথমিক ভার্সনে রিসেট করতে চান?"</string>
     <string name="settings_recovery_dlg_message_reset_warning" msgid="4385303861371558628">"আপনাকে আবার টার্মিনাল ইমেজ ডাউনলোড করতে হবে।"</string>
     <string name="settings_graphics_title" msgid="6759950044864342703">"গ্রাফিক্স অ্যাক্সিলারেশন"</string>
-    <string name="settings_graphics_subtitle" msgid="2653183845991407292">"গ্রাফিক্স অ্যাক্সিলারেশনের জন্য রেন্ডারার পরিবর্তন করুন।"</string>
-    <string name="settings_graphics_toast_reboot_required" msgid="2137707319428040603">"পরিবর্তন প্রয়োগ করতে Terminal অ্যাপ রিস্টার্ট করুন।"</string>
     <string name="settings_graphics_renderer_software" msgid="7063975624150283761">"সফ্টওয়্যার রেন্ডারার"</string>
     <string name="settings_graphics_renderer_gpu" msgid="6477160098761221443">"GPU-অ্যাক্সিলারেটেড রেন্ডারার"</string>
     <string name="settings_graphics_dlg_title_restart" msgid="1151250622175027452">"রিস্টার্ট করা দরকার।"</string>
     <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"অ্যাপ্লাই করতে, টার্মিনাল রিস্টার্ট করতেই হবে।"</string>
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"এখনই রিস্টার্ট করুন"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"পরে"</string>
-    <!-- no translation found for settings_theming_title (3492991542904668500) -->
-    <skip />
-    <!-- no translation found for settings_theming_dark_title (2838813019095650400) -->
-    <skip />
-    <!-- no translation found for settings_theming_light_title (802420526965083485) -->
-    <skip />
-    <!-- no translation found for settings_theming_follow_dark (1950894914514922618) -->
-    <skip />
-    <!-- no translation found for settings_theming_follow_light (9058867046037385530) -->
-    <skip />
-    <!-- no translation found for settings_theming_btn_download (5198342078664934474) -->
-    <skip />
-    <!-- no translation found for settings_theming_download_hint (2384995866294706745) -->
-    <skip />
-    <!-- no translation found for settings_theming_btn_delete_desc (1131519656238195903) -->
-    <skip />
-    <!-- no translation found for settings_theming_dlg_delete_title (2794445024784240525) -->
-    <skip />
-    <!-- no translation found for settings_theming_dlg_delete_message (1700099392258822606) -->
-    <skip />
-    <!-- no translation found for settings_theming_error_invalid (602865748856200614) -->
-    <skip />
-    <!-- no translation found for settings_theming_suffix_preset (2830858685642242046) -->
-    <skip />
-    <!-- no translation found for settings_theming_suffix_invalid (4594250661282501205) -->
-    <skip />
-    <!-- no translation found for settings_theming_default_dark_theme (3172698164736935469) -->
-    <skip />
-    <!-- no translation found for settings_theming_default_light_theme (9067210731402525838) -->
-    <skip />
-    <!-- no translation found for settings_theming_intent_label (8903269210322901503) -->
-    <skip />
+    <string name="settings_theming_title" msgid="3492991542904668500">"থিমিং"</string>
+    <string name="settings_theming_dark_title" msgid="2838813019095650400">"ডার্ক থিম"</string>
+    <string name="settings_theming_light_title" msgid="802420526965083485">"লাইট থিম"</string>
+    <string name="settings_theming_follow_dark" msgid="1950894914514922618">"ডার্ক মোডের জন্য বেছে নেওয়া থিম ব্যবহার করুন"</string>
+    <string name="settings_theming_follow_light" msgid="9058867046037385530">"লাইট মোডের জন্য বেছে নেওয়া থিম ব্যবহার করুন"</string>
+    <string name="settings_theming_btn_download" msgid="5198342078664934474">"আরও থিম ডাউনলোড করুন"</string>
+    <string name="settings_theming_download_hint" msgid="2384995866294706745">"Alacritty ফর্ম্যাটে থিম ডাউনলোড করুন।"</string>
+    <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"<xliff:g id="THEME_NAME">%s</xliff:g> থিম মুছুন"</string>
+    <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"থিম মুছবেন?"</string>
+    <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"আপনি কি \"<xliff:g id="THEME_NAME">%s</xliff:g>\" থিম মুছে দেওয়ার ব্যাপারে নিশ্চিত?"</string>
+    <string name="settings_theming_error_invalid" msgid="602865748856200614">"ভুল থিম"</string>
+    <string name="settings_theming_suffix_preset" msgid="2830858685642242046">" (প্রিসেট)"</string>
+    <string name="settings_theming_suffix_invalid" msgid="4594250661282501205">" (সঠিক নয়)"</string>
+    <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"স্ট্যান্ডার্ড ডার্ক (প্রিসেট)"</string>
+    <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"স্ট্যান্ডার্ড লাইট (প্রিসেট)"</string>
+    <string name="settings_theming_intent_label" msgid="8903269210322901503">"টার্মিনাল থিম ইমপোর্ট করুন"</string>
     <string name="error_title" msgid="405150657301906598">"ডেটা ফিরিয়ে আনা যাবে না এমন সমস্যা"</string>
-    <string name="error_desc" msgid="4588252235686826721">"এই সমস্যার জন্য ডেটা আগের অবস্থায় ফেরানো যায়নি।\nআপনি টার্মিনাল রিস্টার্ট করে বা অ্যাকাউন্ট ফিরিয়ে আনার বিকল্পের মধ্যে কোনও একটি ব্যবহার করে দেখতে পারেন। \nসব প্রচেষ্টা ব্যর্থ হলে, ডেভেলপার বিকল্প থেকে Linux টার্মিনাল চালু/বন্ধ করার মাধ্যমে সব ডেটা ওয়াইপ করুন।"</string>
-    <string name="error_text_code" msgid="7922136134602989675">"ত্রুটি কোড: <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"বাগ রিপোর্ট করুন"</string>
-    <string name="upgrade_title" msgid="2882073508237099774">"নতুন টার্মিনালে আপগ্রেড করুন"</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"আপনি যে Linux টার্মিনাল ব্যবহার করছিলেন সেটি পুরনো হয়ে গেছে। এগিয়ে যেতে আপগ্রেড করুন।\nডেটার ব্যাক-আপ <xliff:g id="PATH">/mnt/backup</xliff:g>-এ নেওয়া হবে"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"আপগ্রেড করুন"</string>
-    <string name="upgrade_snkbar_error" msgid="3298797514229673139">"আপগ্রেড করা যায়নি"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"মাউস লক রিলিজ করতে Ctrl+Alt প্রেস করুন"</string>
 </resources>

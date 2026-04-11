@@ -23,17 +23,14 @@
     <string name="permission_snkbar_message_missing" msgid="4744825588569702643">"Quyidagi ruxsatlar mavjud emas. Sozlamalarda ularga ruxsat bering: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
     <string name="permission_screen_title_required_nearby_devices" msgid="4359578610884771259">"Atrofdagi qurilmalarga ruxsat zarur"</string>
     <string name="permission_screen_message_required_nearby_devices" msgid="3325660162281238504">"Terminal xatosiz ishlashi uchun Atrofdagi qurilmalarga ruxsat zarur."</string>
-    <string name="installer_title" msgid="1318592751395646215">"Linux terminalini oʻrnatish"</string>
     <string name="installer_desc" msgid="3104802716504777741">"Linux terminalini ishga tushirish uchun tarmoq orqali taxminan <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> axborot yuklab olish kerak.\nDavom etilsinmi?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"Faqat Wi-Fi orqali yuklab olish"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"Oʻrnatish"</string>
-    <string name="installer_btn_installing" msgid="5333153036855770130">"Oʻrnatilmoqda"</string>
     <string name="installer_btn_cancel" msgid="3560257458966328733">"Oʻrnatilmasin"</string>
     <string name="installer_dlg_title_cancel_install" msgid="2347901416414323603">"Oʻrnatilmasinmi?"</string>
     <string name="installer_dlg_message_cancel_install" msgid="7122895060756794760">"Yuklab olish toʻxtatiladi va jarayon holati oʻchib ketadi."</string>
     <string name="installer_dlg_btn_cancel_install" msgid="7061500109118550183">"Yuklab olinmasin"</string>
     <string name="installer_dlg_btn_continue_install" msgid="4038480932377540963">"Davom etish"</string>
-    <string name="installer_snkbar_error_network" msgid="4231423523038307349">"Tarmoq xatosi sababli oʻrnatilmadi"</string>
     <string name="installer_snkbar_error_no_wifi" msgid="152342982965575969">"Wi-Fi mavjud emasligi sababli oʻrnatilmadi"</string>
     <string name="installer_snkbar_error_unknown" msgid="2448220084258837513">"Oʻrnatilmadi. Qayta urining"</string>
     <string name="installer_snkbar_error_no_space" msgid="2980013654869871281">"Diskda joy kamligi uchun oʻrnatilmadi."</string>
@@ -44,10 +41,6 @@
     <string name="terminal_hint_input" msgid="1959459646864329623">"Kursor"</string>
     <string name="terminal_hint_empty_line" msgid="8470507412532518466">"Boʻsh qator"</string>
     <string name="terminal_hint_double_tap_to_edit" msgid="1037121969537824275">"Matn kiritish uchun ikki marta bosing"</string>
-    <string name="terminal_tab_title_default" msgid="2298207563933215808">"Tab"</string>
-    <string name="terminal_toast_connection_error" msgid="1069884195887106767">"Ichki xatolik tufayli seans bekor qilindi."</string>
-    <string name="terminal_message_vm_creation" msgid="5459093018440897949">"Terminal tayyorlanmoqda"</string>
-    <string name="terminal_message_vm_error" msgid="8124185076605626227">"Terminal ishdan chiqdi"</string>
     <string name="terminal_message_connecting" msgid="72536438793490067">"Terminalga ulanilmoqda..."</string>
     <string name="terminal_message_disconnected" msgid="8719198973044940614">"Terminal uzildi."</string>
     <string name="terminal_message_initializing" msgid="7698390216220661908">"Terminal ishga tushirilmoqda..."</string>
@@ -56,7 +49,6 @@
     <string name="terminal_dlg_title_close_tab" msgid="2050519010340063337">"Varaq yopilsinmi?"</string>
     <string name="terminal_dlg_message_close_tab" msgid="1213619281725952067">"Bu varaq haqiqatan yopilsinmi?"</string>
     <string name="terminal_dlg_btn_close" msgid="4405346002372728095">"Yopish"</string>
-    <string name="terminal_hint_btn_settings" msgid="772228287207588692">"Sozlamalar"</string>
     <string name="dispctrl_hint_exit_zoom" msgid="7232909119093538640">"Zum/Pan rejimidan chiqish"</string>
     <string name="dispctrl_hint_enter_zoom" msgid="5027238651229217214">"Zum/Pan rejimiga kirish"</string>
     <string name="dispctrl_hint_hide_keyboard" msgid="2504262077594922683">"Klaviaturani berkitish"</string>
@@ -69,16 +61,9 @@
     <string name="dispctrl_hint_options" msgid="2890925103856317346">"Displey parametrlari"</string>
     <string name="modifierkeys_hint_prev_page" msgid="4608921241544139080">"Avvalgi sahifa"</string>
     <string name="modifierkeys_hint_next_page" msgid="290308355838833285">"Keyingi sahifa"</string>
-    <string name="notif_action_settings" msgid="158205162374999382">"Sozlamalar"</string>
-    <string name="notif_title_running" msgid="1954614514730583070">"Terminal ishga tushgan"</string>
-    <string name="notif_content_running" msgid="5145776582337851274">"Terminalni ochish uchun bosing"</string>
     <string name="notif_action_close" msgid="4558449096473933447">"Yopish"</string>
-    <string name="notif_title_closing" msgid="3080672573336507749">"Terminal yopilmoqda"</string>
-    <string name="notif_action_force_close" msgid="8929641408869070020">"Majburiy yopish"</string>
     <string name="notif_channel_long_running" msgid="185537295740208377">"Uzoq davom etuvchi vazifalar"</string>
     <string name="notif_channel_system_events" msgid="3104042511095878110">"Tizim tadbirlari"</string>
-    <string name="notif_installer_title" msgid="6291650228407922121">"Linux terminali oʻrnatilmoqda"</string>
-    <string name="notif_installer_desc" msgid="6325205637105342778">"Oʻrnatish yakunlangach, Linux terminali ishga tushadi"</string>
     <string name="notif_port_title_request" msgid="7779691701150579835">"Yangi port ochildi"</string>
     <string name="notif_port_content_request" msgid="5762561378331864279">"Port <xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>) endi ochiq. Uzatishga ruxsat berilsinmi?"</string>
     <string name="notif_port_action_accept" msgid="3820564627354207468">"Qabul qilish"</string>
@@ -120,9 +105,7 @@
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"Faolsizlantirish"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"Sozlamalar"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"Portlar boshqaruvi"</string>
-    <string name="settings_port_subtitle" msgid="8603892509810549436">"Uzatish portlariga ruxsat berish/ularni taqiqlash"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Uzatish postlari"</string>
-    <string name="settings_port_text_active_ports_format" msgid="5113357101707586864">"<xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>)"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"Ruxsat etilgan portlar saqlandi"</string>
     <string name="settings_port_btn_add" msgid="5837833933842937774">"Kiritish"</string>
     <string name="settings_port_btn_delete" msgid="6435164142887621535">"<xliff:g id="PORT_NUMBER">%d</xliff:g> hisobini oʻchirish"</string>
@@ -135,71 +118,42 @@
     <string name="settings_port_dlg_error_existing" msgid="1821993705509289688">"Port allaqachon mavjud"</string>
     <string name="settings_port_message_empty" msgid="9197003967311264281">"Hech qanday port ochilmagan"</string>
     <string name="settings_recovery_title" msgid="6586840079226383285">"Tiklash"</string>
-    <string name="settings_recovery_subtitle" msgid="2859387415348236128">"Disk boʻlimini tiklash usullari"</string>
     <string name="settings_recovery_title_reset" msgid="1444631721892180834">"Dastlabki versiyaga qaytarish"</string>
-    <string name="settings_recovery_subtitle_reset" msgid="5058735949145969993">"Barcha maʼlumotlarni tozalash"</string>
     <string name="settings_recovery_dlg_title_reset" msgid="4134032634578348207">"Terminalni asliga qaytarish"</string>
     <string name="settings_recovery_dlg_btn_reset" msgid="4785899192976879993">"Tiklash"</string>
-    <string name="settings_recovery_dlg_btn_cancel" msgid="2827583460114727454">"Bekor qilish"</string>
     <string name="settings_recovery_dlg_option_backup" msgid="6673986997439944131">"Maʼlumotlarni bu yerga zaxiralash: <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
     <string name="settings_recovery_dlg_title_remove_backup" msgid="4140921418062326033">"Zaxira maʼlumotlarini olib tashlash"</string>
     <string name="settings_recovery_dlg_message_remove_backup" msgid="1194814751247447332">"Olib tashlash: <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
-    <string name="settings_recovery_snkbar_error_backup" msgid="4025716504427217009">"Zaxiralash xatosi tufayli tiklanmadi"</string>
-    <string name="settings_recovery_snkbar_error_generic" msgid="6371428856521643554">"Tiklanmadi"</string>
-    <string name="settings_recovery_snkbar_error_remove_backup" msgid="7947943378755548793">"Zaxira maʼlumotlari olib tashlanmadi"</string>
     <string name="settings_recovery_title_remove_backup" msgid="366592364579970048">"Zaxira maʼlumotlarini olib tashlash"</string>
-    <string name="settings_recovery_subtitle_remove_backup" msgid="5606741806157149896">"Olib tashlash: <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
     <string name="settings_recovery_dlg_title_reset_confirm" msgid="4757660230389635241">"Terminal asliga qaytarilsinmi?"</string>
     <string name="settings_recovery_dlg_message_reset_confirm" msgid="3836389956069677997">"Terminal dastlabki versiyasiga qaytarilsinmi?"</string>
     <string name="settings_recovery_dlg_message_reset_warning" msgid="4385303861371558628">"Terminal rasmini qayta yuklab olish zarur."</string>
     <string name="settings_graphics_title" msgid="6759950044864342703">"Grafikani tezlatish"</string>
-    <string name="settings_graphics_subtitle" msgid="2653183845991407292">"Grafikani tezlatish uchun renderlash vositasini oʻzgartiring."</string>
-    <string name="settings_graphics_toast_reboot_required" msgid="2137707319428040603">"Oʻzgarishni tatbiq etish uchun Terminal ilovasini qayta ishga tushiring."</string>
     <string name="settings_graphics_renderer_software" msgid="7063975624150283761">"Dasturiy renderlash vositasi"</string>
     <string name="settings_graphics_renderer_gpu" msgid="6477160098761221443">"GPU orqali tezlatilgan renderlash vositasi"</string>
     <string name="settings_graphics_dlg_title_restart" msgid="1151250622175027452">"Qayta yoqish zarur"</string>
     <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"Tatbiq etish uchun terminal qayta ishga tushirilishi zarur."</string>
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"Qayta ishga tushirish"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"Keyinroq"</string>
-    <!-- no translation found for settings_theming_title (3492991542904668500) -->
-    <skip />
-    <!-- no translation found for settings_theming_dark_title (2838813019095650400) -->
-    <skip />
-    <!-- no translation found for settings_theming_light_title (802420526965083485) -->
-    <skip />
-    <!-- no translation found for settings_theming_follow_dark (1950894914514922618) -->
-    <skip />
-    <!-- no translation found for settings_theming_follow_light (9058867046037385530) -->
-    <skip />
-    <!-- no translation found for settings_theming_btn_download (5198342078664934474) -->
-    <skip />
-    <!-- no translation found for settings_theming_download_hint (2384995866294706745) -->
-    <skip />
-    <!-- no translation found for settings_theming_btn_delete_desc (1131519656238195903) -->
-    <skip />
-    <!-- no translation found for settings_theming_dlg_delete_title (2794445024784240525) -->
-    <skip />
-    <!-- no translation found for settings_theming_dlg_delete_message (1700099392258822606) -->
-    <skip />
-    <!-- no translation found for settings_theming_error_invalid (602865748856200614) -->
-    <skip />
-    <!-- no translation found for settings_theming_suffix_preset (2830858685642242046) -->
-    <skip />
-    <!-- no translation found for settings_theming_suffix_invalid (4594250661282501205) -->
-    <skip />
-    <!-- no translation found for settings_theming_default_dark_theme (3172698164736935469) -->
-    <skip />
-    <!-- no translation found for settings_theming_default_light_theme (9067210731402525838) -->
-    <skip />
-    <!-- no translation found for settings_theming_intent_label (8903269210322901503) -->
-    <skip />
+    <string name="settings_theming_title" msgid="3492991542904668500">"Mavzular"</string>
+    <string name="settings_theming_dark_title" msgid="2838813019095650400">"Tungi mavzu"</string>
+    <string name="settings_theming_light_title" msgid="802420526965083485">"Kunduzgi mavzu"</string>
+    <string name="settings_theming_follow_dark" msgid="1950894914514922618">"Tungi rejim uchun tanlangan mavzudan foydalanish"</string>
+    <string name="settings_theming_follow_light" msgid="9058867046037385530">"Kunduzgi rejim uchun tanlangan mavzudan foydalanish"</string>
+    <string name="settings_theming_btn_download" msgid="5198342078664934474">"Boshqa mavzularni yuklab olish"</string>
+    <string name="settings_theming_download_hint" msgid="2384995866294706745">"Mavzularni Alacritty formatida yuklab oling."</string>
+    <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"Mavzuni oʻchirish: <xliff:g id="THEME_NAME">%s</xliff:g>"</string>
+    <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"Mavzu oʻchirib tashlansinmi?"</string>
+    <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"“<xliff:g id="THEME_NAME">%s</xliff:g>” mavzusi oʻchirib tashlansinmi?"</string>
+    <string name="settings_theming_error_invalid" msgid="602865748856200614">"Mavzu yaroqsiz"</string>
+    <string name="settings_theming_suffix_preset" msgid="2830858685642242046">" (andoza)"</string>
+    <string name="settings_theming_suffix_invalid" msgid="4594250661282501205">" (yaroqsiz)"</string>
+    <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"Standart tungi (andoza)"</string>
+    <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"Standart kunduzgi (andoza)"</string>
+    <string name="settings_theming_intent_label" msgid="8903269210322901503">"Terminal mavzusini import qilish"</string>
     <string name="error_title" msgid="405150657301906598">"Qayta tiklanmaydigan xato"</string>
-    <string name="error_desc" msgid="4588252235686826721">"Xatolikdan tiklanmadi.\nTerminalni qayta ishga tushirishingiz yoki tiklash variantlaridan birini bajarishingiz mumkin.\nAgar barcha urinishlar muvaffaqiyatsiz chiqsa, dasturchi parametrlaridan Linux terminalini yoqish/oʻchirish orqali barcha maʼlumotlarni oʻchirib tashlang."</string>
-    <string name="error_text_code" msgid="7922136134602989675">"Xatolik kodi: <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"Xatolik xabari"</string>
-    <string name="upgrade_title" msgid="2882073508237099774">"Yangiroq terminalga yangilang"</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"Siz ishlatayotgan Linux terminali eskirdi. Davom etish uchun yangilang.\nMaʼlumotlar bu yerga zaxiralanadi: <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"Yangilash"</string>
-    <string name="upgrade_snkbar_error" msgid="3298797514229673139">"Yangilanmadi"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"Sichqoncha qulfini ochish uchun Ctrl+Alt tugmalarini bosing"</string>
 </resources>

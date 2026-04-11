@@ -23,17 +23,14 @@
     <string name="permission_snkbar_message_missing" msgid="4744825588569702643">"Lipsesc următoarele permisiuni. Acordă-le în Setări: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
     <string name="permission_screen_title_required_nearby_devices" msgid="4359578610884771259">"Este necesară permisiunea Dispozitive din apropiere"</string>
     <string name="permission_screen_message_required_nearby_devices" msgid="3325660162281238504">"Aplicația Terminal necesită permisiunea Dispozitive din apropiere pentru a funcționa corect."</string>
-    <string name="installer_title" msgid="1318592751395646215">"Instalează terminalul Linux"</string>
     <string name="installer_desc" msgid="3104802716504777741">"Pentru a lansa terminalul Linux, trebuie să descarci aproximativ <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> de date prin rețea.\nVrei să continui?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"Descarcă numai prin Wi-Fi"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"Instalează"</string>
-    <string name="installer_btn_installing" msgid="5333153036855770130">"Se instalează"</string>
     <string name="installer_btn_cancel" msgid="3560257458966328733">"Anulează instalarea"</string>
     <string name="installer_dlg_title_cancel_install" msgid="2347901416414323603">"Anulezi instalarea?"</string>
     <string name="installer_dlg_message_cancel_install" msgid="7122895060756794760">"Descărcarea se va opri și progresul se va pierde."</string>
     <string name="installer_dlg_btn_cancel_install" msgid="7061500109118550183">"Oprește descărcarea"</string>
     <string name="installer_dlg_btn_continue_install" msgid="4038480932377540963">"Continuă"</string>
-    <string name="installer_snkbar_error_network" msgid="4231423523038307349">"Nu s-a putut instala din cauza unei probleme legate de rețea"</string>
     <string name="installer_snkbar_error_no_wifi" msgid="152342982965575969">"Nu s-a putut instala deoarece nu este disponibilă o conexiune Wi-Fi"</string>
     <string name="installer_snkbar_error_unknown" msgid="2448220084258837513">"Nu s-a instalat. Încearcă din nou."</string>
     <string name="installer_snkbar_error_no_space" msgid="2980013654869871281">"Instalarea nu a reușit din cauza spațiului insuficient pe disc."</string>
@@ -44,10 +41,6 @@
     <string name="terminal_hint_input" msgid="1959459646864329623">"Cursor"</string>
     <string name="terminal_hint_empty_line" msgid="8470507412532518466">"Linie goală"</string>
     <string name="terminal_hint_double_tap_to_edit" msgid="1037121969537824275">"Atinge de două ori pentru a introduce text"</string>
-    <string name="terminal_tab_title_default" msgid="2298207563933215808">"Filă"</string>
-    <string name="terminal_toast_connection_error" msgid="1069884195887106767">"Sesiunea s-a pierdut din cauza unei erori interne."</string>
-    <string name="terminal_message_vm_creation" msgid="5459093018440897949">"Se pregătește terminalul"</string>
-    <string name="terminal_message_vm_error" msgid="8124185076605626227">"Terminal s-a blocat"</string>
     <string name="terminal_message_connecting" msgid="72536438793490067">"Se conectează la terminal..."</string>
     <string name="terminal_message_disconnected" msgid="8719198973044940614">"Terminalul a fost deconectat."</string>
     <string name="terminal_message_initializing" msgid="7698390216220661908">"Se inițializează terminalul..."</string>
@@ -56,7 +49,6 @@
     <string name="terminal_dlg_title_close_tab" msgid="2050519010340063337">"Închide fila"</string>
     <string name="terminal_dlg_message_close_tab" msgid="1213619281725952067">"Sigur vrei să închizi fila?"</string>
     <string name="terminal_dlg_btn_close" msgid="4405346002372728095">"Închide"</string>
-    <string name="terminal_hint_btn_settings" msgid="772228287207588692">"Setări"</string>
     <string name="dispctrl_hint_exit_zoom" msgid="7232909119093538640">"Ieși din modul Zoom/Panoramare"</string>
     <string name="dispctrl_hint_enter_zoom" msgid="5027238651229217214">"Intră în modul Zoom/Panoramare"</string>
     <string name="dispctrl_hint_hide_keyboard" msgid="2504262077594922683">"Ascunde tastatura"</string>
@@ -69,16 +61,9 @@
     <string name="dispctrl_hint_options" msgid="2890925103856317346">"Opțiuni de afișare"</string>
     <string name="modifierkeys_hint_prev_page" msgid="4608921241544139080">"Pagina anterioară"</string>
     <string name="modifierkeys_hint_next_page" msgid="290308355838833285">"Pagina următoare"</string>
-    <string name="notif_action_settings" msgid="158205162374999382">"Setări"</string>
-    <string name="notif_title_running" msgid="1954614514730583070">"Terminal rulează"</string>
-    <string name="notif_content_running" msgid="5145776582337851274">"Dă clic pentru a deschide terminalul"</string>
     <string name="notif_action_close" msgid="4558449096473933447">"Închide"</string>
-    <string name="notif_title_closing" msgid="3080672573336507749">"Terminal se închide"</string>
-    <string name="notif_action_force_close" msgid="8929641408869070020">"Forțează închiderea"</string>
     <string name="notif_channel_long_running" msgid="185537295740208377">"Activități de durată"</string>
     <string name="notif_channel_system_events" msgid="3104042511095878110">"Evenimente de sistem"</string>
-    <string name="notif_installer_title" msgid="6291650228407922121">"Se instalează terminalul Linux"</string>
-    <string name="notif_installer_desc" msgid="6325205637105342778">"Terminalul Linux va porni după finalizarea instalării"</string>
     <string name="notif_port_title_request" msgid="7779691701150579835">"S-a deschis un port nou"</string>
     <string name="notif_port_content_request" msgid="5762561378331864279">"Portul <xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>) este deschis acum. Permiți redirecționarea?"</string>
     <string name="notif_port_action_accept" msgid="3820564627354207468">"Acceptă"</string>
@@ -120,9 +105,7 @@
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"Dezactivează"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"Setări"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"Controlul porturilor"</string>
-    <string name="settings_port_subtitle" msgid="8603892509810549436">"Permite / refuză porturile active"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Porturi active"</string>
-    <string name="settings_port_text_active_ports_format" msgid="5113357101707586864">"<xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>)"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"Porturi permise salvate"</string>
     <string name="settings_port_btn_add" msgid="5837833933842937774">"Adaugă"</string>
     <string name="settings_port_btn_delete" msgid="6435164142887621535">"Șterge <xliff:g id="PORT_NUMBER">%d</xliff:g>"</string>
@@ -135,71 +118,42 @@
     <string name="settings_port_dlg_error_existing" msgid="1821993705509289688">"Portul există deja"</string>
     <string name="settings_port_message_empty" msgid="9197003967311264281">"Nu este deschis niciun port"</string>
     <string name="settings_recovery_title" msgid="6586840079226383285">"Recuperare"</string>
-    <string name="settings_recovery_subtitle" msgid="2859387415348236128">"Opțiuni de recuperare a partiției"</string>
     <string name="settings_recovery_title_reset" msgid="1444631721892180834">"Resetează la versiunea inițială"</string>
-    <string name="settings_recovery_subtitle_reset" msgid="5058735949145969993">"Elimină toate datele"</string>
     <string name="settings_recovery_dlg_title_reset" msgid="4134032634578348207">"Resetează terminalul"</string>
     <string name="settings_recovery_dlg_btn_reset" msgid="4785899192976879993">"Resetează"</string>
-    <string name="settings_recovery_dlg_btn_cancel" msgid="2827583460114727454">"Anulează"</string>
     <string name="settings_recovery_dlg_option_backup" msgid="6673986997439944131">"Fă backup datelor în <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
     <string name="settings_recovery_dlg_title_remove_backup" msgid="4140921418062326033">"Elimină datele din backup"</string>
     <string name="settings_recovery_dlg_message_remove_backup" msgid="1194814751247447332">"Elimină <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
-    <string name="settings_recovery_snkbar_error_backup" msgid="4025716504427217009">"Nu s-a putut recupera din cauza unei erori de backup"</string>
-    <string name="settings_recovery_snkbar_error_generic" msgid="6371428856521643554">"Nu s-a putut recupera"</string>
-    <string name="settings_recovery_snkbar_error_remove_backup" msgid="7947943378755548793">"Nu s-au putut elimina datele din backup"</string>
     <string name="settings_recovery_title_remove_backup" msgid="366592364579970048">"Elimină datele din backup"</string>
-    <string name="settings_recovery_subtitle_remove_backup" msgid="5606741806157149896">"Elimină <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
     <string name="settings_recovery_dlg_title_reset_confirm" msgid="4757660230389635241">"Resetezi Terminal?"</string>
     <string name="settings_recovery_dlg_message_reset_confirm" msgid="3836389956069677997">"Sigur vrei să resetezi Terminal la versiunea inițială?"</string>
     <string name="settings_recovery_dlg_message_reset_warning" msgid="4385303861371558628">"Va trebui să descarci din nou imaginea Terminal."</string>
     <string name="settings_graphics_title" msgid="6759950044864342703">"Accelerare grafică"</string>
-    <string name="settings_graphics_subtitle" msgid="2653183845991407292">"Schimbă dispozitivul de redare pentru accelerarea plăcii grafice."</string>
-    <string name="settings_graphics_toast_reboot_required" msgid="2137707319428040603">"Repornește aplicația Terminal pentru a aplica modificarea."</string>
     <string name="settings_graphics_renderer_software" msgid="7063975624150283761">"Dispozitiv de redare software"</string>
     <string name="settings_graphics_renderer_gpu" msgid="6477160098761221443">"Dispozitiv de redare accelerat de GPU"</string>
     <string name="settings_graphics_dlg_title_restart" msgid="1151250622175027452">"Este necesară repornirea"</string>
     <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"Pentru a aplica, terminalul trebuie repornit."</string>
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"Repornește acum"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"Mai târziu"</string>
-    <!-- no translation found for settings_theming_title (3492991542904668500) -->
-    <skip />
-    <!-- no translation found for settings_theming_dark_title (2838813019095650400) -->
-    <skip />
-    <!-- no translation found for settings_theming_light_title (802420526965083485) -->
-    <skip />
-    <!-- no translation found for settings_theming_follow_dark (1950894914514922618) -->
-    <skip />
-    <!-- no translation found for settings_theming_follow_light (9058867046037385530) -->
-    <skip />
-    <!-- no translation found for settings_theming_btn_download (5198342078664934474) -->
-    <skip />
-    <!-- no translation found for settings_theming_download_hint (2384995866294706745) -->
-    <skip />
-    <!-- no translation found for settings_theming_btn_delete_desc (1131519656238195903) -->
-    <skip />
-    <!-- no translation found for settings_theming_dlg_delete_title (2794445024784240525) -->
-    <skip />
-    <!-- no translation found for settings_theming_dlg_delete_message (1700099392258822606) -->
-    <skip />
-    <!-- no translation found for settings_theming_error_invalid (602865748856200614) -->
-    <skip />
-    <!-- no translation found for settings_theming_suffix_preset (2830858685642242046) -->
-    <skip />
-    <!-- no translation found for settings_theming_suffix_invalid (4594250661282501205) -->
-    <skip />
-    <!-- no translation found for settings_theming_default_dark_theme (3172698164736935469) -->
-    <skip />
-    <!-- no translation found for settings_theming_default_light_theme (9067210731402525838) -->
-    <skip />
-    <!-- no translation found for settings_theming_intent_label (8903269210322901503) -->
-    <skip />
+    <string name="settings_theming_title" msgid="3492991542904668500">"Personalizarea temei"</string>
+    <string name="settings_theming_dark_title" msgid="2838813019095650400">"Temă întunecată"</string>
+    <string name="settings_theming_light_title" msgid="802420526965083485">"Temă luminoasă"</string>
+    <string name="settings_theming_follow_dark" msgid="1950894914514922618">"Folosește tema selectată pentru modul întunecat"</string>
+    <string name="settings_theming_follow_light" msgid="9058867046037385530">"Folosește tema selectată pentru modul luminos"</string>
+    <string name="settings_theming_btn_download" msgid="5198342078664934474">"Descarcă mai multe teme"</string>
+    <string name="settings_theming_download_hint" msgid="2384995866294706745">"Descarcă teme în format Alacritty."</string>
+    <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"Șterge tema <xliff:g id="THEME_NAME">%s</xliff:g>"</string>
+    <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"Vrei să ștergi tema?"</string>
+    <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"Sigur vrei să ștergi tema <xliff:g id="THEME_NAME">%s</xliff:g>?"</string>
+    <string name="settings_theming_error_invalid" msgid="602865748856200614">"Temă nevalidă"</string>
+    <string name="settings_theming_suffix_preset" msgid="2830858685642242046">" (presetată)"</string>
+    <string name="settings_theming_suffix_invalid" msgid="4594250661282501205">" (nevalidă)"</string>
+    <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"Întunecată standard (presetată)"</string>
+    <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"Luminoasă standard (presetată)"</string>
+    <string name="settings_theming_intent_label" msgid="8903269210322901503">"Importă tema terminalului"</string>
     <string name="error_title" msgid="405150657301906598">"Eroare ireversibilă"</string>
-    <string name="error_desc" msgid="4588252235686826721">"Nu s-a putut recupera în urma unei erori.\nRepornește terminalul sau încearcă una dintre opțiunile de recuperare.\nDacă toate încercările eșuează, șterge toate datele activând sau dezactivând terminalul Linux din opțiunile pentru dezvoltatori."</string>
-    <string name="error_text_code" msgid="7922136134602989675">"Cod de eroare: <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"Raportează o eroare"</string>
-    <string name="upgrade_title" msgid="2882073508237099774">"Fă upgrade la un terminal mai nou"</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"Terminalul Linux pe care îl folosești este învechit. Fă upgrade pentru a continua.\nDatele vor fi salvate în <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"Fă upgrade"</string>
-    <string name="upgrade_snkbar_error" msgid="3298797514229673139">"Nu s-a făcut upgrade"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"Apasă Ctrl + Alt pentru a debloca mouse-ul"</string>
 </resources>

@@ -23,17 +23,14 @@
     <string name="permission_snkbar_message_missing" msgid="4744825588569702643">"បាត់ការអនុញ្ញាតខាងក្រោម។ សូមផ្ដល់ការអនុញ្ញាតទាំងនោះនៅក្នុងការកំណត់៖ <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
     <string name="permission_screen_title_required_nearby_devices" msgid="4359578610884771259">"តម្រូវឱ្យមានការអនុញ្ញាតឱ្យភ្ជាប់ឧបករណ៍នៅជិត"</string>
     <string name="permission_screen_message_required_nearby_devices" msgid="3325660162281238504">"ទែមីណាល់តម្រូវឱ្យមានការអនុញ្ញាតឱ្យភ្ជាប់ឧបករណ៍នៅជិត ដើម្បីដំណើរការបានត្រឹមត្រូវ។"</string>
-    <string name="installer_title" msgid="1318592751395646215">"ដំឡើងទែមីណាល់ Linux"</string>
     <string name="installer_desc" msgid="3104802716504777741">"ដើម្បីបើកដំណើរការទែមីណាល់ Linux, អ្នកត្រូវទាញយកទិន្នន័យប្រហែលជា <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> នៅលើបណ្ដាញ។\nតើអ្នកចង់បន្តដែរឬទេ?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"ទាញ​យក​ដោយ​ប្រើ​តែ​ Wi-Fi"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"ដំឡើង"</string>
-    <string name="installer_btn_installing" msgid="5333153036855770130">"កំពុងដំឡើង"</string>
     <string name="installer_btn_cancel" msgid="3560257458966328733">"បោះបង់ការដំឡើង"</string>
     <string name="installer_dlg_title_cancel_install" msgid="2347901416414323603">"បោះបង់ការដំឡើងឬ?"</string>
     <string name="installer_dlg_message_cancel_install" msgid="7122895060756794760">"ការទាញយកនឹងត្រូវបានបញ្ឈប់ ហើយដំណើរវិវឌ្ឍន៍នឹងបាត់បង់។"</string>
     <string name="installer_dlg_btn_cancel_install" msgid="7061500109118550183">"ឈប់​ទាញយក"</string>
     <string name="installer_dlg_btn_continue_install" msgid="4038480932377540963">"បន្ត"</string>
-    <string name="installer_snkbar_error_network" msgid="4231423523038307349">"មិនអាច​ដំឡើងបានទេ ដោយសារបញ្ហាបណ្ដាញ"</string>
     <string name="installer_snkbar_error_no_wifi" msgid="152342982965575969">"មិនអាចដំឡើងបានទេ ដោយសារមិនមាន Wi-Fi"</string>
     <string name="installer_snkbar_error_unknown" msgid="2448220084258837513">"មិនអាច​ដំឡើងបានទេ។ សូមព្យាយាមម្ដងទៀត"</string>
     <string name="installer_snkbar_error_no_space" msgid="2980013654869871281">"ការដំឡើងមិនបានសម្រេចទេ ដោយសារទំហំថាសមិនគ្រប់គ្រាន់។"</string>
@@ -44,10 +41,6 @@
     <string name="terminal_hint_input" msgid="1959459646864329623">"ទស្សន៍ទ្រនិច​"</string>
     <string name="terminal_hint_empty_line" msgid="8470507412532518466">"ជួរទទេ"</string>
     <string name="terminal_hint_double_tap_to_edit" msgid="1037121969537824275">"ចុចពីរដងដើម្បីវាយបញ្ចូលខ្លឹមសារ"</string>
-    <string name="terminal_tab_title_default" msgid="2298207563933215808">"ផ្ទាំង"</string>
-    <string name="terminal_toast_connection_error" msgid="1069884195887106767">"បាត់វគ្គ ដោយសារតែបញ្ហាខាងក្នុង។"</string>
-    <string name="terminal_message_vm_creation" msgid="5459093018440897949">"កំពុងរៀបចំទែមីណាល់"</string>
-    <string name="terminal_message_vm_error" msgid="8124185076605626227">"ទែមីណាល់បានគាំង"</string>
     <string name="terminal_message_connecting" msgid="72536438793490067">"កំពុងភ្ជាប់ទៅទែមីណាល់..."</string>
     <string name="terminal_message_disconnected" msgid="8719198973044940614">"បានផ្ដាច់ទែមីណាល់។"</string>
     <string name="terminal_message_initializing" msgid="7698390216220661908">"កំពុងចាប់ផ្ដើមទែមីណាល់..."</string>
@@ -56,7 +49,6 @@
     <string name="terminal_dlg_title_close_tab" msgid="2050519010340063337">"បិទផ្ទាំងឬ?"</string>
     <string name="terminal_dlg_message_close_tab" msgid="1213619281725952067">"តើអ្នក​ប្រាកដ​ថាចង់​បិទផ្ទាំង​នេះ​ឬ?"</string>
     <string name="terminal_dlg_btn_close" msgid="4405346002372728095">"បិទ"</string>
-    <string name="terminal_hint_btn_settings" msgid="772228287207588692">"ការកំណត់"</string>
     <string name="dispctrl_hint_exit_zoom" msgid="7232909119093538640">"ចាកចេញពីមុខងារពង្រីកបង្រួម/រំកិល"</string>
     <string name="dispctrl_hint_enter_zoom" msgid="5027238651229217214">"ចូលមុខងារពង្រីកបង្រួម/រំកិល"</string>
     <string name="dispctrl_hint_hide_keyboard" msgid="2504262077594922683">"លាក់​ក្ដារ​ចុច"</string>
@@ -69,16 +61,9 @@
     <string name="dispctrl_hint_options" msgid="2890925103856317346">"ជម្រើសផ្ទាំងអេក្រង់"</string>
     <string name="modifierkeys_hint_prev_page" msgid="4608921241544139080">"ទំព័រ​មុន​"</string>
     <string name="modifierkeys_hint_next_page" msgid="290308355838833285">"ទំព័រ​បន្ទាប់"</string>
-    <string name="notif_action_settings" msgid="158205162374999382">"ការកំណត់"</string>
-    <string name="notif_title_running" msgid="1954614514730583070">"ទែមីណាល់កំពុងដំណើរការ"</string>
-    <string name="notif_content_running" msgid="5145776582337851274">"ចុចដើម្បីបើកទែមីណាល់"</string>
     <string name="notif_action_close" msgid="4558449096473933447">"បិទ"</string>
-    <string name="notif_title_closing" msgid="3080672573336507749">"ទែមីណាល់កំពុងបិទ"</string>
-    <string name="notif_action_force_close" msgid="8929641408869070020">"បង្ខំ​ឱ្យ​បិទ"</string>
     <string name="notif_channel_long_running" msgid="185537295740208377">"កិច្ចការដែលដំណើរការរយៈពេលយូរ"</string>
     <string name="notif_channel_system_events" msgid="3104042511095878110">"ព្រឹត្តិការណ៍ប្រព័ន្ធ"</string>
-    <string name="notif_installer_title" msgid="6291650228407922121">"កំពុងដំឡើងទែមីណាល់ Linux"</string>
-    <string name="notif_installer_desc" msgid="6325205637105342778">"ទែមីណាល់ Linux នឹងចាប់ផ្ដើមបន្ទាប់ពីការដំឡើងបានចប់"</string>
     <string name="notif_port_title_request" msgid="7779691701150579835">"បានបើកច្រកថ្មី"</string>
     <string name="notif_port_content_request" msgid="5762561378331864279">"ឥឡូវនេះ ច្រក <xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>) ត្រូវបានបើកហើយ។ អនុញ្ញាតការបញ្ជូនបន្តឬ?"</string>
     <string name="notif_port_action_accept" msgid="3820564627354207468">"ទទួលយក"</string>
@@ -120,9 +105,7 @@
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"បិទ"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"ការកំណត់"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"ការគ្រប់គ្រងច្រក"</string>
-    <string name="settings_port_subtitle" msgid="8603892509810549436">"អនុញ្ញាត/បដិសេធច្រកស្ដាប់"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"ច្រកស្ដាប់"</string>
-    <string name="settings_port_text_active_ports_format" msgid="5113357101707586864">"<xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>)"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"បានរក្សាទុកច្រកដែលត្រូវបានអនុញ្ញាត"</string>
     <string name="settings_port_btn_add" msgid="5837833933842937774">"បញ្ចូល"</string>
     <string name="settings_port_btn_delete" msgid="6435164142887621535">"លុប <xliff:g id="PORT_NUMBER">%d</xliff:g>"</string>
@@ -135,71 +118,42 @@
     <string name="settings_port_dlg_error_existing" msgid="1821993705509289688">"មានច្រករួចហើយ"</string>
     <string name="settings_port_message_empty" msgid="9197003967311264281">"មិនបានបើកច្រកទេ"</string>
     <string name="settings_recovery_title" msgid="6586840079226383285">"ស្ដារ"</string>
-    <string name="settings_recovery_subtitle" msgid="2859387415348236128">"ជម្រើសស្ដារផ្នែក"</string>
     <string name="settings_recovery_title_reset" msgid="1444631721892180834">"កំណត់ឡើងវិញទៅកំណែដំបូង"</string>
-    <string name="settings_recovery_subtitle_reset" msgid="5058735949145969993">"ដកទិន្នន័យទាំងអស់ចេញ"</string>
     <string name="settings_recovery_dlg_title_reset" msgid="4134032634578348207">"កំណត់ទែមីណាល់ឡើងវិញ"</string>
     <string name="settings_recovery_dlg_btn_reset" msgid="4785899192976879993">"កំណត់​ឡើងវិញ"</string>
-    <string name="settings_recovery_dlg_btn_cancel" msgid="2827583460114727454">"បោះបង់"</string>
     <string name="settings_recovery_dlg_option_backup" msgid="6673986997439944131">"បម្រុងទុកទិន្នន័យទៅ <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
     <string name="settings_recovery_dlg_title_remove_backup" msgid="4140921418062326033">"ដកទិន្នន័យបម្រុងទុកចេញ"</string>
     <string name="settings_recovery_dlg_message_remove_backup" msgid="1194814751247447332">"ដក <xliff:g id="PATH">/mnt/backup</xliff:g> ចេញ"</string>
-    <string name="settings_recovery_snkbar_error_backup" msgid="4025716504427217009">"មិនអាចស្ដារឡើងវិញបានទេ ដោយសារបញ្ហាក្នុងការបម្រុងទុក"</string>
-    <string name="settings_recovery_snkbar_error_generic" msgid="6371428856521643554">"ការស្ដារឡើងវិញមិនបានសម្រេច"</string>
-    <string name="settings_recovery_snkbar_error_remove_backup" msgid="7947943378755548793">"មិនអាចដកទិន្នន័យបម្រុងទុកចេញបានទេ"</string>
     <string name="settings_recovery_title_remove_backup" msgid="366592364579970048">"ដកទិន្នន័យបម្រុងទុកចេញ"</string>
-    <string name="settings_recovery_subtitle_remove_backup" msgid="5606741806157149896">"ដក <xliff:g id="PATH">/mnt/backup</xliff:g> ចេញ"</string>
     <string name="settings_recovery_dlg_title_reset_confirm" msgid="4757660230389635241">"កំណត់ទែមីណាល់ឡើងវិញឬ?"</string>
     <string name="settings_recovery_dlg_message_reset_confirm" msgid="3836389956069677997">"តើអ្នកប្រាកដថាចង់កំណត់ទែមីណាល់ឡើងវិញទៅកំណែដំបូងរបស់វាឬ?"</string>
     <string name="settings_recovery_dlg_message_reset_warning" msgid="4385303861371558628">"អ្នកនឹងត្រូវទាញយករូបភាពទែមីណាល់ម្ដងទៀត។"</string>
     <string name="settings_graphics_title" msgid="6759950044864342703">"ការបង្កើនសន្ទុះក្រាហ្វិក"</string>
-    <string name="settings_graphics_subtitle" msgid="2653183845991407292">"ប្ដូរឧបករណ៍បំប្លែងសម្រាប់ការបង្កើនសន្ទុះក្រាហ្វិក។"</string>
-    <string name="settings_graphics_toast_reboot_required" msgid="2137707319428040603">"សូមចាប់ផ្ដើមកម្មវិធីទែមីណាល់ឡើងវិញ ដើម្បីអនុវត្តការផ្លាស់ប្ដូរ។"</string>
     <string name="settings_graphics_renderer_software" msgid="7063975624150283761">"ឧបករណ៍បំប្លែងកម្មវិធី"</string>
     <string name="settings_graphics_renderer_gpu" msgid="6477160098761221443">"ឧបករណ៍បំប្លែងដែលបានពន្លឿន GPU"</string>
     <string name="settings_graphics_dlg_title_restart" msgid="1151250622175027452">"តម្រូវឱ្យចាប់ផ្ដើមឡើងវិញ"</string>
     <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"ដើម្បីអនុវត្ត ទែមីណាល់ត្រូវតែចាប់ផ្ដើមឡើងវិញ។"</string>
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"ចាប់ផ្ដើម​ឡើងវិញឥឡូវ"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"ពេលក្រោយ"</string>
-    <!-- no translation found for settings_theming_title (3492991542904668500) -->
-    <skip />
-    <!-- no translation found for settings_theming_dark_title (2838813019095650400) -->
-    <skip />
-    <!-- no translation found for settings_theming_light_title (802420526965083485) -->
-    <skip />
-    <!-- no translation found for settings_theming_follow_dark (1950894914514922618) -->
-    <skip />
-    <!-- no translation found for settings_theming_follow_light (9058867046037385530) -->
-    <skip />
-    <!-- no translation found for settings_theming_btn_download (5198342078664934474) -->
-    <skip />
-    <!-- no translation found for settings_theming_download_hint (2384995866294706745) -->
-    <skip />
-    <!-- no translation found for settings_theming_btn_delete_desc (1131519656238195903) -->
-    <skip />
-    <!-- no translation found for settings_theming_dlg_delete_title (2794445024784240525) -->
-    <skip />
-    <!-- no translation found for settings_theming_dlg_delete_message (1700099392258822606) -->
-    <skip />
-    <!-- no translation found for settings_theming_error_invalid (602865748856200614) -->
-    <skip />
-    <!-- no translation found for settings_theming_suffix_preset (2830858685642242046) -->
-    <skip />
-    <!-- no translation found for settings_theming_suffix_invalid (4594250661282501205) -->
-    <skip />
-    <!-- no translation found for settings_theming_default_dark_theme (3172698164736935469) -->
-    <skip />
-    <!-- no translation found for settings_theming_default_light_theme (9067210731402525838) -->
-    <skip />
-    <!-- no translation found for settings_theming_intent_label (8903269210322901503) -->
-    <skip />
+    <string name="settings_theming_title" msgid="3492991542904668500">"ការកំណត់ទម្រង់រចនា"</string>
+    <string name="settings_theming_dark_title" msgid="2838813019095650400">"ទម្រង់រចនាងងឹត"</string>
+    <string name="settings_theming_light_title" msgid="802420526965083485">"ទម្រង់រចនា​ភ្លឺ"</string>
+    <string name="settings_theming_follow_dark" msgid="1950894914514922618">"ប្រើទម្រង់រចនាដែលបានជ្រើសរើសសម្រាប់មុខងារ​ងងឹត"</string>
+    <string name="settings_theming_follow_light" msgid="9058867046037385530">"ប្រើទម្រង់រចនាដែលបានជ្រើសរើសសម្រាប់មុខងារភ្លឺ"</string>
+    <string name="settings_theming_btn_download" msgid="5198342078664934474">"ទាញយកទម្រង់រចនាច្រើនទៀត"</string>
+    <string name="settings_theming_download_hint" msgid="2384995866294706745">"សូមទាញយកទម្រង់រចនានៅក្នុងទម្រង់ Alacritty។"</string>
+    <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"លុបទម្រង់រចនា <xliff:g id="THEME_NAME">%s</xliff:g>"</string>
+    <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"លុបទម្រង់រចនាឬ?"</string>
+    <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"តើអ្នកប្រាកដថាចង់លុបទម្រង់រចនា \"<xliff:g id="THEME_NAME">%s</xliff:g>\" ដែរឬទេ?"</string>
+    <string name="settings_theming_error_invalid" msgid="602865748856200614">"ទម្រង់រចនា​មិនត្រឹមត្រូវ"</string>
+    <string name="settings_theming_suffix_preset" msgid="2830858685642242046">" (កំណត់ជាមុន)"</string>
+    <string name="settings_theming_suffix_invalid" msgid="4594250661282501205">" (មិន​ត្រឹមត្រូវ)"</string>
+    <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"ងងឹតស្តង់ដា (កំណត់ជាមុន)"</string>
+    <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"ពន្លឺស្តង់ដា (កំណត់ជាមុន)"</string>
+    <string name="settings_theming_intent_label" msgid="8903269210322901503">"នាំចូលទម្រង់រចនាទែមីណាល់"</string>
     <string name="error_title" msgid="405150657301906598">"បញ្ហា​ដែលបណ្ដាលឱ្យមិនអាច​ស្ដារបាន"</string>
-    <string name="error_desc" msgid="4588252235686826721">"មិនអាចស្ដារឡើងវិញពីបញ្ហាបានទេ។\nអ្នកអាចសាកល្បងចាប់ផ្ដើមទែមីណាល់ឡើងវិញ ឬសាកល្បងប្រើជម្រើសមួយក្នុងចំណោមជម្រើសស្ដារ។\nប្រសិនបើការព្យាយាមទាំងអស់មិនបានសម្រេច សូមឈូសទិន្នន័យទាំងអស់ដោយបើក/បិទទែមីណាល់ Linux ពីជម្រើសសម្រាប់អ្នក​អភិវឌ្ឍន៍។"</string>
-    <string name="error_text_code" msgid="7922136134602989675">"លេខ​កូដ​បញ្ហា៖ <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"រាយការណ៍ពីបញ្ហា"</string>
-    <string name="upgrade_title" msgid="2882073508237099774">"ដំឡើងទៅកំណែទែមីណាល់ថ្មី​ជាង​នេះ"</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"ទែមីណាល់ Linux ដែលអ្នកកំពុងប្រើហួសសម័យហើយ។ សូមដំឡើងកំណែ ដើម្បីបន្ត។\nទិន្នន័យនឹងត្រូវបានបម្រុងទុកនៅ <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"ការដំឡើងកំណែ"</string>
-    <string name="upgrade_snkbar_error" msgid="3298797514229673139">"ការដំឡើងកំណែ​មិនបានសម្រេចទេ"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"ចុច Ctrl+Alt ដើម្បីលែងម៉ៅស៍"</string>
 </resources>

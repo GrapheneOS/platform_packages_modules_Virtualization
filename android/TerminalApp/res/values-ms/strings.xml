@@ -23,17 +23,14 @@
     <string name="permission_snkbar_message_missing" msgid="4744825588569702643">"Kebenaran yang berikut tiada. Sila berikan kebenaran dalam Tetapan: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
     <string name="permission_screen_title_required_nearby_devices" msgid="4359578610884771259">"Kebenaran Peranti berdekatan Diperlukan"</string>
     <string name="permission_screen_message_required_nearby_devices" msgid="3325660162281238504">"Terminal memerlukan kebenaran Peranti berdekatan untuk berfungsi dengan betul."</string>
-    <string name="installer_title" msgid="1318592751395646215">"Pasang terminal Linux"</string>
     <string name="installer_desc" msgid="3104802716504777741">"Untuk melancarkan terminal Linux, anda perlu memuat turun kira-kira <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> data melalui rangkaian.\nAdakah anda mahu meneruskan proses?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"Muat turun menggunakan Wi-Fi sahaja"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"Pasang"</string>
-    <string name="installer_btn_installing" msgid="5333153036855770130">"Memasang"</string>
     <string name="installer_btn_cancel" msgid="3560257458966328733">"Batalkan pemasangan"</string>
     <string name="installer_dlg_title_cancel_install" msgid="2347901416414323603">"Batalkan Pemasangan?"</string>
     <string name="installer_dlg_message_cancel_install" msgid="7122895060756794760">"Muat turun akan dihentikan dan kemajuan akan hilang."</string>
     <string name="installer_dlg_btn_cancel_install" msgid="7061500109118550183">"Hentikan Muat Turun"</string>
     <string name="installer_dlg_btn_continue_install" msgid="4038480932377540963">"Teruskan"</string>
-    <string name="installer_snkbar_error_network" msgid="4231423523038307349">"Gagal melakukan pemasangan disebabkan oleh masalah rangkaian"</string>
     <string name="installer_snkbar_error_no_wifi" msgid="152342982965575969">"Gagal melakukan pemasangan kerana Wi-Fi tidak tersedia"</string>
     <string name="installer_snkbar_error_unknown" msgid="2448220084258837513">"Gagal melakukan pemasangan. Sila cuba lagi"</string>
     <string name="installer_snkbar_error_no_space" msgid="2980013654869871281">"Pemasangan gagal disebabkan oleh ruang cakera tidak mencukupi."</string>
@@ -44,10 +41,6 @@
     <string name="terminal_hint_input" msgid="1959459646864329623">"Kursor"</string>
     <string name="terminal_hint_empty_line" msgid="8470507412532518466">"Baris kosong"</string>
     <string name="terminal_hint_double_tap_to_edit" msgid="1037121969537824275">"Ketik dua kali untuk menaip input"</string>
-    <string name="terminal_tab_title_default" msgid="2298207563933215808">"Tab"</string>
-    <string name="terminal_toast_connection_error" msgid="1069884195887106767">"Sesi hilang disebabkan oleh ralat dalaman."</string>
-    <string name="terminal_message_vm_creation" msgid="5459093018440897949">"Menyediakan terminal"</string>
-    <string name="terminal_message_vm_error" msgid="8124185076605626227">"Terminal ranap"</string>
     <string name="terminal_message_connecting" msgid="72536438793490067">"Menyambung kepada terminal..."</string>
     <string name="terminal_message_disconnected" msgid="8719198973044940614">"Terminal diputuskan sambungan."</string>
     <string name="terminal_message_initializing" msgid="7698390216220661908">"Memulakan terminal..."</string>
@@ -56,7 +49,6 @@
     <string name="terminal_dlg_title_close_tab" msgid="2050519010340063337">"Tutup Tab?"</string>
     <string name="terminal_dlg_message_close_tab" msgid="1213619281725952067">"Adakah anda pasti mahu menutup tab ini?"</string>
     <string name="terminal_dlg_btn_close" msgid="4405346002372728095">"Tutup"</string>
-    <string name="terminal_hint_btn_settings" msgid="772228287207588692">"Tetapan"</string>
     <string name="dispctrl_hint_exit_zoom" msgid="7232909119093538640">"Keluar daripada Mod Zum/Sorotan"</string>
     <string name="dispctrl_hint_enter_zoom" msgid="5027238651229217214">"Masuk Mod Zum/Sorotan"</string>
     <string name="dispctrl_hint_hide_keyboard" msgid="2504262077594922683">"Sembunyikan Papan Kekunci"</string>
@@ -69,16 +61,9 @@
     <string name="dispctrl_hint_options" msgid="2890925103856317346">"Pilihan paparan"</string>
     <string name="modifierkeys_hint_prev_page" msgid="4608921241544139080">"Halaman Sebelumnya"</string>
     <string name="modifierkeys_hint_next_page" msgid="290308355838833285">"Halaman Seterusnya"</string>
-    <string name="notif_action_settings" msgid="158205162374999382">"Tetapan"</string>
-    <string name="notif_title_running" msgid="1954614514730583070">"Terminal sedang dijalankan"</string>
-    <string name="notif_content_running" msgid="5145776582337851274">"Klik untuk membuka terminal"</string>
     <string name="notif_action_close" msgid="4558449096473933447">"Tutup"</string>
-    <string name="notif_title_closing" msgid="3080672573336507749">"Terminal ditutup"</string>
-    <string name="notif_action_force_close" msgid="8929641408869070020">"Tutup paksa"</string>
     <string name="notif_channel_long_running" msgid="185537295740208377">"Tugasan yang memakan masa yang lama"</string>
     <string name="notif_channel_system_events" msgid="3104042511095878110">"Peristiwa sistem"</string>
-    <string name="notif_installer_title" msgid="6291650228407922121">"Memasang terminal Linux"</string>
-    <string name="notif_installer_desc" msgid="6325205637105342778">"Terminal Linux akan dimulakan selepas pemasangan selesai"</string>
     <string name="notif_port_title_request" msgid="7779691701150579835">"Port Baharu Dibuka"</string>
     <string name="notif_port_content_request" msgid="5762561378331864279">"Kini port <xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>) dibuka. Benarkan pemajuan?"</string>
     <string name="notif_port_action_accept" msgid="3820564627354207468">"Terima"</string>
@@ -120,9 +105,7 @@
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"Matikan"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"Tetapan"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"Kawalan port"</string>
-    <string name="settings_port_subtitle" msgid="8603892509810549436">"Benarkan/tolak port mendengar"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Port mendengar"</string>
-    <string name="settings_port_text_active_ports_format" msgid="5113357101707586864">"<xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>)"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"Port yang dibenarkan disimpan"</string>
     <string name="settings_port_btn_add" msgid="5837833933842937774">"Tambah"</string>
     <string name="settings_port_btn_delete" msgid="6435164142887621535">"Padamkan <xliff:g id="PORT_NUMBER">%d</xliff:g>"</string>
@@ -135,26 +118,17 @@
     <string name="settings_port_dlg_error_existing" msgid="1821993705509289688">"Port sudah wujud"</string>
     <string name="settings_port_message_empty" msgid="9197003967311264281">"Tiada port dibuka"</string>
     <string name="settings_recovery_title" msgid="6586840079226383285">"Pemulihan"</string>
-    <string name="settings_recovery_subtitle" msgid="2859387415348236128">"Pilihan pemulihan pemetakan"</string>
     <string name="settings_recovery_title_reset" msgid="1444631721892180834">"Tetapkan semula kepada versi awal"</string>
-    <string name="settings_recovery_subtitle_reset" msgid="5058735949145969993">"Alih keluar semua data"</string>
     <string name="settings_recovery_dlg_title_reset" msgid="4134032634578348207">"Tetapkan semula terminal"</string>
     <string name="settings_recovery_dlg_btn_reset" msgid="4785899192976879993">"Tetapkan semula"</string>
-    <string name="settings_recovery_dlg_btn_cancel" msgid="2827583460114727454">"Batal"</string>
     <string name="settings_recovery_dlg_option_backup" msgid="6673986997439944131">"Sandarkan data kepada <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
     <string name="settings_recovery_dlg_title_remove_backup" msgid="4140921418062326033">"Alih keluar data sandaran"</string>
     <string name="settings_recovery_dlg_message_remove_backup" msgid="1194814751247447332">"Alih keluar <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
-    <string name="settings_recovery_snkbar_error_backup" msgid="4025716504427217009">"Gagal dipulihkan disebabkan oleh ralat sandaran"</string>
-    <string name="settings_recovery_snkbar_error_generic" msgid="6371428856521643554">"Pemulihan gagal"</string>
-    <string name="settings_recovery_snkbar_error_remove_backup" msgid="7947943378755548793">"Gagal mengalih keluar data sandaran"</string>
     <string name="settings_recovery_title_remove_backup" msgid="366592364579970048">"Alih keluar data sandaran"</string>
-    <string name="settings_recovery_subtitle_remove_backup" msgid="5606741806157149896">"Alih keluar <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
     <string name="settings_recovery_dlg_title_reset_confirm" msgid="4757660230389635241">"Tetapkan Semula Terminal?"</string>
     <string name="settings_recovery_dlg_message_reset_confirm" msgid="3836389956069677997">"Adakah anda pasti mahu menetapkan semula Terminal kepada versi asal?"</string>
     <string name="settings_recovery_dlg_message_reset_warning" msgid="4385303861371558628">"Anda perlu memuat turun imej Terminal sekali lagi."</string>
     <string name="settings_graphics_title" msgid="6759950044864342703">"Pecutan Grafik"</string>
-    <string name="settings_graphics_subtitle" msgid="2653183845991407292">"Tukar pemapar untuk pecutan grafik."</string>
-    <string name="settings_graphics_toast_reboot_required" msgid="2137707319428040603">"Sila mulakan semula apl Terminal untuk menggunakan perubahan."</string>
     <string name="settings_graphics_renderer_software" msgid="7063975624150283761">"Pemapar perisian"</string>
     <string name="settings_graphics_renderer_gpu" msgid="6477160098761221443">"Pemapar dipercepat GPU"</string>
     <string name="settings_graphics_dlg_title_restart" msgid="1151250622175027452">"Perlu Dimulakan Semula"</string>
@@ -178,12 +152,8 @@
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"Cerah Standard (pratetapan)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"Import tema terminal"</string>
     <string name="error_title" msgid="405150657301906598">"Ralat yang tidak dapat dipulihkan"</string>
-    <string name="error_desc" msgid="4588252235686826721">"Gagal dipulihkan daripada ralat.\nAnda boleh cuba memulakan semula terminal atau cuba satu daripada pilihan pemulihan.\nJika semua percubaan gagal, hapuskan semua data dengan menghidupkan/mematikan terminal Linux daripada pilihan pembangun."</string>
-    <string name="error_text_code" msgid="7922136134602989675">"Kod ralat: <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"Laporkan pepijat"</string>
-    <string name="upgrade_title" msgid="2882073508237099774">"Buat peningkatan kepada terminal lebih baharu"</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"Terminal Linux yang anda gunakan sudah lapuk. Sila buat peningkatan untuk meneruskan proses.\nData akan disandarkan pada <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"Tingkatkan"</string>
-    <string name="upgrade_snkbar_error" msgid="3298797514229673139">"Peningkatan gagal dilaksanakan"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"Tekan Ctrl+Alt untuk melepaskan kunci tetikus"</string>
 </resources>

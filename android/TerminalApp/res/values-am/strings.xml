@@ -23,17 +23,14 @@
     <string name="permission_snkbar_message_missing" msgid="4744825588569702643">"የሚከተሉት ፈቃዶች ይጎድላሉ። እባክዎ በቅንብሮች ውስጥ ይፍቀዷቸው፦ <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
     <string name="permission_screen_title_required_nearby_devices" msgid="4359578610884771259">"በአቅራቢያ ያሉ መሣሪያዎች ፈቃድ ያስፈልጋል"</string>
     <string name="permission_screen_message_required_nearby_devices" msgid="3325660162281238504">"ተርሚናል በትክክል እንዲሠራ በአቅራቢያ ያሉ መሣሪያዎች ፈቃድ ያስፈልገዋል።"</string>
-    <string name="installer_title" msgid="1318592751395646215">"Linux ተርሚናልን ይጫኑ"</string>
     <string name="installer_desc" msgid="3104802716504777741">"Linux ተርሚናልን ለማስጀመር በአውታረ መረቡ ላይ <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> የሚሆን ውሂብ ማውረድ ያስፈልግዎታል። \nመቀጠል ይፈልጋሉ?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"Wi-Fi ብቻ በመጠቀም አውርድ"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"ጫን"</string>
-    <string name="installer_btn_installing" msgid="5333153036855770130">"በመጫን ላይ"</string>
     <string name="installer_btn_cancel" msgid="3560257458966328733">"መጫኑን ሰርዝ"</string>
     <string name="installer_dlg_title_cancel_install" msgid="2347901416414323603">"መጫን ይሰረዝ?"</string>
     <string name="installer_dlg_message_cancel_install" msgid="7122895060756794760">"ማውረድ ይቆማል እና ሂደት ይጠፋል።"</string>
     <string name="installer_dlg_btn_cancel_install" msgid="7061500109118550183">"ማውረድ አቁም"</string>
     <string name="installer_dlg_btn_continue_install" msgid="4038480932377540963">"ቀጥል"</string>
-    <string name="installer_snkbar_error_network" msgid="4231423523038307349">"በአውታረ መረቡ ችግር ምክንያት መጫን አልተሳካም"</string>
     <string name="installer_snkbar_error_no_wifi" msgid="152342982965575969">"Wi-Fi ስለማይገኝ መጫን አልተሳካም"</string>
     <string name="installer_snkbar_error_unknown" msgid="2448220084258837513">"መጫን አልተሳካም። እባክዎ እንደገና ይሞክሩ"</string>
     <string name="installer_snkbar_error_no_space" msgid="2980013654869871281">"በቂ ባልሆነ የዲስክ ቦታ ምክንያት መጫን አልተሳካም።"</string>
@@ -44,10 +41,6 @@
     <string name="terminal_hint_input" msgid="1959459646864329623">"ጠቋሚ"</string>
     <string name="terminal_hint_empty_line" msgid="8470507412532518466">"ባዶ መስመር"</string>
     <string name="terminal_hint_double_tap_to_edit" msgid="1037121969537824275">"ግብዓት ለመተየብ ሁለቴ መታ ያድርጉ"</string>
-    <string name="terminal_tab_title_default" msgid="2298207563933215808">"ትር"</string>
-    <string name="terminal_toast_connection_error" msgid="1069884195887106767">"በውስጣዊ ስሕተት ምክንያት ክፍለ ጊዜ ጠፍቷል።"</string>
-    <string name="terminal_message_vm_creation" msgid="5459093018440897949">"ተርሚናልን በማዘጋጀት ላይ"</string>
-    <string name="terminal_message_vm_error" msgid="8124185076605626227">"ተርሚናል ተበላሽቷል"</string>
     <string name="terminal_message_connecting" msgid="72536438793490067">"ከተርሚናል ጋር በመገናኘት ላይ..."</string>
     <string name="terminal_message_disconnected" msgid="8719198973044940614">"ተርሚናል ግንኙነቱ ተቋርጧል።"</string>
     <string name="terminal_message_initializing" msgid="7698390216220661908">"ተርሚናልን በማስጀመር ላይ..."</string>
@@ -56,7 +49,6 @@
     <string name="terminal_dlg_title_close_tab" msgid="2050519010340063337">"ትር ይዘጋ?"</string>
     <string name="terminal_dlg_message_close_tab" msgid="1213619281725952067">"ይህን ትር ለመዝጋት እንደሚፈልጉ እርግጠኛ ነዎት?"</string>
     <string name="terminal_dlg_btn_close" msgid="4405346002372728095">"ዝጋ"</string>
-    <string name="terminal_hint_btn_settings" msgid="772228287207588692">"ቅንብሮች"</string>
     <string name="dispctrl_hint_exit_zoom" msgid="7232909119093538640">"ከማጉላት/ማሸብለል ሁነታ ውጣ"</string>
     <string name="dispctrl_hint_enter_zoom" msgid="5027238651229217214">"ወደ የማጉላት/ማሸብለል ሁነታ ግባ"</string>
     <string name="dispctrl_hint_hide_keyboard" msgid="2504262077594922683">"የቁልፍ ሰሌዳን ደብቅ"</string>
@@ -69,16 +61,9 @@
     <string name="dispctrl_hint_options" msgid="2890925103856317346">"የማሳያ አማራጮች"</string>
     <string name="modifierkeys_hint_prev_page" msgid="4608921241544139080">"ቀዳሚ ገጽ"</string>
     <string name="modifierkeys_hint_next_page" msgid="290308355838833285">"ቀጣይ ገጽ"</string>
-    <string name="notif_action_settings" msgid="158205162374999382">"ቅንብሮች"</string>
-    <string name="notif_title_running" msgid="1954614514730583070">"ተርሚናል በመሄድ ላይ ነው"</string>
-    <string name="notif_content_running" msgid="5145776582337851274">"ተርሚናልን ለመክፈት ጠቅ ያድርጉ"</string>
     <string name="notif_action_close" msgid="4558449096473933447">"ዝጋ"</string>
-    <string name="notif_title_closing" msgid="3080672573336507749">"ተርሚናል በመዝጋት ላይ ነው"</string>
-    <string name="notif_action_force_close" msgid="8929641408869070020">"በግድ ዝጋ"</string>
     <string name="notif_channel_long_running" msgid="185537295740208377">"ረዥም የሚያሄዱ ተግባሮች"</string>
     <string name="notif_channel_system_events" msgid="3104042511095878110">"የሥርዓት ክስተቶች"</string>
-    <string name="notif_installer_title" msgid="6291650228407922121">"Linux ተርሚናልን በመጫን ላይ"</string>
-    <string name="notif_installer_desc" msgid="6325205637105342778">"ጭነቱ ከተጠናቀቀ በኋላ Linux ተርሚናል ይጀምራል።"</string>
     <string name="notif_port_title_request" msgid="7779691701150579835">"አዲስ ወደብ ተከፍቷል"</string>
     <string name="notif_port_content_request" msgid="5762561378331864279">"ወደብ <xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>) አሁን ክፍት ነው። ማስተላለፍ ይፈቀድ?"</string>
     <string name="notif_port_action_accept" msgid="3820564627354207468">"ተቀበል"</string>
@@ -120,9 +105,7 @@
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"አጥፋ"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"ቅንብሮች"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"የወደብ ቁጥጥር"</string>
-    <string name="settings_port_subtitle" msgid="8603892509810549436">"የማዳመጫ ወደቦችን ይፍቀዱ/ይከልክሉ"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"የማዳመጫ ወደቦች"</string>
-    <string name="settings_port_text_active_ports_format" msgid="5113357101707586864">"<xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>)"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"የተቀመጡ የሚፈቀዱ ወደቦች"</string>
     <string name="settings_port_btn_add" msgid="5837833933842937774">"አክል"</string>
     <string name="settings_port_btn_delete" msgid="6435164142887621535">"<xliff:g id="PORT_NUMBER">%d</xliff:g>ን ሰርዝ"</string>
@@ -135,71 +118,42 @@
     <string name="settings_port_dlg_error_existing" msgid="1821993705509289688">"ወደብ ቀድሞውኑ ይገኛል"</string>
     <string name="settings_port_message_empty" msgid="9197003967311264281">"ምንም ወደብ አልተከፈተም"</string>
     <string name="settings_recovery_title" msgid="6586840079226383285">"መልሶ ማግኘት"</string>
-    <string name="settings_recovery_subtitle" msgid="2859387415348236128">"የክፍልፋይ መልሶ ማግኛ አማራጮች"</string>
     <string name="settings_recovery_title_reset" msgid="1444631721892180834">"ወደ የመጀመሪያ ሥሪት ዳግም አስጀምር"</string>
-    <string name="settings_recovery_subtitle_reset" msgid="5058735949145969993">"ሁሉንም ውሂብ አስወግድ"</string>
     <string name="settings_recovery_dlg_title_reset" msgid="4134032634578348207">"ተርሚናልን ዳግም አስጀምር"</string>
     <string name="settings_recovery_dlg_btn_reset" msgid="4785899192976879993">"ዳግም አስጀምር"</string>
-    <string name="settings_recovery_dlg_btn_cancel" msgid="2827583460114727454">"ይቅር"</string>
     <string name="settings_recovery_dlg_option_backup" msgid="6673986997439944131">"ውሂብን ወደ <xliff:g id="PATH">/mnt/backup</xliff:g> ምትኬ አስቀምጥ"</string>
     <string name="settings_recovery_dlg_title_remove_backup" msgid="4140921418062326033">"ምትኬ ውሂብን አስወግድ"</string>
     <string name="settings_recovery_dlg_message_remove_backup" msgid="1194814751247447332">"<xliff:g id="PATH">/mnt/backup</xliff:g>ን አስወግድ"</string>
-    <string name="settings_recovery_snkbar_error_backup" msgid="4025716504427217009">"በምትኬ ስሕተት ምክንያት መልሶ ማግኘት አልተሳካም"</string>
-    <string name="settings_recovery_snkbar_error_generic" msgid="6371428856521643554">"መልሶ ማግኘት አልተሳካም"</string>
-    <string name="settings_recovery_snkbar_error_remove_backup" msgid="7947943378755548793">"የምትኬ ውሂብን ማስወገድ አልተሳካም"</string>
     <string name="settings_recovery_title_remove_backup" msgid="366592364579970048">"ምትኬ ውሂብን አስወግድ"</string>
-    <string name="settings_recovery_subtitle_remove_backup" msgid="5606741806157149896">"<xliff:g id="PATH">/mnt/backup</xliff:g>ን አስወግድ"</string>
     <string name="settings_recovery_dlg_title_reset_confirm" msgid="4757660230389635241">"ተርሚናል ዳግም ይጀመር?"</string>
     <string name="settings_recovery_dlg_message_reset_confirm" msgid="3836389956069677997">"ተርሚናሉን ወደ መጀመሪያው ሥሪት ዳግም ማስጀመር እንደሚፈልጉ እርግጠኛ ነዎት?"</string>
     <string name="settings_recovery_dlg_message_reset_warning" msgid="4385303861371558628">"የተርሚናል ምስሉን እንደገና ማውረድ ይኖርብዎታል።"</string>
     <string name="settings_graphics_title" msgid="6759950044864342703">"ግራፊክስ ማፋጠን"</string>
-    <string name="settings_graphics_subtitle" msgid="2653183845991407292">"ለግራፊክስ ማፋጠን ምስል ሠሪውን ይለውጡ።"</string>
-    <string name="settings_graphics_toast_reboot_required" msgid="2137707319428040603">"እባክዎ ለውጡን ለመተግበር ተርሚናል መተግበሪያውን እንደገና ያስጀምሩ።"</string>
     <string name="settings_graphics_renderer_software" msgid="7063975624150283761">"ሶፍትዌር ምስል ሠሪ"</string>
     <string name="settings_graphics_renderer_gpu" msgid="6477160098761221443">"በጂፒዩ-የተፋጠነ ምስል ሠሪ"</string>
     <string name="settings_graphics_dlg_title_restart" msgid="1151250622175027452">"እንደገና ማስጀመር ያስፈልጋል"</string>
     <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"ለመተግበር ተርሚናል እንደገና መጀመር አለበት።"</string>
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"አሁን እንደገና አስጀምር"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"በኋላ"</string>
-    <!-- no translation found for settings_theming_title (3492991542904668500) -->
-    <skip />
-    <!-- no translation found for settings_theming_dark_title (2838813019095650400) -->
-    <skip />
-    <!-- no translation found for settings_theming_light_title (802420526965083485) -->
-    <skip />
-    <!-- no translation found for settings_theming_follow_dark (1950894914514922618) -->
-    <skip />
-    <!-- no translation found for settings_theming_follow_light (9058867046037385530) -->
-    <skip />
-    <!-- no translation found for settings_theming_btn_download (5198342078664934474) -->
-    <skip />
-    <!-- no translation found for settings_theming_download_hint (2384995866294706745) -->
-    <skip />
-    <!-- no translation found for settings_theming_btn_delete_desc (1131519656238195903) -->
-    <skip />
-    <!-- no translation found for settings_theming_dlg_delete_title (2794445024784240525) -->
-    <skip />
-    <!-- no translation found for settings_theming_dlg_delete_message (1700099392258822606) -->
-    <skip />
-    <!-- no translation found for settings_theming_error_invalid (602865748856200614) -->
-    <skip />
-    <!-- no translation found for settings_theming_suffix_preset (2830858685642242046) -->
-    <skip />
-    <!-- no translation found for settings_theming_suffix_invalid (4594250661282501205) -->
-    <skip />
-    <!-- no translation found for settings_theming_default_dark_theme (3172698164736935469) -->
-    <skip />
-    <!-- no translation found for settings_theming_default_light_theme (9067210731402525838) -->
-    <skip />
-    <!-- no translation found for settings_theming_intent_label (8903269210322901503) -->
-    <skip />
+    <string name="settings_theming_title" msgid="3492991542904668500">"ገጽታ መስጠት"</string>
+    <string name="settings_theming_dark_title" msgid="2838813019095650400">"ጨለማ ገጽታ"</string>
+    <string name="settings_theming_light_title" msgid="802420526965083485">"ነጣ ያለ ገጽታ"</string>
+    <string name="settings_theming_follow_dark" msgid="1950894914514922618">"ለጨለማ ሁነታ የተመረጠውን ገጽታ ይጠቀሙ"</string>
+    <string name="settings_theming_follow_light" msgid="9058867046037385530">"ለብርሃን ሁነታ የተመረጠውን ገጽታ ይጠቀሙ"</string>
+    <string name="settings_theming_btn_download" msgid="5198342078664934474">"ተጨማሪ ገጽታዎችን አውርድ"</string>
+    <string name="settings_theming_download_hint" msgid="2384995866294706745">"እባክዎ ገጽታዎችን በAlacritty ቅርጸት ያውርዱ።"</string>
+    <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"ገጽታ <xliff:g id="THEME_NAME">%s</xliff:g>ን ሰርዝ"</string>
+    <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"ገጽታ ይሰረዝ?"</string>
+    <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"ገጽታ «<xliff:g id="THEME_NAME">%s</xliff:g>»ን መሰረዝ እንደሚፈልጉ እርግጠኛ ነዎት?"</string>
+    <string name="settings_theming_error_invalid" msgid="602865748856200614">"ልክ ያልሆነ ገጽታ"</string>
+    <string name="settings_theming_suffix_preset" msgid="2830858685642242046">" (ቅድመ-ቅምጥ)"</string>
+    <string name="settings_theming_suffix_invalid" msgid="4594250661282501205">" (ልክ ያልሆነ)"</string>
+    <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"መደበኛ ጨለማ (ቅድመ-ቅምጥ)"</string>
+    <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"መደበኛ ብርሃን (ቅድመ-ቅምጥ)"</string>
+    <string name="settings_theming_intent_label" msgid="8903269210322901503">"የተርሚናል ገጽታን አምጣ"</string>
     <string name="error_title" msgid="405150657301906598">"ሊመለስ የማይችል ስሕተት"</string>
-    <string name="error_desc" msgid="4588252235686826721">"ከስሕተት መልሶ ማግኘት አልተሳካም።\nተርሚናልን እንደገና ማስጀመርን መሞከር ወይም ከመልሶ ማግኛ አማራጮች አንዱን መሞከር ይችላሉ።\nሁሉም ሙከራዎች ካልተሳኩ Linux ተርሚናልን ከገንቢ አማራጮች ላይ በማብራት/ማጥፋት ሁሉንም ውሂብ ይጥረጉ።"</string>
-    <string name="error_text_code" msgid="7922136134602989675">"የስሕተት ኮድ፦ <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"ሳንካን ሪፖርት አድርግ"</string>
-    <string name="upgrade_title" msgid="2882073508237099774">"ወደ አዲሱ ተርሚናል ያሻሽሉ"</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"እርስዎ እየተጠቀሙበት የነበረው የLinux ተርሚናል ጊዜው ያለፈበት ነው። ለመቀጠል እባክዎን ያሻሽሉ።\nውሂቡ <xliff:g id="PATH">/mnt/backup</xliff:g> ላይ ምትኬ ይቀመጥለታል"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"አልቅ"</string>
-    <string name="upgrade_snkbar_error" msgid="3298797514229673139">"ማላቅ አልተሳካም"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"የመዳፊት መቆለፊያን ለመልቀቅ Ctrl+Alt ይጫኑ"</string>
 </resources>

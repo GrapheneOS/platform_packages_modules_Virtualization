@@ -23,17 +23,14 @@
     <string name="permission_snkbar_message_missing" msgid="4744825588569702643">"ਅੱਗੇ ਦਿੱਤੀਆਂ ਇਜਾਜ਼ਤਾਂ ਮੌਜੂਦ ਨਹੀਂ ਹਨ। ਕਿਰਪਾ ਕਰਕੇ ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਜਾ ਕੇ ਉਨ੍ਹਾਂ ਨੂੰ ਇਜਾਜ਼ਤਾਂ ਦਿਓ: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
     <string name="permission_screen_title_required_nearby_devices" msgid="4359578610884771259">"ਨਜ਼ਦੀਕੀ ਡੀਵਾਈਸਾਂ ਸੰਬੰਧੀ ਇਜਾਜ਼ਤ ਦੀ ਲੋੜ ਹੈ"</string>
     <string name="permission_screen_message_required_nearby_devices" msgid="3325660162281238504">"ਟਰਮੀਨਲ ਨੂੰ ਸਹੀ ਢੰਗ ਨਾਲ ਕੰਮ ਕਰਨ ਲਈ ਨਜ਼ਦੀਕੀ ਡੀਵਾਈਸਾਂ ਸੰਬੰਧੀ ਇਜਾਜ਼ਤ ਦੀ ਲੋੜ ਹੈ।"</string>
-    <string name="installer_title" msgid="1318592751395646215">"Linux ਟਰਮੀਨਲ ਐਪ ਸਥਾਪਤ ਕਰੋ"</string>
     <string name="installer_desc" msgid="3104802716504777741">"Linux ਟਰਮੀਨਲ ਐਪ ਨੂੰ ਲਾਂਚ ਕਰਨ ਲਈ, ਤੁਹਾਨੂੰ ਨੈੱਟਵਰਕ \'ਤੇ ਲਗਭਗ <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> ਡਾਟਾ ਡਾਊਨਲੋਡ ਕਰਨ ਦੀ ਲੋੜ ਹੈ।\nਕੀ ਤੁਸੀਂ ਅੱਗੇ ਵਧਣਾ ਚਾਹੋਗੇ?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"ਸਿਰਫ਼ ਵਾਈ-ਫਾਈ ਦੀ ਵਰਤੋਂ ਨਾਲ ਡਾਊਨਲੋਡ ਕਰੋ"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"ਸਥਾਪਤ ਕਰੋ"</string>
-    <string name="installer_btn_installing" msgid="5333153036855770130">"ਸਥਾਪਤ ਕੀਤਾ ਜਾ ਰਿਹਾ ਹੈ"</string>
     <string name="installer_btn_cancel" msgid="3560257458966328733">"ਸਥਾਪਨਾ ਰੱਦ ਕਰੋ"</string>
     <string name="installer_dlg_title_cancel_install" msgid="2347901416414323603">"ਕੀ ਸਥਾਪਨਾ ਨੂੰ ਰੱਦ ਕਰਨਾ ਹੈ?"</string>
     <string name="installer_dlg_message_cancel_install" msgid="7122895060756794760">"ਡਾਊਨਲੋਡ ਕਰਨਾ ਬੰਦ ਕਰ ਦਿੱਤਾ ਜਾਵੇਗਾ ਅਤੇ ਪ੍ਰਗਤੀ ਗੁੰਮ ਹੋ ਜਾਵੇਗੀ।"</string>
     <string name="installer_dlg_btn_cancel_install" msgid="7061500109118550183">"ਡਾਉਨਲੋਡ ਬੰਦ ਕਰੋ"</string>
     <string name="installer_dlg_btn_continue_install" msgid="4038480932377540963">"ਜਾਰੀ ਰੱਖੋ"</string>
-    <string name="installer_snkbar_error_network" msgid="4231423523038307349">"ਨੈੱਟਵਰਕ ਸੰਬੰਧੀ ਸਮੱਸਿਆ ਕਰਕੇ ਸਥਾਪਤ ਕਰਨਾ ਅਸਫਲ ਰਿਹਾ"</string>
     <string name="installer_snkbar_error_no_wifi" msgid="152342982965575969">"ਵਾਈ-ਫਾਈ ਉਪਲਬਧ ਨਾ ਹੋਣ ਕਰਕੇ ਸਥਾਪਤ ਕਰਨਾ ਅਸਫਲ ਰਿਹਾ"</string>
     <string name="installer_snkbar_error_unknown" msgid="2448220084258837513">"ਸਥਾਪਤ ਕਰਨਾ ਅਸਫਲ ਰਿਹਾ। ਕਿਰਪਾ ਕਰਕੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ"</string>
     <string name="installer_snkbar_error_no_space" msgid="2980013654869871281">"ਡਿਸਕ ਵਿੱਚ ਲੋੜੀਂਦੀ ਜਗ੍ਹਾ ਉਪਲਬਧ ਨਾ ਹੋਣ ਕਰਕੇ, ਸਥਾਪਨਾ ਅਸਫਲ ਰਹੀ।"</string>
@@ -44,10 +41,6 @@
     <string name="terminal_hint_input" msgid="1959459646864329623">"ਕਰਸਰ"</string>
     <string name="terminal_hint_empty_line" msgid="8470507412532518466">"ਖਾਲੀ ਲਾਈਨ"</string>
     <string name="terminal_hint_double_tap_to_edit" msgid="1037121969537824275">"ਇਨਪੁੱਟ ਟਾਈਪ ਕਰਨ ਲਈ ਡਬਲ ਟੈਪ ਕਰੋ"</string>
-    <string name="terminal_tab_title_default" msgid="2298207563933215808">"ਟੈਬ"</string>
-    <string name="terminal_toast_connection_error" msgid="1069884195887106767">"ਅੰਦਰੂਨੀ ਗੜਬੜ ਕਰਕੇ ਸੈਸ਼ਨ ਵਿੱਚ ਵਿਘਨ ਪੈ ਗਿਆ ਹੈ।"</string>
-    <string name="terminal_message_vm_creation" msgid="5459093018440897949">"ਟਰਮੀਨਲ ਨੂੰ ਤਿਆਰ ਕੀਤਾ ਜਾ ਰਿਹਾ ਹੈ"</string>
-    <string name="terminal_message_vm_error" msgid="8124185076605626227">"ਟਰਮੀਨਲ ਕ੍ਰੈਸ਼ ਹੋ ਗਿਆ"</string>
     <string name="terminal_message_connecting" msgid="72536438793490067">"ਟਰਮੀਨਲ ਨਾਲ ਕਨੈਕਟ ਕੀਤਾ ਜਾ ਰਿਹਾ ਹੈ..."</string>
     <string name="terminal_message_disconnected" msgid="8719198973044940614">"ਟਰਮੀਨਲ ਡਿਸਕਨੈਕਟ ਹੋ ਗਿਆ।"</string>
     <string name="terminal_message_initializing" msgid="7698390216220661908">"ਟਰਮੀਨਲ ਨੂੰ ਸ਼ੁਰੂ ਕੀਤਾ ਜਾ ਰਿਹਾ ਹੈ..."</string>
@@ -56,7 +49,6 @@
     <string name="terminal_dlg_title_close_tab" msgid="2050519010340063337">"ਕੀ ਟੈਬ ਨੂੰ ਬੰਦ ਕਰਨਾ ਹੈ?"</string>
     <string name="terminal_dlg_message_close_tab" msgid="1213619281725952067">"ਕੀ ਤੁਸੀਂ ਪੱਕਾ ਇਸ ਟੈਬ ਨੂੰ ਬੰਦ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ?"</string>
     <string name="terminal_dlg_btn_close" msgid="4405346002372728095">"ਬੰਦ ਕਰੋ"</string>
-    <string name="terminal_hint_btn_settings" msgid="772228287207588692">"ਸੈਟਿੰਗਾਂ"</string>
     <string name="dispctrl_hint_exit_zoom" msgid="7232909119093538640">"ਜ਼ੂਮ/ਪੈਨ ਮੋਡ ਤੋਂ ਬਾਹਰ ਜਾਓ"</string>
     <string name="dispctrl_hint_enter_zoom" msgid="5027238651229217214">"ਜ਼ੂਮ/ਪੈਨ ਮੋਡ ਵਿੱਚ ਦਾਖਲ ਹੋਵੋ"</string>
     <string name="dispctrl_hint_hide_keyboard" msgid="2504262077594922683">"ਕੀ-ਬੋਰਡ ਲੁਕਾਓ"</string>
@@ -69,16 +61,9 @@
     <string name="dispctrl_hint_options" msgid="2890925103856317346">"ਡਿਸਪਲੇ ਦੇ ਵਿਕਲਪ"</string>
     <string name="modifierkeys_hint_prev_page" msgid="4608921241544139080">"ਪਿਛਲਾ ਪੰਨਾ"</string>
     <string name="modifierkeys_hint_next_page" msgid="290308355838833285">"ਅਗਲਾ ਪੰਨਾ"</string>
-    <string name="notif_action_settings" msgid="158205162374999382">"ਸੈਟਿੰਗਾਂ"</string>
-    <string name="notif_title_running" msgid="1954614514730583070">"ਟਰਮੀਨਲ ਚਾਲੂ ਹੈ"</string>
-    <string name="notif_content_running" msgid="5145776582337851274">"ਟਰਮੀਨਲ ਖੋਲ੍ਹਣ ਲਈ ਕਲਿੱਕ ਕਰੋ"</string>
     <string name="notif_action_close" msgid="4558449096473933447">"ਬੰਦ ਕਰੋ"</string>
-    <string name="notif_title_closing" msgid="3080672573336507749">"ਟਰਮੀਨਲ ਬੰਦ ਹੋ ਰਿਹਾ ਹੈ"</string>
-    <string name="notif_action_force_close" msgid="8929641408869070020">"ਜ਼ਬਰਦਸਤੀ ਬੰਦ ਕਰੋ"</string>
     <string name="notif_channel_long_running" msgid="185537295740208377">"ਲੰਬੇ ਸਮੇਂ ਤੱਕ ਚੱਲਣ ਵਾਲੇ ਕਾਰਜ"</string>
     <string name="notif_channel_system_events" msgid="3104042511095878110">"ਸਿਸਟਮ ਇਵੈਂਟ"</string>
-    <string name="notif_installer_title" msgid="6291650228407922121">"Linux ਟਰਮੀਨਲ ਐਪ ਸਥਾਪਤ ਕੀਤੀ ਜਾ ਰਹੀ ਹੈ"</string>
-    <string name="notif_installer_desc" msgid="6325205637105342778">"ਸਥਾਪਤ ਕਰਨ ਦੀ ਪ੍ਰਕਿਰਿਆ ਸਮਾਪਤ ਹੋਣ ਤੋਂ ਬਾਅਦ, Linux ਟਰਮੀਨਲ ਸ਼ੁਰੂ ਹੋ ਜਾਵੇਗਾ"</string>
     <string name="notif_port_title_request" msgid="7779691701150579835">"ਨਵਾਂ ਪੋਰਟ ਖੋਲ੍ਹਿਆ ਗਿਆ"</string>
     <string name="notif_port_content_request" msgid="5762561378331864279">"ਪੋਰਟ <xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>) ਹੁਣ ਖੁੱਲ੍ਹਾ ਹੈ। ਕੀ ਅੱਗੇ ਭੇਜਣ ਦੀ ਆਗਿਆ ਦੇਣੀ ਹੈ?"</string>
     <string name="notif_port_action_accept" msgid="3820564627354207468">"ਸਵੀਕਾਰ ਕਰੋ"</string>
@@ -120,9 +105,7 @@
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"ਬੰਦ ਕਰੋ"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"ਸੈਟਿੰਗਾਂ"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"ਪੋਰਟ ਕੰਟਰੋਲ"</string>
-    <string name="settings_port_subtitle" msgid="8603892509810549436">"ਲਿਸਨਿੰਗ ਪੋਰਟਾਂ ਨੂੰ ਆਗਿਆ ਦਿਓ/ਅਸਵੀਕਾਰ ਕਰੋ"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"ਲਿਸਨਿੰਗ ਪੋਰਟ"</string>
-    <string name="settings_port_text_active_ports_format" msgid="5113357101707586864">"<xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>)"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"ਮਨਜ਼ੂਰਸ਼ੁਦਾ ਪੋਰਟ ਰੱਖਿਅਤ ਕੀਤੇ ਗਏ"</string>
     <string name="settings_port_btn_add" msgid="5837833933842937774">"ਸ਼ਾਮਲ ਕਰੋ"</string>
     <string name="settings_port_btn_delete" msgid="6435164142887621535">"<xliff:g id="PORT_NUMBER">%d</xliff:g> ਨੂੰ ਮਿਟਾਓ"</string>
@@ -135,71 +118,42 @@
     <string name="settings_port_dlg_error_existing" msgid="1821993705509289688">"ਪੋਰਟ ਪਹਿਲਾਂ ਤੋਂ ਹੀ ਮੌਜੂਦ ਹੈ"</string>
     <string name="settings_port_message_empty" msgid="9197003967311264281">"ਕੋਈ ਪੋਰਟ ਨਹੀਂ ਖੋਲ੍ਹਿਆ ਗਿਆ"</string>
     <string name="settings_recovery_title" msgid="6586840079226383285">"ਰਿਕਵਰੀ"</string>
-    <string name="settings_recovery_subtitle" msgid="2859387415348236128">"ਪਾਰਟੀਸ਼ਨ ਰਿਕਵਰੀ ਦੇ ਵਿਕਲਪ"</string>
     <string name="settings_recovery_title_reset" msgid="1444631721892180834">"ਸ਼ੁਰੂਆਤੀ ਵਰਜਨ \'ਤੇ ਰੀਸੈੱਟ ਕਰੋ"</string>
-    <string name="settings_recovery_subtitle_reset" msgid="5058735949145969993">"ਸਾਰਾ ਡਾਟਾ ਹਟਾਓ"</string>
     <string name="settings_recovery_dlg_title_reset" msgid="4134032634578348207">"ਟਰਮੀਨਲ ਨੂੰ ਰੀਸੈੱਟ ਕਰੋ"</string>
     <string name="settings_recovery_dlg_btn_reset" msgid="4785899192976879993">"ਰੀਸੈੱਟ ਕਰੋ"</string>
-    <string name="settings_recovery_dlg_btn_cancel" msgid="2827583460114727454">"ਰੱਦ ਕਰੋ"</string>
     <string name="settings_recovery_dlg_option_backup" msgid="6673986997439944131">"<xliff:g id="PATH">/mnt/backup</xliff:g> \'ਤੇ ਡਾਟੇ ਦਾ ਬੈਕਅੱਪ ਲਓ"</string>
     <string name="settings_recovery_dlg_title_remove_backup" msgid="4140921418062326033">"ਬੈਕਅੱਪ ਡਾਟਾ ਹਟਾਓ"</string>
     <string name="settings_recovery_dlg_message_remove_backup" msgid="1194814751247447332">"<xliff:g id="PATH">/mnt/backup</xliff:g> ਨੂੰ ਹਟਾਓ"</string>
-    <string name="settings_recovery_snkbar_error_backup" msgid="4025716504427217009">"ਬੈਕਅੱਪ ਸੰਬੰਧੀ ਗੜਬੜ ਕਰਕੇ ਮੁੜ-ਹਾਸਲ ਕਰਨਾ ਅਸਫਲ ਰਿਹਾ"</string>
-    <string name="settings_recovery_snkbar_error_generic" msgid="6371428856521643554">"ਮੁੜ-ਹਾਸਲ ਕਰਨਾ ਅਸਫਲ ਰਿਹਾ"</string>
-    <string name="settings_recovery_snkbar_error_remove_backup" msgid="7947943378755548793">"ਬੈਕਅੱਪ ਡਾਟਾ ਹਟਾਉਣਾ ਅਸਫਲ ਰਿਹਾ"</string>
     <string name="settings_recovery_title_remove_backup" msgid="366592364579970048">"ਬੈਕਅੱਪ ਡਾਟਾ ਹਟਾਓ"</string>
-    <string name="settings_recovery_subtitle_remove_backup" msgid="5606741806157149896">"<xliff:g id="PATH">/mnt/backup</xliff:g> ਨੂੰ ਹਟਾਓ"</string>
     <string name="settings_recovery_dlg_title_reset_confirm" msgid="4757660230389635241">"ਕੀ ਟਰਮੀਨਲ ਨੂੰ ਰੀਸੈੱਟ ਕਰਨਾ ਹੈ?"</string>
     <string name="settings_recovery_dlg_message_reset_confirm" msgid="3836389956069677997">"ਕੀ ਤੁਸੀਂ ਪੱਕਾ ਟਰਮੀਨਲ ਨੂੰ ਇਸਦੇ ਸ਼ੁਰੂਆਤੀ ਵਰਜਨ \'ਤੇ ਰੀਸੈੱਟ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ?"</string>
     <string name="settings_recovery_dlg_message_reset_warning" msgid="4385303861371558628">"ਤੁਹਾਨੂੰ ਟਰਮੀਨਲ ਦੇ ਚਿੱਤਰ ਨੂੰ ਦੁਬਾਰਾ ਡਾਊਨਲੋਡ ਕਰਨਾ ਪਵੇਗਾ।"</string>
     <string name="settings_graphics_title" msgid="6759950044864342703">"ਗ੍ਰਾਫ਼ਿਕਸ ਐਕਸੈੱਲਰੇਸ਼ਨ"</string>
-    <string name="settings_graphics_subtitle" msgid="2653183845991407292">"ਗ੍ਰਾਫ਼ਿਕਸ ਐਕਸੈੱਲਰੇਸ਼ਨ ਲਈ ਰੈਂਡਰਰ ਨੂੰ ਬਦਲੋ।"</string>
-    <string name="settings_graphics_toast_reboot_required" msgid="2137707319428040603">"ਕਿਰਪਾ ਕਰਕੇ ਤਬਦੀਲੀ ਨੂੰ ਲਾਗੂ ਕਰਨ ਲਈ ਟਰਮੀਨਲ ਐਪ ਨੂੰ ਮੁੜ-ਸ਼ੁਰੂ ਕਰੋ।"</string>
     <string name="settings_graphics_renderer_software" msgid="7063975624150283761">"ਸਾਫ਼ਟਵੇਅਰ ਰੈਂਡਰਰ"</string>
     <string name="settings_graphics_renderer_gpu" msgid="6477160098761221443">"GPU-ਐਕਸੈੱਲਰੇਟਿਡ ਰੈਂਡਰਰ"</string>
     <string name="settings_graphics_dlg_title_restart" msgid="1151250622175027452">"ਮੁੜ-ਸ਼ੁਰੂ ਕਰਨ ਦੀ ਲੋੜ ਹੈ"</string>
     <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"ਲਾਗੂ ਕਰਨ ਲਈ, ਟਰਮੀਨਲ ਨੂੰ ਮੁੜ-ਚਾਲੂ ਕਰਨਾ ਲਾਜ਼ਮੀ ਹੈ।"</string>
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"ਹੁਣੇ ਮੁੜ-ਸ਼ੁਰੂ ਕਰੋ"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"ਬਾਅਦ ਵਿੱਚ"</string>
-    <!-- no translation found for settings_theming_title (3492991542904668500) -->
-    <skip />
-    <!-- no translation found for settings_theming_dark_title (2838813019095650400) -->
-    <skip />
-    <!-- no translation found for settings_theming_light_title (802420526965083485) -->
-    <skip />
-    <!-- no translation found for settings_theming_follow_dark (1950894914514922618) -->
-    <skip />
-    <!-- no translation found for settings_theming_follow_light (9058867046037385530) -->
-    <skip />
-    <!-- no translation found for settings_theming_btn_download (5198342078664934474) -->
-    <skip />
-    <!-- no translation found for settings_theming_download_hint (2384995866294706745) -->
-    <skip />
-    <!-- no translation found for settings_theming_btn_delete_desc (1131519656238195903) -->
-    <skip />
-    <!-- no translation found for settings_theming_dlg_delete_title (2794445024784240525) -->
-    <skip />
-    <!-- no translation found for settings_theming_dlg_delete_message (1700099392258822606) -->
-    <skip />
-    <!-- no translation found for settings_theming_error_invalid (602865748856200614) -->
-    <skip />
-    <!-- no translation found for settings_theming_suffix_preset (2830858685642242046) -->
-    <skip />
-    <!-- no translation found for settings_theming_suffix_invalid (4594250661282501205) -->
-    <skip />
-    <!-- no translation found for settings_theming_default_dark_theme (3172698164736935469) -->
-    <skip />
-    <!-- no translation found for settings_theming_default_light_theme (9067210731402525838) -->
-    <skip />
-    <!-- no translation found for settings_theming_intent_label (8903269210322901503) -->
-    <skip />
+    <string name="settings_theming_title" msgid="3492991542904668500">"ਥੀਮਿੰਗ"</string>
+    <string name="settings_theming_dark_title" msgid="2838813019095650400">"ਗੂੜ੍ਹਾ ਥੀਮ"</string>
+    <string name="settings_theming_light_title" msgid="802420526965083485">"ਹਲਕਾ ਥੀਮ"</string>
+    <string name="settings_theming_follow_dark" msgid="1950894914514922618">"ਗੂੜ੍ਹੇ ਮੋਡ ਲਈ ਚੁਣਿਆ ਗਿਆ ਥੀਮ ਵਰਤੋ"</string>
+    <string name="settings_theming_follow_light" msgid="9058867046037385530">"ਹਲਕੇ ਮੋਡ ਲਈ ਚੁਣਿਆ ਗਿਆ ਥੀਮ ਵਰਤੋ"</string>
+    <string name="settings_theming_btn_download" msgid="5198342078664934474">"ਹੋਰ ਥੀਮ ਡਾਊਨਲੋਡ ਕਰੋ"</string>
+    <string name="settings_theming_download_hint" msgid="2384995866294706745">"ਕਿਰਪਾ ਕਰਕੇ Alacritty ਫਾਰਮੈਟ ਵਿੱਚ ਥੀਮ ਡਾਊਨਲੋਡ ਕਰੋ।"</string>
+    <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"ਥੀਮ <xliff:g id="THEME_NAME">%s</xliff:g> ਮਿਟਾਓ"</string>
+    <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"ਕੀ ਥੀਮ ਨੂੰ ਮਿਟਾਉਣਾ ਹੈ?"</string>
+    <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"ਕੀ ਤੁਸੀਂ ਪੱਕਾ \"<xliff:g id="THEME_NAME">%s</xliff:g>\" ਥੀਮ ਨੂੰ ਮਿਟਾਉਣਾ ਚਾਹੁੰਦੇ ਹੋ?"</string>
+    <string name="settings_theming_error_invalid" msgid="602865748856200614">"ਅਵੈਧ ਥੀਮ"</string>
+    <string name="settings_theming_suffix_preset" msgid="2830858685642242046">" (ਪ੍ਰੀਸੈੱਟ)"</string>
+    <string name="settings_theming_suffix_invalid" msgid="4594250661282501205">" (ਅਵੈਧ)"</string>
+    <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"ਮਿਆਰੀ ਗੂੜ੍ਹਾ (ਪ੍ਰੀਸੈੱਟ)"</string>
+    <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"ਮਿਆਰੀ ਹਲਕਾ (ਪ੍ਰੀਸੈੱਟ)"</string>
+    <string name="settings_theming_intent_label" msgid="8903269210322901503">"ਟਰਮੀਨਲ ਥੀਮ ਆਯਾਤ ਕਰੋ"</string>
     <string name="error_title" msgid="405150657301906598">"ਮੁੜ-ਹਾਸਲ ਨਾ ਹੋਣਯੋਗ ਡਾਟੇ ਸੰਬੰਧੀ ਗੜਬੜ"</string>
-    <string name="error_desc" msgid="4588252235686826721">"ਗੜਬੜ ਨੂੰ ਠੀਕ ਨਹੀਂ ਕੀਤਾ ਜਾ ਸਕਿਆ।\nਤੁਸੀਂ ਟਰਮੀਨਲ ਨੂੰ ਮੁੜ-ਸ਼ੁਰੂ ਕਰਨ ਦੀ ਕੋਸ਼ਿਸ਼ ਕਰ ਸਕਦੇ ਹੋ ਜਾਂ ਰਿਕਵਰੀ ਦੇ ਵਿਕਲਪਾਂ ਵਿੱਚੋਂ ਕਿਸੇ ਇੱਕ ਨੂੰ ਅਜ਼ਮਾ ਕੇ ਦੇਖ ਸਕਦੇ ਹੋ।\nਜੇ ਸਾਰੀਆਂ ਕੋਸ਼ਿਸ਼ਾਂ ਅਸਫਲ ਹੋ ਜਾਂਦੀਆਂ ਹਨ, ਤਾਂ ਵਿਕਾਸਕਾਰ ਵਿਕਲਪਾਂ ਤੋਂ Linux ਟਰਮੀਨਲ ਨੂੰ ਚਾਲੂ/ਬੰਦ ਕਰ ਕੇ ਸਾਰਾ ਡਾਟਾ ਸਾਫ਼ ਕਰੋ।"</string>
-    <string name="error_text_code" msgid="7922136134602989675">"ਗੜਬੜ ਕੋਡ: <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"ਬੱਗ ਦੀ ਰਿਪੋਰਟ ਕਰੋ"</string>
-    <string name="upgrade_title" msgid="2882073508237099774">"ਨਵੇਂ ਟਰਮੀਨਲ \'ਤੇ ਅੱਪਗ੍ਰੇਡ ਕਰੋ"</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"ਤੁਹਾਡੇ ਵੱਲੋਂ ਵਰਤਿਆ ਜਾ ਰਿਹਾ Linux ਟਰਮੀਨਲ ਪੁਰਾਣਾ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਅੱਗੇ ਵਧਣ ਲਈ ਅੱਪਗ੍ਰੇਡ ਕਰੋ।\nਡਾਟੇ ਦਾ ਬੈਕਅੱਪ <xliff:g id="PATH">/mnt/backup</xliff:g> ਵਿੱਚ ਲਿਆ ਜਾਵੇਗਾ"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"ਅੱਪਗ੍ਰੇਡ ਕਰੋ"</string>
-    <string name="upgrade_snkbar_error" msgid="3298797514229673139">"ਅੱਪਗ੍ਰੇਡ ਕਰਨਾ ਅਸਫਲ ਰਿਹਾ"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"ਮਾਊਸ ਲਾਕ ਹਟਾਉਣ ਲਈ Ctrl+Alt ਦਬਾਓ"</string>
 </resources>
