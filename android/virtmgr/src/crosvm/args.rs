@@ -27,6 +27,7 @@
 //! - **Encapsulation**: Most types and functions are marked `pub` to allow re-exporting by the
 //!   parent `crosvm` module, while maintaining a clear interface.
 
+use super::utils::*;
 use super::{
     AudioConfig, Cleaner, CleanerContext, RunContext, SharedPathConfig, CONSOLE_RX_QUEUE_SIZE,
     CONSOLE_TX_QUEUE_SIZE,
@@ -1111,15 +1112,4 @@ fn check_if_all_cpus_allowed() -> Result<bool> {
         }
     }
     Ok(false)
-}
-
-pub(super) fn try_into_non_zero_u32(value: i32) -> Result<NonZeroU32> {
-    let u32_value = value.try_into()?;
-    NonZeroU32::new(u32_value).ok_or(anyhow!("value should be greater than 0"))
-}
-
-/// Creates a new pipe with the `O_CLOEXEC` flag set, and returns the read side and write side.
-fn create_pipe() -> Result<(File, File), anyhow::Error> {
-    let (read_fd, write_fd) = nix::unistd::pipe2(nix::fcntl::OFlag::O_CLOEXEC)?;
-    Ok((read_fd.into(), write_fd.into()))
 }

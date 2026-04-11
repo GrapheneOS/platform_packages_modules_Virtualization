@@ -16,6 +16,9 @@
 
 mod args;
 mod runner;
+mod utils;
+
+use utils::*;
 
 pub use args::CrosvmCommand;
 pub use runner::VmMetric;
@@ -40,12 +43,11 @@ use shared_child::SharedChild;
 use std::borrow::Cow;
 use std::cmp::min;
 use std::collections::HashMap;
-use std::ffi::CString;
 use std::fmt;
 use std::fs::File;
 use std::io::{Read, Seek};
 use std::mem;
-use std::os::unix::io::{AsFd, AsRawFd, FromRawFd, IntoRawFd, OwnedFd};
+use std::os::unix::io::{AsFd, FromRawFd, IntoRawFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::sync::{Arc, Condvar, LazyLock, Mutex};
@@ -1100,52 +1102,6 @@ impl VmInstance {
             })
             .collect())
     }
-}
-
-fn wait_for_file(path: &str, timeout_secs: u64) -> Result<(), std::io::Error> {
-    let start_time = std::time::Instant::now();
-    let timeout = Duration::from_secs(timeout_secs);
-
-    while start_time.elapsed() < timeout {
-        if std::fs::metadata(path).is_ok() {
-            return Ok(()); // File exists
-        }
-        thread::sleep(Duration::from_millis(100));
-    }
-
-    Err(std::io::Error::new(
-        std::io::ErrorKind::NotFound,
-        format!("File not found within {timeout_secs} seconds: {path}"),
-    ))
-}
-
-/// Creates and binds a unix seqpacket listening socket to be passed as crosvm's `--socket`
-/// argument. See `UnixSeqpacketListener::bind` in crosvm's code for reference.
-fn create_crosvm_control_listener(crosvm_control_socket_path: &Path) -> Result<OwnedFd> {
-    use nix::sys::socket;
-    let fd = socket::socket(
-        socket::AddressFamily::Unix,
-        socket::SockType::SeqPacket,
-        socket::SockFlag::empty(),
-        None,
-    )
-    .context("socket failed")?;
-    socket::bind(fd.as_raw_fd(), &socket::UnixAddr::new(crosvm_control_socket_path)?)
-        .context("bind failed")?;
-    // The exact backlog size isn't imporant. crosvm uses 128 internally. We use 127 here
-    // because of a `nix` bug.
-    socket::listen(&fd, socket::Backlog::new(127).unwrap()).context("listen failed")?;
-    Ok(fd)
-}
-
-fn path_to_cstring(path: &Path) -> CString {
-    if let Some(s) = path.to_str() {
-        if let Ok(s) = CString::new(s) {
-            return s;
-        }
-    }
-    // The path contains invalid utf8 or a null, which should never happen.
-    panic!("bad path: {path:?}");
 }
 
 /// All information needed for running crosvm
