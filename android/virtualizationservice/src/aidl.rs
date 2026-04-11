@@ -56,7 +56,7 @@ use std::os::fd::{AsFd, OwnedFd};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::raw::uid_t;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Condvar, LazyLock, Mutex, OnceLock, Weak};
+use std::sync::{Arc, Condvar, Mutex, OnceLock, Weak};
 use std::thread::JoinHandle;
 use tombstoned_client::{DebuggerdDumpType, TombstonedConnection};
 use virtualizationcommon::{Atom::Atom, Certificate::Certificate};
@@ -161,17 +161,17 @@ const FAKE_CERTIFICATE_FOR_TESTING: &[u8] = &[
 ];
 
 static FAKE_PROVISIONED_KEY_BLOB_FOR_TESTING: Mutex<Option<Vec<u8>>> = Mutex::new(None);
-static VFIO_SERVICE: LazyLock<Strong<dyn IVfioHandler>> = LazyLock::new(|| {
-    wait_for_interface(<BpVfioHandler as IVfioHandler>::get_descriptor())
-        .expect("Could not connect to VfioHandler")
-});
-static NETWORK_SERVICE: LazyLock<Strong<dyn IVmnic>> = LazyLock::new(|| {
-    wait_for_interface(<BpVmnic as IVmnic>::get_descriptor()).expect("Could not connect to Vmnic")
-});
-static TETHERING_SERVICE: LazyLock<Strong<dyn IVmTethering>> = LazyLock::new(|| {
-    wait_for_interface(<BpVmTethering as IVmTethering>::get_descriptor())
-        .expect("Could not connect to VmTethering")
-});
+fn get_vfio_service() -> binder::Result<Strong<dyn IVfioHandler>> {
+    Ok(wait_for_interface(<BpVfioHandler as IVfioHandler>::get_descriptor())?)
+}
+
+fn get_network_service() -> binder::Result<Strong<dyn IVmnic>> {
+    Ok(wait_for_interface(<BpVmnic as IVmnic>::get_descriptor())?)
+}
+
+fn get_tethering_service() -> binder::Result<Strong<dyn IVmTethering>> {
+    Ok(wait_for_interface(<BpVmTethering as IVmTethering>::get_descriptor())?)
+}
 
 fn is_valid_guest_cid(cid: Cid) -> bool {
     (GUEST_CID_MIN..=GUEST_CID_MAX).contains(&cid)
@@ -591,7 +591,7 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
             })
             .collect::<Vec<VfioDev>>();
 
-        VFIO_SERVICE.bindDevicesToVfioDriver(devices.as_slice())
+        get_vfio_service()?.bindDevicesToVfioDriver(devices.as_slice())
     }
 
     fn getDtboFile(&self) -> binder::Result<ParcelFileDescriptor> {
@@ -651,12 +651,12 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
         }
         // TODO(340377643): Use iface_name_suffix after introducing bridge interface, not fixed
         // value.
-        let tap_fd = NETWORK_SERVICE.createTapInterface("fixed")?;
+        let tap_fd = get_network_service()?.createTapInterface("fixed")?;
 
         // TODO(340377643): Due to lack of implementation of creating bridge interface, tethering is
         // enabled for TAP interface instead of bridge interface. After introducing creation of
         // bridge interface in AVF, we should modify it.
-        TETHERING_SERVICE.enableVmTethering()?;
+        get_tethering_service()?.enableVmTethering()?;
 
         Ok(tap_fd)
     }
@@ -673,9 +673,9 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
         }
 
         // TODO(340377643): Disabling tethering should be for bridge interface, not TAP interface.
-        TETHERING_SERVICE.disableVmTethering()?;
+        get_tethering_service()?.disableVmTethering()?;
 
-        NETWORK_SERVICE.deleteTapInterface(tap_fd)
+        get_network_service()?.deleteTapInterface(tap_fd)
     }
 
     fn claimSecretkeeperEntry(&self, id: &[u8; 64]) -> binder::Result<()> {
@@ -944,7 +944,7 @@ impl GlobalState {
         if !path.exists() {
             // Open a write-only file descriptor for vfio_handler.
             let write_fd = File::create(&path).context("Failed to create VM DTBO file")?;
-            VFIO_SERVICE.writeVmDtbo(&ParcelFileDescriptor::new(write_fd))?;
+            get_vfio_service()?.writeVmDtbo(&ParcelFileDescriptor::new(write_fd))?;
         }
 
         // Open read-only. This FD will be cached and returned to clients.
