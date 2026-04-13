@@ -18,12 +18,15 @@ package {
 
 cc_genrule {
     name: "vmbase_idmap_S",
+    enabled: false,
     target: {
         android_arm64: {
             srcs: ["aarch64/idmap.S"],
+            enabled: true,
         },
         android_x86_64: {
             srcs: ["x86_64/idmap.S"],
+            enabled: true,
         },
     },
     out: ["vmbase_idmap.S"],
