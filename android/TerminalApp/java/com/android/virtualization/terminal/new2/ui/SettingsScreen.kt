@@ -147,7 +147,11 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: MainViewModel = viewModel()) {
             val destination = settingsRequest!!
             navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, destination)
             if (destination == SettingsDestination.Advanced) {
-                settingsViewModel.setShowKeepAwakeDialog(true)
+                if (settingsViewModel.showMemoryDialog.value) {
+                    // Handled in AdvancedPage
+                } else {
+                    settingsViewModel.setShowKeepAwakeDialog(true)
+                }
             }
             viewModel.clearSettingsRequest()
         } else if (!isMobileMode && navigator.currentDestination == null) {
@@ -299,7 +303,7 @@ fun AdvancedPage(
     var selectedType by remember { mutableStateOf(currentType) }
 
     val currentMemoryMb by settingsViewModel.currentMemoryMb.collectAsStateWithLifecycle()
-    var showMemoryDialog by remember { mutableStateOf(false) }
+    val showMemoryDialog by settingsViewModel.showMemoryDialog.collectAsStateWithLifecycle()
 
     val displayResolution by settingsViewModel.displayResolution.collectAsStateWithLifecycle()
     var showResolutionDialog by remember { mutableStateOf(false) }
@@ -369,10 +373,10 @@ fun AdvancedPage(
             currentMemoryMb = currentMemoryMb,
             minMemoryMb = SettingsViewModel.MIN_MEMORY_MIB,
             maxMemoryMb = settingsViewModel.maxMemoryMb,
-            onDismissRequest = { showMemoryDialog = false },
+            onDismissRequest = { settingsViewModel.setShowMemoryDialog(false) },
             onConfirm = {
                 settingsViewModel.setMemoryMb(it)
-                showMemoryDialog = false
+                settingsViewModel.setShowMemoryDialog(false)
                 showRebootDialog = true
             },
         )
@@ -462,7 +466,7 @@ fun AdvancedPage(
                 leadingContent = {
                     Icon(imageVector = Icons.Default.Memory, contentDescription = null)
                 },
-                modifier = Modifier.clickable { showMemoryDialog = true },
+                modifier = Modifier.clickable { settingsViewModel.setShowMemoryDialog(true) },
             )
             HorizontalDivider()
         }

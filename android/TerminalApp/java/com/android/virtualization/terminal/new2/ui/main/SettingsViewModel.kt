@@ -83,6 +83,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val _showKeepAwakeDialog = MutableStateFlow(false)
     val showKeepAwakeDialog: StateFlow<Boolean> = _showKeepAwakeDialog.asStateFlow()
 
+    private val _showMemoryDialog = MutableStateFlow(false)
+    val showMemoryDialog: StateFlow<Boolean> = _showMemoryDialog.asStateFlow()
+
     fun setMemoryMb(mb: Int) {
         if (mb != _currentMemoryMb.value) {
             sharedPref.edit().putInt(KEY_MEMORY_MIB, mb).apply()
@@ -107,6 +110,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setShowKeepAwakeDialog(show: Boolean) {
         _showKeepAwakeDialog.value = show
+    }
+
+    fun setShowMemoryDialog(show: Boolean) {
+        _showMemoryDialog.value = show
     }
 
     fun dismissRebootDialog() {

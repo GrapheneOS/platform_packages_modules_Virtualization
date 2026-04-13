@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.virtualization.terminal.BetterBugLauncher
 import com.android.virtualization.terminal.R
 import com.android.virtualization.terminal.new2.core.InstallState
@@ -58,6 +59,8 @@ import com.android.virtualization.terminal.new2.core.Installer
 import com.android.virtualization.terminal.new2.ui.main.DisplayState
 import com.android.virtualization.terminal.new2.ui.main.MainUiState
 import com.android.virtualization.terminal.new2.ui.main.MainViewModel
+import com.android.virtualization.terminal.new2.ui.main.SettingsViewModel
+import kotlinx.coroutines.flow.collect
 
 @Composable
 fun MainScreen(viewModel: MainViewModel) {
@@ -75,6 +78,8 @@ fun MainScreen(viewModel: MainViewModel) {
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val activity = context as Activity
+    val settingsViewModel: SettingsViewModel =
+        viewModel(viewModelStoreOwner = activity as androidx.lifecycle.ViewModelStoreOwner)
 
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
     // Handle snackbar messages from MainViewModel, such as theme import errors via
@@ -89,16 +94,21 @@ fun MainScreen(viewModel: MainViewModel) {
 
     PermissionChecker(viewModel, snackbarHostState)
 
-    LaunchedEffect(uiState) {
-        when (val state = uiState) {
-            is MainUiState.Ready -> {
-                snackbarHostState.currentSnackbarData?.dismiss()
+    LaunchedEffect(Unit) {
+        viewModel.errorEvent.collect { handler ->
+            handleError(activity, snackbarHostState, handler, viewModel, settingsViewModel)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.uiState.collect { state ->
+            when (state) {
+                is MainUiState.Ready -> {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                }
+                is MainUiState.Stopped -> activity.finish()
+                else -> {}
             }
-            is MainUiState.Stopped -> activity.finish()
-            is MainUiState.Error -> {
-                handleError(activity, snackbarHostState, state.handler)
-            }
-            else -> {}
         }
     }
 
@@ -196,7 +206,10 @@ private suspend fun handleError(
     activity: Activity,
     snackbarHostState: SnackbarHostState,
     handler: MainUiState.ErrorHandler,
+    viewModel: MainViewModel,
+    settingsViewModel: SettingsViewModel,
 ) {
+    android.util.Log.i("MainScreen", "handleError called with: $handler")
     val (messageId, actionLabel, action) =
         when (handler) {
             is MainUiState.ErrorHandler.ReportBug ->
@@ -207,6 +220,15 @@ private suspend fun handleError(
                         val error = handler.error
                         val exception = error as? Exception ?: Exception(error)
                         BetterBugLauncher.launchBetterBugActivity(activity, exception)
+                    },
+                )
+            is MainUiState.ErrorHandler.OomError ->
+                Triple(
+                    R.string.error_oom_message,
+                    activity.getString(R.string.error_btn_settings),
+                    {
+                        settingsViewModel.setShowMemoryDialog(true)
+                        viewModel.openSettings(SettingsDestination.Advanced)
                     },
                 )
         }
