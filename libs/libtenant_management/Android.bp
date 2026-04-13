@@ -23,6 +23,7 @@ rust_library {
         "libandroid_logger",
         "libanyhow",
         "liblog_rust",
+        "libmicrodroid_uids",
         "libnix",
     ],
 }

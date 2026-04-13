@@ -16,8 +16,9 @@
 //! and microdroid_manager for non-CE and CE storage respectively.
 
 use anyhow::{Context, Result};
-use log::info;
+use log::{info, warn};
 use std::fs;
+use std::os::android::fs::MetadataExt;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::str::FromStr;
@@ -94,4 +95,29 @@ pub fn config_dirs(mountpoint: &Path, dir_specs: &Vec<DirSpec>) -> Result<()> {
     }
     // TODO(basantwani) - Cleanup the directories that aren't configured.
     Ok(())
+}
+
+/// Check and set up permissions for user directory
+pub fn ensure_users_dir_permissions(dir: &Path) -> Result<()> {
+    let metadata = std::fs::metadata(dir)?;
+    if !metadata.is_dir() {
+        anyhow::bail!("{dir:?} is not a directory");
+    }
+    let cur_owner = (metadata.st_uid(), metadata.st_gid());
+    let want_owner = (microdroid_uids::ROOT_UID, microdroid_uids::MICRODROID_PAYLOAD_GID);
+    if cur_owner != want_owner {
+        warn!("{dir:?} owner ({cur_owner:?}) doesn't match with ({want_owner:?}). Adjusting");
+        nix::unistd::chown(dir, Some(want_owner.0.into()), Some(want_owner.1.into()))?;
+    }
+
+    // Allow root to read/write, allow payload only to enter subdirectories
+    // drwx--x---
+    let want_mode = 0o710;
+    let cur_mode = metadata.permissions().mode() & 0o7777;
+    if cur_mode == want_mode {
+        return Ok(());
+    }
+    warn!("Mode at {dir:?}({cur_mode:o}) is not {want_mode:o}. Adjusting");
+    std::fs::set_permissions(dir, PermissionsExt::from_mode(want_mode))
+        .context("Failed to chmod users directory")
 }

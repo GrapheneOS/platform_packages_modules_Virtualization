@@ -109,7 +109,7 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
-use tenant_management::{config_dirs, DirSpec};
+use tenant_management::{config_dirs, ensure_users_dir_permissions, DirSpec};
 use vm_secret::VmSecret;
 use vsock::{VsockAddr, VsockListener, VsockStream, VMADDR_CID_ANY};
 
@@ -1459,6 +1459,9 @@ impl IGuestAgent for GuestAgent {
             return Err(anyhow!("Cannot create {} {e}", user_path.display()))
                 .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION);
         }
+        ensure_users_dir_permissions(&user_path)
+            .context("Failed to set up user directory permissions")
+            .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)?;
 
         let key_identifier = set_encrypted_store_per_user_key(kek, &self.vm_secret, &user_path)
             .context("Failed to set per user key")
