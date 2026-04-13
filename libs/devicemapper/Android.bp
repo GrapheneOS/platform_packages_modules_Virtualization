@@ -13,7 +13,7 @@ rust_defaults {
         "libbitflags",
         "liblibc",
         "libhex",
-        "libnix",
+        "libnix_0_29_0",
         "libuuid",
         "libzerocopy",
     ],
