@@ -18,5 +18,10 @@
     "port": 20,
     "accessor_name": "android.os.IAccessor/ISecureClock/security_vm_keymint",
     "internal_rpc_service_name": "android.trusty.provisioning.ISecureClock/default"
+  },
+  {
+    "port": 21,
+    "accessor_name": "android.os.IAccessor/IRemotelyProvisionedComponent/security_vm_keymint",
+    "internal_rpc_service_name": "android.hardware.security.keymint.IRemotelyProvisionedComponent/default"
   }
 ]
