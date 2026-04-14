@@ -39,7 +39,7 @@ use std::os::unix::fs::{FileTypeExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::LazyLock;
-use tenant_management::{DirSpec, config_dirs};
+use tenant_management::{DirSpec, config_dirs, ensure_users_dir_permissions};
 use encryptedstore_query::{needs_formatting, UNFORMATTED_STORAGE_MAGIC};
 
 const E2FSCK_BIN: &str = "/system/bin/e2fsck";
@@ -248,6 +248,16 @@ fn encryptedstore_init(
     mount(&crypt_device, mountpoint)
         .with_context(|| format!("Unable to mount {crypt_device:?}"))?;
     ensure_root_dir_status(mountpoint)?;
+    if dm_default_key {
+        let dir_path = mountpoint.join("users");
+        if !dir_path.exists() {
+            info!("Creating directory for per-user storage: {dir_path:?}");
+            fs::create_dir(&dir_path)
+                .with_context(|| format!("Failed to create directory {}", dir_path.display()))?;
+        }
+        ensure_users_dir_permissions(&dir_path)
+            .context("Failed to set up users directory permissions")?;
+    }
     if cfg!(long_running_vms) {
         system_properties::write("microdroid_manager.encrypted_store.status", "mounted")
             .context("failed to write microdroid_metadata.encryptedstore_store.status sysprop")?;
