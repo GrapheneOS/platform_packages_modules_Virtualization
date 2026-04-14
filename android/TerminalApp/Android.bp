@@ -55,8 +55,8 @@ android_app {
     platform_apis: true,
     privileged: true,
     optimize: {
-        // TODO(b/404723964): enable bytecode optimization again
-        //optimize: true,
+        enabled: true,
+        optimize: true,
         proguard_flags_files: ["proguard.flags"],
         shrink_resources: true,
         keep_runtime_invisible_annotations: true,
