@@ -69,6 +69,8 @@ object VmController {
     private val _vmState = LoggingMutableStateFlow<VmState>(MutableStateFlow(VmState.Ready), TAG)
     val vmState: StateFlow<VmState> = _vmState.asStateFlow()
 
+    class OomException : RuntimeException("VM died due to OOM")
+
     private val _sessionDiscarded = MutableSharedFlow<String>()
     val sessionDiscarded: SharedFlow<String> = _sessionDiscarded.asSharedFlow()
 
@@ -243,7 +245,7 @@ object VmController {
 
                 val vm = vmm.create(vmName, config)
                 virtualMachine = vm
-                Logger.setup(context, vm, Executors.newSingleThreadExecutor())
+                Logger.setup(context, vm, Executors.newFixedThreadPool(2))
 
                 val callback =
                     object : VirtualMachineCallback {
@@ -261,19 +263,33 @@ object VmController {
 
                         override fun onStopped(vm: VirtualMachine, reason: Int) {
                             Log.i("VmController", "VM stopped. reason: $reason")
+                            // Give some time for Logger to catch up with the latest console output.
+                            Logger.waitForLoggingToFinish()
+                            val isExpectedStop =
+                                _vmState.value == VmState.Stopping ||
+                                    _vmState.value == VmState.Stopped
                             if (
                                 reason == VirtualMachineCallback.STOP_REASON_SHUTDOWN ||
-                                    reason == VirtualMachineCallback.STOP_REASON_KILLED
+                                    (reason == VirtualMachineCallback.STOP_REASON_KILLED &&
+                                        isExpectedStop)
                             ) {
                                 _vmState.value = VmState.Stopped
                             } else if (reason == VirtualMachineCallback.STOP_REASON_REBOOT) {
-                                _vmState.value = VmState.Rebooting
+                                if (Logger.isOomDetected(context, vmName)) {
+                                    _vmState.value = VmState.Error(OomException())
+                                } else {
+                                    _vmState.value = VmState.Rebooting
+                                }
                             } else {
                                 Log.e("VmController", "VM stopped unexpectedly. reason: $reason")
-                                _vmState.value =
-                                    VmState.Error(
-                                        RuntimeException("VM stopped unexpectedly: $reason")
-                                    )
+                                if (Logger.isOomDetected(context, vmName)) {
+                                    _vmState.value = VmState.Error(OomException())
+                                } else {
+                                    _vmState.value =
+                                        VmState.Error(
+                                            RuntimeException("VM stopped unexpectedly: $reason")
+                                        )
+                                }
                             }
                             _guestAgentController.value?.stop()
                         }

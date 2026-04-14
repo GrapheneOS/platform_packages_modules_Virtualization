@@ -20,9 +20,11 @@ import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.input.InputManager
+import android.util.Log
 import android.view.InputDevice
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.android.virtualization.terminal.Logger
 import com.android.virtualization.terminal.R
 import com.android.virtualization.terminal.new2.core.InstallState
 import com.android.virtualization.terminal.new2.core.Installer
@@ -35,9 +37,12 @@ import com.android.virtualization.terminal.new2.core.VmState
 import com.android.virtualization.terminal.new2.ui.MainActivity
 import com.android.virtualization.terminal.new2.ui.PERMISSIONS
 import com.android.virtualization.terminal.new2.ui.SettingsDestination
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -58,6 +63,8 @@ sealed interface MainUiState {
 
     sealed interface ErrorHandler {
         data class ReportBug(val error: Throwable) : ErrorHandler
+
+        data object OomError : ErrorHandler
     }
 
     data class Error(val handler: ErrorHandler) : MainUiState
@@ -118,6 +125,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _snackbarMessage = MutableStateFlow<String?>(null)
     val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
 
+    private val _errorEvent = MutableSharedFlow<MainUiState.ErrorHandler>(replay = 1)
+    val errorEvent: SharedFlow<MainUiState.ErrorHandler> = _errorEvent.asSharedFlow()
+
+    private var lastOomNotificationTime = 0L
+    private val OOM_NOTIFICATION_THROTTLE_MS = 5000L
+
+    private fun emitErrorEvent(handler: MainUiState.ErrorHandler) {
+        if (handler is MainUiState.ErrorHandler.OomError) {
+            val currentTime = System.currentTimeMillis()
+            if (currentTime - lastOomNotificationTime < OOM_NOTIFICATION_THROTTLE_MS) {
+                return
+            }
+            lastOomNotificationTime = currentTime
+        }
+        Log.i("MainViewModel", "Emitting error event: $handler")
+        viewModelScope.launch { _errorEvent.emit(handler) }
+    }
+
     fun refreshPermissionState() {
         val context = getApplication<Application>()
         // TODO(b/492409159): Remove this check if local network is no longer mandatory
@@ -151,15 +176,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun openSettings(destination: SettingsDestination) {
+        _settingsRequest.value = destination
+        _showSettings.value = true
+    }
+
+    fun clearSettingsRequest() {
+        _settingsRequest.value = null
+    }
+
     fun setShowSettings(show: Boolean) {
         _showSettings.value = show
         if (!show) {
             clearSettingsRequest()
         }
-    }
-
-    fun clearSettingsRequest() {
-        _settingsRequest.value = null
     }
 
     fun clearSnackbarMessage() {
@@ -235,7 +265,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     is VmState.Error -> {
                         setIsImeVisible(false)
-                        MainUiState.Error(MainUiState.ErrorHandler.ReportBug(vmState.cause))
+                        val handler =
+                            if (vmState.cause is VmController.OomException) {
+                                MainUiState.ErrorHandler.OomError
+                            } else {
+                                MainUiState.ErrorHandler.ReportBug(vmState.cause)
+                            }
+                        MainUiState.Error(handler)
                     }
                 }
             }
@@ -288,6 +324,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _permissionRequired.value =
             PERMISSIONS.any { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         refreshPermissionState()
+
+        viewModelScope.launch {
+            Logger.oomEvents.collect { emitErrorEvent(MainUiState.ErrorHandler.OomError) }
+        }
+
+        viewModelScope.launch {
+            VmController.vmState.collect { vmState ->
+                if (vmState is VmState.Error) {
+                    val handler =
+                        if (vmState.cause is VmController.OomException) {
+                            MainUiState.ErrorHandler.OomError
+                        } else {
+                            MainUiState.ErrorHandler.ReportBug(vmState.cause)
+                        }
+                    emitErrorEvent(handler)
+                }
+            }
+        }
 
         val inputManager = context.getSystemService(InputManager::class.java)
         val mouseDeviceIds = mutableSetOf<Int>()

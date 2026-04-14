@@ -385,6 +385,10 @@
     <string name="error_title">Unrecoverable error</string>
     <!-- Button at the error activity for bugreport [CHAR LIMIT=16] -->
     <string name="error_btn_report_bug">Report bug</string>
+    <!-- Button text to open settings. [CHAR LIMIT=20] -->
+    <string name="error_btn_settings">Settings</string>
+    <!-- Message shown when OOM is detected. [CHAR LIMIT=none] -->
+    <string name="error_oom_message">Out of memory detected. Try increasing the RAM size.</string>
 
 
     <!-- ================================================================= -->
