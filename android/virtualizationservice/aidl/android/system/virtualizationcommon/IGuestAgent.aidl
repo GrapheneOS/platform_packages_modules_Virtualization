@@ -15,41 +15,14 @@
  */
 package android.system.virtualizationcommon;
 
-import android.system.virtualizationcommon.ICEStoreKEK;
-
 interface IGuestAgent {
     /**
      * Shuts the VM down gracefully.
      */
     @SuppressWarnings(value={"mixed-oneway"}) oneway void shutdownAsync() = 1;
 
-    // TODO(b/469712830): Move these Microdroid specific APIs to an extension.
     /**
-     * Starts a vsock server to dump the VM's state, and return a port number for the listening
-     * vsock. The guest agent must open a vsock server which accepts one client, and then sends VM's
-     * dump to the client. Writing to the client vsock must be done within 5 seconds. Otherwise, the
-     * requester may regard it as a timeout.
-     *
-     * TODO(b/395205629): Use IBinder::Interface::dump().
+     * Retrieves an extension interface provided by the guest agent.
      */
-    int startDumpVsockServer(in String[] args) = 2;
-
-    /** Requests the VM to trim its memory usage. */
-    @SuppressWarnings(value={"mixed-oneway"}) oneway void trimAsync() = 4;
-
-    /** Called when a user is unlocked. */
-    void userUnlocked(in int user_id, ICEStoreKEK per_user_kek) = 5;
-
-    /**
-     * Whether to start or stop adbd service in Microdroid guest.
-     *
-     * This function is only supported for debuggable Microdroid guests.
-     */
-    void startOrStopAdbd(in boolean start) = 6;
-
-    /** Called when given {@code userId} is removed */
-    void userRemoved(int userId) = 7;
-
-    /** Called when given {@code userId} is locked */
-    void userLocked(int userId) = 8;
+    @nullable IBinder getAgentExtension(String name) = 2;
 }

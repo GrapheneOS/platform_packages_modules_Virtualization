@@ -18,13 +18,21 @@ use android_system_virtualizationcommon_non_microdroid::{
 };
 use log::error;
 
-pub struct GuestAgent {}
+use binder::SpIBinder;
+
+use debian_aidl_interface::aidl::com::android::virtualization::debian::aidl::IDebianService::{
+    BpDebianService, IDebianService,
+};
+
+pub struct GuestAgent {
+    debian_service: SpIBinder,
+}
 
 impl Interface for GuestAgent {}
 
 impl GuestAgent {
-    pub fn new_binder() -> Strong<dyn IGuestAgent> {
-        let guest_agent = GuestAgent {};
+    pub fn new_binder(debian_service: SpIBinder) -> Strong<dyn IGuestAgent> {
+        let guest_agent = GuestAgent { debian_service };
         BnGuestAgent::new_binder(guest_agent, BinderFeatures::default())
     }
 }
@@ -35,5 +43,13 @@ impl IGuestAgent for GuestAgent {
             error!("Error in power_off(), {e:?}");
             Status::new_service_specific_error(-1, None)
         })
+    }
+
+    fn getAgentExtension(&self, name: &str) -> BinderResult<Option<SpIBinder>> {
+        if name == <BpDebianService as IDebianService>::get_descriptor() {
+            Ok(Some(self.debian_service.clone()))
+        } else {
+            Ok(None)
+        }
     }
 }

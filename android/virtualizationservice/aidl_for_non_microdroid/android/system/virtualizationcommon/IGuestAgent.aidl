@@ -15,10 +15,14 @@
  */
 package android.system.virtualizationcommon;
 
-/** @hide */
-oneway interface IGuestAgent {
+interface IGuestAgent {
     /**
      * Shuts the VM down gracefully.
      */
-    void shutdownAsync() = 1;
+    @SuppressWarnings(value={"mixed-oneway"}) oneway void shutdownAsync() = 1;
+
+    /**
+     * Retrieves an extension interface provided by the guest agent.
+     */
+    @nullable IBinder getAgentExtension(String name) = 2;
 }

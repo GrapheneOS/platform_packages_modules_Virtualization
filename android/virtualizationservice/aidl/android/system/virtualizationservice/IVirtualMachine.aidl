@@ -103,8 +103,8 @@ interface IVirtualMachine {
      */
     void removeMemoryFromGuest(int memory_id);
 
-    /** Returns guest agent */
-    @nullable IGuestAgent getGuestAgent();
+    /** Returns guest agent port */
+    int getGuestAgentPort();
 
     /**
      * Adds a new display to the VM.

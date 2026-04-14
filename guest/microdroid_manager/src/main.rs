@@ -36,6 +36,8 @@ use android_system_virtualizationcommon::aidl::android::system::virtualizationco
     Atom::StaleEncryptedstoreDetected::StaleEncryptedstoreDetected,
     ICEStoreKEK::ICEStoreKEK,
     IGuestAgent::BnGuestAgent, IGuestAgent::IGuestAgent,
+    IMicrodroidGuestAgent::BnMicrodroidGuestAgent, IMicrodroidGuestAgent::IMicrodroidGuestAgent,
+    IMicrodroidGuestAgent::BpMicrodroidGuestAgent,
 };
 use android_system_virtualmachineservice::aidl::android::system::virtualmachineservice::IVirtualMachineService::IVirtualMachineService;
 use android_system_virtualization_internal::aidl::android::system::virtualization::internal::IVmInternalService::{
@@ -323,6 +325,9 @@ fn setup_ignore_sigterm() -> Result<()> {
         .context("Failed to set sigaction for SIGTERM")
         .map(|_| ())
 }
+
+// TODO(jiyong): randomize this
+const GUEST_AGENT_PORT: u32 = 5000;
 
 fn main() -> Result<()> {
     // SAFETY: This is very early in the process. Nobody has taken ownership of the inherited FDs
@@ -652,7 +657,11 @@ fn try_run_payload(
     mount_tenant_apks(&mut zipfuse, &tenant_apk_names).context("Failed to mount tenant apks")?;
 
     let guest_agent = GuestAgent::new_binder(vm_secret.clone(), tenant_manager.clone());
-    service.registerGuestAgent(&guest_agent)?;
+    let (server, assigned_port) =
+        RpcServer::new_vsock(guest_agent.as_binder(), vsock::VMADDR_CID_ANY, GUEST_AGENT_PORT)
+            .context("Failed to start GuestAgent RPC server")?;
+    run_rpc_server(server, "GuestAgent", false);
+    service.registerGuestAgent(assigned_port as i32, &guest_agent)?;
 
     // Wait until apex config is done. (e.g. linker configuration for apexes)
     wait_for_property_true(APEX_CONFIG_DONE_PROP).context("Failed waiting for apex config done")?;
@@ -1424,26 +1433,18 @@ fn get_tenant_dir_specs(tenant_manager: &TenantManager) -> Vec<DirSpec> {
 }
 
 /// Implementation of `IGuestAgent`
-struct GuestAgent {
+struct MicrodroidGuestAgent {
     vm_secret: Arc<VmSecret>,
     user_key_descriptors: Mutex<HashMap<i32, [u8; 16]>>,
     tenant_manager: Arc<TenantManager>,
 }
 
-impl Interface for GuestAgent {}
+impl Interface for MicrodroidGuestAgent {}
 
-impl IGuestAgent for GuestAgent {
+impl IMicrodroidGuestAgent for MicrodroidGuestAgent {
     fn startDumpVsockServer(&self, args: &[String]) -> binder::Result<i32> {
         info!("Default dump handler with args: {args:?}");
         start_dump_service().or_service_specific_exception(-1)
-    }
-
-    fn shutdownAsync(&self) -> binder::Result<()> {
-        info!("Shutdown requested.");
-        if let Err(e) = system_properties::write("sys.powerctl", "shutdown") {
-            error!("failed to shutdown {e:?}");
-        }
-        Ok(())
     }
 
     fn trimAsync(&self) -> binder::Result<()> {
@@ -1454,7 +1455,7 @@ impl IGuestAgent for GuestAgent {
     }
 
     fn userUnlocked(&self, user_id: i32, kek: &Strong<dyn ICEStoreKEK>) -> binder::Result<()> {
-        let user_path = GuestAgent::get_encrypted_store(user_id);
+        let user_path = MicrodroidGuestAgent::get_encrypted_store(user_id);
         if let Err(e) = create_dir_all(&user_path) {
             return Err(anyhow!("Cannot create {} {e}", user_path.display()))
                 .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION);
@@ -1494,7 +1495,7 @@ impl IGuestAgent for GuestAgent {
     }
 
     fn userRemoved(&self, user_id: i32) -> binder::Result<()> {
-        let user_path = GuestAgent::get_encrypted_store(user_id);
+        let user_path = MicrodroidGuestAgent::get_encrypted_store(user_id);
         if let Err(e) = force_remove_all(&user_path) {
             return Err(anyhow!("Cannot remove {} {e}", user_path.display()))
                 .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION);
@@ -1518,6 +1519,57 @@ impl IGuestAgent for GuestAgent {
         remove_encryption_key(&PathBuf::from(&ENCRYPTEDSTORE_PER_USER_FOLDERS), key_identifier)
             .context("Failed to remove per user key")
             .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
+    }
+}
+
+impl MicrodroidGuestAgent {
+    fn get_encrypted_store(user_id: i32) -> PathBuf {
+        let user_path = format!("{}/{user_id}", ENCRYPTEDSTORE_PER_USER_FOLDERS);
+        PathBuf::from(user_path)
+    }
+}
+
+struct GuestAgent {
+    microdroid_agent: SpIBinder,
+}
+
+impl Interface for GuestAgent {}
+
+impl IGuestAgent for GuestAgent {
+    fn shutdownAsync(&self) -> binder::Result<()> {
+        info!("Shutdown requested.");
+        if let Err(e) = system_properties::write("sys.powerctl", "shutdown") {
+            error!("failed to shutdown {e:?}");
+        }
+        Ok(())
+    }
+
+    fn getAgentExtension(&self, name: &str) -> binder::Result<Option<binder::SpIBinder>> {
+        if name == <BpMicrodroidGuestAgent as IMicrodroidGuestAgent>::get_descriptor() {
+            Ok(Some(self.microdroid_agent.clone()))
+        } else {
+            Ok(None)
+        }
+    }
+}
+
+impl GuestAgent {
+    fn new_binder(
+        vm_secret: Arc<VmSecret>,
+        tenant_manager: Arc<TenantManager>,
+    ) -> Strong<dyn IGuestAgent> {
+        let microdroid_agent = BnMicrodroidGuestAgent::new_binder(
+            MicrodroidGuestAgent {
+                vm_secret,
+                tenant_manager,
+                user_key_descriptors: HashMap::new().into(),
+            },
+            BinderFeatures::default(),
+        );
+        BnGuestAgent::new_binder(
+            GuestAgent { microdroid_agent: microdroid_agent.as_binder() },
+            BinderFeatures::default(),
+        )
     }
 }
 
@@ -1566,23 +1618,6 @@ fn set_encrypted_store_per_user_key(
     let key_identifier = set_encryption_key(user_path, &key)?;
     info!("Successfully unlocked per-user path {}", user_path.display());
     Ok(key_identifier)
-}
-
-impl GuestAgent {
-    fn new_binder(
-        vm_secret: Arc<VmSecret>,
-        tenant_manager: Arc<TenantManager>,
-    ) -> Strong<dyn IGuestAgent> {
-        BnGuestAgent::new_binder(
-            GuestAgent { vm_secret, tenant_manager, user_key_descriptors: HashMap::new().into() },
-            BinderFeatures::default(),
-        )
-    }
-
-    fn get_encrypted_store(user_id: i32) -> PathBuf {
-        let user_path = format!("{}/{user_id}", ENCRYPTEDSTORE_PER_USER_FOLDERS);
-        PathBuf::from(user_path)
-    }
 }
 
 fn delayed_prepare_encryptedstore(

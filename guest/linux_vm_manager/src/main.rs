@@ -29,6 +29,9 @@ use std::panic;
 use std::process::exit;
 use log::{error, info};
 
+// TODO(jiyong): randomize this
+const GUEST_AGENT_PORT: u32 = 5000;
+
 fn get_vms_rpc_binder() -> Result<Strong<dyn IVirtualMachineService>> {
     let port = vsock::get_local_cid().context("Could not determine local CID")?;
     info!("Starting service with cid={port}");
@@ -53,13 +56,28 @@ fn main() -> Result<()> {
 
     let service = get_vms_rpc_binder().context("Failed to connect to VirtualizationService")?;
 
-    let debian_server = DebianService::new_rpc_server();
-    let guest_agent = GuestAgent::new_binder();
+    let debian_binder = DebianService::new_binder();
+    let guest_agent = GuestAgent::new_binder(debian_binder);
 
-    service.registerGuestAgent(&guest_agent).context("Failed to register GuestAgent")?;
-    info!("linux_vm_manager started and registered");
+    let (server, assigned_port) = rpcbinder::RpcServer::new_vsock(
+        guest_agent.as_binder(),
+        vsock::VMADDR_CID_ANY,
+        GUEST_AGENT_PORT,
+    )
+    .context("Failed to start GuestAgent RPC server")?;
+    std::thread::spawn(move || {
+        server.join();
+    });
 
-    debian_server.join();
+    service
+        .registerGuestAgent(assigned_port as i32, &guest_agent)
+        .context("Failed to register GuestAgent")?;
+    info!("linux_vm_manager started and registered with port {assigned_port}");
+
+    // Block forever to keep the process running.
+    // The previous implementation blocked on debian_server.join().
+    // Now we can use park() or loop.
+    std::thread::park();
 
     info!("linux_vm_manager is shutting down");
 

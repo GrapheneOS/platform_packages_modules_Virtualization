@@ -55,5 +55,5 @@ oneway interface IVirtualMachineCallback {
     /**
      * Called when guest agent is registered.
      */
-    void onGuestAgentRegistered(int cid, in IGuestAgent guestAgent);
+    void onGuestAgentRegistered(int cid, int port);
 }
