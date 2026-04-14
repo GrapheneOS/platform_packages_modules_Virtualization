@@ -18,7 +18,7 @@ rust_defaults {
         "libcomposd_native_rust",
         "libhex",
         "libminijail_rust",
-        "libnix",
+        "libnix_0_29_0",
         "liblibc",
         "liblog_rust",
         "libodsign_proto_rust",
@@ -51,7 +51,6 @@ rust_test {
         unit_test: true,
     },
     rustlibs: [
-        "libnix",
         "libonce_cell",
         "libmockall",
         "libtempfile",
