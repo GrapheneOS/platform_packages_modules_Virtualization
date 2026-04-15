@@ -40,7 +40,10 @@ import java.util.Map;
 @RunWith(JUnit4.class)
 public class TrustyVmBenchmarks {
     private static final String TAG = "TrustyVmBenchmarks";
+    private static final String GUEST_MEMFD_NAME = "/memfd:crosvm_guest (deleted)";
     private static final int ITERATIONS = 5;
+    private static final long PVMFW_OFFSET = 0x0L;
+    private static final long GUEST_VM_OFFSET = 0x400000L;
 
     @Test
     public void memoryStats() throws Exception {
@@ -55,6 +58,8 @@ public class TrustyVmBenchmarks {
 
         List<Double> rssValues = new ArrayList<>();
         List<Double> dirtyValues = new ArrayList<>();
+        List<Double> dirtyGuestVmValues = new ArrayList<>();
+        List<Double> dirtyPvmfwValues = new ArrayList<>();
 
         for (int iter = 0; iter < ITERATIONS; iter++) {
             boolean booted =
@@ -71,14 +76,21 @@ public class TrustyVmBenchmarks {
 
             rssValues.add(stats[0]);
             dirtyValues.add(stats[1]);
+            dirtyPvmfwValues.add(stats[2]);
+            dirtyGuestVmValues.add(stats[3]);
         }
 
         double medianRss = calculateMedian(rssValues);
         double medianDirty = calculateMedian(dirtyValues);
+        double medianDirtyPvmfw = calculateMedian(dirtyPvmfwValues);
+        double medianDirtyGuestVm = calculateMedian(dirtyGuestVmValues);
 
         Bundle status = new Bundle();
         status.putDouble(config.vmName + "/memory/rss_mb", medianRss);
         status.putDouble(config.vmName + "/memory/dirty_mb", medianDirty);
+        status.putDouble(config.vmName + "/memory/pvmfw_dirty_mb", medianDirtyPvmfw);
+        status.putDouble(config.vmName + "/memory/guest_vm_dirty_mb", medianDirtyGuestVm);
+
         getInstrumentation().sendStatus(0, status);
     }
 
@@ -98,7 +110,27 @@ public class TrustyVmBenchmarks {
         double rssMb = rssKb / 1024.0;
         double dirtyMb = (sharedDirtyKb + privateDirtyKb) / 1024.0;
 
-        return new double[] {rssMb, dirtyMb};
+        List<ProcessUtil.SMapEntry> memoryEntries =
+                ProcessUtil.getProcessSmaps(pid, SystemUtil::runShellCommand);
+
+        long dirtyPvmfwKb = 0;
+        long dirtyGuestVmKb = 0;
+
+        for (ProcessUtil.SMapEntry entry : memoryEntries) {
+            if (GUEST_MEMFD_NAME.equals(entry.name)) {
+                long privateDirty = entry.metrics.getOrDefault("Private_Dirty", 0L);
+                if (entry.offset == PVMFW_OFFSET) {
+                    dirtyPvmfwKb += privateDirty;
+                } else if (entry.offset == GUEST_VM_OFFSET) {
+                    dirtyGuestVmKb += privateDirty;
+                }
+            }
+        }
+
+        double dirtyPvmfwMb = dirtyPvmfwKb / 1024.0;
+        double dirtyGuestVmMb = dirtyGuestVmKb / 1024.0;
+
+        return new double[] {rssMb, dirtyMb, dirtyPvmfwMb, dirtyGuestVmMb};
     }
 
     private double calculateMedian(List<Double> values) {

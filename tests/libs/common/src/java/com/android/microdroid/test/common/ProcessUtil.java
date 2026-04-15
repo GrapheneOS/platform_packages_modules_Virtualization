@@ -31,12 +31,14 @@ public final class ProcessUtil {
     /** A memory map entry from /proc/{pid}/smaps */
     public static class SMapEntry {
         public String name;
+        public long offset;
         public Map<String, Long> metrics;
 
         @Override
         public String toString() {
             StringBuilder sb = new StringBuilder();
             sb.append("name: " + name + "\n");
+            sb.append("offset: " + Long.toHexString(offset) + "\n");
             metrics.forEach(
                     (k, v) -> {
                         sb.append("  " + k + ": " + v + "\n");
@@ -174,6 +176,17 @@ public final class ProcessUtil {
             } else {
                 entry.name = "";
             }
+
+            entry.offset = -1;
+            // Capture the offset field (index 2) from the header
+            if (parts.length >= 3) {
+                try {
+                    entry.offset = Long.parseLong(parts[2], 16);
+                } catch (java.lang.NumberFormatException e) {
+                    // Ignore malformed offsets which could not be parsed
+                }
+            }
+
             entry.metrics = new HashMap<String, Long>();
             entries.add(entry);
         }
