@@ -247,101 +247,7 @@ object VmController {
                 virtualMachine = vm
                 Logger.setup(context, vm, Executors.newFixedThreadPool(2))
 
-                val callback =
-                    object : VirtualMachineCallback {
-                        override fun onPayloadStarted(vm: VirtualMachine) {}
-
-                        override fun onPayloadReady(vm: VirtualMachine) {}
-
-                        override fun onPayloadFinished(vm: VirtualMachine, exitCode: Int) {}
-
-                        override fun onError(vm: VirtualMachine, errorCode: Int, message: String) {
-                            Log.e(TAG, "VM error: $message ($errorCode)")
-                            _vmState.value = VmState.Error(RuntimeException("VM error: $message"))
-                            _guestAgentController.value?.stop()
-                        }
-
-                        override fun onStopped(vm: VirtualMachine, reason: Int) {
-                            Log.i("VmController", "VM stopped. reason: $reason")
-                            // Give some time for Logger to catch up with the latest console output.
-                            Logger.waitForLoggingToFinish()
-                            val isExpectedStop =
-                                _vmState.value == VmState.Stopping ||
-                                    _vmState.value == VmState.Stopped
-                            if (
-                                reason == VirtualMachineCallback.STOP_REASON_SHUTDOWN ||
-                                    (reason == VirtualMachineCallback.STOP_REASON_KILLED &&
-                                        isExpectedStop)
-                            ) {
-                                _vmState.value = VmState.Stopped
-                            } else if (reason == VirtualMachineCallback.STOP_REASON_REBOOT) {
-                                if (Logger.isOomDetected(context, vmName)) {
-                                    _vmState.value = VmState.Error(OomException())
-                                } else {
-                                    _vmState.value = VmState.Rebooting
-                                }
-                            } else {
-                                Log.e("VmController", "VM stopped unexpectedly. reason: $reason")
-                                if (Logger.isOomDetected(context, vmName)) {
-                                    _vmState.value = VmState.Error(OomException())
-                                } else {
-                                    _vmState.value =
-                                        VmState.Error(
-                                            RuntimeException("VM stopped unexpectedly: $reason")
-                                        )
-                                }
-                            }
-                            _guestAgentController.value?.stop()
-                        }
-
-                        override fun onGuestAgentRegistered(vm: VirtualMachine, port: Int) {
-                            Log.d(
-                                TAG,
-                                "Guest agent registered on port $port. Imply AIDL connection",
-                            )
-
-                            var guestAgentBinder: IBinder? = null
-                            try {
-                                guestAgentBinder = vm.connectToVsockServer(port.toLong())
-                            } catch (e: Exception) {
-                                _vmState.value =
-                                    VmState.Error(
-                                        RuntimeException("Failed to connect to guest agent", e)
-                                    )
-                                return
-                            }
-                            val guestAgent = IGuestAgent.Stub.asInterface(guestAgentBinder)
-
-                            var binder: IBinder? = null
-                            try {
-                                binder = guestAgent.getAgentExtension(IDebianService.DESCRIPTOR)
-                            } catch (e: Exception) {
-                                _vmState.value =
-                                    VmState.Error(
-                                        RuntimeException(
-                                            "Failed to get extension from guest agent",
-                                            e,
-                                        )
-                                    )
-                                return
-                            }
-                            if (binder == null) {
-                                _vmState.value =
-                                    VmState.Error(
-                                        RuntimeException(
-                                            "Guest agent returned null for Debian service extension"
-                                        )
-                                    )
-                                return
-                            }
-                            val debian_service = IDebianService.Stub.asInterface(binder)
-
-                            val cid = vm!!.cid
-                            _guestAgentController.value?.start(cid, guestAgent, debian_service)
-
-                            Log.d(TAG, "Guest agent ready")
-                        }
-                    }
+                val callback = VmCallback(context, vmName, _vmState, _guestAgentController)
 
                 vm.setCallback(Executors.newSingleThreadExecutor(), callback)
                 vm.run()
@@ -352,7 +258,7 @@ object VmController {
                     val port = bridge.start()
                     if (port == null) {
                         Log.e(TAG, "Failed to start bridge")
-                        _vmState.value = VmState.Error(RuntimeException("Failed to start bridge"))
+                        _vmState.value = VmState.Error("Failed to start bridge")
                     } else {
                         Log.d(TAG, "localhost is running with port=" + port)
                         _vmState.value =
@@ -367,10 +273,7 @@ object VmController {
                     repositoryScope.launch {
                         delay(TimeUnit.SECONDS.toMillis(effectiveTimeout.toLong()))
                         if (_vmState.value == VmState.Starting) {
-                            _vmState.value =
-                                VmState.Error(
-                                    RuntimeException("Timed out waiting for terminal service")
-                                )
+                            _vmState.value = VmState.Error("Timed out waiting for terminal service")
                         }
                     }
                 } else if (!canUseTtydOverVsock()) {
@@ -481,8 +384,7 @@ object VmController {
                 } catch (e: IllegalArgumentException) {
                     // Ignore if already unregistered
                 }
-                _vmState.value =
-                    VmState.Error(RuntimeException("Timed out waiting for terminal service"))
+                _vmState.value = VmState.Error("Timed out waiting for terminal service")
             }
         }
     }
@@ -502,7 +404,7 @@ object VmController {
             try {
                 virtualMachine?.stop()
             } catch (e: VirtualMachineException) {
-                Log.w("VmController", "Failed to stop VM", e)
+                Log.w(TAG, "Failed to stop VM", e)
             }
             _vmState.value = VmState.Stopped
         }
@@ -544,4 +446,83 @@ object VmController {
 
             cuttlefish || goldfish
         }()
+}
+
+private class VmCallback(
+    private val context: Context,
+    private val vmName: String,
+    private val vmState: MutableStateFlow<VmState>,
+    private val guestAgentController: MutableStateFlow<GuestAgentController?>,
+) : VirtualMachineCallback {
+    private val TAG = "VmController"
+
+    override fun onPayloadStarted(vm: VirtualMachine) {}
+
+    override fun onPayloadReady(vm: VirtualMachine) {}
+
+    override fun onPayloadFinished(vm: VirtualMachine, exitCode: Int) {}
+
+    override fun onError(vm: VirtualMachine, errorCode: Int, message: String) {
+        Log.e(TAG, "VM error: $message ($errorCode)")
+        vmState.value = VmState.Error("VM error: $message")
+        guestAgentController.value?.stop()
+    }
+
+    override fun onStopped(vm: VirtualMachine, reason: Int) {
+        Log.i(TAG, "VM stopped. reason: $reason")
+        // Give some time for Logger to catch up with the latest console output.
+        Logger.waitForLoggingToFinish()
+        val isExpectedStop = vmState.value == VmState.Stopping || vmState.value == VmState.Stopped
+        if (
+            reason == VirtualMachineCallback.STOP_REASON_SHUTDOWN ||
+                (reason == VirtualMachineCallback.STOP_REASON_KILLED && isExpectedStop)
+        ) {
+            vmState.value = VmState.Stopped
+        } else if (reason == VirtualMachineCallback.STOP_REASON_REBOOT) {
+            if (Logger.isOomDetected(context, vmName)) {
+                vmState.value = VmState.Error(VmController.OomException())
+            } else {
+                vmState.value = VmState.Rebooting
+            }
+        } else {
+            Log.e(TAG, "VM stopped unexpectedly. reason: $reason")
+            if (Logger.isOomDetected(context, vmName)) {
+                vmState.value = VmState.Error(VmController.OomException())
+            } else {
+                vmState.value = VmState.Error("VM stopped unexpectedly: $reason")
+            }
+        }
+        guestAgentController.value?.stop()
+    }
+
+    override fun onGuestAgentRegistered(vm: VirtualMachine, port: Int) {
+        Log.d(TAG, "Guest agent registered on port $port. Imply AIDL connection")
+
+        var guestAgentBinder: IBinder? = null
+        try {
+            guestAgentBinder = vm.connectToVsockServer(port.toLong())
+        } catch (e: Exception) {
+            vmState.value = VmState.Error("Failed to connect to guest agent", e)
+            return
+        }
+        val guestAgent = IGuestAgent.Stub.asInterface(guestAgentBinder)
+
+        var binder: IBinder? = null
+        try {
+            binder = guestAgent.getAgentExtension(IDebianService.DESCRIPTOR)
+        } catch (e: Exception) {
+            vmState.value = VmState.Error("Failed to get extension from guest agent", e)
+            return
+        }
+        if (binder == null) {
+            vmState.value = VmState.Error("getAgentExtension() shouldn't return null")
+            return
+        }
+        val debian_service = IDebianService.Stub.asInterface(binder)
+
+        val cid = vm.cid
+        guestAgentController.value?.start(cid, guestAgent, debian_service)
+
+        Log.d(TAG, "Guest agent ready")
+    }
 }
