@@ -167,7 +167,7 @@ impl VirtualizationService {
         command.arg0(format!("virtmgr_{prog_name}"));
 
         let process = SharedChild::spawn(&mut command)?;
-        let is_tty = isatty(std::io::stdout().as_raw_fd())?;
+        let is_tty = isatty(std::io::stdout())?;
         let cur_group_id = if is_tty { Some(tcgetpgrp(std::io::stdout())?) } else { None };
         let new_group_id = Pid::from_raw(process.id().try_into().unwrap());
         if is_tty {

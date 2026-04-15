@@ -50,7 +50,7 @@ rust_defaults {
         "libmicrodroid_metadata",
         "libmicrodroid_payload_config",
         "libmicrodroid_uids",
-        "libnix_0_29_0",
+        "libnix",
         "libprotobuf",
         "librpc_servicemanager",
         "librpcbinder_rs",

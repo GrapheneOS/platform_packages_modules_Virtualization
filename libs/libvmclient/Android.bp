@@ -14,7 +14,7 @@ rust_defaults {
         "libbinder_rs",
         "libcommand_fds",
         "liblog_rust",
-        "libnix_0_29_0",
+        "libnix",
         "librpcbinder_rs",
         "libshared_child",
         "libthiserror",

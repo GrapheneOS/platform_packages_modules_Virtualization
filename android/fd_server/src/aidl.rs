@@ -27,7 +27,7 @@ use std::convert::TryInto;
 use std::fs::File;
 use std::io;
 use std::os::unix::fs::FileExt;
-use std::os::unix::io::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd};
+use std::os::unix::io::{AsFd, AsRawFd, BorrowedFd, OwnedFd};
 use std::path::{Component, Path, PathBuf, MAIN_SEPARATOR};
 use std::sync::{Arc, RwLock};
 
@@ -286,7 +286,7 @@ impl IVirtFdService for FdService {
             FdConfig::OutputDir(dir) => {
                 let mode = validate_file_mode(mode)?;
                 let new_fd = openat(
-                    Some(dir.as_raw_fd()),
+                    dir,
                     basename,
                     // This function is supposed to be only called when FUSE/authfs thinks the file
                     // does not exist. However, if the file does exist from the view of fd_server
@@ -296,9 +296,7 @@ impl IVirtFdService for FdService {
                     mode,
                 )
                 .map_err(new_errno_error)?;
-                // SAFETY: new_fd is just created and not an error.
-                let new_file = unsafe { File::from_raw_fd(new_fd) };
-                Ok((new_fd, FdConfig::ReadWrite(new_file)))
+                Ok((new_fd.as_raw_fd(), FdConfig::ReadWrite(new_fd.into())))
             }
             _ => Err(new_errno_error(Errno::ENOTDIR)),
         })
@@ -314,19 +312,13 @@ impl IVirtFdService for FdService {
 
         self.insert_new_fd(dir_fd, |config| match config {
             FdConfig::InputDir(_) => Err(new_errno_error(Errno::EACCES)),
-            FdConfig::OutputDir(_) => {
+            FdConfig::OutputDir(dir) => {
                 let mode = validate_file_mode(mode)?;
-                mkdirat(Some(dir_fd), basename, mode).map_err(new_errno_error)?;
-                let new_dir_fd = openat(
-                    Some(dir_fd),
-                    basename,
-                    OFlag::O_DIRECTORY | OFlag::O_RDONLY,
-                    Mode::empty(),
-                )
-                .map_err(new_errno_error)?;
-                // SAFETY: new_dir_fd is just created and not an error.
-                let fd_owner = unsafe { OwnedFd::from_raw_fd(new_dir_fd) };
-                Ok((new_dir_fd, FdConfig::OutputDir(fd_owner)))
+                mkdirat(&*dir, basename, mode).map_err(new_errno_error)?;
+                let new_dir_fd =
+                    openat(dir, basename, OFlag::O_DIRECTORY | OFlag::O_RDONLY, Mode::empty())
+                        .map_err(new_errno_error)?;
+                Ok((new_dir_fd.as_raw_fd(), FdConfig::OutputDir(new_dir_fd)))
             }
             _ => Err(new_errno_error(Errno::ENOTDIR)),
         })
@@ -336,9 +328,8 @@ impl IVirtFdService for FdService {
         validate_basename(basename)?;
 
         self.handle_fd(dir_fd, |config| match config {
-            FdConfig::OutputDir(_) => {
-                unlinkat(Some(dir_fd), basename, UnlinkatFlags::NoRemoveDir)
-                    .map_err(new_errno_error)?;
+            FdConfig::OutputDir(dir) => {
+                unlinkat(dir, basename, UnlinkatFlags::NoRemoveDir).map_err(new_errno_error)?;
                 Ok(())
             }
             FdConfig::InputDir(_) => Err(new_errno_error(Errno::EACCES)),
@@ -350,9 +341,8 @@ impl IVirtFdService for FdService {
         validate_basename(basename)?;
 
         self.handle_fd(dir_fd, |config| match config {
-            FdConfig::OutputDir(_) => {
-                unlinkat(Some(dir_fd), basename, UnlinkatFlags::RemoveDir)
-                    .map_err(new_errno_error)?;
+            FdConfig::OutputDir(dir) => {
+                unlinkat(dir, basename, UnlinkatFlags::RemoveDir).map_err(new_errno_error)?;
                 Ok(())
             }
             FdConfig::InputDir(_) => Err(new_errno_error(Errno::EACCES)),
@@ -362,9 +352,13 @@ impl IVirtFdService for FdService {
 
     fn chmod(&self, fd: i32, mode: i32) -> BinderResult<()> {
         self.handle_fd(fd, |config| match config {
-            FdConfig::ReadWrite(_) | FdConfig::OutputDir(_) => {
+            FdConfig::ReadWrite(file) => {
                 let mode = validate_file_mode(mode)?;
-                fchmod(fd, mode).map_err(new_errno_error)
+                fchmod(file, mode).map_err(new_errno_error)
+            }
+            FdConfig::OutputDir(dir) => {
+                let mode = validate_file_mode(mode)?;
+                fchmod(dir, mode).map_err(new_errno_error)
             }
             _ => Err(new_errno_error(Errno::EACCES)),
         })
@@ -404,10 +398,8 @@ fn new_errno_error(errno: Errno) -> Status {
 }
 
 fn open_readonly_at(dir_fd: BorrowedFd, path: &Path) -> nix::Result<File> {
-    let new_fd = openat(Some(dir_fd.as_raw_fd()), path, OFlag::O_RDONLY, Mode::empty())?;
-    // SAFETY: new_fd is just created successfully and not owned.
-    let new_file = unsafe { File::from_raw_fd(new_fd) };
-    Ok(new_file)
+    let new_fd = openat(dir_fd, path, OFlag::O_RDONLY, Mode::empty())?;
+    Ok(new_fd.into())
 }
 
 fn validate_and_cast_offset(offset: i64) -> Result<u64, Status> {
