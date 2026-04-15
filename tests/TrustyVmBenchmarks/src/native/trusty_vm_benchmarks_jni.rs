@@ -60,14 +60,14 @@ pub extern "system" fn Java_com_android_trusty_vm_benchmarks_TrustyJni_bootVm(
         }
     };
 
-    try_boot_vm(env, kernel_path, rpc_service_config, vm_name.clone())
+    try_run_vm(env, kernel_path, rpc_service_config, vm_name.clone())
         .inspect(|_| info!("{vm_name} VM booted successfully."))
         .inspect_err(|e| error!("Failed to boot {vm_name} VM: {e:?}"))
         .is_ok()
         .into()
 }
 
-fn try_boot_vm(
+fn try_run_vm(
     mut env: JNIEnv,
     kernel_path: JString,
     rpc_service_config: JString,
