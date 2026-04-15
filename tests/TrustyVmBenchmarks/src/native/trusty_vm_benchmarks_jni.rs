@@ -24,10 +24,13 @@ use log::{debug, error, info};
 use once_cell::sync::Lazy;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::thread::sleep;
+use std::time::Duration;
 use vm_launcher::{
     create_log_writer, parse_rpc_service_configs, register_accessors, run_vm, VmConfig,
 };
 
+const DEFAULT_VM_BOOT_WAIT_SECS: u64 = 5;
 static RUNNING_VM: Lazy<Mutex<Option<vmclient::VmInstance>>> = Lazy::new(|| Mutex::new(None));
 
 /// Initializes the logger. Called once from Java's static block.
@@ -98,6 +101,9 @@ fn try_run_vm(
         let rpc_service_config_path = Path::new(&rpc_service_config_str);
         check_vm_connectivity(&vm, rpc_service_config_path)
             .context("failed to check connectivity to vm")?;
+    } else {
+        debug!("rpc_service_config not found. sleeping for {} secs", DEFAULT_VM_BOOT_WAIT_SECS);
+        sleep(Duration::from_secs(DEFAULT_VM_BOOT_WAIT_SECS));
     }
 
     let mut guard =
