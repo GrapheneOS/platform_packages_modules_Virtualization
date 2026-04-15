@@ -66,12 +66,18 @@ rust_bindgen {
 
 cc_library_static {
     name: "libcom_android_compos_ffi_cpp_wrapper",
+    host_supported: true,
     srcs: ["cpp_wrapper/src/verified_dex2oat_compilation_wrapper.cc"],
-    local_include_dirs: ["cpp_wrapper/include"],
-    export_include_dirs: ["cpp_wrapper/include"],
+    local_include_dirs: [
+        "cpp_wrapper/include",
+        "include",
+    ],
+    export_include_dirs: [
+        "cpp_wrapper/include",
+        "include",
+    ],
     shared_libs: [
         "libbase",
-        "libcom_android_compos_ffi_c",
     ],
     min_sdk_version: "31",
     apex_available: [
@@ -90,4 +96,17 @@ rust_test {
         "libcompos_wrappers_with_mocks",
     ],
     flags: ["-A dead_code"],
+}
+
+cc_test {
+    name: "libcom_android_compos_ffi_cpp_wrapper_test",
+    srcs: ["cpp_wrapper/tests/verified_dex2oat_compilation_wrapper_test.cc"],
+    static_libs: [
+        "libcom_android_compos_ffi_cpp_wrapper",
+    ],
+    shared_libs: [
+        "libbase",
+    ],
+    test_config: "AndroidTest.xml",
+    test_suites: ["general-tests"],
 }
