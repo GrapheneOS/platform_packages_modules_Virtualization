@@ -357,7 +357,7 @@ extern "C" AndroidDisplaySurface* create_android_surface(struct AndroidDisplayCo
     }
 
     AndroidDisplaySurface& surface = ctx->disp_service->getSurface(forCursor);
-    if (auto ret = surface.configure(width, height); !ret.ok()) {
+    if (auto ret = surface.configure(width, height); !ret.has_value()) {
         ctx->errorf("Failed to configure surface %s: %s", surface.name().c_str(),
                     ret.error().message().c_str());
     }
@@ -386,7 +386,7 @@ extern "C" bool get_android_surface_buffer(struct AndroidDisplayContext* ctx,
     }
 
     auto ret = surface->lock(out_buffer);
-    if (!ret.ok()) {
+    if (!ret.has_value()) {
         ctx->errorf("Failed to lock surface %s: %s", surface->name().c_str(),
                     ret.error().message().c_str());
         return false;
@@ -418,7 +418,7 @@ extern "C" void post_android_surface_buffer(struct AndroidDisplayContext* ctx,
     }
 
     auto ret = surface->unlockAndPost();
-    if (!ret.ok()) {
+    if (!ret.has_value()) {
         ctx->errorf("Failed to unlock and post for surface %s: %s", surface->name().c_str(),
                     ret.error().message().c_str());
     }
@@ -480,14 +480,14 @@ extern "C" void android_display_flip_to(struct AndroidDisplayContext* ctx,
     }
 
     auto ahbResult = info->toAHardwareBuffer();
-    if (!ahbResult.ok()) {
+    if (!ahbResult.has_value()) {
         ctx->errorf("%s", ahbResult.error().message().c_str());
         return;
     }
     AHardwareBuffer* ahb = *ahbResult;
 
     auto ret = surface->setBuffer(ahb);
-    if (!ret.ok()) {
+    if (!ret.has_value()) {
         ctx->errorf("Failed to set buffer %s: %s", surface->name().c_str(),
                     ret.error().message().c_str());
     }
