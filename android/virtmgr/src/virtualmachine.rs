@@ -481,7 +481,7 @@ impl aidl::IVirtualizationService for VirtualizationService {
         // supports Secretkeeper. Guest OS needs to use Secretkeeper based secrets. Microdroid does
         // this, however other guest OSes may do things differently.
         check_manage_access()?;
-        Ok(secretkeeper::is_supported())
+        Ok(secretkeeper::is_declared())
     }
 
     fn removeVmInstance(&self, instance_id: &[u8; 64]) -> binder::Result<()> {
@@ -733,10 +733,15 @@ impl VirtualizationService {
             check_use_custom_virtual_machine()?;
         }
 
+        let secretkeeper_status = secretkeeper::status(config);
+
         let mut device_tree_overlays = vec![];
-        if let Some(dt_overlay) =
-            maybe_create_reference_dt_overlay(config, &instance_id, &temporary_directory)?
-        {
+        if let Some(dt_overlay) = maybe_create_reference_dt_overlay(
+            config,
+            &instance_id,
+            &temporary_directory,
+            secretkeeper_status,
+        )? {
             device_tree_overlays.push(dt_overlay);
         }
 
@@ -928,7 +933,7 @@ impl VirtualizationService {
             vms.push(Arc::downgrade(&instance));
         }
 
-        let vm = VirtualMachine::create(instance);
+        let vm = VirtualMachine::create(instance, secretkeeper_status);
 
         register_to_global_service(&vm)
             .context(format!("Failed to register VM ({cid}) to the global service"))
@@ -1054,6 +1059,7 @@ fn maybe_create_reference_dt_overlay(
     config: &aidl::VirtualMachineConfig,
     instance_id: &[u8; 64],
     temporary_directory: &Path,
+    secretkeeper_status: secretkeeper::SecretkeeperStatus,
 ) -> binder::Result<Option<File>> {
     // Currently, VirtMgr adds the host copy of reference DT & untrusted properties
     // (e.g. instance-id)
@@ -1071,17 +1077,14 @@ fn maybe_create_reference_dt_overlay(
         .context("Failed to extract vendor hashtree digest")
         .or_service_specific_exception(-1)?;
 
-    let want_updatable = extract_want_updatable(config);
-    // On desktop where secretkeeper runs within the security_vm, avoid
-    // wait_on_interface(SECRETKEEPER_IDENTIFIER) call which results in
-    // deadlock.
-    // TODO(crmullins): Make want_updatable false for Security VM.
+    // TODO(crmullins): remove this once desktop use of --disable-secretkeeper flag lands
     let vm_runs_secretkeeper = match config {
         aidl::VirtualMachineConfig::AppConfig(_) => false,
         aidl::VirtualMachineConfig::RawConfig(config) => config.name == "security_vm",
     };
+
     let defer_rollback_protection =
-        want_updatable && secretkeeper::is_supported() && !vm_runs_secretkeeper;
+        secretkeeper::is_declared() && secretkeeper_status.is_enabled() && !vm_runs_secretkeeper;
     let secretkeeper_public_key = if defer_rollback_protection {
         let sk: Strong<dyn aidl::ISecretkeeper> =
             binder::wait_for_interface(SECRETKEEPER_IDENTIFIER)?;
@@ -1600,11 +1603,18 @@ fn check_label_for_file(
 /// Implementation of the AIDL `IVirtualMachine` interface. Used as a handle to a VM.
 struct VirtualMachine {
     instance: Arc<VmInstance>,
+    secretkeeper_status: secretkeeper::SecretkeeperStatus,
 }
 
 impl VirtualMachine {
-    fn create(instance: Arc<VmInstance>) -> Strong<dyn aidl::IVirtualMachine> {
-        aidl::BnVirtualMachine::new_binder(VirtualMachine { instance }, BinderFeatures::default())
+    fn create(
+        instance: Arc<VmInstance>,
+        secretkeeper_status: secretkeeper::SecretkeeperStatus,
+    ) -> Strong<dyn aidl::IVirtualMachine> {
+        aidl::BnVirtualMachine::new_binder(
+            VirtualMachine { instance, secretkeeper_status },
+            BinderFeatures::default(),
+        )
     }
 
     fn handle_vendor_tee_services(&self) -> binder::Result<()> {
@@ -1791,7 +1801,9 @@ impl aidl::IVirtualMachine for VirtualMachine {
         if self.instance.requires_vm_service {
             let cid = self.instance.cid;
             // Start VM service listening for connections from the new CID on port=CID.
-            let service = VirtualMachineService::new_binder(self.instance.clone()).as_binder();
+            let service =
+                VirtualMachineService::new_binder(self.instance.clone(), self.secretkeeper_status)
+                    .as_binder();
             let port = cid;
             let (vm_server, _) = RpcServer::new_vsock(service, cid, port)
                 .context(format!("Could not start RpcServer on port {port}"))
@@ -2112,16 +2124,6 @@ fn extract_instance_id(config: &aidl::VirtualMachineConfig) -> [u8; 64] {
     }
 }
 
-fn extract_want_updatable(config: &aidl::VirtualMachineConfig) -> bool {
-    match config {
-        aidl::VirtualMachineConfig::RawConfig(_) => true,
-        aidl::VirtualMachineConfig::AppConfig(config) => {
-            let Some(custom) = &config.customConfig else { return true };
-            custom.wantUpdatable
-        }
-    }
-}
-
 fn extract_encrypted_store_kek(
     config: &aidl::VirtualMachineConfig,
 ) -> Option<Strong<dyn aidl::IEncryptedStoreKEK>> {
@@ -2312,6 +2314,7 @@ impl IRpcProvider for HostRpcProvider {
 /// Implementation of `IVirtualMachineService`, the entry point of the AIDL service.
 struct VirtualMachineService {
     vm_instance: Arc<VmInstance>,
+    secretkeeper_status: secretkeeper::SecretkeeperStatus,
 }
 
 impl Interface for VirtualMachineService {}
@@ -2361,7 +2364,7 @@ impl aidl::IVirtualMachineService for VirtualMachineService {
     }
 
     fn getSecretkeeper(&self) -> binder::Result<Strong<dyn aidl::ISecretkeeper>> {
-        if !secretkeeper::is_supported() {
+        if !(self.secretkeeper_status.is_enabled() && secretkeeper::is_declared()) {
             return Err(StatusCode::NAME_NOT_FOUND)?;
         }
         let sk = binder::wait_for_interface(SECRETKEEPER_IDENTIFIER)?;
@@ -2468,9 +2471,12 @@ fn is_vm_capabilities_hal_supported() -> bool {
 }
 
 impl VirtualMachineService {
-    fn new_binder(vm_instance: Arc<VmInstance>) -> Strong<dyn aidl::IVirtualMachineService> {
+    fn new_binder(
+        vm_instance: Arc<VmInstance>,
+        secretkeeper_status: secretkeeper::SecretkeeperStatus,
+    ) -> Strong<dyn aidl::IVirtualMachineService> {
         aidl::BnVirtualMachineService::new_binder(
-            VirtualMachineService { vm_instance },
+            VirtualMachineService { vm_instance, secretkeeper_status },
             BinderFeatures::default(),
         )
     }

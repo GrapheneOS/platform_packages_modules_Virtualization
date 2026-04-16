@@ -75,6 +75,10 @@ pub struct Args {
     /// Whether to use the early virtmgr.
     #[arg(long="no-early", default_value_t = true, action = clap::ArgAction::SetFalse)]
     early: bool,
+
+    /// Whether the VM should use Secretkeeper.
+    #[arg(long="disable-secretkeeper", default_value_t = true, action = clap::ArgAction::SetFalse)]
+    enable_secretkeeper: bool,
 }
 
 impl Args {
@@ -97,6 +101,7 @@ impl Args {
             console_out: Some(console_out),
             log: Some(log_out),
             early: self.early,
+            enable_secretkeeper: self.enable_secretkeeper,
         }
     }
 }

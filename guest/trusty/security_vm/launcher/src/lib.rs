@@ -70,6 +70,9 @@ pub struct VmConfig {
 
     /// Whether to use the early virtmgr.
     pub early: bool,
+
+    /// Whether the VM should use Secretkeeper.
+    pub enable_secretkeeper: bool,
 }
 
 /// Runs the vm and returns a VmInstance if successful
@@ -119,6 +122,7 @@ pub fn run_vm(config: VmConfig) -> Result<VmInstance> {
         platformVersion: "~1.0".to_owned(),
         teeServices: config.tee_services,
         instanceId: instance_id,
+        enableSecretkeeper: config.enable_secretkeeper,
         ..Default::default()
     });
 
