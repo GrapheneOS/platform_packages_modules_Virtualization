@@ -74,9 +74,9 @@ signing. The key arguments are:
     script.
 
     OEMs delivering a Trusty vendor VM must ensure its payload is properly
-    signed. It is recommended to use an OEM vendor-specific key, in which
-    case `pvmfw` entry 5 must be provisioned with this vendor key as described in
-    the [pvmfw documentation](../../pvmfw/README.md).
+    signed. It is recommended to use an OEM vendor-specific key, in which case
+    `pvmfw` entry 5 must be provisioned with this vendor key as described in the
+    [pvmfw documentation](../../pvmfw/README.md).
 
 *   **`partition_name`**: The name of the partition, which is set to "boot". In
     the context of AVB, this serves as a domain separator for the signature. It
