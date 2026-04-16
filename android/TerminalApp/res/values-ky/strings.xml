@@ -153,6 +153,10 @@
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"Терминалдын темасын өткөрүп алуу"</string>
     <string name="error_title" msgid="405150657301906598">"Оңдолбос ката"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"Мүчүлүштүк жөнүндө кабарлоо"</string>
+    <!-- no translation found for error_btn_settings (2671379594530556201) -->
+    <skip />
+    <!-- no translation found for error_oom_message (6421871661085894625) -->
+    <skip />
     <string name="upgrade_desc" msgid="5082726326034764623">"Сиз колдонуп жаткан Linux терминалы эскирип калды. Улантуу үчүн аны жаңыртыңыз.\nМаалыматтардын камдык көчүрмөсү <xliff:g id="PATH">/mnt/backup</xliff:g> дарегинде сакталат"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"Жаңыртуу"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"Чычканды кулпудан чыгаруу үчүн Ctrl+Alt баскычтарын басыңыз"</string>

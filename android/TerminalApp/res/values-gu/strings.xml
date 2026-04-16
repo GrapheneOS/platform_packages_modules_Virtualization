@@ -153,6 +153,8 @@
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"ટર્મિનલ થીમ આયાત કરો"</string>
     <string name="error_title" msgid="405150657301906598">"ભૂલને કારણે રિકવર કરવો અશક્ય"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"બગની જાણ કરો"</string>
+    <string name="error_btn_settings" msgid="2671379594530556201">"સેટિંગ"</string>
+    <string name="error_oom_message" msgid="6421871661085894625">"મેમરી સમાપ્ત થઈ હોવાની ભાળ મળી છે. RAMનું કદ વધારી જુઓ."</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"તમે જે Linux ટર્મિનલનો ઉપયોગ કરતા હતા, તે જૂનું થઈ ગયું છે. આગળ વધવા માટે કૃપા કરીને અપગ્રેડ કરો.\n<xliff:g id="PATH">/mnt/backup</xliff:g> પર ડેટાનું બૅકઅપ લેવામાં આવશે"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"અપગ્રેડ કરો"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"માઉસ લૉક રિલીઝ કરવા માટે Ctrl+Alt દબાવો"</string>
