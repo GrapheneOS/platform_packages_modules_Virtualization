@@ -239,7 +239,7 @@ std::optional<uint32_t> getPropertyValueUint(const ResXMLTree& prop_tag) {
 
         if (attributeName == VALUE_ATTRIBUTE_NAME) {
             auto value = getU32Attribute(prop_tag, i);
-            if (!value.ok()) {
+            if (!value.has_value()) {
                 LOG(ERROR) << "Failed to parse value : " << value.error();
                 return std::nullopt;
             }
@@ -279,17 +279,17 @@ Result<unique_ptr<ApkManifestInfo>> parseManifest(const void* manifest, size_t s
         if (namespaceUrl.empty()) {
             if (attributeName == PACKAGE_ATTRIBUTE_NAME) {
                 auto result = getStringOnlyAttribute(tree, i);
-                if (!result.ok()) return Error() << "Package name: " << result.error();
+                if (!result.has_value()) return Error() << "Package name: " << result.error();
                 info->package = *result;
             }
         } else if (namespaceUrl == ANDROID_NAMESPACE_URL) {
             if (attributeName == VERSION_CODE_ATTRIBUTE_NAME) {
                 auto result = getU32Attribute(tree, i);
-                if (!result.ok()) return Error() << "Version code: " << result.error();
+                if (!result.has_value()) return Error() << "Version code: " << result.error();
                 info->version_code = *result;
             } else if (attributeName == VERSION_CODE_MAJOR_ATTRIBUTE_NAME) {
                 auto result = getU32Attribute(tree, i);
-                if (!result.ok()) return Error() << "Version code major: " << result.error();
+                if (!result.has_value()) return Error() << "Version code major: " << result.error();
                 info->version_code_major = *result;
             }
         }
@@ -377,7 +377,7 @@ Result<unique_ptr<ApkManifestInfo>> parseManifest(const void* manifest, size_t s
 
 const ApkManifestInfo* extractManifestInfo(const void* manifest, size_t size) {
     auto result = parseManifest(manifest, size);
-    if (!result.ok()) {
+    if (!result.has_value()) {
         LOG(ERROR) << "Failed to parse APK manifest:" << result.error().message();
         return nullptr;
     }

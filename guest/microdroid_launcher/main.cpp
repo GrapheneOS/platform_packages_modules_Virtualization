@@ -81,7 +81,7 @@ int main(int argc, char* argv[]) {
 
     const char* libname = argv[1];
     auto handle = load(libname);
-    if (!handle.ok()) {
+    if (!handle.has_value()) {
         LOG(ERROR) << "Failed to load " << libname << ": " << handle.error().message();
         return EXIT_FAILURE;
     }
