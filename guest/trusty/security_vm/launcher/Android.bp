@@ -10,10 +10,15 @@ genrule {
         select(soong_config_variable("trusty_system_vm", "placeholder_trusted_hal"), {
             true: "-e 's@{{extra_vm_launcher_args}}@" +
                 "--rpc-services-config /system_ext/etc/vm/trusty_vm/security_vm_rpc_services-with_placeholders_thal.json@' " +
+                "-e 's@{{set_extra_properties}}@" +
+                "setprop trusty.security_vm.nonsecure_vm_ready 1@' " +
                 "-e 's@{{extra_interfaces}}@" +
                 "    interface aidl android.os.IAccessor/sharedsecret/security_vm_shared_secret@' " +
+                "-e 's@{{memory_size_mib}}@32@' " +
                 "$(in) > $(out)",
             default: "-e 's@{{extra_vm_launcher_args}}@--allow-ffa @' " +
+                "-e 's@{{set_extra_properties}}@@' " +
+                "-e 's@{{memory_size_mib}}@12@'  " +
                 "-e 's@{{extra_interfaces}}@@' $(in) > $(out)",
         }),
 }
