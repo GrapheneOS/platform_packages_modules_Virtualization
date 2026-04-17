@@ -438,10 +438,35 @@ fn main() -> Result<(), Error> {
     }
 }
 
+struct InstanceId<'a>(&'a [u8; 64]);
+impl std::fmt::Debug for InstanceId<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:02x?}", &self.0[..8])
+    }
+}
+
+struct PrintableVmInfo<'a>(
+    &'a android_system_virtualizationservice::aidl::android::system::virtualizationservice::VirtualMachineDebugInfo::VirtualMachineDebugInfo,
+);
+impl std::fmt::Debug for PrintableVmInfo<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("VirtualMachineDebugInfo")
+            .field("name", &self.0.name)
+            .field("cid", &self.0.cid)
+            .field("temporaryDirectory", &self.0.temporaryDirectory)
+            .field("requesterUid", &self.0.requesterUid)
+            .field("requesterPid", &self.0.requesterPid)
+            .field("hostConsoleName", &self.0.hostConsoleName)
+            .field("instanceId", &InstanceId(&self.0.instanceId))
+            .finish()
+    }
+}
+
 /// List the VMs currently running.
 fn command_list(service: &dyn IVirtualizationService) -> Result<(), Error> {
     let vms = service.debugListVms().context("Failed to get list of VMs")?;
-    println!("Running VMs: {vms:#?}");
+    let printable_vms: Vec<_> = vms.iter().map(PrintableVmInfo).collect();
+    println!("Running VMs: {printable_vms:#?}");
     Ok(())
 }
 

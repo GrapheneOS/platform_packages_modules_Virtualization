@@ -44,7 +44,7 @@ use rand::Fill;
 use rkpd_client::get_rkpd_attestation_key;
 use rustutils::android::{
     system_properties,
-    users::{multiuser_get_app_id, multiuser_get_user_id, AID_ROOT, AID_SYSTEM},
+    users::{multiuser_get_app_id, multiuser_get_uid, multiuser_get_user_id, AID_ROOT, AID_SYSTEM},
 };
 use serde::Deserialize;
 use service_vm_comm::Response;
@@ -85,6 +85,23 @@ use vsock::{VsockListener, VsockStream};
 
 /// The unique ID of a VM used (together with a port number) for vsock communication.
 pub type Cid = u32;
+
+/// Wrapper struct to cleanly format instance IDs for logging
+struct InstanceId<'a>(&'a [u8; 64]);
+
+impl std::fmt::Debug for InstanceId<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self, f)
+    }
+}
+
+impl std::fmt::Display for InstanceId<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // See b/331349693: Do not log the full instance id as it is a private to the app that
+        // owns the VM.
+        write!(f, "{}", hex::encode(&self.0[..8]))
+    }
+}
 
 /// Directory in which to write disk image files used while running VMs.
 pub const TEMPORARY_DIRECTORY: &str = "/data/misc/virtualizationservice";
@@ -247,9 +264,9 @@ impl VirtualizationServiceInternal {
             let user_id = multiuser_get_user_id(uid);
             let app_id = multiuser_get_app_id(uid);
             info!(
-                "Recording possible new owner of Secretkeeper entry={:?}:
+                "Recording possible new owner of Secretkeeper entry={}:
                  (user_id={user_id}, app_id={app_id},)",
-                hex::encode(id)
+                InstanceId(id)
             );
             if let Err(e) = sk_state.add_id(id, user_id, app_id) {
                 error!("Failed to update the Secretkeeper entry owner: {e:?}");
@@ -259,9 +276,7 @@ impl VirtualizationServiceInternal {
         }
     }
 
-    fn debug_list_vms_unchecked(
-        &self,
-    ) -> Vec<(Strong<dyn IVirtualMachine>, VirtualMachineDebugInfo)> {
+    fn debug_list_vms_cached(&self) -> Vec<(Strong<dyn IVirtualMachine>, VirtualMachineDebugInfo)> {
         // Make a local copy of the list of VMs to avoid holding a lock while they are queried.
         let vms = self
             .state
@@ -293,7 +308,7 @@ impl Interface for VirtualizationServiceInternal {
             writeln!(writer, "Running {} VMs:", vm_count)?;
             writer.flush()?;
 
-            let vms = self.debug_list_vms_unchecked();
+            let vms = self.debug_list_vms_cached();
             let args = args.iter().map(|x| x.to_string_lossy().to_string()).collect::<Vec<_>>();
 
             const MAX_VMS_TO_DUMP: usize = 100;
@@ -335,6 +350,30 @@ impl Interface for VirtualizationServiceInternal {
             if vms.len() > MAX_VMS_TO_DUMP {
                 writeln!(writer, "... (truncated {} VMs)", vms.len() - MAX_VMS_TO_DUMP)?;
             }
+            writeln!(writer, "\nDumping sk_state:")?;
+
+            if let Some(sk_state) = &mut self.state.lock().unwrap().sk_state {
+                match sk_state.get_all_vms() {
+                    Ok(vms) => {
+                        writeln!(writer, "\tvm.db state: initialized, {} entries", vms.len())?;
+                        for (vm_id, user_id, app_id) in vms {
+                            writeln!(
+                                writer,
+                                "\t\tvm_id: {}, user_id: {}, app_id: {}",
+                                InstanceId(&vm_id),
+                                user_id,
+                                app_id
+                            )?;
+                        }
+                    }
+                    Err(e) => {
+                        writeln!(writer, "\tskipping dump: sk_state.get_all_vms failed: {e:?}")?;
+                    }
+                }
+            } else {
+                writeln!(writer, "\tsk_state is not maintained, Secretkeeper is not available")?;
+            }
+
             Ok(())
         };
 
@@ -462,7 +501,36 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
         check_debug_access()?;
         info!("debugListVMs");
 
-        Ok(self.debug_list_vms_unchecked().into_iter().map(|(_, info)| info).collect())
+        let mut vms: Vec<VirtualMachineDebugInfo> =
+            self.debug_list_vms_cached().into_iter().map(|(_, info)| info).collect();
+
+        let cached_instance_ids: HashSet<[u8; 64]> =
+            vms.iter().map(|info| info.instanceId).collect();
+
+        // Almost all VMs are tracked by sk_state, so we etxract that list and remove the
+        // cached VMs to avoid duplicates.
+        if let Some(sk_state) = &mut self.state.lock().unwrap().sk_state {
+            if let Ok(sk_vms) = sk_state.get_all_vms() {
+                for (vm_id, user_id, app_id) in sk_vms {
+                    if cached_instance_ids.contains(&vm_id) {
+                        continue;
+                    }
+                    let uid = multiuser_get_uid(user_id as u32, app_id as u32);
+                    // These are uncached VMs & therefore CID does not exist.
+                    vms.push(VirtualMachineDebugInfo {
+                        name: InstanceId(&vm_id).to_string(),
+                        cid: -1,
+                        temporaryDirectory: String::new(),
+                        requesterUid: uid as i32,
+                        requesterPid: -1,
+                        hostConsoleName: None,
+                        instanceId: vm_id,
+                    });
+                }
+            }
+        }
+
+        Ok(vms)
     }
 
     fn enableTestAttestation(&self) -> binder::Result<()> {
@@ -612,7 +680,7 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
         // assigned IDs.
         id[..4].fill(0x77);
         let uid = get_calling_uid();
-        info!("Allocated a VM's instance_id: {:?}..., for uid: {:?}", &hex::encode(id)[..8], uid);
+        info!("Allocated a VM's instance_id: {:?}..., for uid: {:?}", InstanceId(&id), uid);
         self.try_updating_sk_state(&id);
         Ok(id)
     }
@@ -621,11 +689,7 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
         let state = &mut *self.state.lock().unwrap();
         if let Some(sk_state) = &mut state.sk_state {
             let uid = get_calling_uid();
-            info!(
-                "Removing a VM's instance_id: {:?}, for uid: {:?}",
-                hex::encode(instance_id),
-                uid
-            );
+            info!("Removing a VM's instance_id: {:?}, for uid: {:?}", InstanceId(instance_id), uid);
 
             let user_id = multiuser_get_user_id(uid);
             let app_id = multiuser_get_app_id(uid);
@@ -637,7 +701,7 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
     }
 
     fn claimVmInstance(&self, instance_id: &[u8; 64]) -> binder::Result<()> {
-        info!("Claiming a VM's instance_id: {:?}", hex::encode(instance_id));
+        info!("Claiming a VM's instance_id: {:?}", InstanceId(instance_id));
         self.try_updating_sk_state(instance_id);
         Ok(())
     }
@@ -682,7 +746,7 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
     }
 
     fn claimSecretkeeperEntry(&self, id: &[u8; 64]) -> binder::Result<()> {
-        info!("Claiming Secretkeeper entry: {:?}", hex::encode(id));
+        info!("Claiming Secretkeeper entry: {:?}", InstanceId(id));
         self.try_updating_sk_state(id);
         Ok(())
     }
