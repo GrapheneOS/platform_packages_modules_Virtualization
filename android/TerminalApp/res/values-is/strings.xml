@@ -153,6 +153,8 @@
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"Flytja inn þema tengis"</string>
     <string name="error_title" msgid="405150657301906598">"Óleiðréttanleg villa"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"Tilkynna villu"</string>
+    <string name="error_btn_settings" msgid="2671379594530556201">"Stillingar"</string>
+    <string name="error_oom_message" msgid="6421871661085894625">"Minni er á þrotum. Prófaðu að auka stærð vinnsluminnisins."</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"Linux-stöð sem þú varst að nota er úrelt. Uppfærðu til að halda áfram.\nGögn verða afrituð á <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"Uppfæra"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"Ýttu á Ctrl+Alt til að losa músarlæsingu"</string>
