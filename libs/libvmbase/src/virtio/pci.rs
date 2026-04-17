@@ -73,7 +73,7 @@ impl PciInfo {
     // same CAM.
     #[cfg(target_arch = "x86_64")]
     unsafe fn make_pci_root(&self) -> PciRoot<impl ConfigurationAccess> {
-        PciRoot::new(HypCam::new(self.cam_range.start, Cam::Ecam))
+        PciRoot::new(HypCam::new(self.cam_range.start as _, Cam::Ecam))
     }
 }
 
