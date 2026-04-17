@@ -792,6 +792,7 @@ impl VirtualizationService {
         // TODO(ioffe): query the sysprop here to enable VM boot tracing.
         // TODO(ioffe): also provide a way to configure what trace events should be enabled during
         //  kernel init.
+        let start_suspended = !vendor_tee_services.is_empty();
         let context = RunContext {
             config,
             debug_config: &debug_config,
@@ -801,8 +802,12 @@ impl VirtualizationService {
             console_in: console_in_fd,
             log_out: log_fd,
             devicetree_dump_out: dump_dt_fd,
+            device_tree_overlays,
+            shared_paths: shared_paths.clone(),
+            audio: audio.clone(),
+            start_suspended,
         };
-        let command = CrosvmCommand::build_from(&context).or_service_specific_exception(-1)?;
+        let command = CrosvmCommand::build_from(context).or_service_specific_exception(-1)?;
 
         // Actually start the VM.
         let crosvm_config = CrosvmConfig {
@@ -812,8 +817,6 @@ impl VirtualizationService {
             audio,
             protected: *is_protected,
             detect_hangup,
-            device_tree_overlays,
-            start_suspended: !vendor_tee_services.is_empty(),
             command,
         };
 
