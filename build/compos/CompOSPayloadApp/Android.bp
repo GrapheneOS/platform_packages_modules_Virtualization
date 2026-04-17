@@ -5,6 +5,7 @@ package {
 android_app {
     name: "CompOSPayloadApp",
     sdk_version: "current",
+    runs_in_microdroid: true,
     system_ext_specific: true,
     apex_available: ["com.android.compos"],
 }

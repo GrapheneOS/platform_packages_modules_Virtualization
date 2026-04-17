@@ -8,6 +8,7 @@ android_app {
     jni_uses_platform_apis: true,
     use_embedded_native_libs: true,
     sdk_version: "system_current",
+    runs_in_microdroid: true,
     compile_multilib: "first",
 }
 
