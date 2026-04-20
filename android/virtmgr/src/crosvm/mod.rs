@@ -15,17 +15,20 @@
 //! Functions for running instances of `crosvm`.
 
 mod args;
+mod runner;
+mod utils;
 
-pub use args::{AudioConfig, CrosvmCommand, CrosvmConfig, RunContext, SharedPathConfig};
-use args::{Cleaner, CleanerContext};
+use utils::*;
+
+pub use args::CrosvmCommand;
+pub use runner::VmMetric;
 
 use crate::aidl;
 use crate::atom::write_vm_exited_stats_sync;
+use crate::debug_config::DebugConfig;
 use crate::virtualmachine::{self, Cid, VirtualMachineCallbacks};
 use anyhow::{anyhow, bail, ensure, Context, Error, Result};
-use binder::{DeathRecipient, Strong};
-use command_fds::CommandFdExt;
-use libc::{sysconf, _SC_CLK_TCK};
+use binder::{DeathRecipient, ParcelFileDescriptor, Strong};
 use log::{debug, error, info, warn};
 use nix::{
     errno::Errno,
@@ -35,21 +38,17 @@ use nix::{
     unistd::{Pid, Uid, User},
 };
 use psi_rs::{init_psi_monitor, parse_psi_line, register_psi_monitor, PsiResource, PsiStallType};
-use regex::{Captures, Regex};
 use rpcbinder::RpcServer;
 use shared_child::SharedChild;
 use std::borrow::Cow;
 use std::cmp::min;
 use std::collections::HashMap;
-use std::ffi::CString;
 use std::fmt;
-use std::fs::{read_to_string, File};
-use std::io::{self, Read, Seek};
+use std::fs::File;
+use std::io::{Read, Seek};
 use std::mem;
-use std::os::unix::io::{AsFd, AsRawFd, FromRawFd, IntoRawFd, OwnedFd};
-use std::os::unix::process::{CommandExt, ExitStatusExt};
+use std::os::unix::io::{AsFd, FromRawFd, IntoRawFd, OwnedFd};
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitStatus};
 use std::sync::mpsc;
 use std::sync::{Arc, Condvar, LazyLock, Mutex};
 use std::thread::{self, JoinHandle};
@@ -57,22 +56,11 @@ use std::time::Instant;
 use std::time::{Duration, SystemTime};
 use tombstoned_client::{DebuggerdDumpType, TombstonedConnection};
 
-const CROSVM_PATH: &str = "/apex/com.android.virt/bin/crosvm";
-const CROSVM_VU_FS_PATH: &str = "/apex/com.android.virt/bin/crosvm_vu_fs";
-const CROSVM_VU_SND_PATH: &str = "/apex/com.android.virt/bin/crosvm_vu_snd";
-
-/// The exit status which crosvm returns when it has an error starting a VM.
-const CROSVM_START_ERROR_STATUS: i32 = 1;
-/// The exit status which crosvm returns when a VM requests a reboot.
-const CROSVM_REBOOT_STATUS: i32 = 32;
-/// The exit status which crosvm returns when it crashes due to an error.
-const CROSVM_CRASH_STATUS: i32 = 33;
-/// The exit status which crosvm returns when the guest panics.
-const CROSVM_GUEST_PANIC_STATUS: i32 = 34;
-/// The exit status which crosvm returns when vcpu is stalled.
-const CROSVM_WATCHDOG_REBOOT_STATUS: i32 = 36;
-
-const MILLIS_PER_SEC: i64 = 1000;
+/// virtio-console input usage is uncommon in AVF and it consumes a lot of memory (one page per
+/// entry), so make the RX as small as possible.
+/// The `virtio_drivers` crate requires a size of at least 2.
+pub const CONSOLE_RX_QUEUE_SIZE: u32 = 2;
+pub const CONSOLE_TX_QUEUE_SIZE: u32 = 32;
 
 /// If the VM doesn't move to the Started state within this amount time, a hang-up error is
 /// triggered.
@@ -132,17 +120,6 @@ impl std::fmt::Debug for VmState {
     }
 }
 
-/// Metrics regarding the VM.
-#[derive(Debug, Default)]
-pub struct VmMetric {
-    /// Recorded timestamp when the VM is started.
-    pub start_timestamp: Option<SystemTime>,
-    /// Cumulative guest CPU time measured before the VM is killed
-    pub cpu_guest_time: Option<i64>,
-    /// RSS high watermark measured before the VM is killed
-    pub rss: Option<i64>,
-}
-
 impl VmState {
     /// Tries to start the VM, if it is in the `NotStarted` state.
     ///
@@ -155,8 +132,8 @@ impl VmState {
             let detect_hangup = config.detect_hangup;
 
             let mut vhost_user_devices: Vec<SharedChild> = Vec::new();
-            vhost_user_devices.extend(run_virtiofs(&config)?);
-            vhost_user_devices.extend(maybe_run_virtiosnd(&config)?);
+            vhost_user_devices.extend(runner::run_virtiofs(&config)?);
+            vhost_user_devices.extend(runner::maybe_run_virtiosnd(&config)?);
 
             for shared_path in &config.shared_paths {
                 if let Err(e) = wait_for_file(&shared_path.socket_path, 5) {
@@ -175,7 +152,7 @@ impl VmState {
             config.command.add_control_socket_arg(control_sock);
 
             // If this fails and returns an error, `self` will be left in the `Failed` state.
-            let child = Arc::new(run_vm(config.command)?);
+            let child = Arc::new(runner::run_vm(config.command)?);
 
             // It is too late to add a system API to control the ballooning behavior, so we
             // automically enable it only when the payload is granted
@@ -597,7 +574,7 @@ impl VmInstance {
             Ok(status) => {
                 info!("crosvm({}) exited with status {}", child.id(), status);
                 if let Some(exit_status_code) = status.code() {
-                    if exit_status_code == CROSVM_WATCHDOG_REBOOT_STATUS {
+                    if exit_status_code == runner::CROSVM_WATCHDOG_REBOOT_STATUS {
                         info!("detected vcpu stall on crosvm");
                     }
                 }
@@ -658,8 +635,8 @@ impl VmInstance {
 
         self.handle_ramdump().unwrap_or_else(|e| error!("Error handling ramdump: {e}"));
 
-        let death_reason = death_reason(&result, &failure_reason);
-        let exit_signal = exit_signal(&result);
+        let death_reason = runner::death_reason(&result, &failure_reason);
+        let exit_signal = runner::exit_signal(&result);
 
         self.callbacks.callback_on_died(self.cid, death_reason);
 
@@ -718,15 +695,7 @@ impl VmInstance {
     }
 
     fn measure_vm_status(&self, pid: u32) {
-        match get_guest_time(pid) {
-            Ok(guest_time) => self.vm_metric.lock().unwrap().cpu_guest_time = Some(guest_time),
-            Err(e) => warn!("Failed to get guest CPU time: {e}"),
-        }
-
-        match get_rss(pid) {
-            Ok(rss) => self.vm_metric.lock().unwrap().rss = Some(rss),
-            Err(e) => warn!("Failed to get guest RSS: {e}"),
-        }
+        runner::measure_vm_status(pid, &mut self.vm_metric.lock().unwrap());
     }
 
     /// Tells if VM is running or not
@@ -1135,276 +1104,207 @@ impl VmInstance {
     }
 }
 
-// Get guest time from /proc/[crosvm pid]/stat
-fn get_guest_time(pid: u32) -> Result<i64> {
-    let file = read_to_string(format!("/proc/{pid}/stat"))?;
-    let data_list: Vec<_> = file.split_whitespace().collect();
-
-    // Information about guest_time is at 43th place of the file split with the whitespace.
-    // Example of /proc/[pid]/stat :
-    // 6603 (kworker/104:1H-kblockd) I 2 0 0 0 -1 69238880 0 0 0 0 0 88 0 0 0 -20 1 0 1845 0 0
-    // 18446744073709551615 0 0 0 0 0 0 0 2147483647 0 0 0 0 17 104 0 0 0 0 0 0 0 0 0 0 0 0 0
-    if data_list.len() < 43 {
-        bail!("Failed to parse command result for getting guest time : {}", file);
-    }
-
-    let guest_time_ticks = data_list[42].parse::<i64>()?;
-    if guest_time_ticks == 0 {
-        bail!("zero value is measured on elapsed CPU guest_time");
-    }
-    // SAFETY: It just returns an integer about CPU tick information.
-    let ticks_per_sec = unsafe { sysconf(_SC_CLK_TCK) };
-    Ok(guest_time_ticks * MILLIS_PER_SEC / ticks_per_sec)
+/// All information needed for running crosvm
+pub struct CrosvmConfig {
+    pub cid: Cid,
+    pub name: String,
+    pub shared_paths: Vec<SharedPathConfig>,
+    pub audio: Option<AudioConfig>,
+    pub protected: bool,
+    pub detect_hangup: bool,
+    pub command: CrosvmCommand,
 }
 
-// Get rss from VmHWM of /proc/[crosvm pid]/status
-fn get_rss(pid: u32) -> Result<i64> {
-    let file = read_to_string(format!("/proc/{pid}/status"))?;
-    let lines: Vec<_> = file.split('\n').collect();
-
-    for line in lines {
-        // VmHWM:  12345 kB
-        if line.starts_with("VmHWM:") {
-            let parts: Vec<&str> = line.split_whitespace().collect();
-            if parts.len() != 3 {
-                bail!("Failed to parse line: {}", line);
-            }
-            let rss = parts[1].parse::<i64>()?;
-            // We no longer distinguish memory used by the VM itself and the containint crosvm
-            // process. The former is not available as /proc/<pid>/smaps is not available when
-            // the process is in zombie state.
-            return Ok(rss);
-        }
-    }
-    bail!("can't find VmHWM in the status file");
+/// Shared path between host and guest VM.
+#[derive(Debug, Clone)]
+pub struct SharedPathConfig {
+    pub path: String,
+    pub host_uid: i32,
+    pub host_gid: i32,
+    pub guest_uid: i32,
+    pub guest_gid: i32,
+    pub mask: i32,
+    pub tag: String,
+    pub socket_path: String,
 }
 
-fn death_reason(
-    result: &Result<ExitStatus, io::Error>,
-    mut failure_reason: &str,
-) -> aidl::DeathReason {
-    use aidl::DeathReason;
-
-    if let Some((reason, info)) = failure_reason.split_once('|') {
-        // Separator indicates extra context information is present after the failure name.
-        error!("Failure info: {info}");
-        failure_reason = reason;
-    }
-    if let Ok(status) = result {
-        match failure_reason {
-            "PVM_FIRMWARE_PUBLIC_KEY_MISMATCH" => {
-                return DeathReason::PVM_FIRMWARE_PUBLIC_KEY_MISMATCH
-            }
-            "PVM_FIRMWARE_INSTANCE_IMAGE_CHANGED" => {
-                return DeathReason::PVM_FIRMWARE_INSTANCE_IMAGE_CHANGED
-            }
-            "MICRODROID_FAILED_TO_CONNECT_TO_VIRTUALIZATION_SERVICE" => {
-                return DeathReason::MICRODROID_FAILED_TO_CONNECT_TO_VIRTUALIZATION_SERVICE
-            }
-            "MICRODROID_PAYLOAD_HAS_CHANGED" => return DeathReason::MICRODROID_PAYLOAD_HAS_CHANGED,
-            "MICRODROID_PAYLOAD_VERIFICATION_FAILED" => {
-                return DeathReason::MICRODROID_PAYLOAD_VERIFICATION_FAILED
-            }
-            "MICRODROID_INVALID_PAYLOAD_CONFIG" => {
-                return DeathReason::MICRODROID_INVALID_PAYLOAD_CONFIG
-            }
-            "MICRODROID_UNKNOWN_RUNTIME_ERROR" => {
-                return DeathReason::MICRODROID_UNKNOWN_RUNTIME_ERROR
-            }
-            "HANGUP" => return DeathReason::HANGUP,
-            _ => {}
-        }
-        match status.code() {
-            None => DeathReason::KILLED,
-            Some(0) => DeathReason::SHUTDOWN,
-            Some(CROSVM_START_ERROR_STATUS) => DeathReason::START_FAILED,
-            Some(CROSVM_REBOOT_STATUS) => DeathReason::REBOOT,
-            Some(CROSVM_CRASH_STATUS) => DeathReason::CRASH,
-            Some(CROSVM_GUEST_PANIC_STATUS) => DeathReason::CRASH,
-            Some(CROSVM_WATCHDOG_REBOOT_STATUS) => DeathReason::WATCHDOG_REBOOT,
-            Some(_) => DeathReason::UNKNOWN,
-        }
-    } else {
-        DeathReason::INFRASTRUCTURE_ERROR
-    }
+/// Configuration for setting up a vhost-user snd device
+#[derive(Debug, Clone)]
+pub struct AudioConfig {
+    pub use_microphone: bool,
+    pub use_speaker: bool,
+    pub socket_path: String,
 }
 
-fn exit_signal(result: &Result<ExitStatus, io::Error>) -> Option<i32> {
-    match result {
-        Ok(status) => status.signal(),
-        Err(_) => None,
-    }
+/// All information needed for running crosvm
+pub struct RunContext<'a> {
+    pub config: &'a aidl::VirtualMachineRawConfig,
+    pub debug_config: &'a DebugConfig,
+    pub cid: Cid,
+    pub temp_dir: &'a Path,
+    pub console_out: Option<&'a ParcelFileDescriptor>,
+    pub console_in: Option<&'a ParcelFileDescriptor>,
+    pub log_out: Option<&'a ParcelFileDescriptor>,
+    pub devicetree_dump_out: Option<&'a ParcelFileDescriptor>,
+    pub device_tree_overlays: Vec<File>,
+    pub shared_paths: Vec<SharedPathConfig>,
+    pub audio: Option<AudioConfig>,
+    pub swiotlb_mib: u32,
+    pub ramdump_mib: u32,
+    pub start_suspended: bool,
 }
 
-fn run_virtiofs(config: &CrosvmConfig) -> io::Result<Vec<SharedChild>> {
-    let mut devices = Vec::new();
-    for shared_path in &config.shared_paths {
-        let ugid_map_value = format!(
-            "{} {} {} {} {} /; {} {} {} {} {} /Android",
-            shared_path.guest_uid,
-            shared_path.guest_gid,
-            shared_path.host_uid,
-            shared_path.host_gid,
-            shared_path.mask,
-            0,
-            0,
-            0,
-            0,
-            0o777,
-        );
+pub type Cleaner = dyn FnOnce(&CleanerContext) -> Result<()> + Send;
 
-        let mut cfg_arg = format!("ugid_map='{ugid_map_value}'");
-        if config.protected {
-            cfg_arg.push_str(",unmap_guest_memory_on_fork=true");
-        }
-
-        let mut command = Command::new(CROSVM_VU_FS_PATH);
-        command
-            .arg("device")
-            .arg("fs")
-            .arg(format!("--socket-path={}", &shared_path.socket_path))
-            .arg(format!("--tag={}", &shared_path.tag))
-            .arg(format!("--shared-dir={}", &shared_path.path))
-            .arg("--cfg")
-            .arg(cfg_arg.as_str())
-            .arg("--disable-sandbox")
-            .arg("--skip-pivot-root=true");
-
-        print_crosvm_args(&command);
-
-        let result = SharedChild::spawn(&mut command)?;
-        info!("Spawned virtiofs crosvm_vu_fs({})", result.id());
-        devices.push(result);
-    }
-
-    Ok(devices)
+pub struct CleanerContext {
+    pub failure_reason: Mutex<String>,
 }
 
-fn maybe_run_virtiosnd(config: &CrosvmConfig) -> io::Result<Option<SharedChild>> {
-    let Some(audio) = &config.audio else {
-        return Ok(None); // Exit if None
+// This is a duplicate of the check done by pvmfw.
+// We do it in virtmgr just to fail fast without even trying to boot a VM with invalid name.
+pub fn is_valid_vm_name(name: &str) -> bool {
+    name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
+pub struct SwiotlbEstimateInputs {
+    pub guest_page_size: u32,
+    pub block_count: u32,
+    pub console_count: u32,
+    pub balloon: bool,
+}
+
+/// Estimate needed size of SWIOTLB based on crosvm and Linux kernel implementation details and
+/// workload guesses.
+///
+/// Since it is based on implementations details of other projects, it is bound to go stale.
+///
+/// Optimized for microdroid. Custom VMs may want to set an explicit swiotlb size in their
+/// configs.
+pub fn estimate_swiotlb_usage_mib(inputs: SwiotlbEstimateInputs) -> u32 {
+    fn align(x: u32, alignment: u32) -> u32 {
+        (x + alignment) & alignment
+    }
+    // virtio split queue data structure size, based on virtio spec.
+    let virtq_size = |entries: u32| -> u32 {
+        // Assume any extra space in the last page is wasted.
+        align(
+            align(16 * entries, 16) + align(6 + 2 * entries, 2) + align(6 + 8 * entries, 4),
+            inputs.guest_page_size,
+        )
     };
 
-    if !cfg!(paravirtualized_devices) {
-        warn!("Audio configuration not supported. Skip running vhost user sound.");
-        return Ok(None);
+    let mut total = 0;
+
+    // virtio vsock.
+    total += [
+        // event queue.
+        virtq_size(256),
+        // tx queue.
+        virtq_size(256),
+        // rx queue.
+        virtq_size(256),
+        // Linux eagerly fills the rx queue with requests, one page each.
+        256 * inputs.guest_page_size,
+    ]
+    .iter()
+    .sum::<u32>();
+
+    // virtio console.
+    total += inputs.console_count
+        * [
+            // tx queue.
+            virtq_size(CONSOLE_TX_QUEUE_SIZE),
+            // rx queue.
+            virtq_size(CONSOLE_RX_QUEUE_SIZE),
+            // Linux eagerly fills the rx queue with requests, one page each.
+            CONSOLE_RX_QUEUE_SIZE * inputs.guest_page_size,
+        ]
+        .iter()
+        .sum::<u32>();
+
+    // virtio block.
+    total += inputs.block_count
+        * [
+            // crosvm gives 16 queues.
+            16 * virtq_size(256),
+        ]
+        .iter()
+        .sum::<u32>();
+
+    // virtio balloon.
+    if inputs.balloon {
+        // Expected queues: inflate, deflate, stats, reporting
+        total += 4 * virtq_size(128);
     }
 
-    let mut cfg_arg = format!(
-        "backend=aaudio,num_input_devices={},num_output_devices={}",
-        if audio.use_microphone { 1 } else { 0 },
-        if audio.use_speaker { 1 } else { 0 },
-    );
+    // Guess at workload dependant peak memory needs.
+    //
+    // This was chosen by making it just large enough to boot Microdroid, then adding 2 MiB. Maybe
+    // should add more based on vCPU count and/or page size.
+    total += 4 * 1024 * 1024;
 
-    if config.protected {
-        cfg_arg.push_str(",unmap_guest_memory_on_fork=true");
+    total.div_ceil(1024 * 1024)
+}
+
+pub fn get_swiotlb_mib(config: &aidl::VirtualMachineRawConfig) -> u32 {
+    if !config.protectedVm {
+        0
+    } else if config.swiotlbMib > 0 {
+        config.swiotlbMib.try_into().unwrap()
+    } else {
+        estimate_swiotlb_usage_mib(SwiotlbEstimateInputs {
+            guest_page_size: 4096, // TODO: Use real page size.
+            block_count: config.disks.len().try_into().unwrap(),
+            console_count: 3,
+            balloon: config.balloon,
+        })
     }
-
-    let mut command = Command::new(CROSVM_VU_SND_PATH);
-    command
-        .arg("device")
-        .arg("snd")
-        .arg(format!("--socket-path={}", &audio.socket_path))
-        .arg("--config")
-        .arg(cfg_arg.as_str());
-
-    print_crosvm_args(&command);
-
-    let result = SharedChild::spawn(&mut command)?;
-    info!("Spawned virtiosnd crosvm_vu_snd({})", result.id());
-
-    Ok(Some(result))
 }
 
-/// Starts an instance of `crosvm` to manage a new VM.
-fn run_vm(command: CrosvmCommand) -> Result<SharedChild, Error> {
-    let mut cmd = Command::new(CROSVM_PATH);
-
-    cmd.arg0(command.arg0);
-    cmd.args(command.args);
-    cmd.preserved_fds(command.preserved_fds);
-
-    print_crosvm_args(&cmd);
-
-    let result = SharedChild::spawn(&mut cmd)?;
-    debug!("Spawned crosvm({}).", result.id());
-    Ok(result)
-}
-
-fn wait_for_file(path: &str, timeout_secs: u64) -> Result<(), std::io::Error> {
-    let start_time = std::time::Instant::now();
-    let timeout = Duration::from_secs(timeout_secs);
-
-    while start_time.elapsed() < timeout {
-        if std::fs::metadata(path).is_ok() {
-            return Ok(()); // File exists
-        }
-        thread::sleep(Duration::from_millis(100));
+pub fn get_ramdump_mib(config: &aidl::VirtualMachineRawConfig, debug_config: &DebugConfig) -> u32 {
+    let using_gki =
+        if !cfg!(vendor_module) { false } else { config.osName.starts_with("microdroid_gki-") };
+    if debug_config.is_ramdump_needed() && !using_gki {
+        17 + get_swiotlb_mib(config)
+    } else {
+        0
     }
-
-    Err(std::io::Error::new(
-        std::io::ErrorKind::NotFound,
-        format!("File not found within {timeout_secs} seconds: {path}"),
-    ))
-}
-
-/// Print arguments of the crosvm command. In doing so, /proc/self/fd/XX is annotated with the
-/// actual file path if the FD is backed by a regular file. If not, the /proc path is printed
-/// unmodified.
-fn print_crosvm_args(command: &Command) {
-    let re = Regex::new(r"/proc/self/fd/[\d]+").unwrap();
-    info!(
-        "Running crosvm with args: {:?}",
-        command
-            .get_args()
-            .map(|s| s.to_string_lossy())
-            .map(|s| {
-                re.replace_all(&s, |caps: &Captures| {
-                    let path = &caps[0];
-                    if let Ok(link_target) = std::fs::read_link(path) {
-                        format!("{} ({})", path, link_target.to_string_lossy())
-                    } else {
-                        path.to_owned()
-                    }
-                })
-                .into_owned()
-            })
-            .collect::<Vec<_>>()
-    );
-}
-
-/// Creates and binds a unix seqpacket listening socket to be passed as crosvm's `--socket`
-/// argument. See `UnixSeqpacketListener::bind` in crosvm's code for reference.
-fn create_crosvm_control_listener(crosvm_control_socket_path: &Path) -> Result<OwnedFd> {
-    use nix::sys::socket;
-    let fd = socket::socket(
-        socket::AddressFamily::Unix,
-        socket::SockType::SeqPacket,
-        socket::SockFlag::empty(),
-        None,
-    )
-    .context("socket failed")?;
-    socket::bind(fd.as_raw_fd(), &socket::UnixAddr::new(crosvm_control_socket_path)?)
-        .context("bind failed")?;
-    // The exact backlog size isn't imporant. crosvm uses 128 internally. We use 127 here
-    // because of a `nix` bug.
-    socket::listen(&fd, socket::Backlog::new(127).unwrap()).context("listen failed")?;
-    Ok(fd)
-}
-
-fn path_to_cstring(path: &Path) -> CString {
-    if let Some(s) = path.to_str() {
-        if let Ok(s) = CString::new(s) {
-            return s;
-        }
-    }
-    // The path contains invalid utf8 or a null, which should never happen.
-    panic!("bad path: {path:?}");
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_estimate_swiotlb() {
+        // Basic microdroid configuration.
+        assert_eq!(
+            estimate_swiotlb_usage_mib(SwiotlbEstimateInputs {
+                guest_page_size: 4096,
+                block_count: 3,
+                console_count: 3,
+                balloon: true,
+            }),
+            6
+        );
+        // Basic 16k microdroid configuration.
+        assert_eq!(
+            estimate_swiotlb_usage_mib(SwiotlbEstimateInputs {
+                guest_page_size: 16 * 1024,
+                block_count: 3,
+                console_count: 3,
+                balloon: true,
+            }),
+            10
+        );
+    }
+
+    #[test]
+    fn test_is_valid_vm_name() {
+        assert!(is_valid_vm_name("val_id-na42me"));
+        assert!(!is_valid_vm_name("\\invalid_%name%"));
+        assert!(!is_valid_vm_name("a_🐸_in_vm_name"));
+    }
 
     #[test]
     fn test_shared_memory_handler() {

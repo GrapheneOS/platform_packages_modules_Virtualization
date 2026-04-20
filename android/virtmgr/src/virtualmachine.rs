@@ -18,7 +18,7 @@ use crate::aidl;
 use crate::atom::{write_vm_booted_stats, write_vm_creation_stats};
 use crate::crosvm::{
     AudioConfig, CrosvmCommand, CrosvmConfig, PayloadState, RunContext, SharedMemoryId, SharedPathConfig,
-    VmInstance, VmState,
+    VmInstance, VmState, get_ramdump_mib, get_swiotlb_mib, is_valid_vm_name,
 };
 use crate::debug_config::{DebugConfig, DebugPolicy};
 use crate::dt_overlay::{DeviceTreeOverlayProps, create_device_tree_overlay, VM_DT_OVERLAY_MAX_SIZE, VM_DT_OVERLAY_PATH};
@@ -615,6 +615,15 @@ impl VirtualizationService {
         let requester_uid = get_calling_uid();
         let requester_debug_pid = get_calling_pid();
 
+        let name = match config {
+            aidl::VirtualMachineConfig::RawConfig(c) => &c.name,
+            aidl::VirtualMachineConfig::AppConfig(c) => &c.name,
+        };
+        if !name.is_empty() && !is_valid_vm_name(name) {
+            return Err(anyhow!("Invalid VM name \"{name}\""))
+                .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT);
+        }
+
         let calling_partition = find_partition(CALLING_EXE_PATH.as_deref())?;
 
         let instance_id = extract_instance_id(config);
@@ -793,6 +802,9 @@ impl VirtualizationService {
         // TODO(ioffe): also provide a way to configure what trace events should be enabled during
         //  kernel init.
         let start_suspended = !vendor_tee_services.is_empty();
+        let swiotlb_mib = get_swiotlb_mib(config);
+        let ramdump_mib = get_ramdump_mib(config, &debug_config);
+
         let context = RunContext {
             config,
             debug_config: &debug_config,
@@ -805,6 +817,8 @@ impl VirtualizationService {
             device_tree_overlays,
             shared_paths: shared_paths.clone(),
             audio: audio.clone(),
+            swiotlb_mib,
+            ramdump_mib,
             start_suspended,
         };
         let command = CrosvmCommand::build_from(context).or_service_specific_exception(-1)?;
