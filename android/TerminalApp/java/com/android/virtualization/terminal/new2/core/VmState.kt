@@ -30,7 +30,11 @@ sealed interface VmState {
 
     data object Stopped : VmState
 
-    data class Error(val cause: Throwable) : VmState
+    data class Error(val cause: Throwable) : VmState {
+        constructor(message: String) : this(RuntimeException(message))
+
+        constructor(message: String, cause: Throwable) : this(RuntimeException(message, cause))
+    }
 
     val isAlive: Boolean
         get() = this is Starting || this is Running || this is Stopping || this is Rebooting
