@@ -52,8 +52,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::sync::{Arc, Condvar, LazyLock, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::Instant;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant};
 use tombstoned_client::{DebuggerdDumpType, TombstonedConnection};
 
 /// virtio-console input usage is uncommon in AVF and it consumes a lot of memory (one page per
@@ -526,7 +525,7 @@ impl VmInstance {
     /// the `VmInstance` is dropped.
     pub fn start(self: &Arc<Self>) -> Result<(), Error> {
         let mut vm_metric = self.vm_metric.lock().unwrap();
-        vm_metric.start_timestamp = Some(SystemTime::now());
+        vm_metric.start_timestamp = Some(Instant::now());
         let ret = self.vm_state.lock().unwrap().start(self.clone());
         if ret.is_ok() {
             info!("{} started", &self);

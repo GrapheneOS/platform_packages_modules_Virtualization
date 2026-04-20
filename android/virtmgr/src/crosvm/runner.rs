@@ -26,7 +26,7 @@ use std::fs::read_to_string;
 use std::io;
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::{Command, ExitStatus};
-use std::time::SystemTime;
+use std::time::Instant;
 
 const CROSVM_PATH: &str = "/apex/com.android.virt/bin/crosvm";
 const CROSVM_VU_FS_PATH: &str = "/apex/com.android.virt/bin/crosvm_vu_fs";
@@ -47,7 +47,7 @@ const MILLIS_PER_SEC: i64 = 1000;
 #[derive(Debug, Default)]
 pub struct VmMetric {
     /// Recorded timestamp when the VM is started.
-    pub start_timestamp: Option<SystemTime>,
+    pub start_timestamp: Option<Instant>,
     /// Cumulative guest CPU time measured before the VM is killed
     pub cpu_guest_time: Option<i64>,
     /// RSS high watermark measured before the VM is killed

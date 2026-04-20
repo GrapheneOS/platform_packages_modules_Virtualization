@@ -23,7 +23,7 @@ use binder::{ParcelFileDescriptor, Status, Strong};
 use log::{info, warn};
 use microdroid_payload_config::VmPayloadConfig;
 use statslog_virtualization_rust::vm_creation_requested;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant};
 use zip::ZipArchive;
 
 const INVALID_NUM_CPUS: i32 = -1;
@@ -59,9 +59,9 @@ fn get_vm_payload_config(
     Ok(vm_payload_config)
 }
 
-fn get_duration(vm_start_timestamp: Option<SystemTime>) -> Duration {
+fn get_duration(vm_start_timestamp: Option<Instant>) -> Duration {
     match vm_start_timestamp {
-        Some(vm_start_timestamp) => vm_start_timestamp.elapsed().unwrap_or_default(),
+        Some(vm_start_timestamp) => vm_start_timestamp.elapsed(),
         None => Duration::default(),
     }
 }
@@ -153,11 +153,7 @@ pub fn write_vm_creation_stats(
 }
 
 /// Write the stats of VM boot to statsd
-pub fn write_vm_booted_stats(
-    uid: i32,
-    vm_identifier: &str,
-    vm_start_timestamp: Option<SystemTime>,
-) {
+pub fn write_vm_booted_stats(uid: i32, vm_identifier: &str, vm_start_timestamp: Option<Instant>) {
     if cfg!(early) {
         info!("Writing VmCreationRequested atom for early VMs is not implemented; skipping");
         return;
