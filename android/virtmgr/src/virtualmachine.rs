@@ -841,6 +841,7 @@ impl VirtualizationService {
                 requester_uid,
                 requester_debug_pid,
                 requires_vm_service,
+                instance_id,
                 vendor_tee_services,
                 config.hostServices.clone(),
                 encrypted_store_kek,
@@ -1822,6 +1823,7 @@ impl aidl::IVirtualMachine for VirtualMachine {
             requesterUid: self.instance.requester_uid.try_into().unwrap(),
             requesterPid: self.instance.requester_debug_pid,
             hostConsoleName: self.instance.host_console_name.lock().unwrap().clone(),
+            instanceId: self.instance.instance_id,
         })
     }
 

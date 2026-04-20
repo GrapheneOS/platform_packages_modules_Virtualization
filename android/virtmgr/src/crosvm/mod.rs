@@ -415,6 +415,8 @@ pub struct VmInstance {
     crosvm_control_socket_path: PathBuf,
     /// The name of the VM.
     pub name: String,
+    /// The instance ID of the VM.
+    pub instance_id: [u8; 64],
     /// Whether the VM is a protected VM.
     pub protected: bool,
     /// Directory of temporary files used by the VM while it is running.
@@ -475,6 +477,7 @@ impl VmInstance {
         requester_uid: u32,
         requester_debug_pid: i32,
         requires_vm_service: bool,
+        instance_id: [u8; 64],
         vendor_tee_services: Vec<String>,
         host_services: Vec<String>,
         encrypted_store_kek: Option<Strong<dyn aidl::IEncryptedStoreKEK>>,
@@ -495,6 +498,7 @@ impl VmInstance {
             cid,
             crosvm_control_socket_path: temporary_directory.join("crosvm.sock"),
             name,
+            instance_id,
             protected,
             temporary_directory,
             requester_uid,

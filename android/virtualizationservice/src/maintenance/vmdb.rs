@@ -315,6 +315,41 @@ impl VmIdDb {
         Self::vm_ids_from_rows(rows)
     }
 
+    /// Return all of the `(vm_id, user_id, app_id)` present in the database.
+    pub fn get_all_vms(&mut self) -> Result<Vec<(VmId, i32, i32)>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT vm_id, user_id, app_id FROM main.vmids;")
+            .context("failed to prepare SELECT stmt")?;
+        let mut rows = stmt.query(()).context("query failed")?;
+        let mut vms = Vec::new();
+        while let Some(row) = rows.next().context("failed row unpack")? {
+            let vm_id: VmId = match row.get(0) {
+                Ok(v) => v,
+                Err(e) => {
+                    error!("failed to parse row: {e:?}");
+                    continue;
+                }
+            };
+            let user_id = match row.get(1) {
+                Ok(v) => v,
+                Err(e) => {
+                    error!("failed to parse row: {e:?}");
+                    continue;
+                }
+            };
+            let app_id = match row.get(2) {
+                Ok(v) => v,
+                Err(e) => {
+                    error!("failed to parse row: {e:?}");
+                    continue;
+                }
+            };
+            vms.push((vm_id, user_id, app_id));
+        }
+        Ok(vms)
+    }
+
     /// Return all of the `(user_id, app_id)` pairs present in the database.
     pub fn get_all_owners(&mut self) -> Result<Vec<(i32, i32)>> {
         let mut stmt = self

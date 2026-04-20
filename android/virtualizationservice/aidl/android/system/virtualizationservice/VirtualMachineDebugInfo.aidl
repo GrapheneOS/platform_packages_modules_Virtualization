@@ -39,4 +39,7 @@ parcelable VirtualMachineDebugInfo {
 
     /** The peer end (ptsname) of the host console. */
     @nullable @utf8InCpp String hostConsoleName;
+
+    /** The instance ID of the VM. */
+    byte[64] instanceId;
 }

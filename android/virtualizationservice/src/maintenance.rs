@@ -74,6 +74,11 @@ impl State {
         Ok(self.inner.as_mut().unwrap())
     }
 
+    /// Return all of the `(vm_id, user_id, app_id)` present in the database.
+    pub fn get_all_vms(&mut self) -> Result<Vec<(VmId, i32, i32)>> {
+        self.get_inner()?.vm_id_db.get_all_vms()
+    }
+
     /// Record a new VM ID.  If there is an existing owner (user_id, app_id) for the VM ID,
     /// it will be replaced.
     pub fn add_id(&mut self, vm_id: &VmId, user_id: u32, app_id: u32) -> Result<()> {
