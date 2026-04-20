@@ -145,7 +145,7 @@ impl InstanceStarter {
 
         // For VM's with an OdRefresh service retrieve the attestation chain as
         // a BCC and save it in the instance directory.
-        if let CompOsService::OdRefresh(ref s) = instance.get_service_ref() {
+        if let CompOsService::OdRefresh(s) = instance.get_service_ref() {
             let bcc = s
                 .getAttestationChain()
                 .context("Getting attestation chain from CompOS OdRefresh")?;

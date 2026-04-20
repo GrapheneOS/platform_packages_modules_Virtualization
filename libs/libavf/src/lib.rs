@@ -40,7 +40,7 @@ use log::error;
 use vmclient::{DeathReason, ErrorCode, VirtualizationService, VmCallback, VmInstance};
 
 /// Create a new virtual machine config object with no properties.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn AVirtualMachineRawConfig_create() -> *mut VirtualMachineRawConfig {
     let config = Box::new(VirtualMachineRawConfig {
         platformVersion: "~1.0".to_owned(),
@@ -54,7 +54,7 @@ pub extern "C" fn AVirtualMachineRawConfig_create() -> *mut VirtualMachineRawCon
 /// # Safety
 /// `config` must be a pointer returned by `AVirtualMachineRawConfig_create`. `config` must not be
 /// used after deletion.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualMachineRawConfig_destroy(config: *mut VirtualMachineRawConfig) {
     if !config.is_null() {
         // SAFETY: `config` is assumed to be a valid, non-null pointer returned by
@@ -69,7 +69,7 @@ pub unsafe extern "C" fn AVirtualMachineRawConfig_destroy(config: *mut VirtualMa
 ///
 /// # Safety
 /// `config` must be a pointer returned by `AVirtualMachineRawConfig_create`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualMachineRawConfig_setName(
     config: *mut VirtualMachineRawConfig,
     name: *const c_char,
@@ -93,7 +93,7 @@ pub unsafe extern "C" fn AVirtualMachineRawConfig_setName(
 /// # Safety
 /// `config` must be a pointer returned by `AVirtualMachineRawConfig_create`. `instanceId` must be a
 /// valid, non-null pointer to 64-byte data.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualMachineRawConfig_setInstanceId(
     config: *mut VirtualMachineRawConfig,
     instance_id: *const u8,
@@ -121,7 +121,7 @@ pub unsafe extern "C" fn AVirtualMachineRawConfig_setInstanceId(
 /// `config` must be a pointer returned by `AVirtualMachineRawConfig_create`. `fd` must be a valid
 /// file descriptor or -1. `AVirtualMachineRawConfig_setKernel` takes ownership of `fd` and `fd`
 /// will be closed upon `AVirtualMachineRawConfig_delete`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualMachineRawConfig_setKernel(
     config: *mut VirtualMachineRawConfig,
     fd: c_int,
@@ -139,7 +139,7 @@ pub unsafe extern "C" fn AVirtualMachineRawConfig_setKernel(
 /// `config` must be a pointer returned by `AVirtualMachineRawConfig_create`. `fd` must be a valid
 /// file descriptor or -1. `AVirtualMachineRawConfig_setInitRd` takes ownership of `fd` and `fd`
 /// will be closed upon `AVirtualMachineRawConfig_delete`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualMachineRawConfig_setInitRd(
     config: *mut VirtualMachineRawConfig,
     fd: c_int,
@@ -157,7 +157,7 @@ pub unsafe extern "C" fn AVirtualMachineRawConfig_setInitRd(
 /// `config` must be a pointer returned by `AVirtualMachineRawConfig_create`. `fd` must be a valid
 /// file descriptor. `AVirtualMachineRawConfig_addDisk` takes ownership of `fd` and `fd` will be
 /// closed upon `AVirtualMachineRawConfig_delete`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualMachineRawConfig_addDisk(
     config: *mut VirtualMachineRawConfig,
     fd: c_int,
@@ -186,7 +186,7 @@ pub unsafe extern "C" fn AVirtualMachineRawConfig_addDisk(
 ///
 /// # Safety
 /// `config` must be a pointer returned by `AVirtualMachineRawConfig_create`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualMachineRawConfig_setMemoryMiB(
     config: *mut VirtualMachineRawConfig,
     memory_mib: i32,
@@ -201,7 +201,7 @@ pub unsafe extern "C" fn AVirtualMachineRawConfig_setMemoryMiB(
 ///
 /// # Safety
 /// `config` must be a pointer returned by `AVirtualMachineRawConfig_create`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualMachineRawConfig_setSwiotlbMiB(
     config: *mut VirtualMachineRawConfig,
     swiotlb_mib: i32,
@@ -216,7 +216,7 @@ pub unsafe extern "C" fn AVirtualMachineRawConfig_setSwiotlbMiB(
 ///
 /// # Safety
 /// `config` must be a pointer returned by `AVirtualMachineRawConfig_create`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualMachineRawConfig_setVCpuCount(
     config: *mut VirtualMachineRawConfig,
     n: i32,
@@ -231,7 +231,7 @@ pub unsafe extern "C" fn AVirtualMachineRawConfig_setVCpuCount(
 ///
 /// # Safety
 /// `config` must be a pointer returned by `AVirtualMachineRawConfig_create`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualMachineRawConfig_setProtectedVm(
     config: *mut VirtualMachineRawConfig,
     protected_vm: bool,
@@ -246,7 +246,7 @@ pub unsafe extern "C" fn AVirtualMachineRawConfig_setProtectedVm(
 ///
 /// # Safety
 /// `config` must be a pointer returned by `AVirtualMachineRawConfig_create`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualMachineRawConfig_setHypervisorSpecificAuthMethod(
     config: *mut VirtualMachineRawConfig,
     enable: bool,
@@ -263,7 +263,7 @@ pub unsafe extern "C" fn AVirtualMachineRawConfig_setHypervisorSpecificAuthMetho
 ///
 /// # Safety
 /// `config` must be a pointer returned by `AVirtualMachineRawConfig_create`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualMachineRawConfig_addCustomMemoryBackingFile(
     config: *mut VirtualMachineRawConfig,
     fd: c_int,
@@ -296,7 +296,7 @@ pub unsafe extern "C" fn AVirtualMachineRawConfig_addCustomMemoryBackingFile(
 /// `config` must be a pointer returned by `AVirtualMachineRawConfig_create`. `fd` must be a valid
 /// file descriptor or -1. `AVirtualMachineRawConfig_setDeviceTreeOverlay` takes ownership of `fd`
 /// and `fd` will be closed upon `AVirtualMachineRawConfig_delete`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualMachineRawConfig_setDeviceTreeOverlay(
     config: *mut VirtualMachineRawConfig,
     fd: c_int,
@@ -322,7 +322,7 @@ pub unsafe extern "C" fn AVirtualMachineRawConfig_setDeviceTreeOverlay(
 /// # Safety
 /// `config` must be a pointer returned by `AVirtualMachineRawConfig_create`, `tee_service` must be
 /// a valid pointer to the null-terminated UTF-8 encoded string.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualMachineRawConfig_addTeeService(
     config: *mut VirtualMachineRawConfig,
     tee_service: *const c_char,
@@ -346,7 +346,7 @@ pub unsafe extern "C" fn AVirtualMachineRawConfig_addTeeService(
 ///
 /// # Safety
 /// `service_ptr` must be a valid, non-null pointer to a mutable raw pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualizationService_create(
     service_ptr: *mut *mut Strong<dyn IVirtualizationService>,
     early: bool,
@@ -376,7 +376,7 @@ pub unsafe extern "C" fn AVirtualizationService_create(
 /// # Safety
 /// `service` must be a pointer returned by `AVirtualizationService_create` or
 /// `AVirtualizationService_create_early`. `service` must not be reused after deletion.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualizationService_destroy(
     service: *mut Strong<dyn IVirtualizationService>,
 ) {
@@ -447,7 +447,7 @@ impl VmCallback for LocalVmInstance {
 /// pointer to a mutable raw pointer. `console_out_fd`, `console_in_fd`, and `log_fd` must be a
 /// valid file descriptor or -1. `AVirtualMachine_create` takes ownership of `console_out_fd`,
 /// `console_in_fd`, and `log_fd`, and taken file descriptors must not be reused.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualMachine_createRaw(
     service: *const Strong<dyn IVirtualizationService>,
     config: *mut VirtualMachineRawConfig,
@@ -489,7 +489,7 @@ pub unsafe extern "C" fn AVirtualMachine_createRaw(
 ///
 /// # Safety
 /// `vm` must be a pointer returned by `AVirtualMachine_createRaw`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualMachine_start(vm: *mut VmInstance) -> c_int {
     // SAFETY: Fills default parameters and delegates to another function
     // with the same safety requirement.
@@ -500,7 +500,7 @@ pub unsafe extern "C" fn AVirtualMachine_start(vm: *mut VmInstance) -> c_int {
 ///
 /// # Safety
 /// `vm` must be a pointer returned by `AVirtualMachine_createRaw`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualMachine_startWithStopCallback(
     vm: *mut VmInstance,
     callback: AVirtualMachine_stopCallback,
@@ -534,7 +534,7 @@ pub unsafe extern "C" fn AVirtualMachine_startWithStopCallback(
 ///
 /// # Safety
 /// `vm` must be a pointer returned by `AVirtualMachine_create`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualMachine_stop(vm: *mut VmInstance) -> c_int {
     // SAFETY: `vm` is assumed to be a valid, non-null pointer returned by
     // `AVirtualMachine_createRaw`. It's the only reference to the object.
@@ -552,7 +552,7 @@ pub unsafe extern "C" fn AVirtualMachine_stop(vm: *mut VmInstance) -> c_int {
 ///
 /// # Safety
 /// `vm` must be a pointer returned by `AVirtualMachine_create`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualMachine_connectVsock(vm: *mut VmInstance, port: u32) -> c_int {
     // SAFETY: `vm` is assumed to be a valid, non-null pointer returned by
     // `AVirtualMachine_createRaw`. It's the only reference to the object.
@@ -595,7 +595,7 @@ fn add_accessor(
 /// * `vm` must be a pointer returned by `AVirtualMachine_create`.
 /// * `rpc_service_name` and `accessor_name` must be valid, null-terminated C strings pointing to
 ///   readable memory.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualMachine_addAccessor(
     vm: *mut VmInstance,
     rpc_service_name: *const c_char,
@@ -664,7 +664,7 @@ fn death_reason_to_stop_reason(death_reason: DeathReason) -> AVirtualMachineStop
 /// `vm` must be a pointer returned by `AVirtualMachine_createRaw`. `timeout` must be a valid
 /// pointer to a `struct timespec` object or null. `reason` must be a valid, non-null pointer to an
 /// AVirtualMachineStopReason object.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualMachine_waitForStop(
     vm: *mut VmInstance,
     timeout: *const timespec,
@@ -698,7 +698,7 @@ pub unsafe extern "C" fn AVirtualMachine_waitForStop(
 /// # Safety
 /// `vm` must be a pointer returned by `AVirtualMachine_createRaw`. `vm` must not be reused after
 /// deletion.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualMachine_destroy(vm: *mut VmInstance) {
     if !vm.is_null() {
         // SAFETY: `vm` is assumed to be a valid, non-null pointer returned by
@@ -713,7 +713,7 @@ pub unsafe extern "C" fn AVirtualMachine_destroy(vm: *mut VmInstance) {
 ///
 /// # Safety
 /// `vm` must be a pointer returned by `AVirtualMachine_createRaw`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualMachine_addMemoryMapping(
     vm: *const VmInstance,
     fd: c_int,
@@ -747,7 +747,7 @@ pub unsafe extern "C" fn AVirtualMachine_addMemoryMapping(
 ///
 /// # Safety
 /// `vm` must be a pointer returned by `AVirtualMachine_createRaw`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVirtualMachine_removeMemoryMapping(
     vm: *const VmInstance,
     memory_id: c_int,

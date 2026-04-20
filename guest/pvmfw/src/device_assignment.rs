@@ -209,7 +209,7 @@ impl DeviceTreeMask {
         let mut iter = self;
         let mut newly_masked = false;
         'next_token: for path_token in &path.tokens {
-            let DeviceTreeChildrenMask::Partial(ref mut children) = &mut iter.children else {
+            let DeviceTreeChildrenMask::Partial(children) = &mut iter.children else {
                 return false;
             };
 

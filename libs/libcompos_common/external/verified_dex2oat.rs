@@ -303,7 +303,7 @@ impl CompilationContext {
 ///    This fd will be duplicated, the owner should refrain from writing to the fd until compilation
 ///    is finished.
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVerifiedDex2Oat_CompilationContext_create(
     out_ctx_ptr_ptr: *mut *mut FFICompilationContext,
     timeout_seconds: u64,
@@ -346,7 +346,7 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_CompilationContext_create(
 /// - `fds` must point to a contiguous array of c_int, each entry must correspond to a valid, open,
 ///   file descriptor. The caller must relinquish ownership of these file descriptors after calling
 ///   this function.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVerifiedDex2Oat_CompilationContext_addArg(
     comp_ctx: *mut FFICompilationContext,
     format_string: *const c_char,
@@ -429,7 +429,7 @@ struct SuccessResultContext {
 ///
 /// # Safety
 ///  - `success_data` must point to a `SuccessResultContext`
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVerifiedDex2Oat_SuccessData_getWallClockTimeMs(
     success_data: *const FFISuccessData,
 ) -> u32 {
@@ -449,7 +449,7 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_SuccessData_getWallClockTimeMs(
 ///
 /// # Safety
 ///  - `success_data` must point to a `SuccessResultContext`` .
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVerifiedDex2Oat_SuccessData_getCpuClockTimeMs(
     success_data: *const FFISuccessData,
 ) -> u32 {
@@ -479,7 +479,7 @@ struct FailureResultContext {
 ///
 /// # Safety
 ///   - `failure_data` must point to a FailureResultContext type.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVerifiedDex2Oat_FailureData_getReason(
     failure_data: *const FFIFailureData,
 ) -> FFIFailureReason {
@@ -500,7 +500,7 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_FailureData_getReason(
 ///
 /// # Safety
 ///   - `failure_data` must point to a FailureResultContext type.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVerifiedDex2Oat_FailureData_getExitCode(
     failure_data: *const FFIFailureData,
 ) -> i32 {
@@ -525,7 +525,7 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_FailureData_getExitCode(
 ///
 /// # Safety
 ///   - `failure_data` must point to a FailureResultContext type.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVerifiedDex2Oat_FailureData_getSignal(
     failure_data: *const FFIFailureData,
 ) -> u32 {
@@ -549,7 +549,7 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_FailureData_getSignal(
 ///
 /// # Safety
 ///   - `failure_data` must point to a FailureResultContext type.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVerifiedDex2Oat_FailureData_getCpuClockTimeMs(
     failure_data: *const FFIFailureData,
 ) -> u32 {
@@ -570,7 +570,7 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_FailureData_getCpuClockTimeMs(
 ///
 /// # Safety
 ///   - `failure_data` must point to a FailureResultContext type.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVerifiedDex2Oat_FailureData_getWallClockTimeMs(
     failure_data: *const FFIFailureData,
 ) -> u32 {
@@ -591,7 +591,7 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_FailureData_getWallClockTimeMs(
 ///
 /// # Safety
 ///   - `failure_data` must point to a FailureResultContext type.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVerifiedDex2Oat_FailureData_getMessage(
     failure_data: *const FFIFailureData,
 ) -> *const c_char {
@@ -608,7 +608,7 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_FailureData_getMessage(
 /// Converts a `AVerifiedDex2Oat_FailureReason` enum to its string representation.
 ///
 /// Refer to the public C API header for full documentation.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn AVerifiedDex2Oat_FailureReason_toString(
     reason: FFIFailureReason,
 ) -> *const c_char {
@@ -630,7 +630,7 @@ pub extern "C" fn AVerifiedDex2Oat_FailureReason_toString(
 /// Converts a `AVerifiedDex2Oat_Status` enum to its string representation.
 ///
 /// Refer to the public C API header for full documentation.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn AVerifiedDex2Oat_Status_toString(status: FFIStatus) -> *const c_char {
     let status_str: &'static CStr = match status {
         FFISTATUS_SUCCESS => c"AVERIFIED_DEX2OAT_SUCCESS",
@@ -663,7 +663,7 @@ pub extern "C" fn AVerifiedDex2Oat_Status_toString(status: FFIStatus) -> *const 
 /// # Safety
 /// The caller must guarantee:
 /// - `comp_ctx` points to a pointer that points to a `CompilationContext` or is null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVerifiedDex2Oat_CompilationContext_destroy(
     comp_ctx: *const FFICompilationContext,
 ) {
@@ -685,7 +685,7 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_CompilationContext_destroy(
 /// - `comp_ctx` was created using `AVerifiedDex2Oat_createCompilationContext`
 /// - No other process is concurrently accessing `compilation_ctx` for the duration of this function
 /// - `recorded_compiler_args_fd` this file descriptor must be valid.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVerifiedDex2Oat_start(
     comp_ctx: *mut FFICompilationContext,
     on_success_c_cb: FFIOnSuccessCallback,
@@ -773,7 +773,7 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_start(
 /// - `comp_ctx` is a valid context created by `AVerifiedDex2Oat_createCompilationContext`
 /// - No other process is concurrently accessing `compilation_ctx` for the duration of this function
 ///   call.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVerifiedDex2Oat_cancel(
     comp_ctx: *mut FFICompilationContext,
 ) -> FFIStatus {

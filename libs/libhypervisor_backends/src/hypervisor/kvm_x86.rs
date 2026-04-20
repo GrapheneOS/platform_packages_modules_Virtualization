@@ -83,7 +83,7 @@ impl Hypervisor for ProtectedKvmHypervisor {
 }
 
 macro_rules! __vmcall_impl {
-    ($hypcall:expr, $a1:expr, $a2:expr, $a3:expr, $a4:expr) => {{
+    ($hypcall:expr_2021, $a1:expr_2021, $a2:expr_2021, $a3:expr_2021, $a4:expr_2021) => {{
         let ret;
 
         // SAFETY:
@@ -109,25 +109,25 @@ macro_rules! __vmcall_impl {
 // The pKVM hypervisor can share RAX/RBX/RCX/RDX/RSI with pKVM host during hypercall
 // handling. Make sure no valuable information are stored in non-used arguments.
 macro_rules! vmcall {
-    ($hypcall:expr) => {
+    ($hypcall:expr_2021) => {
         __vmcall_impl!($hypcall, 0, 0, 0, 0)
     };
-    ($hypcall:expr, $a1:expr) => {
+    ($hypcall:expr_2021, $a1:expr_2021) => {
         __vmcall_impl!($hypcall, $a1, 0, 0, 0)
     };
-    ($hypcall:expr, $a1:expr, $a2:expr) => {
+    ($hypcall:expr_2021, $a1:expr_2021, $a2:expr_2021) => {
         __vmcall_impl!($hypcall, $a1, $a2, 0, 0)
     };
-    ($hypcall:expr, $a1:expr, $a2:expr, $a3:expr) => {
+    ($hypcall:expr_2021, $a1:expr_2021, $a2:expr_2021, $a3:expr_2021) => {
         __vmcall_impl!($hypcall, $a1, $a2, $a3, 0)
     };
-    ($hypcall:expr, $a1:expr, $a2:expr, $a3:expr, $a4:expr) => {
+    ($hypcall:expr_2021, $a1:expr_2021, $a2:expr_2021, $a3:expr_2021, $a4:expr_2021) => {
         __vmcall_impl!($hypcall, $a1, $a2, $a3, $a4)
     };
 }
 
 macro_rules! cpuid {
-    ($hypcall:expr) => {{
+    ($hypcall:expr_2021) => {{
         let ret_1: u32;
         let ret_2: u32;
         let ret_3: u32;

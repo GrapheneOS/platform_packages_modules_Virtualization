@@ -24,7 +24,7 @@ use crate::{
 use core::mem::size_of;
 
 /// This is the entry point to the Rust code, called from the binary entry point in `entry.S`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 extern "C" fn rust_entry(x0: u64, x1: u64, x2: u64, x3: u64) -> ! {
     // Map early boot arguments to slice
     let argv: [usize; 4] = [x0 as _, x1 as _, x2 as _, x3 as _];
@@ -68,7 +68,7 @@ extern "C" fn rust_entry(x0: u64, x1: u64, x2: u64, x3: u64) -> ! {
     shutdown();
 }
 
-extern "Rust" {
+unsafe extern "Rust" {
     /// Main function provided by the application using the `main!` macro.
     fn main(argv: &[usize]);
 }

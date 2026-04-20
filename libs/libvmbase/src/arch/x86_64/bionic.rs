@@ -20,22 +20,22 @@ use crate::bionic::Tls;
 
 /// Arbitrary data cache size to make libc happy
 /// Based on bionic/libc/bionic/libc_init_common.cpp
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub static __x86_data_cache_size: usize = 24 * 1024;
 
 /// Arbitrary data cache size to make libc happy
 /// Based on bionic/libc/bionic/libc_init_common.cpp
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub static __x86_data_cache_size_half: usize = __x86_data_cache_size / 2;
 
 /// Arbitrary size of cache to make libc happy
 /// Based on bionic/libc/bionic/libc_init_common.cpp
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub static __x86_shared_cache_size: usize = 4 * 1024 * 1024;
 
 /// Arbitrary size of cache to make libc happy
 /// Based on bionic/libc/bionic/libc_init_common.cpp
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub static __x86_shared_cache_size_half: usize = __x86_shared_cache_size / 2;
 
 /// Gets a pointer to the TLS from the FS register.

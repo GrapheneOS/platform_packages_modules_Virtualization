@@ -34,7 +34,7 @@ const DEFAULT_VM_BOOT_WAIT_SECS: u64 = 5;
 static RUNNING_VM: Lazy<Mutex<Option<vmclient::VmInstance>>> = Lazy::new(|| Mutex::new(None));
 
 /// Initializes the logger. Called once from Java's static block.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_trusty_vm_benchmarks_TrustyJni_init(
     _env: JNIEnv,
     _class: JClass,
@@ -47,7 +47,7 @@ pub extern "system" fn Java_com_android_trusty_vm_benchmarks_TrustyJni_init(
 }
 
 /// Boots up trusty vm
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_trusty_vm_benchmarks_TrustyJni_bootVm(
     mut env: JNIEnv,
     _class: JClass,
@@ -134,7 +134,7 @@ fn check_vm_connectivity(vm: &vmclient::VmInstance, rpc_service_config_path: &Pa
 }
 
 /// Shuts down security_vm
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_trusty_vm_benchmarks_TrustyJni_shutdownVm(
     _env: JNIEnv,
     _class: JClass,

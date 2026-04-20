@@ -108,7 +108,7 @@ pub fn write_vm_creation_stats(
             creation_succeeded = true;
             binder_exception_code = Status::ok().exception_code() as i32;
         }
-        Err(ref e) => {
+        Err(e) => {
             creation_succeeded = false;
             binder_exception_code = e.exception_code() as i32;
         }

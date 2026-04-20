@@ -336,7 +336,11 @@ fn main() -> Result<()> {
 
     // If debuggable, print full backtrace to console log with stdio_to_kmsg
     if is_debuggable() {
-        env::set_var("RUST_BACKTRACE", "full");
+        // SAFETY: Called by main before spawning threads.
+        // Note: set_var and remove_var have always been unsound when called in
+        // a multi-threaded context. They are marked unsafe in edition 2024.
+        // See https://doc.rust-lang.org/edition-guide/rust-2024/newly-unsafe-functions.html#stdenvset_var-remove_var
+        unsafe { env::set_var("RUST_BACKTRACE", "full") };
     }
 
     scopeguard::defer! {

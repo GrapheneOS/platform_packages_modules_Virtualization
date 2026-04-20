@@ -26,7 +26,7 @@ mod art {
     use std::ptr::null;
 
     // From libartpalette(-system)
-    extern "C" {
+    unsafe extern "C" {
         fn PaletteCreateOdrefreshStagingDirectory(out_staging_dir: *mut *const c_char) -> i32;
     }
     const PALETTE_STATUS_OK: i32 = 0;

@@ -27,7 +27,7 @@ use jni::JNIEnv;
 use log::{debug, error, info};
 
 /// Validates the given DICE chain.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_microdroid_test_HwTrustJni_validateDiceChain(
     env: JNIEnv,
     _class: JClass,
