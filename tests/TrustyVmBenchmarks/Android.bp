@@ -36,6 +36,14 @@ android_test {
     device_first_data: [
         ":trusty_security_vm.elf",
     ],
+    // This modules depends on google platform certificate which is not
+    // available in some branches like git_main-without-vendor, so we
+    // enable it only when the cert is available
+    enabled: select(soong_config_variable("ANDROID", "unbundled_google_certs_available"), {
+        true: true,
+        default: false,
+    }),
+    certificate: ":google_platform_devkey",
 }
 
 rust_ffi_shared {
