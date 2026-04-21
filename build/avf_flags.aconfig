@@ -69,3 +69,10 @@ flag {
   description: "Flag for wayland-bridge integration in terminal"
   bug: "502724009"
 }
+
+flag {
+  name: "terminal_usb_support"
+  namespace: "virtualization"
+  description: "Flag for usb support in terminal"
+  bug: "328311989"
+}
