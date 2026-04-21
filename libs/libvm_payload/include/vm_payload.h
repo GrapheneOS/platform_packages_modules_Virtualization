@@ -94,6 +94,43 @@ typedef enum AVmMountEncryptedAssetsStatus : int32_t {
 } AVmMountEncryptedAssetsStatus;
 
 /**
+ * Introduced in API 38.
+ * Enum to indicate the state of the per-user encrypted storage.
+ */
+typedef enum AVmUserStorageState : int32_t {
+    /** The user storage is unlocked and available. */
+    AVMUSERSTORAGESTATE_UNLOCKED = 0,
+    /** The user storage is being locked and its availability can no longer be guaranteed. */
+    AVMUSERSTORAGESTATE_LOCKING = 1,
+} AVmUserStorageState;
+
+/**
+ * Introduced in API 38.
+ *
+ * Callback for per-user encrypted storage state changes.
+ *
+ * This callback is invoked when the state of the per-user encrypted storage changes for a user,
+ * such as when the user locks or unlocks their device.
+ *
+ * This callback is invoked on a thread from the binder threadpool for incoming connections. It can
+ * be called multiple times as the state of per-user encrypted storage changes for different users.
+ * Only one instance of the callback will be running at any given time, preventing parallel calls.
+ *
+ * The callback and its associated context must remain valid until the callback is unregistered by
+ * calling `AVmPayload_setUserStorageStateCallback` with NULL or replaced with a new callback.
+ * The callback and its associated context are locked from being changed during callback execution,
+ * so unregistering from the callback itself may result in deadlock.
+ *
+ * Once unregistered, this callback will not be invoked again.
+ *
+ * \param userId the ID of the Android user whose storage state has changed.
+ * \param state the new state of the per-user encrypted storage.
+ * \param context the context pointer provided when registering the callback.
+ */
+typedef void (*AVmPayload_UserStorageStateCallback)(int64_t userId, AVmUserStorageState state,
+                                                    void* _Nullable context);
+
+/**
  * Notifies the host that the payload is ready.
  *
  * If the host app has set a `VirtualMachineCallback` for the VM, its
@@ -424,5 +461,22 @@ AVmMountEncryptedAssetsStatus AVmPayload_mountEncryptedAssets(
  */
 const char* _Nullable AVmPayload_getPerUserEncryptedStoragePath(int64_t userId)
         __INTRODUCED_IN(38);
+
+/**
+ * Sets a callback to be notified of per-user encrypted storage state changes.
+ * Setting a new callback replaces the old one. Passing NULL unregisters the callback.
+ *
+ * When a callback is set, it will be immediately called with all users that had storage state
+ * changes before the callback was set.
+ *
+ * Caller should ensure that context is not freed until callback is unregistered or replaced.
+ * Callback and context are locked from being changed during callback execution, so calling
+ * this function from the callback itself may result in deadlock.
+ *
+ * \param callback The callback to register, or NULL to unregister.
+ * \param context A context pointer to be passed to the callback.
+ */
+void AVmPayload_setUserStorageStateCallback(AVmPayload_UserStorageStateCallback _Nullable callback,
+                                            void* _Nullable context) __INTRODUCED_IN(38);
 
 __END_DECLS

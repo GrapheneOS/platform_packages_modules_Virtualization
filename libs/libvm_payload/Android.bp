@@ -53,6 +53,8 @@ rust_bindgen {
         "--allowlist-type=AVmAttestationStatus",
         "--allowlist-type=AVmAccessRollbackProtectedSecretStatus",
         "--allowlist-type=AVmMountEncryptedAssetsStatus",
+        "--allowlist-type=AVmPayload_UserStorageStateCallback",
+        "--allowlist-type=AVmUserStorageState",
     ],
     visibility: [":__subpackages__"],
 }

@@ -14,18 +14,22 @@
 
 //! This module handles the interaction with virtual machine payload service.
 
-use android_system_virtualization_payload::aidl::android::system::virtualization::payload:: IVmPayloadService::{
-    IVmPayloadService, VM_PAYLOAD_SERVICE_SOCKET_NAME, AttestationResult::AttestationResult
+use android_system_virtualization_payload::aidl::android::system::virtualization::payload::{
+    IVmPayloadService::AttestationResult::AttestationResult, IVmPayloadService::IVmPayloadService,
+    IVmPayloadService::VM_PAYLOAD_SERVICE_SOCKET_NAME,
+    IVmUserStorageStateCallback::BnVmUserStorageStateCallback,
+    IVmUserStorageStateCallback::IVmUserStorageStateCallback, UserStorageState::UserStorageState,
 };
 use anyhow::{bail, ensure, Context, Result};
 use binder::{
     unstable_api::{new_spibinder, AIBinder},
-    Strong, ExceptionCode,
+    ExceptionCode, Strong,
 };
-use bssl_crypto::{ecdsa, ec::P256};
-use log::{error, info, LevelFilter, debug};
+use bssl_crypto::{ec::P256, ecdsa};
+use log::{debug, error, info, LevelFilter};
 use nix::unistd;
 use rpcbinder::{FileDescriptorTransportMode, RpcServer, RpcSession};
+use std::cmp::min;
 use std::convert::Infallible;
 use std::ffi::{CStr, CString};
 use std::fmt::Debug;
@@ -33,17 +37,22 @@ use std::os::raw::{c_char, c_void};
 use std::ptr::{self, NonNull};
 use std::sync::{
     atomic::{AtomicBool, Ordering},
-    Mutex,
+    Arc, LazyLock, Mutex,
+};
+use vm_payload_status_bindgen::AVmAccessRollbackProtectedSecretStatus::{
+    AVMACCESSROLLBACKPROTECTEDSECRETSTATUS_ACCESS_FAILED,
+    AVMACCESSROLLBACKPROTECTEDSECRETSTATUS_BAD_SIZE,
+    AVMACCESSROLLBACKPROTECTEDSECRETSTATUS_ENTRY_NOT_FOUND,
 };
 use vm_payload_status_bindgen::AVmAttestationStatus;
-use vm_payload_status_bindgen::AVmAccessRollbackProtectedSecretStatus::{AVMACCESSROLLBACKPROTECTEDSECRETSTATUS_ENTRY_NOT_FOUND, AVMACCESSROLLBACKPROTECTEDSECRETSTATUS_ACCESS_FAILED, AVMACCESSROLLBACKPROTECTEDSECRETSTATUS_BAD_SIZE};
 use vm_payload_status_bindgen::AVmMountEncryptedAssetsStatus::{
-    self,
-    AVMMOUNTENCRYPTEDASSETSSTATUS_OK,
-    AVMMOUNTENCRYPTEDASSETSSTATUS_ILLEGAL_ARGUMENT,
-    AVMMOUNTENCRYPTEDASSETSSTATUS_INTERNAL_ERROR,
+    self, AVMMOUNTENCRYPTEDASSETSSTATUS_ILLEGAL_ARGUMENT,
+    AVMMOUNTENCRYPTEDASSETSSTATUS_INTERNAL_ERROR, AVMMOUNTENCRYPTEDASSETSSTATUS_OK,
 };
-use std::cmp::min;
+use vm_payload_status_bindgen::AVmPayload_UserStorageStateCallback;
+use vm_payload_status_bindgen::AVmUserStorageState::{
+    AVMUSERSTORAGESTATE_LOCKING, AVMUSERSTORAGESTATE_UNLOCKED,
+};
 
 /// Maximum size of an ECDSA signature for EC P-256 key is 72 bytes.
 const MAX_ECDSA_P256_SIGNATURE_SIZE: usize = 72;
@@ -62,6 +71,8 @@ fn get_vm_payload_service() -> Result<Strong<dyn IVmPayloadService>> {
     } else {
         let session = RpcSession::new();
         session.set_file_descriptor_transport_mode(FileDescriptorTransportMode::Unix);
+        // Support callbacks from microdroid manager
+        session.set_max_incoming_threads(1);
         let new_connection: Strong<dyn IVmPayloadService> = session
             .setup_unix_domain_client(VM_PAYLOAD_SERVICE_SOCKET_NAME)
             .context(format!("Failed to connect to service: {VM_PAYLOAD_SERVICE_SOCKET_NAME}"))?;
@@ -693,6 +704,114 @@ fn try_get_per_user_encrypted_storage_path(uid: i64, user_id: i64) -> Result<Str
     get_vm_payload_service()?
         .getPerUserEncryptedStoragePath(uid, user_id)
         .context("Failed to get per-user encrypted storage path")
+}
+
+struct WrappedUserStorageStateCallback {
+    callback: AVmPayload_UserStorageStateCallback,
+    context: *mut c_void,
+}
+
+// SAFETY: Allow a void pointer to be sent across threads should be safe.
+// The void pointer is provided by the caller of `setUserStorageStateCallback`
+// and it is the caller's responsibility to make it thread safe.
+unsafe impl Send for WrappedUserStorageStateCallback {}
+
+// SAFETY: Allow a void pointer to be sent across threads should be safe.
+// The void pointer is provided by the caller of `setUserStorageStateCallback`
+// and it is the caller's responsibility to make it thread safe.
+unsafe impl Sync for WrappedUserStorageStateCallback {}
+
+struct UserStorageStateCallbackWrapper {
+    wrapped_callback: Arc<Mutex<Option<WrappedUserStorageStateCallback>>>,
+}
+
+impl binder::Interface for UserStorageStateCallbackWrapper {}
+
+impl IVmUserStorageStateCallback for UserStorageStateCallbackWrapper {
+    fn onUserStorageStateChanged(
+        &self,
+        user_id: i64,
+        state: UserStorageState,
+    ) -> binder::Result<()> {
+        let wrapped_callback_guard = self.wrapped_callback.lock().unwrap();
+        if let Some(wrapped_callback) = &*wrapped_callback_guard {
+            if let Some(callback) = wrapped_callback.callback {
+                let c_state = match state {
+                    UserStorageState::UNLOCKED => AVMUSERSTORAGESTATE_UNLOCKED,
+                    UserStorageState::LOCKING => AVMUSERSTORAGESTATE_LOCKING,
+                    _ => {
+                        error!("Unknown UserStorageState: {:?}", state);
+                        return Ok(());
+                    }
+                };
+                // SAFETY: The caller of `setUserStorageStateCallback` guarantees that `context` and
+                // `callback` are valid as long as the callback is active.
+                // Callback is invoked under the same mutex that is used in
+                // `setUserStorageStateCallback` to replace callback, which guarantees that
+                // callback is not freed until it is finished.
+                unsafe {
+                    callback(user_id, c_state, wrapped_callback.context);
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+static CURRENT_CALLBACK: LazyLock<Arc<Mutex<Option<WrappedUserStorageStateCallback>>>> =
+    LazyLock::new(|| Arc::new(Mutex::new(None)));
+static CALLBACK_BINDER: LazyLock<Strong<dyn IVmUserStorageStateCallback>> = LazyLock::new(|| {
+    BnVmUserStorageStateCallback::new_binder(
+        UserStorageStateCallbackWrapper { wrapped_callback: CURRENT_CALLBACK.clone() },
+        binder::BinderFeatures::default(),
+    )
+});
+
+/// Sets a callback to be notified of per-user encrypted storage state changes.
+/// Setting a new callback replaces the old one. Passing NULL unregisters the callback.
+///
+/// Caller should ensure that context is not freed until callback is unregistered or replaced.
+/// Callback and context are locked from being changed during callback execution, so calling
+/// this function from the callback itself may result in deadlock.
+///
+/// # Safety
+///
+/// * `callback` must be a valid function pointer or NULL.
+/// * `context` must be valid as long as the callback is active (until overwritten or unregistered).
+#[no_mangle]
+pub unsafe extern "C" fn AVmPayload_setUserStorageStateCallback(
+    callback: AVmPayload_UserStorageStateCallback,
+    context: *mut c_void,
+) {
+    initialize_logging();
+    unwrap_or_abort(try_set_user_storage_state_callback(callback, context));
+}
+
+fn try_set_user_storage_state_callback(
+    callback: AVmPayload_UserStorageStateCallback,
+    context: *mut c_void,
+) -> Result<()> {
+    if callback.is_some() {
+        get_vm_payload_service()?
+            .setUserStorageStateCallback(None)
+            .context("Failed to unregister previous user storage state callback")?;
+
+        let mut current_callback = CURRENT_CALLBACK.lock().unwrap();
+        *current_callback = Some(WrappedUserStorageStateCallback { callback, context });
+        drop(current_callback);
+
+        return get_vm_payload_service()?
+            .setUserStorageStateCallback(Some(&CALLBACK_BINDER))
+            .context("Failed to set user storage state callback");
+    } else {
+        let mut current_callback = CURRENT_CALLBACK.lock().unwrap();
+        *current_callback = None;
+        drop(current_callback);
+
+        return get_vm_payload_service()?
+            .setUserStorageStateCallback(None)
+            .context("Failed to unregister user storage state callback");
+    }
 }
 
 /// Writes up to n bytes from buffer starting at `buf`, on behalf of the payload, to rollback

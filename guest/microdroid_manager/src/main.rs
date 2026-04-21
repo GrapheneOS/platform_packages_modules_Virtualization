@@ -60,7 +60,9 @@ use crate::tenant::{TenantAttribute, TenantManager};
 use crate::tenant_config::validate_tenants_against_tenant_config;
 use crate::verify::{integrity_protect_tenant_apks, verify_payload};
 use crate::vm_internal_service::VmInternalService;
-use crate::vm_payload_service::{VmPayloadService, VmPayloadServiceShared};
+use crate::vm_payload_service::{
+    UserStorageStateManager, VmPayloadService, VmPayloadServiceShared,
+};
 use anyhow::{anyhow, bail, ensure, Context, Error, Result};
 use binder::{self, BinderFeatures, ExceptionCode, Interface, IntoBinderResult, SpIBinder, Strong};
 use dice_driver::DiceDriver;
@@ -660,7 +662,12 @@ fn try_run_payload(
         .collect();
     mount_tenant_apks(&mut zipfuse, &tenant_apk_names).context("Failed to mount tenant apks")?;
 
-    let guest_agent = GuestAgent::new_binder(vm_secret.clone(), tenant_manager.clone());
+    let user_storage_state_callback_manager = Arc::new(UserStorageStateManager::new());
+    let guest_agent = GuestAgent::new_binder(
+        vm_secret.clone(),
+        tenant_manager.clone(),
+        user_storage_state_callback_manager.clone(),
+    );
     let (server, assigned_port) =
         RpcServer::new_vsock(guest_agent.as_binder(), vsock::VMADDR_CID_ANY, GUEST_AGENT_PORT)
             .context("Failed to start GuestAgent RPC server")?;
@@ -763,6 +770,7 @@ fn try_run_payload(
         total_tasks,
         tasks_ready: AtomicUsize::new(0),
         tenant_manager: tenant_manager.clone(),
+        user_storage_state_callback_manager: user_storage_state_callback_manager.clone(),
     });
 
     let server =
@@ -1441,6 +1449,7 @@ struct MicrodroidGuestAgent {
     vm_secret: Arc<VmSecret>,
     user_key_descriptors: Mutex<HashMap<i32, [u8; 16]>>,
     tenant_manager: Arc<TenantManager>,
+    user_storage_state_callback_manager: Arc<UserStorageStateManager>,
 }
 
 impl Interface for MicrodroidGuestAgent {}
@@ -1479,6 +1488,8 @@ impl IMicrodroidGuestAgent for MicrodroidGuestAgent {
             .context("Failed to create per user tenant directories")
             .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)?;
 
+        self.user_storage_state_callback_manager.on_user_unlocked(user_id);
+
         Ok(())
     }
 
@@ -1513,6 +1524,8 @@ impl IMicrodroidGuestAgent for MicrodroidGuestAgent {
             return Err(anyhow!("key not found for {}", user_id))
                 .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION);
         };
+
+        self.user_storage_state_callback_manager.on_user_locking(user_id);
 
         // Remove the key from this folder. Note that unlike when we set the key, we use the
         // root 'users' folder. This is because:
@@ -1561,12 +1574,14 @@ impl GuestAgent {
     fn new_binder(
         vm_secret: Arc<VmSecret>,
         tenant_manager: Arc<TenantManager>,
+        user_storage_state_callback_manager: Arc<UserStorageStateManager>,
     ) -> Strong<dyn IGuestAgent> {
         let microdroid_agent = BnMicrodroidGuestAgent::new_binder(
             MicrodroidGuestAgent {
                 vm_secret,
                 tenant_manager,
                 user_key_descriptors: HashMap::new().into(),
+                user_storage_state_callback_manager,
             },
             BinderFeatures::default(),
         );
