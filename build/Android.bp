@@ -109,3 +109,9 @@ java_aconfig_library {
     sdk_version: "module_current",
     apex_available: ["com.android.virt"],
 }
+
+genrule {
+    name: "empty_file",
+    out: ["empty_file"],
+    cmd: "touch $(out)",
+}
