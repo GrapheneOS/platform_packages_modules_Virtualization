@@ -17,7 +17,7 @@
 /// Configures the maximum size of the stack.
 #[macro_export]
 macro_rules! limit_stack_size {
-    ($len:expr) => {
+    ($len:expr_2021) => {
         #[export_name = "vmbase_stack_limit_client"]
         fn __vmbase_stack_limit_client() -> Option<usize> {
             Some($len)
@@ -26,7 +26,7 @@ macro_rules! limit_stack_size {
 }
 
 pub(crate) fn max_stack_size() -> Option<usize> {
-    extern "Rust" {
+    unsafe extern "Rust" {
         fn vmbase_stack_limit() -> Option<usize>;
     }
     // SAFETY: This function is safe to call as the linker script aliases it to either:
@@ -35,7 +35,7 @@ pub(crate) fn max_stack_size() -> Option<usize> {
     unsafe { vmbase_stack_limit() }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 fn vmbase_stack_limit_default() -> Option<usize> {
     None
 }

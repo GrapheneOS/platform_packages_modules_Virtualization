@@ -60,7 +60,7 @@ const DEX2OAT_PUBLIC_KEY_PATH: &str = "/data/misc/apexdata/com.android.compos/co
 
 // Macro to assert that a pointer is not null.
 macro_rules! assert_not_null {
-    ($($arg:expr),+ $(,)?) => {
+    ($($arg:expr_2021),+ $(,)?) => {
         $(
             assert!(!$arg.is_null(), concat!(stringify!($arg), " must not be null"));
         )+
@@ -69,7 +69,7 @@ macro_rules! assert_not_null {
 
 // Macro to set the error message and return the status.
 macro_rules! set_error_and_return {
-    ($context:expr, $status:expr, $msg:expr) => {
+    ($context:expr_2021, $status:expr_2021, $msg:expr_2021) => {
         $context.error_message = Some(CString::new($msg.to_string()).unwrap());
         return $status;
     };
@@ -160,7 +160,7 @@ fn get_composd_public_key(
 ///
 /// # Safety
 /// The caller is responsible for managing the lifetime of the returned context.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_create() -> *mut FFIExpectationContext
 {
     let context = Box::new(ExpectationContext {
@@ -178,7 +178,7 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_create() -> *mut 
 /// # Safety
 /// The caller must ensure that the context is valid and was created by
 /// AVerifiedDex2Oat_Verifier_Expectation_create, and that it is not used after this call.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_destroy(
     ctx: *mut FFIExpectationContext,
 ) {
@@ -197,7 +197,7 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_destroy(
 /// # Safety
 /// The caller must ensure that ctx is valid and was created by
 /// AVerifiedDex2Oat_Verifier_Expectation_create.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_getErrorMessage(
     ctx: *mut FFIExpectationContext,
 ) -> *const c_char {
@@ -217,7 +217,7 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_getErrorMessage(
 /// The caller must ensure that format_string is a valid null-terminated C string and fds is valid
 /// for fd_count elements. ctx must be valid and created by
 /// AVerifiedDex2Oat_Verifier_Expectation_create.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_addExactMatchRule(
     ctx: *mut FFIExpectationContext,
     format_string: *const c_char,
@@ -281,7 +281,7 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_addExactMatchRule
 /// # Safety
 /// The caller must ensure that compiler_arg is a valid null-terminated C string and ctx is valid
 /// and was created by AVerifiedDex2Oat_Verifier_Expectation_create.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_addDisallowedArgumentRule(
     ctx: *mut FFIExpectationContext,
     compiler_arg: *const c_char,
@@ -313,7 +313,7 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_addDisallowedArgu
 /// The caller must ensure that compiler_arg is a valid null-terminated C string and fds is valid
 /// for fd_count elements. ctx is valid and was created by
 /// AVerifiedDex2Oat_Verifier_Expectation_create.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_combineWithPreviousMatchRule(
     ctx: *mut FFIExpectationContext,
     compiler_arg: *const c_char,
@@ -355,7 +355,7 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_combineWithPrevio
 /// # Safety
 /// The caller must ensure that compiler_arg is a valid null-terminated C string and ctx is valid
 /// and was created by AVerifiedDex2Oat_Verifier_Expectation_create.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_addIgnoredArgumentRule(
     ctx: *mut FFIExpectationContext,
     compiler_arg: *const c_char,
@@ -454,7 +454,7 @@ fn check_fsverity_digests(
 /// # Safety
 /// The caller must ensure that manifest_path is a valid null-terminated UTF-8 string and ctx is
 /// valid and was created by AVerifiedDex2Oat_Verifier_Expectation_create..
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_verify(
     ctx: *mut FFIExpectationContext,
     manifest_path: *const c_char,
@@ -529,16 +529,15 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_verify(
         );
     };
 
-    let signed_manifest =
-        if let SignatureOneof::ComposSignedManifest(ref manifest) = signature_oneof {
-            manifest
-        } else {
-            set_error_and_return!(
-                context,
-                FFIVerifierStatus_FAILURE,
-                "could not find signed manifest in signature"
-            );
-        };
+    let signed_manifest = if let SignatureOneof::ComposSignedManifest(manifest) = signature_oneof {
+        manifest
+    } else {
+        set_error_and_return!(
+            context,
+            FFIVerifierStatus_FAILURE,
+            "could not find signed manifest in signature"
+        );
+    };
 
     let secure_manifest_bytes = if let Some(ref manifest_payload) = signed_manifest.manifest {
         manifest_payload

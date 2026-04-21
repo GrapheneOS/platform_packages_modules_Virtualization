@@ -36,7 +36,7 @@ pub fn writeln(n: usize, format_args: Arguments) -> fmt::Result {
 /// synchronous exception handler.
 #[macro_export]
 macro_rules! console_writeln {
-    ($n:expr, $($arg:tt)*) => ({
+    ($n:expr_2021, $($arg:tt)*) => ({
         $crate::console::writeln($n, format_args!($($arg)*))
     })
 }

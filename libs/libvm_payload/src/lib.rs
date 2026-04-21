@@ -91,7 +91,7 @@ fn unwrap_or_abort<T, E: Debug>(result: Result<T, E>) -> T {
 
 /// Notifies the host that the payload is ready.
 /// Panics on failure.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn AVmPayload_notifyPayloadReady() {
     initialize_logging();
 
@@ -122,7 +122,7 @@ fn try_notify_payload_ready() -> Result<()> {
 /// * `service` must be a non-null pointer to an `AIBinder` representing the service to be hosted.
 /// * If present, the `on_ready` callback must be a valid function pointer, which will be called at
 ///   most once, while this function is executing, with the `param` parameter.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmPayload_runUnixDomainRpcServer(
     name: *const c_char,
     service: *mut AIBinder,
@@ -191,7 +191,7 @@ unsafe fn try_run_unix_domain_server(
 ///
 /// If present, the `on_ready` callback must be a valid function pointer, which will be called at
 /// most once, while this function is executing, with the `param` parameter.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmPayload_runVsockRpcServer(
     service: *mut AIBinder,
     port: u32,
@@ -245,7 +245,7 @@ unsafe fn try_run_vsock_server(
 /// * `secret` must be [valid] for writes of `size` bytes.
 ///
 /// [valid]: ptr#safety
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmPayload_getVmInstanceSecret(
     identifier: *const u8,
     identifier_size: usize,
@@ -288,7 +288,7 @@ fn try_get_vm_instance_secret(identifier: &[u8], size: usize) -> Result<Vec<u8>>
 /// * `data` must be [valid] for writes of `size` bytes, if size > 0.
 ///
 /// [valid]: ptr#safety
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmPayload_getDiceAttestationChain(data: *mut u8, size: usize) -> usize {
     initialize_logging();
 
@@ -317,7 +317,7 @@ fn try_get_dice_attestation_chain() -> Result<Vec<u8>> {
 /// * `data` must be [valid] for writes of `size` bytes, if size > 0.
 ///
 /// [valid]: ptr#safety
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmPayload_getDiceAttestationCdi(data: *mut u8, size: usize) -> usize {
     initialize_logging();
 
@@ -348,7 +348,7 @@ fn try_get_dice_attestation_cdi() -> Result<Vec<u8>> {
 /// * `challenge` must be [valid] for reads of `challenge_size` bytes.
 ///
 /// [valid]: ptr#safety
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmPayload_requestAttestation(
     challenge: *const u8,
     challenge_size: usize,
@@ -375,7 +375,7 @@ pub unsafe extern "C" fn AVmPayload_requestAttestation(
 /// * `challenge` must be [valid] for reads of `challenge_size` bytes.
 ///
 /// [valid]: ptr#safety
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmPayload_requestAttestationForTesting(
     challenge: *const u8,
     challenge_size: usize,
@@ -442,7 +442,7 @@ fn binder_status_to_attestation_status(status: binder::Status) -> AVmAttestation
 
 /// Converts the return value from `AVmPayload_requestAttestation` to a text string
 /// representing the error code.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn AVmAttestationStatus_toString(status: AVmAttestationStatus) -> *const c_char {
     let message = match status {
         AVmAttestationStatus::ATTESTATION_OK => c"The remote attestation completes successfully.",
@@ -472,7 +472,7 @@ pub extern "C" fn AVmAttestationStatus_toString(status: AVmAttestationStatus) ->
 ///
 /// [valid]: ptr#safety
 /// [RFC 5915 s3]: https://datatracker.ietf.org/doc/html/rfc5915#section-3
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmAttestationResult_getPrivateKey(
     res: &AttestationResult,
     data: *mut u8,
@@ -510,7 +510,7 @@ pub unsafe extern "C" fn AVmAttestationResult_getPrivateKey(
 ///
 ///
 /// [valid]: ptr#safety
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmAttestationResult_sign(
     res: &AttestationResult,
     message: *const u8,
@@ -555,7 +555,7 @@ pub unsafe extern "C" fn AVmAttestationResult_sign(
 }
 
 /// Gets the number of certificates in the certificate chain.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn AVmAttestationResult_getCertificateCount(res: &AttestationResult) -> usize {
     res.certificateChain.len()
 }
@@ -574,7 +574,7 @@ pub extern "C" fn AVmAttestationResult_getCertificateCount(res: &AttestationResu
 ///   memory `res` points to.
 ///
 /// [valid]: ptr#safety
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmAttestationResult_getCertificateAt(
     res: &AttestationResult,
     index: usize,
@@ -607,7 +607,7 @@ pub unsafe extern "C" fn AVmAttestationResult_getCertificateAt(
 /// Behavior is undefined if any of the following conditions are violated:
 ///
 /// * `res` must point to a valid `AttestationResult` and has not been freed before.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmAttestationResult_free(res: *mut AttestationResult) {
     if !res.is_null() {
         // SAFETY: The result is only freed once is ensured by the caller.
@@ -617,7 +617,7 @@ pub unsafe extern "C" fn AVmAttestationResult_free(res: *mut AttestationResult) 
 }
 
 /// Gets the path to the APK contents.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn AVmPayload_getApkContentsPath() -> *const c_char {
     initialize_logging();
 
@@ -634,7 +634,7 @@ fn try_get_apk_contents_path(uid: i64) -> Result<String> {
 }
 
 /// Gets the path to the payload's encrypted storage.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn AVmPayload_getEncryptedStoragePath() -> *const c_char {
     initialize_logging();
 
@@ -676,7 +676,7 @@ fn try_get_encrypted_storage_path(uid: i64) -> Result<String> {
 /// * `buf` must be [valid] for reads of n bytes.
 ///
 /// [valid]: ptr#safety
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmPayload_writeRollbackProtectedSecret(buf: *const u8, n: usize) -> i32 {
     initialize_logging();
     if n < RP_DATA_SIZE {
@@ -707,7 +707,7 @@ pub unsafe extern "C" fn AVmPayload_writeRollbackProtectedSecret(buf: *const u8,
 /// * `buf` must be [valid] for writes of n bytes.
 ///
 /// [valid]: ptr#safety
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmPayload_readRollbackProtectedSecret(buf: *mut u8, n: usize) -> i32 {
     initialize_logging();
     match try_read_rollback_protected_data() {
@@ -749,7 +749,7 @@ fn try_read_rollback_protected_data() -> Result<Option<[u8; RP_DATA_SIZE]>> {
 /// Checks whether the VM instance is new - i.e., if this is the first run of an instance.
 ///
 /// Panics on error (including unexpected server exit).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn AVmPayload_isNewInstance() -> bool {
     unwrap_or_abort(try_is_new_instance())
 }
@@ -772,7 +772,7 @@ fn try_is_new_instance() -> Result<bool> {
 /// * `mount_point_out` must be valid for writes of `mount_point_out_size` bytes.
 /// * The memory regions for `key` and `mount_point_out` must not overlap with each other or with
 ///   the strings pointed to by `image_path`, `fs_type`, and `cipher`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmPayload_mountEncryptedAssets(
     image_path: *const c_char,
     fs_type: *const c_char,

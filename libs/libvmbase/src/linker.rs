@@ -15,7 +15,7 @@
 //! Linker-defined symbols.
 
 #[allow(improper_ctypes)]
-extern "C" {
+unsafe extern "C" {
     /// Stack canary value
     pub static __stack_chk_guard: u64;
     /// First byte beyond the pre-loaded binary.

@@ -28,7 +28,7 @@ use vmbase::memory::flushed_zeroize;
 ///
 /// The provided address and size must be to an address range that is valid for read and write
 /// from a single allocation (e.g. stack array).
-#[no_mangle]
+#[unsafe(no_mangle)]
 unsafe extern "C" fn DiceClearMemory(_ctx: *mut c_void, size: usize, addr: *mut c_void) {
     // SAFETY: We require our caller to provide a valid range within a single object. The
     // open-dice always calls this on individual stack-allocated arrays which ensures that.

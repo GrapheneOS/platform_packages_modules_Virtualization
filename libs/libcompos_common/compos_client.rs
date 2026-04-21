@@ -208,8 +208,8 @@ impl ComposClient {
     pub fn shutdown(self, service: &CompOsService) {
         info!("Requesting CompOS VM to shutdown");
         let _ignored = match service {
-            CompOsService::OdRefresh(ref s) => s.quit(),
-            CompOsService::Dex2Oat(ref s) => s.quit(),
+            CompOsService::OdRefresh(s) => s.quit(),
+            CompOsService::Dex2Oat(s) => s.quit(),
         };
         self.wait_for_shutdown()
     }

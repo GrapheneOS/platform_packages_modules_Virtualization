@@ -97,7 +97,7 @@ pub type ErrorCallback =
 ///
 /// # Safety
 /// `cb` should be null or a valid function pointer of type `ErrorCallback`
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn get_virtualization_service(
     cb: Option<ErrorCallback>,
     ctx: *mut c_void,

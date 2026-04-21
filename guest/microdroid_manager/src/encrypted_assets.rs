@@ -295,7 +295,7 @@ mod test {
     use itertools::Itertools;
 
     macro_rules! dedent {
-        ($s:expr) => {
+        ($s:expr_2021) => {
             do_dedent($s)
         };
     }

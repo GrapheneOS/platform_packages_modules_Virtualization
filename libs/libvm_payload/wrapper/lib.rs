@@ -81,9 +81,9 @@ macro_rules! main {
 
 // This is the real C entry point for the VM; we just forward to the Rust entry point.
 #[allow(non_snake_case)]
-#[no_mangle]
+#[unsafe(no_mangle)]
 extern "C" fn AVmPayload_main() {
-    extern "Rust" {
+    unsafe extern "Rust" {
         fn rust_main();
     }
 
