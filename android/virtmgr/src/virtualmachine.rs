@@ -815,11 +815,6 @@ impl VirtualizationService {
             None
         };
 
-        // TODO(ioffe): pass the vm_profile to RunContext
-        if vm_profile.is_some() {
-            warn!("VM profiles are not implemented");
-        }
-
         let kernel = maybe_clone_file(config.kernel.as_ref())?;
         let initrd = maybe_clone_file(config.initrd.as_ref())?;
 
@@ -894,6 +889,7 @@ impl VirtualizationService {
             swiotlb_mib,
             ramdump_mib,
             start_suspended,
+            vm_profile,
         };
         let command = CrosvmCommand::build_from(context).or_service_specific_exception(-1)?;
 
@@ -2241,7 +2237,7 @@ fn check_memory_share_supported() -> binder::Result<()> {
 
 /// Simple utility for referencing Borrowed or Owned. Similar to std::borrow::Cow, but
 /// it doesn't require that T implements Clone.
-enum BorrowedOrOwned<'a, T> {
+pub enum BorrowedOrOwned<'a, T> {
     Borrowed(&'a T),
     Owned(T),
 }

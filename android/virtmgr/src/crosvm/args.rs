@@ -36,6 +36,9 @@ use crate::aidl;
 use crate::atom::get_num_cpus;
 use crate::composite;
 use crate::virtualmachine;
+use crate::virtualmachine::BorrowedOrOwned;
+use crate::vm_profiles;
+use crate::vm_profiles::VmSchedProfile;
 use anyhow::{anyhow, bail, Context, Result};
 use avflog::LogResult;
 use log::{error, info, warn};
@@ -325,15 +328,22 @@ impl CrosvmCommand {
         GetNumCpuFn: FnOnce() -> Option<usize>,
     {
         let config = context.config;
-        let num_cores: Option<usize> = match &config.cpuOptions.cpuTopology {
-            aidl::CpuTopology::MatchHost(_) => {
+        // TODO(ioffe): move this to an upper layer.
+        let sched_profile = match context.vm_profile {
+            Some(vm_profile) => BorrowedOrOwned::Borrowed(&vm_profile.sched),
+            None => BorrowedOrOwned::Owned(VmSchedProfile::from(&config.cpuOptions)),
+        };
+        let sched_profile = sched_profile.as_ref();
+
+        let num_cores: Option<usize> = match sched_profile.cpu_topology {
+            vm_profiles::CpuTopology::MatchHost => {
                 if check_all_cpus_allowed_fn()? {
                     None
                 } else {
                     Some(get_num_cpus_fn().context("can't get number of CPUs")?)
                 }
             }
-            aidl::CpuTopology::CpuCount(count) => Some((*count).try_into().unwrap()),
+            vm_profiles::CpuTopology::NumCpus(count) => Some(count.try_into().unwrap()),
         };
 
         let mut cpu_args = Vec::new();
@@ -342,7 +352,7 @@ impl CrosvmCommand {
         } else {
             self.arg("--host-cpu-topology");
             #[cfg(target_arch = "aarch64")]
-            {
+            if sched_profile.use_virtfreq {
                 if cfg!(virt_cpufreq_upstream) {
                     self.arg("--virt-cpufreq-upstream");
                 } else {
@@ -1135,9 +1145,11 @@ mod tests {
     use super::*;
     use crate::debug_config::DebugConfig;
     use crate::virtualmachine::Cid;
+    use crate::vm_profiles::{CpuTopology, VmProfile};
 
     fn create_context_for_test<'a>(
         config: &'a aidl::VirtualMachineRawConfig,
+        vm_profile: Option<&'a VmProfile>,
         debug_config: &'a DebugConfig,
     ) -> RunContext<'a> {
         RunContext {
@@ -1155,6 +1167,7 @@ mod tests {
             swiotlb_mib: 0,
             start_suspended: false,
             shared_paths: Vec::new(),
+            vm_profile,
         }
     }
 
@@ -1175,7 +1188,7 @@ mod tests {
             ..Default::default()
         };
         let debug_config = Default::default();
-        let context = create_context_for_test(&config, &debug_config);
+        let context = create_context_for_test(&config, None, &debug_config);
 
         let mut command = crosvm_command_for_test();
         command.add_cpu_arg(&context, || Ok(true), || Some(5)).unwrap();
@@ -1201,7 +1214,7 @@ mod tests {
             ..Default::default()
         };
         let debug_config = Default::default();
-        let context = create_context_for_test(&config, &debug_config);
+        let context = create_context_for_test(&config, None, &debug_config);
 
         let mut command = crosvm_command_for_test();
         command.add_cpu_arg(&context, || Ok(false), || Some(5)).unwrap();
@@ -1223,7 +1236,7 @@ mod tests {
             ..Default::default()
         };
         let debug_config = Default::default();
-        let context = create_context_for_test(&config, &debug_config);
+        let context = create_context_for_test(&config, None, &debug_config);
 
         let mut command = crosvm_command_for_test();
         command.add_cpu_arg(&context, || Ok(true), || Some(5)).unwrap();
@@ -1234,6 +1247,113 @@ mod tests {
             expected_args.push(OsString::from("num-cores=3,sve=[auto=true]".to_string()));
         } else {
             expected_args.push(OsString::from("num-cores=3".to_string()));
+        }
+        assert_eq!(command.args, expected_args);
+    }
+
+    #[test]
+    fn test_add_cpu_arg_with_vm_profiles_match_host_use_virtfreq_all_cpus_allowed() {
+        let config = aidl::VirtualMachineRawConfig {
+            cpuOptions: aidl::CpuOptions { cpuTopology: aidl::CpuTopology::MatchHost(true) },
+            ..Default::default()
+        };
+        let profile = VmProfile {
+            name: "test_profile".to_string(),
+            sched: VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true },
+        };
+        let debug_config = Default::default();
+        let context = create_context_for_test(&config, Some(&profile), &debug_config);
+
+        let mut command = crosvm_command_for_test();
+        command.add_cpu_arg(&context, || Ok(true), || Some(5)).unwrap();
+
+        let mut expected_args = Vec::new();
+        expected_args.push(OsString::from("--host-cpu-topology".to_string()));
+        if cfg!(target_arch = "aarch64") {
+            if cfg!(virt_cpufreq_upstream) {
+                expected_args.push(OsString::from("--virt-cpufreq-upstream".to_string()));
+            } else {
+                expected_args.push(OsString::from("--virt-cpufreq".to_string()));
+            }
+            expected_args.push(OsString::from("--cpus".to_string()));
+            expected_args.push(OsString::from("sve=[auto=true]".to_string()));
+        }
+        assert_eq!(command.args, expected_args);
+    }
+
+    #[test]
+    fn test_add_cpu_arg_with_vm_profiles_match_host_all_cpus_allowed() {
+        let config = aidl::VirtualMachineRawConfig {
+            cpuOptions: aidl::CpuOptions { cpuTopology: aidl::CpuTopology::MatchHost(true) },
+            ..Default::default()
+        };
+        let profile = VmProfile {
+            name: "test_profile".to_string(),
+            sched: VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: false },
+        };
+        let debug_config = Default::default();
+        let context = create_context_for_test(&config, Some(&profile), &debug_config);
+
+        let mut command = crosvm_command_for_test();
+        command.add_cpu_arg(&context, || Ok(true), || Some(5)).unwrap();
+
+        let mut expected_args = Vec::new();
+        expected_args.push(OsString::from("--host-cpu-topology".to_string()));
+        if cfg!(target_arch = "aarch64") {
+            expected_args.push(OsString::from("--cpus".to_string()));
+            expected_args.push(OsString::from("sve=[auto=true]".to_string()));
+        }
+        assert_eq!(command.args, expected_args);
+    }
+
+    #[test]
+    fn test_add_cpu_arg_with_vm_profiles_match_host_use_virtfreq_not_all_cpus_allowed() {
+        let config = aidl::VirtualMachineRawConfig {
+            cpuOptions: aidl::CpuOptions { cpuTopology: aidl::CpuTopology::MatchHost(true) },
+            ..Default::default()
+        };
+        let profile = VmProfile {
+            name: "test_profile".to_string(),
+            sched: VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true },
+        };
+        let debug_config = Default::default();
+        let context = create_context_for_test(&config, Some(&profile), &debug_config);
+
+        let mut command = crosvm_command_for_test();
+        command.add_cpu_arg(&context, || Ok(false), || Some(7)).unwrap();
+
+        let mut expected_args = Vec::new();
+        expected_args.push(OsString::from("--cpus".to_string()));
+        if cfg!(target_arch = "aarch64") {
+            expected_args.push(OsString::from("num-cores=7,sve=[auto=true]".to_string()));
+        } else {
+            expected_args.push(OsString::from("num-cores=7".to_string()));
+        }
+        assert_eq!(command.args, expected_args);
+    }
+
+    #[test]
+    fn test_add_cpu_arg_with_vm_profiles_num_cpus() {
+        let config = aidl::VirtualMachineRawConfig {
+            cpuOptions: aidl::CpuOptions { cpuTopology: aidl::CpuTopology::MatchHost(true) },
+            ..Default::default()
+        };
+        let profile = VmProfile {
+            name: "test_profile".to_string(),
+            sched: VmSchedProfile { cpu_topology: CpuTopology::NumCpus(2), use_virtfreq: false },
+        };
+        let debug_config = Default::default();
+        let context = create_context_for_test(&config, Some(&profile), &debug_config);
+
+        let mut command = crosvm_command_for_test();
+        command.add_cpu_arg(&context, || Ok(true), || Some(7)).unwrap();
+
+        let mut expected_args = Vec::new();
+        expected_args.push(OsString::from("--cpus".to_string()));
+        if cfg!(target_arch = "aarch64") {
+            expected_args.push(OsString::from("num-cores=2,sve=[auto=true]".to_string()));
+        } else {
+            expected_args.push(OsString::from("num-cores=2".to_string()));
         }
         assert_eq!(command.args, expected_args);
     }
