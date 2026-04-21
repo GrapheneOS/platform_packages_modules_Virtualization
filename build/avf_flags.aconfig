@@ -63,3 +63,9 @@ flag {
   bug: "448356313"
 }
 
+flag {
+  name: "terminal_wayland_bridge"
+  namespace: "virtualization"
+  description: "Flag for wayland-bridge integration in terminal"
+  bug: "502724009"
+}
