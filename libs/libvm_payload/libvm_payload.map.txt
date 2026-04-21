@@ -20,6 +20,7 @@ LIBVM_PAYLOAD {
     AVmPayload_isNewInstance;                 # systemapi introduced=36
     AVmPayload_mountEncryptedAssets;          # systemapi introduced=37
     AVmPayload_runUnixDomainRpcServer;       # systemapi introduced=37
+    AVmPayload_getPerUserEncryptedStoragePath;  # systemapi introduced=38
   local:
     *;
 };

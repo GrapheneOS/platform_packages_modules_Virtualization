@@ -16,7 +16,8 @@
 
 use android_system_virtualization_payload::aidl::android::system::virtualization::payload::IVmPayloadService::{
     IVmPayloadService, AttestationResult::AttestationResult, ENCRYPTEDSTORE_MOUNTPOINT,
-    MICRODROID_SOCKET_PATH, STATUS_FAILED_TO_PREPARE_CSR_AND_KEY, VM_APK_CONTENTS_PATH
+    ENCRYPTEDSTORE_PER_USER_FOLDERS, MICRODROID_SOCKET_PATH, STATUS_FAILED_TO_PREPARE_CSR_AND_KEY,
+    VM_APK_CONTENTS_PATH
 };
 use android_system_virtualmachineservice::aidl::android::system::virtualmachineservice::IVirtualMachineService::IVirtualMachineService;
 use anyhow::{anyhow, Context, Result};
@@ -206,6 +207,23 @@ impl IVmPayloadService for VmPayloadService {
                 .with_log()
                 .or_service_specific_exception(-1)?;
             return Ok(format!("{}/{}", ENCRYPTEDSTORE_MOUNTPOINT, package_name));
+        }
+        Ok("".to_string())
+    }
+
+    fn getPerUserEncryptedStoragePath(&self, uid: i64, user_id: i64) -> binder::Result<String> {
+        if Path::new(ENCRYPTEDSTORE_PER_USER_FOLDERS).exists() {
+            if uid == MICRODROID_PAYLOAD_UID as i64 {
+                return Ok(ENCRYPTEDSTORE_PER_USER_FOLDERS.to_string());
+            }
+            let package_name = self
+                .shared
+                .tenant_manager
+                .get_tenant_package_name(uid)
+                .context("Failed to get tenant package name for encrypted storage path")
+                .with_log()
+                .or_service_specific_exception(-1)?;
+            return Ok(format!("{}/{}/{}", ENCRYPTEDSTORE_PER_USER_FOLDERS, user_id, package_name));
         }
         Ok("".to_string())
     }

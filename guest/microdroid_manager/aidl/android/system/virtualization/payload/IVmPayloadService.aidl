@@ -185,6 +185,16 @@ interface IVmPayloadService {
     String getEncryptedStoragePath(in long uid);
 
     /**
+     * Returns the absolute path to the per-user encrypted storage path for the given tenant and
+     * user.
+     *
+     * @param uid The uid of the tenant.
+     * @param userId The id of the Android user that encrypts the storage.
+     * @return The path to the per-user encrypted storage.
+     */
+    String getPerUserEncryptedStoragePath(in long uid, in long userId);
+
+    /**
      * Creates a unix domain socket with the given name at the path /dev/socket/.
      *
      * @param name the name of the unix domain socket.

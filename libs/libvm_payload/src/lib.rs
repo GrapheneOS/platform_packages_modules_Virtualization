@@ -664,6 +664,37 @@ fn try_get_encrypted_storage_path(uid: i64) -> Result<String> {
         .context("Failed to get encrypted storage path")
 }
 
+/// Gets the path to the payload's per-user encrypted storage.
+#[no_mangle]
+pub extern "C" fn AVmPayload_getPerUserEncryptedStoragePath(user_id: i64) -> *const c_char {
+    initialize_logging();
+
+    let uid = unistd::getuid().as_raw() as i64;
+    let path = match try_get_per_user_encrypted_storage_path(uid, user_id) {
+        Ok(path) => {
+            if path.is_empty() {
+                error!("Per-user encrypted storage path is not initialized");
+                return ptr::null();
+            }
+            path
+        }
+        Err(e) => {
+            error!("Failed to get per-user encrypted storage path: {e:?}");
+            return ptr::null();
+        }
+    };
+
+    let cstr =
+        unwrap_or_abort(CString::new(path).context("Failed to create CString, path has nul byte"));
+    cstr.into_raw()
+}
+
+fn try_get_per_user_encrypted_storage_path(uid: i64, user_id: i64) -> Result<String> {
+    get_vm_payload_service()?
+        .getPerUserEncryptedStoragePath(uid, user_id)
+        .context("Failed to get per-user encrypted storage path")
+}
+
 /// Writes up to n bytes from buffer starting at `buf`, on behalf of the payload, to rollback
 /// detectable storage and return the number of bytes written or appropriate (negative) status.
 /// For this implementation, the backing storage is Secretkeeper HAL, which allows storing & reading

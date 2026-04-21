@@ -396,4 +396,33 @@ AVmMountEncryptedAssetsStatus AVmPayload_mountEncryptedAssets(
         const void* _Nonnull key, size_t key_size, int32_t sector_size, char* _Nonnull mount_point,
         size_t mount_point_size) __INTRODUCED_IN(37);
 
+/**
+ * Gets the path to the per-user encrypted persistent storage for the VM, if any.
+ *
+ * This is a directory that is encrypted using a key tied to the VM instance and Android user
+ * credentials. User in this context refers to the user ID provided to the VM by the host app
+ * running the VM using IMicrodroidGuestAgent.userUnlocked method.
+ *
+ * Host application stores the key encryption key (KEK) and forward lock and unlock signals to the
+ * VM through IMicrodroidGuestAgent.userUnlocked and IMicrodroidGuestAgent.userLocked methods.
+ * The VM cannot access this storage until KEK is provided by the host app. It is the host app's
+ * responsibility to store the KEK in a CE-encrypted storage on the host side to ensure that
+ * the storage is only accessible when the Android user is unlocked.
+ *
+ * This API is only supported when the VM is configured with per-user encrypted storage support
+ * ("dm_default_key": true in the VM config JSON).
+ *
+ * \param userId the id of the Android user that encrypts the storage.
+ *
+ * \return the path to the per-user encrypted storage directory (UTF-8 encoded), or NULL if
+ * per-user encrypted storage is not configured for the VM. Non-null returned value doesn't
+ * guarantee that the storage is unlocked and available for use, you should use other APIs to check
+ * the storage state.
+ *
+ * If non-null the returned string should not be deleted or freed by the application and remains
+ * valid for the lifetime of the VM.
+ */
+const char* _Nullable AVmPayload_getPerUserEncryptedStoragePath(int64_t userId)
+        __INTRODUCED_IN(38);
+
 __END_DECLS
