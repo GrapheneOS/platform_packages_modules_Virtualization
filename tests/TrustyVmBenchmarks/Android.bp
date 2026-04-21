@@ -33,13 +33,9 @@ android_test {
         "libbinder_rpc_unstable",
     ],
     test_suites: ["general-tests"],
-    data: [
-        "data/security_vm/test_rpc_service_config.json",
-    ],
     device_first_data: [
         ":trusty_security_vm.elf",
     ],
-    certificate: "platform",
 }
 
 rust_ffi_shared {
@@ -48,10 +44,8 @@ rust_ffi_shared {
     srcs: ["src/native/trusty_vm_benchmarks_jni.rs"],
     prefer_rlib: true,
     rustlibs: [
-        "android.trusty.commservice-rust",
         "libandroid_logger",
         "libanyhow",
-        "libbinder_rs",
         "liblog_rust",
         "libvm_launcher",
         "libjni_legacy",
