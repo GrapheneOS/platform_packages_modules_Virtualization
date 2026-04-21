@@ -142,7 +142,7 @@ genrule {
 cc_genrule {
     name: "test_pvmfw_devices_expected_dt",
     srcs: [
-        ":pvmfw_platform_arm64.dts.preprocessed",
+        ":pvmfw_fdt_template_arm64.dts.ii",
         "expected_dt_with_dependency.dts",
         "expected_dt_with_multiple_dependencies.dts",
         "expected_dt_with_dependency_loop.dts",

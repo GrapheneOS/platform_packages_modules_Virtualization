@@ -23,12 +23,11 @@ use std::ffi::CString;
 use std::fs;
 use std::ops::Range;
 
-const TEST_TREE_WITH_ONE_MEMORY_RANGE_PATH: &str = "data/test_tree_one_memory_range.dtb";
-const TEST_TREE_WITH_MULTIPLE_MEMORY_RANGES_PATH: &str =
-    "data/test_tree_multiple_memory_ranges.dtb";
-const TEST_TREE_WITH_EMPTY_MEMORY_RANGE_PATH: &str = "data/test_tree_empty_memory_range.dtb";
-const TEST_TREE_WITH_NO_MEMORY_NODE_PATH: &str = "data/test_tree_no_memory_node.dtb";
-const TEST_TREE_PHANDLE_PATH: &str = "data/test_tree_phandle.dtb";
+const TEST_TREE_WITH_ONE_MEMORY_RANGE_PATH: &str = "test_tree_one_memory_range.dtb";
+const TEST_TREE_WITH_MULTIPLE_MEMORY_RANGES_PATH: &str = "test_tree_multiple_memory_ranges.dtb";
+const TEST_TREE_WITH_EMPTY_MEMORY_RANGE_PATH: &str = "test_tree_empty_memory_range.dtb";
+const TEST_TREE_WITH_NO_MEMORY_NODE_PATH: &str = "test_tree_no_memory_node.dtb";
+const TEST_TREE_PHANDLE_PATH: &str = "test_tree_phandle.dtb";
 
 #[test]
 fn retrieving_memory_from_fdt_with_one_memory_range_succeeds() {

@@ -1,0 +1,32 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+rust_defaults {
+    name: "liblibfdt.integration_test.defaults",
+    crate_name: "libfdt_test",
+    defaults: ["avf_build_flags_rust"],
+    srcs: ["api_test.rs"],
+    test_suites: ["general-tests"],
+    data: [
+        ":test_tree_one_memory_range",
+        ":test_tree_multiple_memory_ranges",
+        ":test_tree_empty_memory_range",
+        ":test_tree_no_memory_node",
+        ":test_tree_phandle",
+    ],
+    prefer_rlib: true,
+    rustlibs: [
+        "liblibfdt",
+    ],
+}
+
+rust_test {
+    name: "liblibfdt.integration_test",
+    defaults: ["liblibfdt.integration_test.defaults"],
+}
+
+rust_test_host {
+    name: "liblibfdt.integration_test_host",
+    defaults: ["liblibfdt.integration_test.defaults"],
+}

@@ -51,14 +51,6 @@ use vmbase::memory::SIZE_4KB;
 use vmbase::util::RangeExt as _;
 use zerocopy::IntoBytes as _;
 
-// SAFETY: The template DT is automatically generated through DTC, which should produce valid DTBs.
-#[cfg(target_arch = "aarch64")]
-const FDT_TEMPLATE: &Fdt = unsafe { Fdt::unchecked_from_slice(pvmfw_fdt_template::RAW) };
-
-// SAFETY: The template DT is automatically generated through DTC, which should produce valid DTBs.
-#[cfg(target_arch = "x86_64")]
-const FDT_TEMPLATE: &Fdt = unsafe { Fdt::unchecked_from_slice(pvmfw_fdt_template::RAW_X86_64) };
-
 /// An enumeration of errors that can occur during the FDT validation.
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum FdtValidationError {
@@ -1218,6 +1210,13 @@ pub fn sanitize_device_tree<'a>(
         secretkeeper_public_key_override,
     )?;
 
+    const FDT_TEMPLATE: &Fdt = if cfg!(target_arch = "aarch64") {
+        pvmfw_fdt_template::FDT_TEMPLATE_AARCH64
+    } else if cfg!(target_arch = "x86_64") {
+        pvmfw_fdt_template::FDT_TEMPLATE_X86_64
+    } else {
+        panic!("Missing FDT_TEMPLATE for target_arch");
+    };
     fdt.clone_from(FDT_TEMPLATE).map_err(|e| {
         error!("Failed to instantiate FDT from the template DT: {e}");
         RebootReason::InvalidFdt
