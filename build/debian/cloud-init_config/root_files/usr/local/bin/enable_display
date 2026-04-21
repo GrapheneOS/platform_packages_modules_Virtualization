@@ -7,3 +7,4 @@ export MESA_LOADER_DRIVER_OVERRIDE=zink
 
 export LIBGL_ALWAYS_SOFTWARE=1
 export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json
+export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json
