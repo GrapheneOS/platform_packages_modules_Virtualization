@@ -102,7 +102,7 @@ impl CrosvmCommand {
         command.add_pvm_arg(&context)?;
         command.add_kernel_arg(&context)?;
         command.add_pflash_arg(&context)?;
-        command.add_cpu_arg(&context)?;
+        command.add_cpu_arg(&context, check_if_all_cpus_allowed, get_num_cpus)?;
         #[cfg(target_arch = "aarch64")]
         command.add_aarch64_specific_args(&context);
         command.add_memory_arg(&context);
@@ -314,14 +314,23 @@ impl CrosvmCommand {
         Ok(())
     }
 
-    fn add_cpu_arg(&mut self, context: &RunContext) -> Result<()> {
+    fn add_cpu_arg<CheckAllCpusAllowedFn, GetNumCpuFn>(
+        &mut self,
+        context: &RunContext,
+        check_all_cpus_allowed_fn: CheckAllCpusAllowedFn,
+        get_num_cpus_fn: GetNumCpuFn,
+    ) -> Result<()>
+    where
+        CheckAllCpusAllowedFn: FnOnce() -> Result<bool>,
+        GetNumCpuFn: FnOnce() -> Option<usize>,
+    {
         let config = context.config;
         let num_cores: Option<usize> = match &config.cpuOptions.cpuTopology {
             aidl::CpuTopology::MatchHost(_) => {
-                if check_if_all_cpus_allowed()? {
+                if check_all_cpus_allowed_fn()? {
                     None
                 } else {
-                    Some(get_num_cpus().context("can't get number of CPUs")?)
+                    Some(get_num_cpus_fn().context("can't get number of CPUs")?)
                 }
             }
             aidl::CpuTopology::CpuCount(count) => Some((*count).try_into().unwrap()),
@@ -1119,4 +1128,113 @@ fn check_if_all_cpus_allowed() -> Result<bool> {
         }
     }
     Ok(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::debug_config::DebugConfig;
+    use crate::virtualmachine::Cid;
+
+    fn create_context_for_test<'a>(
+        config: &'a aidl::VirtualMachineRawConfig,
+        debug_config: &'a DebugConfig,
+    ) -> RunContext<'a> {
+        RunContext {
+            config,
+            debug_config,
+            cid: 37 as Cid,
+            temp_dir: Path::new("/does/not/matter"),
+            console_out: None,
+            console_in: None,
+            log_out: None,
+            devicetree_dump_out: None,
+            audio: None,
+            device_tree_overlays: Vec::new(),
+            ramdump_mib: 0,
+            swiotlb_mib: 0,
+            start_suspended: false,
+            shared_paths: Vec::new(),
+        }
+    }
+
+    fn crosvm_command_for_test() -> CrosvmCommand {
+        CrosvmCommand {
+            arg0: OsString::new(),
+            args: Vec::new(),
+            preserved_fds: Vec::new(),
+            cleaners: Some(HashMap::new()),
+            balloon_enabled: false,
+        }
+    }
+
+    #[test]
+    fn test_add_cpu_arg_cpu_topology_match_host_all_cpus_allowed() {
+        let config = aidl::VirtualMachineRawConfig {
+            cpuOptions: aidl::CpuOptions { cpuTopology: aidl::CpuTopology::MatchHost(true) },
+            ..Default::default()
+        };
+        let debug_config = Default::default();
+        let context = create_context_for_test(&config, &debug_config);
+
+        let mut command = crosvm_command_for_test();
+        command.add_cpu_arg(&context, || Ok(true), || Some(5)).unwrap();
+
+        let mut expected_args = Vec::new();
+        expected_args.push(OsString::from("--host-cpu-topology".to_string()));
+        if cfg!(target_arch = "aarch64") {
+            if cfg!(virt_cpufreq_upstream) {
+                expected_args.push(OsString::from("--virt-cpufreq-upstream".to_string()));
+            } else {
+                expected_args.push(OsString::from("--virt-cpufreq".to_string()));
+            }
+            expected_args.push(OsString::from("--cpus".to_string()));
+            expected_args.push(OsString::from("sve=[auto=true]".to_string()));
+        }
+        assert_eq!(command.args, expected_args);
+    }
+
+    #[test]
+    fn test_add_cpu_arg_cpu_topology_match_host_not_all_cpus_allowed() {
+        let config = aidl::VirtualMachineRawConfig {
+            cpuOptions: aidl::CpuOptions { cpuTopology: aidl::CpuTopology::MatchHost(true) },
+            ..Default::default()
+        };
+        let debug_config = Default::default();
+        let context = create_context_for_test(&config, &debug_config);
+
+        let mut command = crosvm_command_for_test();
+        command.add_cpu_arg(&context, || Ok(false), || Some(5)).unwrap();
+
+        let mut expected_args = Vec::new();
+        expected_args.push(OsString::from("--cpus".to_string()));
+        if cfg!(target_arch = "aarch64") {
+            expected_args.push(OsString::from("num-cores=5,sve=[auto=true]".to_string()));
+        } else {
+            expected_args.push(OsString::from("num-cores=5".to_string()));
+        }
+        assert_eq!(command.args, expected_args);
+    }
+
+    #[test]
+    fn test_add_cpu_arg_cpu_topology_cpu_count() {
+        let config = aidl::VirtualMachineRawConfig {
+            cpuOptions: aidl::CpuOptions { cpuTopology: aidl::CpuTopology::CpuCount(3) },
+            ..Default::default()
+        };
+        let debug_config = Default::default();
+        let context = create_context_for_test(&config, &debug_config);
+
+        let mut command = crosvm_command_for_test();
+        command.add_cpu_arg(&context, || Ok(true), || Some(5)).unwrap();
+
+        let mut expected_args = Vec::new();
+        expected_args.push(OsString::from("--cpus".to_string()));
+        if cfg!(target_arch = "aarch64") {
+            expected_args.push(OsString::from("num-cores=3,sve=[auto=true]".to_string()));
+        } else {
+            expected_args.push(OsString::from("num-cores=3".to_string()));
+        }
+        assert_eq!(command.args, expected_args);
+    }
 }
