@@ -1669,6 +1669,16 @@ impl aidl::IVirtualMachine for VirtualMachine {
         Ok(())
     }
 
+    fn unregisterCallback(
+        &self,
+        callback: &Strong<dyn aidl::IVirtualMachineCallback>,
+    ) -> binder::Result<()> {
+        // Don't check permission. The owner of the VM might have passed this binder object to
+        // others.
+        self.instance.callbacks.remove(callback);
+        Ok(())
+    }
+
     fn start(&self) -> binder::Result<()> {
         if is_shutting_down()? {
             self.instance
@@ -1946,6 +1956,12 @@ impl VirtualMachineCallbacks {
     /// Add a new callback to the set.
     fn add(&self, callback: Strong<dyn aidl::IVirtualMachineCallback>) {
         self.0.lock().unwrap().push(callback);
+    }
+
+    /// Remove a callback from the set.
+    fn remove(&self, callback: &Strong<dyn aidl::IVirtualMachineCallback>) {
+        let mut callbacks = self.0.lock().unwrap();
+        callbacks.retain(|c| c.as_binder() != callback.as_binder());
     }
 }
 

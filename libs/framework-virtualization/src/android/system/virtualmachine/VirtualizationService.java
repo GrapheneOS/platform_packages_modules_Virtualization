@@ -25,6 +25,7 @@ import android.util.Log;
 
 import com.android.internal.annotations.GuardedBy;
 
+import java.io.IOException;
 import java.lang.ref.Cleaner;
 import java.lang.ref.WeakReference;
 
@@ -121,5 +122,27 @@ class VirtualizationService {
             sInstance = new WeakReference<>(service);
         }
         return service;
+    }
+
+    /** @hide */
+    static void testOnlyDeregisterService() {
+        synchronized (VirtualMachineManager.sCreateLock) {
+            if (sInstance != null) {
+                VirtualizationService service = sInstance.get();
+                if (service != null) {
+                    try {
+                        service.mBinder.requestShutdown();
+                    } catch (RemoteException e) {
+                        // Ignore
+                    }
+                    try {
+                        service.mClientFd.close();
+                    } catch (IOException e) {
+                        // Ignore
+                    }
+                }
+                sInstance = null;
+            }
+        }
     }
 }

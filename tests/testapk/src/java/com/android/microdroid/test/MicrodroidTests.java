@@ -169,11 +169,30 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
 
     @After
     public void tearDown() {
+        for (VirtualMachine vm : mCreatedVms) {
+            try {
+                vm.close();
+            } catch (Exception ignored) {
+            }
+        }
+        mCreatedVms.clear();
+        VirtualMachineManager vmm = getVirtualMachineManager();
+        vmm.testOnlyDeregisterService();
         deleteAllExistingVMsByApp();
         revokePermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION);
         // Some tests might install additional apks, so we need to clean them up here.
         uninstallApp(RELAXED_ROLLBACK_PROTECTION_SCHEME_TEST_PACKAGE_NAME);
         uninstallApp(ENCRYPTED_STORE_KEK_ON_CE_TEST_PACKAGE_NAME);
+    }
+
+    private final List<VirtualMachine> mCreatedVms = new ArrayList<>();
+
+    @Override
+    public VirtualMachine forceCreateNewVirtualMachine(String name, VirtualMachineConfig config)
+            throws VirtualMachineException {
+        VirtualMachine vm = super.forceCreateNewVirtualMachine(name, config);
+        mCreatedVms.add(vm);
+        return vm;
     }
 
     private static final String EXAMPLE_STRING = "Literally any string!! :)";
@@ -3950,7 +3969,10 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     private String startVirtmgrAndGetPid() throws Exception {
-        VirtualMachineManager vmm = getVirtualMachineManager();
+        // Use a short-lived context to avoid caching of VirtualMachineManager in the app context.
+        Context shortLivedContext =
+                getContext().createPackageContext(getContext().getPackageName(), 0);
+        VirtualMachineManager vmm = shortLivedContext.getSystemService(VirtualMachineManager.class);
         vmm.isFeatureEnabled(VirtualMachineManager.FEATURE_NETWORK);
         return getVirtmgrPid();
     }

@@ -99,6 +99,7 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.lang.ref.Cleaner;
 import java.lang.ref.WeakReference;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -174,6 +175,8 @@ public class VirtualMachine implements AutoCloseable {
      */
     @SuppressLint("MinMaxConstant") // Won't change: see man 7 vsock.
     public static final long MAX_VSOCK_PORT = (1L << 32) - 1;
+
+    private static final Cleaner sCleaner = Cleaner.create();
 
     private ParcelFileDescriptor mTouchSock;
     private ParcelFileDescriptor mKeySock;
@@ -353,7 +356,7 @@ public class VirtualMachine implements AutoCloseable {
                                 "onTrimMemory: Completed setMemoryBalloonByPercent on thread: "
                                         + Thread.currentThread().getName());
                     });
-            }
+        }
     }
 
     private final MemoryManagementCallbacks mMemoryManagementCallbacks;
@@ -446,6 +449,9 @@ public class VirtualMachine implements AutoCloseable {
 
     @GuardedBy("mLock")
     private boolean mStopHandled = false;
+
+    @GuardedBy("mLock")
+    private Cleaner.Cleanable mCleanable;
 
     /**
      * The registered callback.
@@ -955,6 +961,9 @@ public class VirtualMachine implements AutoCloseable {
         if (mMemoryManagementCallbacks != null) {
             mContext.unregisterComponentCallbacks(mMemoryManagementCallbacks);
         }
+
+        clearCallback();
+
         if (mVirtualMachine != null) {
             try {
                 mVirtualMachine.asBinder().unlinkToDeath(mVMDeathRecipient, /* flags= */ 0);
@@ -977,6 +986,11 @@ public class VirtualMachine implements AutoCloseable {
                                 + e);
             }
             mVirtualizationService = null;
+        }
+
+        if (mCleanable != null) {
+            mCleanable.clean();
+            mCleanable = null;
         }
         mCallbackTranslator = null;
     }
@@ -1037,6 +1051,13 @@ public class VirtualMachine implements AutoCloseable {
                 synchronized (mCallbackTranslator.mLock) {
                     mCallbackTranslator.mCallback = null;
                     mCallbackTranslator.mCallbackExecutor = null;
+                }
+                if (mVirtualMachine != null) {
+                    try {
+                        mVirtualMachine.unregisterCallback(mCallbackTranslator);
+                    } catch (Exception e) {
+                        // Ignore
+                    }
                 }
             }
         }
@@ -1833,8 +1854,23 @@ public class VirtualMachine implements AutoCloseable {
                         () ->
                                 callbackTranslator.onDied(
                                         cid, STOP_REASON_VIRTUALIZATION_SERVICE_DIED);
+
                 mVirtualMachine.asBinder().linkToDeath(mVMDeathRecipient, /* flags= */ 0);
                 service.asBinder().linkToDeath(mVSDeathRecipient, /* flags= */ 0);
+
+                if (mCleanable != null) {
+                    mCleanable.clean();
+                }
+                mCleanable =
+                        sCleaner.register(
+                                this,
+                                new DeathAction(
+                                        mName,
+                                        mContext,
+                                        mMemoryManagementCallbacks,
+                                        mVirtualMachine,
+                                        mVMDeathRecipient,
+                                        callbackTranslator));
 
                 if (mMemoryManagementCallbacks != null) {
                     mContext.registerComponentCallbacks(mMemoryManagementCallbacks);
@@ -2178,6 +2214,57 @@ public class VirtualMachine implements AutoCloseable {
             // Deliberately ignored; this almost certainly means the VM exited just as
             // we tried to stop it.
             Log.i(TAG, "Ignoring error on close()", e);
+        }
+    }
+
+    /**
+     * Action to be performed when a VirtualMachine object is garbage collected. This ensures that
+     * even if the client forgets to call close(), the underlying VM is stopped and the binder death
+     * recipient is unlinked, preventing resource leaks (especially binder connections) that could
+     * interfere with the lifecycle of the virtualization service.
+     */
+    private static class DeathAction implements Runnable {
+        private final String mName;
+        private final Context mContext;
+        private final MemoryManagementCallbacks mMemoryCallbacks;
+        private final IVirtualMachine mVirtualMachine;
+        private final IBinder.DeathRecipient mVMDeathRecipient;
+        private final IVirtualMachineCallback mCallbackTranslator;
+
+        DeathAction(
+                String name,
+                Context context,
+                MemoryManagementCallbacks memoryCallbacks,
+                IVirtualMachine virtualMachine,
+                IBinder.DeathRecipient vmDeathRecipient,
+                IVirtualMachineCallback callbackTranslator) {
+            mName = name;
+            mContext = context;
+            mMemoryCallbacks = memoryCallbacks;
+            mVirtualMachine = virtualMachine;
+            mVMDeathRecipient = vmDeathRecipient;
+            mCallbackTranslator = callbackTranslator;
+        }
+
+        @Override
+        public void run() {
+            try {
+                if (mMemoryCallbacks != null) {
+                    mContext.unregisterComponentCallbacks(mMemoryCallbacks);
+                }
+                if (mVirtualMachine != null) {
+                    try {
+                        if (mCallbackTranslator != null) {
+                            mVirtualMachine.unregisterCallback(mCallbackTranslator);
+                        }
+                        mVirtualMachine.stop();
+                    } catch (Exception ignored) {
+                    }
+                    mVirtualMachine.asBinder().unlinkToDeath(mVMDeathRecipient, 0);
+                }
+            } catch (Exception e) {
+                Log.i(TAG, "Ignoring error on cleaner run for " + mName, e);
+            }
         }
     }
 
