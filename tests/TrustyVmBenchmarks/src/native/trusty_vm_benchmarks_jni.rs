@@ -24,8 +24,11 @@ use log::{debug, error, info};
 use once_cell::sync::Lazy;
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::thread::sleep;
+use std::time::Duration;
 use vm_launcher::{create_log_writer, run_vm, VmConfig};
 
+const DEFAULT_VM_BOOT_WAIT_SECS: u64 = 5;
 static RUNNING_VM: Lazy<Mutex<Option<vmclient::VmInstance>>> = Lazy::new(|| Mutex::new(None));
 
 /// Initializes the logger. Called once from Java's static block.
@@ -84,6 +87,8 @@ fn try_run_vm(mut env: JNIEnv, kernel_path: JString, vm_name: String) -> Result<
     };
 
     let vm = run_vm(config).context("failed to boot VM")?;
+    debug!("Waiting for vm to boot up for {} secs", DEFAULT_VM_BOOT_WAIT_SECS);
+    sleep(Duration::from_secs(DEFAULT_VM_BOOT_WAIT_SECS));
     let mut guard =
         RUNNING_VM.lock().map_err(|e| anyhow!("RUNNING_VM mutex is poisoned {:?}", e))?;
     *guard = Some(vm);
