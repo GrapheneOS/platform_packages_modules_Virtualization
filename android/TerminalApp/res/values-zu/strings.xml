@@ -153,10 +153,8 @@
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"Ngenisa itimu yetheminali"</string>
     <string name="error_title" msgid="405150657301906598">"Iphutha elingabuyiseki"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"Bika i-bug"</string>
-    <!-- no translation found for error_btn_settings (2671379594530556201) -->
-    <skip />
-    <!-- no translation found for error_oom_message (6421871661085894625) -->
-    <skip />
+    <string name="error_btn_settings" msgid="2671379594530556201">"Amasethingi"</string>
+    <string name="error_oom_message" msgid="6421871661085894625">"Kutholwe ukuphela kwenkumbulo. Zama ukukhulisa usayizi we-RAM."</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"Itheminali yeLinux obukade uyisebenzisa iphelelwe isikhathi. Sicela uthuthuke ukuze uqhubeke.\nIdatha izokwenziwa ikhophi ku-<xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"Thuthukisa"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"Cindezela u-Ctrl+Alt ukuze ukhulule ukukhiya kwemawusi"</string>
