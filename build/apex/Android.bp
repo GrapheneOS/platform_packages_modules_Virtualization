@@ -180,6 +180,9 @@ apex_defaults {
             "microdroid_16k.json",
         ],
         default: [],
+    }) + select(release_flag("RELEASE_AVF_VM_PROFILES"), {
+        true: ["virt_apex_vm_profiles.json"],
+        default: [],
     }),
     host_required: [
         "vm_shell",
@@ -388,4 +391,10 @@ systemserverclasspath_fragment {
         true: true,
         default: false,
     }),
+}
+
+prebuilt_etc {
+    name: "virt_apex_vm_profiles.json",
+    src: "vm_profiles.json",
+    filename: "vm_profiles.json",
 }
