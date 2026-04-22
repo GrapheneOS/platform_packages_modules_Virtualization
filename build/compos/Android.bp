@@ -82,3 +82,11 @@ prebuilt_etc {
     filename: "init.rc",
     installable: false,
 }
+
+sdk {
+    name: "compos-module-sdk",
+    host_supported: true,
+    native_static_libs: [
+        "libcom_android_compos_ffi_cpp_wrapper",
+    ],
+}
