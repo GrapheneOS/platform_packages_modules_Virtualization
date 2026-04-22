@@ -17,6 +17,7 @@
 package android.system.virtualization.payload;
 
 import android.os.ParcelFileDescriptor;
+import android.system.virtualization.payload.IVmUserStorageStateCallback;
 import android.system.virtualizationcommon.Certificate;
 
 /**
@@ -185,6 +186,16 @@ interface IVmPayloadService {
     String getEncryptedStoragePath(in long uid);
 
     /**
+     * Returns the absolute path to the per-user encrypted storage path for the given tenant and
+     * user.
+     *
+     * @param uid The uid of the tenant.
+     * @param userId The id of the Android user that encrypts the storage.
+     * @return The path to the per-user encrypted storage.
+     */
+    String getPerUserEncryptedStoragePath(in long uid, in long userId);
+
+    /**
      * Creates a unix domain socket with the given name at the path /dev/socket/.
      *
      * @param name the name of the unix domain socket.
@@ -199,4 +210,12 @@ interface IVmPayloadService {
      * @return The path to the APK contents.
      */
     String getApkContentsPath(in long uid);
+
+    /**
+     * Sets a callback to be notified of per-user encrypted storage state changes.
+     * Setting a new callback replaces the old one. Passing null unregisters the callback.
+     *
+     * @param callback The callback to register, or null to unregister.
+     */
+    void setUserStorageStateCallback(in @nullable IVmUserStorageStateCallback callback);
 }
