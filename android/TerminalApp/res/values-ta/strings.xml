@@ -153,10 +153,8 @@
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"டெர்மினல் தீமினை இம்போர்ட் செய்யும்"</string>
     <string name="error_title" msgid="405150657301906598">"சரிசெய்ய முடியாத பிழை"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"பிழையைப் புகாரளி"</string>
-    <!-- no translation found for error_btn_settings (2671379594530556201) -->
-    <skip />
-    <!-- no translation found for error_oom_message (6421871661085894625) -->
-    <skip />
+    <string name="error_btn_settings" msgid="2671379594530556201">"அமைப்புகள்"</string>
+    <string name="error_oom_message" msgid="6421871661085894625">"நினைவகத்தில் இடம் இல்லை. RAM அளவை அதிகரித்துப் பார்க்கவும்."</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"நீங்கள் பயன்படுத்தும் Linux டெர்மினல் சமீபத்தியதாக இல்லை. தொடர்வதற்கு மேம்படுத்துங்கள்.\n<xliff:g id="PATH">/mnt/backup</xliff:g> இல் தரவு காப்புப் பிரதி எடுக்கப்படும்."</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"மேம்படுத்து"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"மவுஸை அன்லாக் செய்ய Ctrl+Alt பட்டனை அழுத்தவும்"</string>
