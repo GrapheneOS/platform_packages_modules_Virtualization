@@ -1,0 +1,34 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+android_test {
+    name: "TerminalAppTests",
+    srcs: ["src/**/*.kt"],
+    libs: [
+        "android.test.runner.stubs.system",
+        "android.test.base.stubs.system",
+        "android.test.mock.stubs.system",
+    ],
+    static_libs: [
+        "androidx.test.rules",
+        "androidx.test.core",
+        "androidx.test.ext.junit",
+        "androidx.test.uiautomator_uiautomator",
+        "androidx.work_work-runtime",
+        "androidx.work_work-testing",
+        "androidx.compose.ui_ui-test",
+        "androidx.compose.ui_ui-test-junit4",
+        "androidx.compose.ui_ui-test-manifest",
+        "androidx.test.espresso.web",
+        "truth",
+        "junit",
+        "MicrodroidCommonTestLib",
+    ],
+    platform_apis: true,
+    test_suites: ["general-tests"],
+    instrumentation_for: "VmTerminalApp",
+    data: [
+        "TerminalAppTests-precondition-checker.sh",
+    ],
+}

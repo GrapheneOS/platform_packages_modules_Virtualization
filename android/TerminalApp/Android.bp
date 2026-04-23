@@ -55,11 +55,15 @@ android_app {
     platform_apis: true,
     privileged: true,
     optimize: {
+        // TODO(b/404723964): Re-enable when test doesn't cause runtime crash
+        /*
         enabled: true,
         optimize: true,
         proguard_flags_files: ["proguard.flags"],
         shrink_resources: true,
         keep_runtime_invisible_annotations: true,
+        */
+        enabled: false,
     },
     apex_available: [
         "com.android.virt",
