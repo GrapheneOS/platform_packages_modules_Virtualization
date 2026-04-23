@@ -422,6 +422,7 @@ public abstract class MicrodroidDeviceTestBase {
     }
 
     public abstract static class VmEventListener implements VirtualMachineCallback {
+        public void onGuestAgentRegistered(VirtualMachine vm, int port) {}
         private ExecutorService mExecutorService = Executors.newSingleThreadExecutor();
         private OptionalLong mVcpuStartedNanoTime = OptionalLong.empty();
         private OptionalLong mKernelStartedNanoTime = OptionalLong.empty();

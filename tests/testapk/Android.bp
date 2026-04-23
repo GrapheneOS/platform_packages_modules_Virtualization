@@ -388,6 +388,7 @@ rust_ffi_shared {
         "libandroid_logger",
         "libanyhow",
         "libavflog",
+        "liblibc",
         "liblog_rust",
         "libvm_payload_rs",
     ],
@@ -417,4 +418,12 @@ cc_library_shared {
     header_libs: ["vm_payload_headers"],
     shared_libs: ["libvm_payload#current"],
     static_libs: ["liblog"],
+}
+
+filegroup {
+    name: "testapk_ce_asset_configs",
+    srcs: [
+        "assets/vm_config_ce.json",
+        "assets/vm_config_ce_multi_tenant.json",
+    ],
 }

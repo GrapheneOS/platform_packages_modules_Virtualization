@@ -164,6 +164,12 @@ impl ITestService for TestService {
     fn startUdsClientAndGetData(&self) -> BinderResult<String> {
         unimplemented()
     }
+    fn getPerUserEncryptedStoragePath(&self, _user_id: i32) -> BinderResult<String> {
+        unimplemented()
+    }
+    fn waitForStorageState(&self, _target_state: i32) -> BinderResult<()> {
+        unimplemented()
+    }
 }
 
 fn unimplemented<T>() -> BinderResult<T> {
