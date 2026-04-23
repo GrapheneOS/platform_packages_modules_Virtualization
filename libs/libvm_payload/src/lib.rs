@@ -676,7 +676,7 @@ fn try_get_encrypted_storage_path(uid: i64) -> Result<String> {
 }
 
 /// Gets the path to the payload's per-user encrypted storage.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn AVmPayload_getPerUserEncryptedStoragePath(user_id: i64) -> *const c_char {
     initialize_logging();
 
@@ -778,7 +778,7 @@ static CALLBACK_BINDER: LazyLock<Strong<dyn IVmUserStorageStateCallback>> = Lazy
 ///
 /// * `callback` must be a valid function pointer or NULL.
 /// * `context` must be valid as long as the callback is active (until overwritten or unregistered).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmPayload_setUserStorageStateCallback(
     callback: AVmPayload_UserStorageStateCallback,
     context: *mut c_void,
