@@ -53,6 +53,7 @@ public class VmMultiTenancyTests extends MicrodroidDeviceTestBase {
     private static final String TEST_TENANT_APK_NAME = "apk:com.android.microdroid.test";
     private static final String VM_ATTESTATION_MESSAGE = "Hello RKP from AVF!";
     private static final int ENCRYPTED_STORAGE_BYTES = 4_000_000;
+    private static final String ENCRYPTEDSTORE_TENANTS_PATH = "/mnt/encryptedstore/storage_de/";
     private static final String EXAMPLE_STRING = "Literally any string!! :)";
     private static final int MICRODROID_TENANT_UID_RANGE_START = 10000;
     private static final int MICRODROID_TENANT_UID_RANGE_END = 65534;
@@ -398,10 +399,12 @@ public class VmMultiTenancyTests extends MicrodroidDeviceTestBase {
 
         assertWithMessage("Tenant 1 encrypted storage path should be specific to the tenant")
                 .that(tenant1EncryptedStoragePath.getNow(null))
-                .isEqualTo("/mnt/encryptedstore/com.android.microdroid.test");
+                .isEqualTo(ENCRYPTEDSTORE_TENANTS_PATH + "com.android.microdroid.test");
         assertWithMessage("Tenant 2 encrypted storage path should be specific to the tenant")
                 .that(tenant2EncryptedStoragePath.getNow(null))
-                .isEqualTo("/mnt/encryptedstore/com.android.microdroid.test_alternate_tenant");
+                .isEqualTo(
+                        ENCRYPTEDSTORE_TENANTS_PATH
+                                + "com.android.microdroid.test_alternate_tenant");
         assertThat(exitCodeFuture.getNow(500)).isEqualTo(0);
     }
 
@@ -569,7 +572,7 @@ public class VmMultiTenancyTests extends MicrodroidDeviceTestBase {
                         });
         testResults.assertNoException();
         assertThat(testResults.mEncryptedStoragePath)
-                .isEqualTo("/mnt/encryptedstore/com.android.microdroid.test");
+                .isEqualTo(ENCRYPTEDSTORE_TENANTS_PATH + "com.android.microdroid.test");
 
         // Re-run the VM with more tenants
         String configFile = "assets/vm_config_test_multi_tenants.json";

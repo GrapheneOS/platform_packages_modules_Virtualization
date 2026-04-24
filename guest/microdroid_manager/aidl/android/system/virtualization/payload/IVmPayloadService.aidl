@@ -42,6 +42,12 @@ interface IVmPayloadService {
     const String ENCRYPTEDSTORE_MOUNTPOINT = "/mnt/encryptedstore";
 
     /**
+     * Path to the encrypted storage for the tenants. Note the path will not
+     * exist if encrypted storage is not enabled.
+     */
+    const String ENCRYPTEDSTORE_TENANTS_PATH = "/mnt/encryptedstore/storage_de";
+
+    /**
      * Path to the per user credential encrypted folder location
      */
     const String ENCRYPTEDSTORE_PER_USER_FOLDERS = "/mnt/encryptedstore/users";
