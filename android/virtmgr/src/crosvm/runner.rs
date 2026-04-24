@@ -15,11 +15,10 @@
 //! This module is responsible for spawning and managing the lifecycle of crosvm processes.
 
 use super::{CrosvmCommand, CrosvmConfig};
-use crate::aidl;
 use anyhow::{bail, Error, Result};
 use command_fds::CommandFdExt;
 use libc::{sysconf, _SC_CLK_TCK};
-use log::{debug, error, info, warn};
+use log::{debug, info, warn};
 use regex::{Captures, Regex};
 use shared_child::SharedChild;
 use std::fs::read_to_string;
@@ -33,11 +32,11 @@ const CROSVM_VU_FS_PATH: &str = "/apex/com.android.virt/bin/crosvm_vu_fs";
 const CROSVM_VU_SND_PATH: &str = "/apex/com.android.virt/bin/crosvm_vu_snd";
 
 /// The exit status which crosvm returns when it has an error starting a VM.
-const CROSVM_START_ERROR_STATUS: i32 = 1;
+pub const CROSVM_START_ERROR_STATUS: i32 = 1;
 /// The exit status which crosvm returns when a VM requests a reboot.
-const CROSVM_REBOOT_STATUS: i32 = 32;
+pub const CROSVM_REBOOT_STATUS: i32 = 32;
 /// The exit status which crosvm returns when it crashes due to an error.
-const CROSVM_CRASH_STATUS: i32 = 33;
+pub const CROSVM_CRASH_STATUS: i32 = 33;
 /// The exit status which crosvm returns when vcpu is stalled.
 pub const CROSVM_WATCHDOG_REBOOT_STATUS: i32 = 36;
 
@@ -108,55 +107,6 @@ fn get_rss(pid: u32) -> Result<i64> {
         }
     }
     bail!("can't find VmHWM in the status file");
-}
-
-pub(crate) fn death_reason(
-    result: &Result<ExitStatus, io::Error>,
-    mut failure_reason: &str,
-) -> aidl::DeathReason {
-    use aidl::DeathReason;
-
-    if let Some((reason, info)) = failure_reason.split_once('|') {
-        // Separator indicates extra context information is present after the failure name.
-        error!("Failure info: {info}");
-        failure_reason = reason;
-    }
-    if let Ok(status) = result {
-        match failure_reason {
-            "PVM_FIRMWARE_PUBLIC_KEY_MISMATCH" => {
-                return DeathReason::PVM_FIRMWARE_PUBLIC_KEY_MISMATCH
-            }
-            "PVM_FIRMWARE_INSTANCE_IMAGE_CHANGED" => {
-                return DeathReason::PVM_FIRMWARE_INSTANCE_IMAGE_CHANGED
-            }
-            "MICRODROID_FAILED_TO_CONNECT_TO_VIRTUALIZATION_SERVICE" => {
-                return DeathReason::MICRODROID_FAILED_TO_CONNECT_TO_VIRTUALIZATION_SERVICE
-            }
-            "MICRODROID_PAYLOAD_HAS_CHANGED" => return DeathReason::MICRODROID_PAYLOAD_HAS_CHANGED,
-            "MICRODROID_PAYLOAD_VERIFICATION_FAILED" => {
-                return DeathReason::MICRODROID_PAYLOAD_VERIFICATION_FAILED
-            }
-            "MICRODROID_INVALID_PAYLOAD_CONFIG" => {
-                return DeathReason::MICRODROID_INVALID_PAYLOAD_CONFIG
-            }
-            "MICRODROID_UNKNOWN_RUNTIME_ERROR" => {
-                return DeathReason::MICRODROID_UNKNOWN_RUNTIME_ERROR
-            }
-            "HANGUP" => return DeathReason::HANGUP,
-            _ => {}
-        }
-        match status.code() {
-            None => DeathReason::KILLED,
-            Some(0) => DeathReason::SHUTDOWN,
-            Some(CROSVM_START_ERROR_STATUS) => DeathReason::START_FAILED,
-            Some(CROSVM_REBOOT_STATUS) => DeathReason::REBOOT,
-            Some(CROSVM_CRASH_STATUS) => DeathReason::CRASH,
-            Some(CROSVM_WATCHDOG_REBOOT_STATUS) => DeathReason::WATCHDOG_REBOOT,
-            Some(_) => DeathReason::UNKNOWN,
-        }
-    } else {
-        DeathReason::INFRASTRUCTURE_ERROR
-    }
 }
 
 pub(crate) fn exit_signal(result: &Result<ExitStatus, io::Error>) -> Option<i32> {

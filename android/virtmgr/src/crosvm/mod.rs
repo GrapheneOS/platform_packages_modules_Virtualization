@@ -21,7 +21,10 @@ mod utils;
 use utils::*;
 
 pub use args::CrosvmCommand;
-pub use runner::VmMetric;
+pub use runner::{
+    VmMetric, CROSVM_CRASH_STATUS, CROSVM_REBOOT_STATUS, CROSVM_START_ERROR_STATUS,
+    CROSVM_WATCHDOG_REBOOT_STATUS,
+};
 
 use crate::aidl;
 use crate::atom::write_vm_exited_stats_sync;
@@ -638,7 +641,7 @@ impl VmInstance {
 
         self.handle_ramdump().unwrap_or_else(|e| error!("Error handling ramdump: {e}"));
 
-        let death_reason = runner::death_reason(&result, &failure_reason);
+        let death_reason = virtualmachine::to_death_reason(&result, &failure_reason);
         let exit_signal = runner::exit_signal(&result);
 
         self.callbacks.callback_on_died(self.cid, death_reason);
