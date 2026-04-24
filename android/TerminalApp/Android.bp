@@ -2,12 +2,25 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
-android_app {
-    name: "VmTerminalApp",
+java_defaults {
+    name: "VmTerminalAppDefaults",
+    optimize: {
+        enabled: true,
+        optimize: true,
+        proguard_flags_files: ["proguard.flags"],
+        shrink_resources: true,
+        keep_runtime_invisible_annotations: true,
+    },
+}
+
+android_library {
+    name: "VmTerminalApp.impl",
+    defaults: ["VmTerminalAppDefaults"],
     srcs: [
         "java/**/*.java",
         "java/**/*.kt",
     ],
+    manifest: "AndroidManifest.xml",
     asset_dirs: [
         "assets",
     ] + select(product_variable("device_primary_arch"), {
@@ -43,33 +56,32 @@ android_app {
         "androidx.lifecycle_lifecycle-viewmodel-compose",
         "androidx.work_work-runtime",
     ],
-    jni_libs: [
-        "libforwarder_host_jni",
-    ],
     libs: [
         "androidx.annotation_annotation",
         "framework-virtualization.impl",
         "framework-annotations-lib",
     ],
-    use_embedded_native_libs: true,
-    platform_apis: true,
-    privileged: true,
-    optimize: {
-        // TODO(b/404723964): Re-enable when test doesn't cause runtime crash
-        /*
-        enabled: true,
-        optimize: true,
-        proguard_flags_files: ["proguard.flags"],
-        shrink_resources: true,
-        keep_runtime_invisible_annotations: true,
-        */
-        enabled: false,
-    },
     apex_available: [
         "com.android.virt",
         "//apex_available:platform",
     ],
     jarjar_rules: "jarjar-rules.txt",
+}
+
+android_app {
+    name: "VmTerminalApp",
+    defaults: ["VmTerminalAppDefaults"],
+    static_libs: ["VmTerminalApp.impl"],
+    jni_libs: [
+        "libforwarder_host_jni",
+    ],
+    use_embedded_native_libs: true,
+    platform_apis: true,
+    privileged: true,
+    apex_available: [
+        "com.android.virt",
+        "//apex_available:platform",
+    ],
 }
 
 aidl_interface {
@@ -85,4 +97,46 @@ aidl_interface {
             ],
         },
     },
+}
+
+android_test {
+    name: "VmTerminalAppTests",
+    defaults: ["VmTerminalAppDefaults"],
+    srcs: [
+        "tests/**/*.java",
+        "tests/**/*.kt",
+    ],
+    manifest: "AndroidManifest-tests.xml",
+    libs: [
+        "android.test.runner.stubs.system",
+        "android.test.base.stubs.system",
+        "android.test.mock.stubs.system",
+    ],
+    static_libs: [
+        "VmTerminalApp.impl",
+
+        "androidx.test.rules",
+        "androidx.test.core",
+        "androidx.test.espresso.web",
+        "androidx.test.ext.junit",
+        "androidx.test.uiautomator_uiautomator",
+        "androidx.work_work-testing",
+        "androidx.compose.ui_ui-test",
+        "androidx.compose.ui_ui-test-junit4",
+        "androidx.compose.ui_ui-test-manifest",
+        "truth",
+        "junit",
+        "MicrodroidCommonTestLib",
+    ],
+    jni_libs: [
+        "libforwarder_host_jni",
+    ],
+    optimize: {
+        // Resources reachable from AndroidManifest.xml are also shrunk for tests.
+        // Just disable resource optimization.
+        shrink_resources: false,
+    },
+    use_embedded_native_libs: true,
+    platform_apis: true,
+    privileged: true,
 }

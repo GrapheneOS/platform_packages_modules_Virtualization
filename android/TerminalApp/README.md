@@ -137,3 +137,11 @@ The UI layer is built using Jetpack Compose and follows the MVVM
 [`ui/main/MainViewModel.kt`]: java/com/android/virtualization/terminal/new2/ui/main/MainViewModel.kt
 [`ui/main/TerminalViewModel.kt`]: java/com/android/virtualization/terminal/new2/ui/main/TerminalViewModel.kt
 [`util/LoggingMutableStateFlow.kt`]: java/com/android/virtualization/terminal/new2/util/LoggingMutableStateFlow.kt
+
+
+# Terminal app test
+
+This test wipes terminal app data and requires an active network connection.
+
+For AOSP, run `atest VmTerminalAppTests`.
+For non-AOSP, run `atest VmTerminalAppGoogleTests`.

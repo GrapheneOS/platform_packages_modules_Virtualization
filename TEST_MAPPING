@@ -93,7 +93,8 @@
       "keywords": ["internal"]
     },
     {
-      "name": "TerminalAppTests"
+      "name": "TerminalAppGoogleTests",
+      "keywords": ["internal"]
     },
     {
       "name": "vm_accessor_test"

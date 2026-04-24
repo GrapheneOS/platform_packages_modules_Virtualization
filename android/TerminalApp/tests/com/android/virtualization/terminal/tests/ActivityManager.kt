@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.virtualization.terminal
+package com.android.virtualization.terminal.tests
 
 import android.content.Context
 import android.content.Intent

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.virtualization.terminal
+package com.android.virtualization.terminal.tests
 
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4

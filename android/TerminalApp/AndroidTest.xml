@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE configuration [
   <!ENTITY PACKAGE_NAME "com.android.virtualization.terminal">
-<!ENTITY SCREENSHOT_DIR "ferrochrome_screenshots">
+  <!ENTITY SCREENSHOT_DIR "ferrochrome_screenshots">
 ]>
 <!-- Copyright 2026 The Android Open Source Project
 
@@ -22,17 +22,23 @@
     <option name="config-descriptor:metadata" key="parameter" value="not_multi_abi" />
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user" />
 
+    <target_preparer class="com.android.tradefed.targetprep.RootTargetPreparer">
+        <option name="force-root" value="true"/>
+    </target_preparer>
+
     <target_preparer class="com.android.tradefed.targetprep.DeviceSetup">
         <option name="screen-always-on" value="on" />
         <option name="screen-saver" value="off"/>
+
+        <!-- Prevent Play Protect dialog that prevents installation -->
+        <option name="set-global-setting" key="package_verifier_enable" value="1" />
+        <option name="set-global-setting" key="verifier_verify_adb_installs" value="0" />
+        <option name="set-global-setting" key="package_verifier_user_consent" value="1" />
+        <option name="restore-settings" value="true" />
     </target_preparer>
 
     <target_preparer class="com.android.tradefed.targetprep.TestAppInstallSetup">
         <option name="test-file-name" value="TerminalAppTests.apk" />
-    </target_preparer>
-
-    <target_preparer class="com.android.tradefed.targetprep.RootTargetPreparer">
-        <option name="force-root" value="true"/>
     </target_preparer>
 
     <target_preparer class="com.android.tradefed.targetprep.RunHostScriptTargetPreparer">
@@ -51,7 +57,7 @@
     </target_preparer>
 
     <test class="com.android.tradefed.testtype.AndroidJUnitTest">
-        <option name="package" value="com.android.virtualization.terminal.test"/>
+        <option name="package" value="&PACKAGE_NAME;"/>
         <option name="runner" value="androidx.test.runner.AndroidJUnitRunner"/>
 
         <!-- Set timeout to 30min for downloading, installing, and booting -->
