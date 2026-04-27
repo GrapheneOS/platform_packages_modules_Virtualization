@@ -63,7 +63,6 @@ import org.junit.function.ThrowingRunnable;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
-import java.security.cert.X509Certificate;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -72,6 +71,7 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -244,10 +244,18 @@ public abstract class MicrodroidDeviceTestBase {
                 if (Files.isDirectory(entry)) {
                     // subdirectoryName is the vm name!
                     String name = entry.getFileName().toString();
+                    VirtualMachine vm = vmm.get(name);
+                    if (vm != null) {
+                        try {
+                            vm.close();
+                        } catch (Exception ignored) {
+                        }
+                    }
                     vmm.delete(name);
                     Log.i(TAG, "Deletion an existing VM " + name);
                 }
             }
+            vmm.testOnlyClearCache();
         } catch (Exception e) {
             Log.e(TAG, "Deletion of existing VMs by the app failed " + e);
         }

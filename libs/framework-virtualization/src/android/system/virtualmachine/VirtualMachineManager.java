@@ -100,6 +100,16 @@ public class VirtualMachineManager {
     }
 
     /**
+     * Deregister the virtualization service and close its connection.
+     *
+     * @hide
+     */
+    @TestApi
+    public void testOnlyDeregisterService() {
+        VirtualizationService.testOnlyDeregisterService();
+    }
+
+    /**
      * Capabilities of the virtual machine implementation.
      *
      * @hide

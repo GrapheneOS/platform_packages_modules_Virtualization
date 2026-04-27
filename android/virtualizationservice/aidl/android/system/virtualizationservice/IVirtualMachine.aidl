@@ -42,6 +42,11 @@ interface IVirtualMachine {
      */
     void registerCallback(IVirtualMachineCallback callback);
 
+    /**
+     * Unregister a previously registered callback.
+     */
+    void unregisterCallback(IVirtualMachineCallback callback);
+
     /** Starts running the VM. */
     void start();
 
