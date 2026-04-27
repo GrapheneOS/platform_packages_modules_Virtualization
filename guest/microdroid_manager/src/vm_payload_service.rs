@@ -16,8 +16,8 @@
 
 use android_system_virtualization_payload::aidl::android::system::virtualization::payload::IVmPayloadService::{
     IVmPayloadService, AttestationResult::AttestationResult, ENCRYPTEDSTORE_MOUNTPOINT,
-    ENCRYPTEDSTORE_PER_USER_FOLDERS, MICRODROID_SOCKET_PATH, STATUS_FAILED_TO_PREPARE_CSR_AND_KEY,
-    VM_APK_CONTENTS_PATH
+    ENCRYPTEDSTORE_PER_USER_FOLDERS, ENCRYPTEDSTORE_TENANTS_PATH, MICRODROID_SOCKET_PATH,
+    STATUS_FAILED_TO_PREPARE_CSR_AND_KEY, VM_APK_CONTENTS_PATH
 };
 use android_system_virtualization_payload::aidl::android::system::virtualization::payload::{
     IVmUserStorageStateCallback::IVmUserStorageStateCallback,
@@ -319,7 +319,7 @@ impl IVmPayloadService for VmPayloadService {
                 .context("Failed to get tenant package name for encrypted storage path")
                 .with_log()
                 .or_service_specific_exception(-1)?;
-            return Ok(format!("{}/{}", ENCRYPTEDSTORE_MOUNTPOINT, package_name));
+            return Ok(format!("{}/{}", ENCRYPTEDSTORE_TENANTS_PATH, package_name));
         }
         Ok("".to_string())
     }

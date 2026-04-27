@@ -124,7 +124,18 @@ fn try_main() -> Result<()> {
     encryptedstore_init(blkdevice, key, mountpoint, cli.dm_default_key).with_context(|| {
         format!("Unable to initialize encryptedstore on {blkdevice:?} & mount at {mountpoint:?}")
     })?;
-    config_dirs(mountpoint, config_dir_specs)?;
+
+    if !config_dir_specs.is_empty() {
+        let tenants_dir = mountpoint.join("storage_de");
+        if !tenants_dir.exists() {
+            info!("Creating directory for per-user storage: {tenants_dir:?}");
+            fs::create_dir(&tenants_dir)
+                .with_context(|| format!("Failed to create directory {}", tenants_dir.display()))?;
+            ensure_users_dir_permissions(&tenants_dir)
+                .context("Failed to set up storage_de directory permissions")?;
+        }
+        config_dirs(&tenants_dir, config_dir_specs)?;
+    }
     Ok(())
 }
 
