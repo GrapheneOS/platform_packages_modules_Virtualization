@@ -826,6 +826,7 @@ cc_genrule {
         "extract_microdroid_kernel_hashes",
         "avbtool",
     ],
+    write_if_changed: true,
     cmd: "$(location extract_microdroid_kernel_hashes) --avbtool $(location avbtool) " +
         "--kernel $(in) > $(genDir)/lib.rs;" +
         "cp $(location microdroid_kernel_hashes_rules.mk) $(genDir)/rules.mk;",
