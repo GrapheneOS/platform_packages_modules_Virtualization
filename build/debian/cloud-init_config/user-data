@@ -31,6 +31,9 @@ write_files:
     defer: true
 
 runcmd:
+  - systemctl stop ssh || true
+  - systemctl stop ssh.socket || true
+  - apt-get purge -y openssh-server || true
   - mkdir /mnt/cidata
   - mount /dev/vdb /mnt/cidata
   - /mnt/cidata/init.sh
