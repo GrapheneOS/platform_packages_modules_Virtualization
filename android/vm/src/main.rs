@@ -79,6 +79,11 @@ pub struct CommonConfig {
     #[cfg(vm_to_host_services)]
     #[arg(long)]
     host_services: Vec<String>,
+
+    /// Name of the VM profile.
+    #[cfg(vm_profiles)]
+    #[arg(long)]
+    profile: Option<String>,
 }
 
 impl CommonConfig {
@@ -88,6 +93,16 @@ impl CommonConfig {
                 self.network_supported
             } else {
                 false
+            }
+        }
+    }
+
+    fn profile(&self) -> Option<&String> {
+        cfg_if::cfg_if! {
+            if #[cfg(vm_profiles)] {
+                self.profile.as_ref()
+            } else {
+                None
             }
         }
     }

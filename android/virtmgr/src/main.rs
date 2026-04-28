@@ -25,6 +25,7 @@ mod payload;
 mod secretkeeper;
 mod selinux;
 mod virtualmachine;
+mod vm_profiles;
 
 use crate::virtualmachine::VirtualizationService;
 use anyhow::{bail, Result};

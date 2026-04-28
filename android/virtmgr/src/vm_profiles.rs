@@ -1,0 +1,323 @@
+// Copyright 2026, The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Encapsulates logic around vm_profile.json files.
+//!
+//! VM profile provides a simple way to encapsulate a mapping from a "VM type" to the resources VMs
+//! of such type should use. Such encapsulation allows vendors and OEMs to override the default
+//! configuration on their devices. A VM profile is basically a mapping from a free form ascii
+//! string (name of the profile) to a set of the configuration options it defines. For now only
+//! scheduling profile is supported.
+//!
+//! Order in which vm_profile.json files take precedent.
+//! An order in which the vm_profiles.json files are scanned is defined like this:
+//!     * /apex/com.android.virt/etc/vm_profiles.json
+//!     * /system/etc/avf/vm_profiles.json
+//!     * /system_ext/etc/avf/vm_profiles.json
+//!     * /product/etc/avf/vm_profiles.json
+//!     * /vendor/etc/avf/vm_profiles.json
+//! If same profile is defined in the multiple files, the last file scanned in the ordered above
+//! will take precedent. This provides an easy way for the vendors to override the profile based on
+//! the performance characteristics of the HW.
+//!
+//! Scheduling profile.
+//! Currently the following scheduling-related properties can be specified in a vm_profile:
+//!     * CPU topology of the VM. Which is one of the following options:
+//!         * explicitly set number of vCPUs;
+//!         * match the CPU topology of the host.
+//!     * Whether VM uses virtcpufreq feature (only supported if CPU topology matches host).
+//!
+//! The VM profile can be specified in the VirtualMachineAppConfig and VirtualMachineRawConfig, and
+//! will take precedence over the scheduling configuration defined in the cpuOptions.
+//! When using the /apex/com.android.virt/bin/vm cli the VM profile can be specified via --profile
+//! arg.
+use crate::aidl;
+use anyhow::{ensure, Context, Result};
+use indexmap::IndexMap;
+use log::{info, warn};
+use serde::{Deserialize, Serialize};
+use std::fs::File;
+use std::ops::Deref;
+use std::path::Path;
+
+const VIRT_APEX_VM_PROFILES_JSON_PATH: &str = "/apex/com.android.virt/etc/vm_profiles.json";
+const SYSTEM_VM_PROFILES_JSON_PATH: &str = "/system/etc/avf/vm_profiles.json";
+const SYSTEM_EXT_VM_PROFILES_JSON_PATH: &str = "/system_ext/etc/avf/vm_profiles.json";
+const PRODUCT_VM_PROFILES_JSON_PATH: &str = "/product/etc/avf/vm_profiles.json";
+const VENDOR_VM_PROFILES_JSON_PATH: &str = "/vendor/etc/avf/vm_profiles.json";
+
+/// Returns list of the locations for the vm_profile.json files.
+pub fn get_vm_profiles_paths() -> Vec<&'static Path> {
+    vec![
+        Path::new(VIRT_APEX_VM_PROFILES_JSON_PATH),
+        Path::new(SYSTEM_VM_PROFILES_JSON_PATH),
+        Path::new(SYSTEM_EXT_VM_PROFILES_JSON_PATH),
+        Path::new(PRODUCT_VM_PROFILES_JSON_PATH),
+        Path::new(VENDOR_VM_PROFILES_JSON_PATH),
+    ]
+}
+
+/// Represent a CPU topology of a scheduling part of a VM profile.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[allow(dead_code)]
+pub enum CpuTopology {
+    /// Number of vCPUs the VM will have.
+    NumCpus(u32),
+    /// VM vCPU topology should match the CPU topology of the host. If set to true then `num_cpus`
+    /// must not be set.
+    MatchHost,
+}
+
+/// Represent a scheduling part of a VM profile.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct VmSchedProfile {
+    /// CPU topology of this VM profile.
+    pub cpu_topology: CpuTopology,
+    /// Whether VM uses virtcpufreq feature. Only supported if cpu_topology="match_host".
+    pub use_virtfreq: bool,
+}
+
+impl VmSchedProfile {
+    fn validate(&self) -> Result<()> {
+        if self.use_virtfreq {
+            ensure!(
+                self.cpu_topology == CpuTopology::MatchHost,
+                "use_virtfreq requires cpu_topology.match_host"
+            );
+        }
+        Ok(())
+    }
+}
+
+impl From<&aidl::CpuOptions> for VmSchedProfile {
+    fn from(cpu_options: &aidl::CpuOptions) -> VmSchedProfile {
+        match cpu_options.cpuTopology {
+            aidl::CpuTopology::MatchHost(_) => VmSchedProfile {
+                cpu_topology: CpuTopology::MatchHost,
+                // Currently CpuTopology::MatchHost implies virtcpufreq feature.
+                // TODO(ioffe): this should be specified in the aidl as well.
+                use_virtfreq: true,
+            },
+            aidl::CpuTopology::CpuCount(count) => VmSchedProfile {
+                cpu_topology: CpuTopology::NumCpus(count.try_into().unwrap()),
+                use_virtfreq: false,
+            },
+        }
+    }
+}
+
+/// Represents a VM profile.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct VmProfile {
+    /// Name of this VM profile.
+    pub name: String,
+    /// Scheduling part of this VM profile.
+    pub sched: VmSchedProfile,
+}
+
+impl VmProfile {
+    fn validate(&self) -> Result<()> {
+        ensure!(!self.name.is_empty(), "name can't be empty");
+        self.sched.validate()
+    }
+}
+
+/// Represents a list of VM profiles collected from different locations.
+#[derive(Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+pub struct VmProfiles(Vec<VmProfile>);
+
+impl Deref for VmProfiles {
+    type Target = Vec<VmProfile>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl VmProfiles {
+    /// Builds a `VmProfiles` object from the list of the paths to the vm_profiles.json files.
+    /// If several different vm_profiles.json have vm profiles with the same name defined, then the
+    /// last one in the `vm_profile_file_paths` wins.
+    /// Non-existent files are skipped.
+    pub fn build_profiles(vm_profile_file_paths: Vec<&Path>) -> Result<Self> {
+        let mut merged_profiles = IndexMap::new();
+        for path in &vm_profile_file_paths {
+            let vm_profiles = VmProfiles::parse(path)?;
+            for vm_profile in vm_profiles.0 {
+                if let Some(old) = merged_profiles.insert(vm_profile.clone().name, vm_profile) {
+                    info!("overriding vm_profile {} with value from {path:?}", old.name);
+                }
+            }
+        }
+        Ok(VmProfiles(merged_profiles.into_values().collect()))
+    }
+
+    /// Returns a VmProfile with given name, or None if there is no profile with such name.
+    pub fn get(&self, name: &str) -> Option<&VmProfile> {
+        self.0.iter().find(|p| p.name == *name)
+    }
+
+    fn parse(path: &Path) -> Result<VmProfiles> {
+        let file = match File::open(path) {
+            Ok(file) => file,
+            Err(e) => {
+                warn!("failed to open {path:?}: {e:#?}");
+                return Ok(VmProfiles(Vec::new()));
+            }
+        };
+        let vm_profiles: VmProfiles = serde_json::from_reader(file)?;
+        for vm_profile in &*vm_profiles {
+            vm_profile
+                .validate()
+                .with_context(|| format!("invalid vm_profile {} in {path:?}", vm_profile.name))?
+        }
+        Ok(vm_profiles)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::NamedTempFile;
+
+    #[test]
+    fn test_vm_sched_profile_validate() -> Result<()> {
+        let valid = VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true };
+        valid.validate()?;
+
+        let valid = VmSchedProfile { cpu_topology: CpuTopology::NumCpus(3), use_virtfreq: false };
+        valid.validate()?;
+
+        let invalid = VmSchedProfile { cpu_topology: CpuTopology::NumCpus(3), use_virtfreq: true };
+        assert!(invalid.validate().is_err());
+        Ok(())
+    }
+
+    fn write_vm_profiles(vm_profiles: Vec<VmProfile>) -> Result<NamedTempFile> {
+        let tmpfile = NamedTempFile::new()?;
+        std::fs::write(&tmpfile, serde_json::to_string(&vm_profiles)?)?;
+        Ok(tmpfile)
+    }
+
+    #[test]
+    fn test_build_vm_profiles() -> Result<()> {
+        let vm_profiles1 = write_vm_profiles(vec![
+            VmProfile {
+                name: "first".to_string(),
+                sched: VmSchedProfile {
+                    cpu_topology: CpuTopology::NumCpus(5),
+                    use_virtfreq: false,
+                },
+            },
+            VmProfile {
+                name: "overridden".to_string(),
+                sched: VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true },
+            },
+        ])?;
+        let vm_profiles2 = write_vm_profiles(vec![
+            VmProfile {
+                name: "overridden".to_string(),
+                sched: VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: false },
+            },
+            VmProfile {
+                name: "second".to_string(),
+                sched: VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true },
+            },
+        ])?;
+
+        let paths = vec![
+            vm_profiles1.path(),
+            Path::new("/data/local/tmp/does/not/exist"),
+            vm_profiles2.path(),
+        ];
+        let vm_profiles = VmProfiles::build_profiles(paths)?;
+        assert_eq!(
+            vm_profiles,
+            VmProfiles(vec![
+                VmProfile {
+                    name: "first".to_string(),
+                    sched: VmSchedProfile {
+                        cpu_topology: CpuTopology::NumCpus(5),
+                        use_virtfreq: false,
+                    },
+                },
+                VmProfile {
+                    name: "overridden".to_string(),
+                    sched: VmSchedProfile {
+                        cpu_topology: CpuTopology::MatchHost,
+                        use_virtfreq: false,
+                    },
+                },
+                VmProfile {
+                    name: "second".to_string(),
+                    sched: VmSchedProfile {
+                        cpu_topology: CpuTopology::MatchHost,
+                        use_virtfreq: true,
+                    },
+                },
+            ])
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn test_vm_profiles_get() {
+        let vm_profiles = VmProfiles(vec![
+            VmProfile {
+                name: "foo".to_string(),
+                sched: VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true },
+            },
+            VmProfile {
+                name: "bar".to_string(),
+                sched: VmSchedProfile {
+                    cpu_topology: CpuTopology::NumCpus(5),
+                    use_virtfreq: false,
+                },
+            },
+        ]);
+
+        assert_eq!(
+            *vm_profiles.get("bar").unwrap(),
+            VmProfile {
+                name: "bar".to_string(),
+                sched: VmSchedProfile {
+                    cpu_topology: CpuTopology::NumCpus(5),
+                    use_virtfreq: false,
+                },
+            }
+        );
+        assert_eq!(vm_profiles.get("baz"), None);
+        assert_eq!(
+            *vm_profiles.get("foo").unwrap(),
+            VmProfile {
+                name: "foo".to_string(),
+                sched: VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true },
+            }
+        );
+    }
+
+    #[test]
+    fn test_vm_sched_profile_from_aidl_cpu_options() {
+        let cpu_options = aidl::CpuOptions { cpuTopology: aidl::CpuTopology::MatchHost(true) };
+        assert_eq!(
+            VmSchedProfile::from(&cpu_options),
+            VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true }
+        );
+
+        let cpu_options = aidl::CpuOptions { cpuTopology: aidl::CpuTopology::CpuCount(7) };
+        assert_eq!(
+            VmSchedProfile::from(&cpu_options),
+            VmSchedProfile { cpu_topology: CpuTopology::NumCpus(7), use_virtfreq: false }
+        );
+    }
+}

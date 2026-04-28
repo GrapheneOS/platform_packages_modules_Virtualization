@@ -49,6 +49,7 @@ rust_defaults {
         "libglob",
         "libhex",
         "libhypervisor_props",
+        "libindexmap",
         "liblibc",
         "liblog_rust",
         "libmicrodroid_metadata",
