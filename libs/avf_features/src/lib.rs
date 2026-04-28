@@ -24,7 +24,7 @@ use log::warn;
 /// Check if an AVF feature is enabled.
 pub fn is_feature_enabled(feature: &str) -> bool {
     match feature {
-        FEATURE_DICE_CHANGES => cfg!(dice_changes),
+        FEATURE_DICE_CHANGES => true,
         FEATURE_LLPVM_CHANGES => cfg!(llpvm_changes),
         FEATURE_NETWORK => cfg!(network),
         FEATURE_VENDOR_MODULES => cfg!(vendor_modules),

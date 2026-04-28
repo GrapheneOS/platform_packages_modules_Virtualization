@@ -137,8 +137,6 @@ impl Subcomponent {
             apex.manifest_version.unwrap() as u64
         };
 
-        // Note that this is only reachable if the dice_changes flag is on, in which case
-        // the manifest data will always be present.
         Self {
             name: format!("apex:{}", apex.manifest_name.as_ref().unwrap()),
             version: dice_version,
@@ -149,10 +147,6 @@ impl Subcomponent {
 }
 
 fn build_subcomponent_list(instance_data: &MicrodroidData) -> Vec<Subcomponent> {
-    if !cfg!(dice_changes) {
-        return vec![];
-    }
-
     let apks = once(&instance_data.apk_data)
         .chain(&instance_data.extra_apks_data)
         .map(Subcomponent::for_apk);

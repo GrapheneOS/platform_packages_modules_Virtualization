@@ -20,7 +20,7 @@ package {
 
 rust_defaults {
     name: "avf_build_flags_rust",
-    cfgs: ["dice_changes"] + select(release_flag("RELEASE_AVF_ENABLE_DEVICE_ASSIGNMENT"), {
+    cfgs: select(release_flag("RELEASE_AVF_ENABLE_DEVICE_ASSIGNMENT"), {
         true: ["device_assignment"],
         default: [],
     }) + select(release_flag("RELEASE_AVF_ENABLE_LLPVM_CHANGES"), {

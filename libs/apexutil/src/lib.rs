@@ -95,12 +95,8 @@ pub fn verify(path: &str) -> Result<ApexVerificationResult, ApexVerificationErro
     if vbmeta_public_key != public_key {
         return Err(ApexVerificationError::ApexPubkeyMismatch);
     }
-    let (name, version) = if cfg!(dice_changes) {
-        let ApexManifestInfo { name, version } = decode_manifest(&manifest)?;
-        (Some(name), Some(version))
-    } else {
-        (None, None)
-    };
+    let ApexManifestInfo { name, version } = decode_manifest(&manifest)?;
+    let (name, version) = (Some(name), Some(version));
     Ok(ApexVerificationResult { name, version, public_key, root_digest })
 }
 
@@ -169,11 +165,7 @@ mod tests {
     #[test]
     fn apex_verification_returns_valid_result() {
         let res = verify("apex.apexd_test.apex").unwrap();
-        let (expected_name, expected_version) = if cfg!(dice_changes) {
-            (Some("com.android.apex.test_package"), Some(1))
-        } else {
-            (None, None)
-        };
+        let (expected_name, expected_version) = (Some("com.android.apex.test_package"), Some(1));
         assert_eq!(res.name.as_deref(), expected_name);
         assert_eq!(res.version, expected_version);
         // The expected hex values were generated when we ran the method the first time.
