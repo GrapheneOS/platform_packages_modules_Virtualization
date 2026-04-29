@@ -22,7 +22,6 @@ import android.system.virtualizationservice.VirtualMachineConfig;
 import android.system.virtualizationservice.VirtualMachineDebugInfo;
 
 interface IVirtualizationService {
-    const String FEATURE_DICE_CHANGES = "com.android.kvm.DICE_CHANGES";
     const String FEATURE_LLPVM_CHANGES = "com.android.kvm.LLPVM_CHANGES";
     const String FEATURE_NETWORK = "com.android.kvm.NETWORK";
     const String FEATURE_VENDOR_MODULES = "com.android.kvm.VENDOR_MODULES";

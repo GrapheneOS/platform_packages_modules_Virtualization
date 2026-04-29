@@ -16,15 +16,14 @@
 
 use android_system_virtualizationservice::aidl::android::system::virtualizationservice::{
     IVirtualizationService::FEATURE_ADVANCE_MULTITENANCY,
-    IVirtualizationService::FEATURE_DICE_CHANGES, IVirtualizationService::FEATURE_LLPVM_CHANGES,
-    IVirtualizationService::FEATURE_NETWORK, IVirtualizationService::FEATURE_VENDOR_MODULES,
+    IVirtualizationService::FEATURE_LLPVM_CHANGES, IVirtualizationService::FEATURE_NETWORK,
+    IVirtualizationService::FEATURE_VENDOR_MODULES,
 };
 use log::warn;
 
 /// Check if an AVF feature is enabled.
 pub fn is_feature_enabled(feature: &str) -> bool {
     match feature {
-        FEATURE_DICE_CHANGES => true,
         FEATURE_LLPVM_CHANGES => cfg!(llpvm_changes),
         FEATURE_NETWORK => cfg!(network),
         FEATURE_VENDOR_MODULES => cfg!(vendor_modules),

@@ -141,18 +141,11 @@ public class VirtualMachineManager {
     @StringDef(
             prefix = "FEATURE_",
             value = {
-                FEATURE_DICE_CHANGES,
                 FEATURE_LLPVM_CHANGES,
                 FEATURE_NETWORK,
                 FEATURE_VENDOR_MODULES,
             })
     public @interface Features {}
-
-    /**
-     * Feature to include new data in the VM DICE chain.
-     */
-    @TestApi
-    public static final String FEATURE_DICE_CHANGES = IVirtualizationService.FEATURE_DICE_CHANGES;
 
     /**
      * Feature to allow network features in VM.
