@@ -404,8 +404,8 @@ impl ApkData {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ApexData {
     pub name: String,
-    pub manifest_name: Option<String>,
-    pub manifest_version: Option<i64>,
+    pub manifest_name: String,
+    pub manifest_version: i64,
     #[serde(with = "serde_bytes")]
     pub public_key: Vec<u8>,
     #[serde(with = "serde_bytes")]

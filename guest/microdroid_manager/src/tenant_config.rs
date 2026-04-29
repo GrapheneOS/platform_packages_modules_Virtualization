@@ -16,7 +16,7 @@
 
 use crate::instance::{ApexData, ApkData};
 use crate::MicrodroidError;
-use anyhow::{anyhow, bail, Result};
+use anyhow::{bail, Result};
 use bssl_crypto::digest::Sha512;
 use microdroid_payload_config::TenantConfig;
 use std::collections::{HashMap, HashSet};
@@ -75,12 +75,7 @@ pub(crate) fn validate_tenants_against_tenant_config(
                         config.name
                     ))
                 })?;
-                let version_res = apex_data.manifest_version.map(|v| v as u64).ok_or_else(|| {
-                    anyhow!(
-                        "APEX ('{}') is missing manifest_version, but min_version is specified",
-                        &config.name
-                    )
-                });
+                let version_res: Result<u64> = Ok(apex_data.manifest_version as u64);
                 let authority_hash = hex::encode(Sha512::hash(&apex_data.public_key));
                 (config, "APEX", version_res, authority_hash, "authority_hash")
             }
@@ -140,10 +135,10 @@ mod tests {
         }
     }
 
-    fn create_apex_data(name: &str, manifest_version: Option<i64>, public_key: &[u8]) -> ApexData {
+    fn create_apex_data(name: &str, manifest_version: i64, public_key: &[u8]) -> ApexData {
         ApexData {
             name: name.to_string(),
-            manifest_name: Some(name.to_string()),
+            manifest_name: name.to_string(),
             manifest_version,
             public_key: public_key.to_vec(),
             root_digest: vec![],
@@ -192,7 +187,7 @@ mod tests {
         let apk_cert_hash = [1; 32];
         let apex_public_key = [2; 32];
         let tenant_apk = vec![create_tenant_config_apk("com.test.apk", 3, Some(5), &apk_cert_hash)];
-        let tenant_apex = vec![create_apex_data("com.test.apex", Some(20), &apex_public_key)];
+        let tenant_apex = vec![create_apex_data("com.test.apex", 20, &apex_public_key)];
         let tenant_config = vec![
             create_apk_config("com.test.apk", 5, Some(hex::encode(apk_cert_hash))),
             create_tenant_config_apex(
@@ -293,7 +288,7 @@ mod tests {
     fn test_apex_version_rollback() {
         let apex_public_key = [2; 32];
         let tenant_apk = vec![];
-        let tenant_apex = vec![create_apex_data("com.test.apex", Some(19), &apex_public_key)];
+        let tenant_apex = vec![create_apex_data("com.test.apex", 19, &apex_public_key)];
         let tenant_config = vec![create_tenant_config_apex(
             "com.test.apex",
             20,
@@ -329,7 +324,7 @@ mod tests {
         let apex_public_key = [2; 32];
         let wrong_key = [4; 32];
         let tenant_apk = vec![];
-        let tenant_apex = vec![create_apex_data("com.test.apex", Some(20), &apex_public_key)];
+        let tenant_apex = vec![create_apex_data("com.test.apex", 20, &apex_public_key)];
         let tenant_config = vec![create_tenant_config_apex(
             "com.test.apex",
             20,
@@ -367,24 +362,6 @@ mod tests {
         let result: Result<TenantConfig, _> = serde_json::from_str(json_str);
         assert!(result.is_err());
         assert!(result.unwrap_err().to_string().contains("missing field `min_version`"));
-    }
-
-    #[test]
-    fn test_apex_missing_manifest_version() {
-        let apex_public_key = [2; 32];
-        let tenant_apex = vec![create_apex_data("com.test.apex", None, &apex_public_key)];
-        let tenant_config = vec![create_tenant_config_apex(
-            "com.test.apex",
-            20,
-            Some(hex::encode(Sha512::hash(&apex_public_key))),
-        )];
-
-        let result = validate_tenants_against_tenant_config(&[], &tenant_apex, &tenant_config);
-        assert!(result.is_err());
-        assert!(result
-            .unwrap_err()
-            .to_string()
-            .contains("is missing manifest_version, but min_version is specified"));
     }
 
     #[test]

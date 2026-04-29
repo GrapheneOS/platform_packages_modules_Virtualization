@@ -71,9 +71,9 @@ pub enum ApexVerificationError {
 #[derive(Debug)]
 pub struct ApexVerificationResult {
     /// The name of the APEX, from its manifest.
-    pub name: Option<String>,
+    pub name: String,
     /// The version of the APEX, from its manifest.
-    pub version: Option<i64>,
+    pub version: i64,
     /// The public key that verifies the payload signature.
     pub public_key: Vec<u8>,
     /// The root digest of the payload hashtree.
@@ -96,7 +96,6 @@ pub fn verify(path: &str) -> Result<ApexVerificationResult, ApexVerificationErro
         return Err(ApexVerificationError::ApexPubkeyMismatch);
     }
     let ApexManifestInfo { name, version } = decode_manifest(&manifest)?;
-    let (name, version) = (Some(name), Some(version));
     Ok(ApexVerificationResult { name, version, public_key, root_digest })
 }
 
@@ -165,9 +164,8 @@ mod tests {
     #[test]
     fn apex_verification_returns_valid_result() {
         let res = verify("apex.apexd_test.apex").unwrap();
-        let (expected_name, expected_version) = (Some("com.android.apex.test_package"), Some(1));
-        assert_eq!(res.name.as_deref(), expected_name);
-        assert_eq!(res.version, expected_version);
+        assert_eq!(res.name, "com.android.apex.test_package");
+        assert_eq!(res.version, 1);
         // The expected hex values were generated when we ran the method the first time.
         assert_eq!(
             hex::encode(res.root_digest),

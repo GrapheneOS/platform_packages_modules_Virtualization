@@ -121,24 +121,24 @@ impl Subcomponent {
         // TODO(b/414602022): rollback index only allowed for relaxed rollback APEX
         let dice_version = if let Some(instance_data) = instance_data {
             if instance_data.apk_data.rollback_index.is_some() {
-                if apex.manifest_name.as_ref().unwrap().contains("appsearch") {
+                if apex.manifest_name.contains("appsearch") {
                     // b/414312074 - allow appsearch to be flashed between branches.
                     1_u64
-                } else if is_debuggable() && apex.manifest_name.as_ref().unwrap().contains("adbd") {
+                } else if is_debuggable() && apex.manifest_name.contains("adbd") {
                     // b/414312074 - allow adb, used by appsearch, to be flashed between branches.
                     400000004_u64
                 } else {
-                    apex.manifest_version.unwrap() as u64
+                    apex.manifest_version as u64
                 }
             } else {
-                apex.manifest_version.unwrap() as u64
+                apex.manifest_version as u64
             }
         } else {
-            apex.manifest_version.unwrap() as u64
+            apex.manifest_version as u64
         };
 
         Self {
-            name: format!("apex:{}", apex.manifest_name.as_ref().unwrap()),
+            name: format!("apex:{}", apex.manifest_name),
             version: dice_version,
             code_hash: apex.root_digest.clone(),
             authority_hash: Sha512::hash(&apex.public_key).to_vec(),

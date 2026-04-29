@@ -37,11 +37,9 @@ fn verify_single_apex(apex: &ApexPayload) -> ApexData {
     let extracted =
         apexutil::verify(&apex_path).context(format!("Failed to parse {}", &apex_path)).unwrap();
 
-    if let Some(manifest_name) = &extracted.name {
-        if &apex.name != manifest_name {
-            warn!("Apex named {} is named {} in its manifest", apex.name, manifest_name);
-        }
-    };
+    if apex.name != extracted.name {
+        warn!("Apex named {} is named {} in its manifest", apex.name, extracted.name);
+    }
 
     ApexData {
         name: apex.name.clone(),
@@ -75,8 +73,8 @@ pub fn to_metadata(apex_data: &[ApexData]) -> Metadata {
                 name: data.name.clone(),
                 public_key: data.public_key.clone(),
                 root_digest: data.root_digest.clone(),
-                manifest_name: data.manifest_name.clone().unwrap_or_default(),
-                manifest_version: data.manifest_version.unwrap_or_default(),
+                manifest_name: data.manifest_name.clone(),
+                manifest_version: data.manifest_version,
                 last_update_seconds: data.last_update_seconds,
                 is_factory: data.is_factory,
                 ..Default::default()
