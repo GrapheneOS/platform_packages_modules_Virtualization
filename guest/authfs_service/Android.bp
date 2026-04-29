@@ -13,6 +13,7 @@ rust_binary {
         "libandroid_logger",
         "libanyhow",
         "libbinder_rs",
+        "libcommand_fds",
         "liblibc",
         "liblog_rust",
         "libnix",

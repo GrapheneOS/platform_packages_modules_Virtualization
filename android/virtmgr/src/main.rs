@@ -31,11 +31,11 @@ use crate::virtualmachine::VirtualizationService;
 use anyhow::{bail, Result};
 use binder::{BinderFeatures, ProcessState};
 use clap::Parser;
+use command_fds::inherited::{init_inherited_fds, take_fd_ownership};
 use log::{error, info, LevelFilter};
 use nix::sys::signal::{sigaction, SaFlags, SigAction, SigHandler, SigSet, Signal};
 use nix::unistd::{setpgid, write, Pid, Uid};
 use rpcbinder::{FileDescriptorTransportMode, RpcServer};
-use rustutils::inherited_fd::take_fd_ownership;
 use std::os::unix::io::{AsFd, RawFd};
 use std::os::unix::raw::{pid_t, uid_t};
 use std::sync::LazyLock;
@@ -86,8 +86,7 @@ fn check_vm_support() -> Result<()> {
 fn main() {
     // SAFETY: This is very early in the process. Nobody has taken ownership of the inherited FDs
     // yet.
-    unsafe { rustutils::inherited_fd::init_once() }
-        .expect("Failed to take ownership of inherited FDs");
+    unsafe { init_inherited_fds() }.expect("Failed to take ownership of inherited FDs");
 
     android_logger::init_once(
         android_logger::Config::default()

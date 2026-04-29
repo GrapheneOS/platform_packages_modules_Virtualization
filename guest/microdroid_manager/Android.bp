@@ -25,6 +25,7 @@ rust_defaults {
         "libapexutil_rust",
         "libapkverify",
         "libbinder_rs",
+        "libcommand_fds",
         "libbssl_crypto",
         "libbyteorder",
         "libcap_rust",

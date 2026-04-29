@@ -50,7 +50,7 @@ use android_system_virtualization_payload::aidl::android::system::virtualization
     ENCRYPTEDSTORE_MOUNTPOINT,
     ENCRYPTEDSTORE_PER_USER_FOLDERS
 };
-
+use command_fds::inherited::init_inherited_fds;
 use crate::cgroup_monitor::start_cgroup_monitor;
 use crate::dice::dice_derivation;
 use crate::encrypted_folders::{remove_encryption_key, set_encryption_key};
@@ -334,7 +334,7 @@ const GUEST_AGENT_PORT: u32 = 5000;
 fn main() -> Result<()> {
     // SAFETY: This is very early in the process. Nobody has taken ownership of the inherited FDs
     // yet.
-    unsafe { rustutils::inherited_fd::init_once()? };
+    unsafe { init_inherited_fds()? };
 
     // If debuggable, print full backtrace to console log with stdio_to_kmsg
     if is_debuggable() {

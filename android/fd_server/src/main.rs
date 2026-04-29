@@ -24,18 +24,17 @@
 
 mod aidl;
 
+use aidl::{FdConfig, FdService};
 use anyhow::{bail, Result};
+use authfs_fsverity_metadata::parse_fsverity_metadata;
 use clap::Parser;
+use command_fds::inherited::{init_inherited_fds, take_fd_ownership};
 use log::debug;
 use nix::sys::stat::{umask, Mode};
 use rpcbinder::RpcServer;
-use rustutils::inherited_fd::take_fd_ownership;
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::os::unix::io::OwnedFd;
-
-use aidl::{FdConfig, FdService};
-use authfs_fsverity_metadata::parse_fsverity_metadata;
 
 // TODO(b/259920193): support dynamic port for multiple fd_server instances
 const RPC_SERVICE_PORT: u32 = 3264;
@@ -111,7 +110,7 @@ fn convert_args(args: Args) -> Result<(BTreeMap<i32, FdConfig>, Option<OwnedFd>)
 fn main() -> Result<()> {
     // SAFETY: This is very early in the process. Nobody has taken ownership of the inherited FDs
     // yet.
-    unsafe { rustutils::inherited_fd::init_once()? };
+    unsafe { init_inherited_fds()? };
 
     android_logger::init_once(
         android_logger::Config::default()
