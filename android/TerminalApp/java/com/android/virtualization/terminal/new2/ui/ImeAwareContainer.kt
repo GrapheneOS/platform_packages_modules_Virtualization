@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
@@ -58,6 +57,8 @@ fun ImeAwareContainer(
     modifier: Modifier = Modifier,
     isFocused: Boolean = true,
     isFullscreen: Boolean = false,
+    hasPhysicalKeyboard: Boolean = false,
+    isImeRequested: Boolean = false,
     onImeVisibilityChanged: (Boolean) -> Unit = {},
     toggledKeys: Set<ExtraKey> = emptySet(),
     onKeyAction: (ExtraKey, Int) -> Unit,
@@ -72,12 +73,20 @@ fun ImeAwareContainer(
     var currentBottomPadding by remember {
         mutableStateOf(view.rootWindowInsets.getBottomPadding(density, isFullscreen))
     }
+    // Use rootWindowInsets directly to bypass consumption by Scaffold/other components.
+    var isWindowImeVisible by remember {
+        mutableStateOf(view.rootWindowInsets?.isVisible(ViewWindowInsets.Type.ime()) ?: false)
+    }
 
-    // This hidden View acts as a listener for WindowInsets animations.
+    // This hidden View acts as a listener for WindowInsets animations and state changes.
     AndroidView(
         factory = { ctx ->
             android.view.View(ctx).apply {
                 visibility = android.view.View.GONE
+                setOnApplyWindowInsetsListener { _, insets ->
+                    isWindowImeVisible = insets.isVisible(ViewWindowInsets.Type.ime())
+                    insets
+                }
                 setWindowInsetsAnimationCallback(
                     object : WindowInsetsAnimation.Callback(DISPATCH_MODE_STOP) {
                         override fun onProgress(
@@ -89,6 +98,8 @@ fun ImeAwareContainer(
                             if (animation.typeMask and ViewWindowInsets.Type.ime() != 0) {
                                 currentBottomPadding =
                                     rootWindowInsets.getBottomPadding(density, isFullscreen)
+                                isWindowImeVisible =
+                                    rootWindowInsets.isVisible(ViewWindowInsets.Type.ime())
                             }
                         }
                     }
@@ -98,29 +109,52 @@ fun ImeAwareContainer(
     )
 
     val modifierKeysHeight = if (isLandscape) 40.dp else 80.dp
-    val isWindowImeVisible = WindowInsets.isImeVisible && WindowInsets.ime.getBottom(density) > 0
+
+    // We should show Modifier Keys if the IME is logically visible AND (it has height OR user
+    // requested it OR no physical keyboard is connected).
+    // This formula ensures Modifier Keys follow the visual state of the Soft IME 100%,
+    // while correctly handling Desktop mode's zero-height IME and filtering out system-level
+    // "visibility" lies when HW KB is connected.
+    val shouldShowModifierKeys =
+        isWindowImeVisible &&
+            (currentBottomPadding > 0.dp || isImeRequested || !hasPhysicalKeyboard)
 
     // Notify the caller about IME visibility changes only if we are focused.
-    LaunchedEffect(isWindowImeVisible, isFocused) {
+    LaunchedEffect(isWindowImeVisible, currentBottomPadding, hasPhysicalKeyboard, isFocused) {
         if (isFocused) {
-            // If the window says IME is hidden but we (likely) want it visible,
-            // wait a bit to see if it's just a transient state during tab switching.
-            if (!isWindowImeVisible) {
+            val isVisuallyVisible =
+                if (isWindowImeVisible) {
+                    // System says visible. We confirm it visually if:
+                    // 1. It occupies space (Phone mode)
+                    // 2. OR no physical keyboard is connected (Desktop mode soft-IME)
+                    currentBottomPadding > 0.dp || !hasPhysicalKeyboard
+                } else {
+                    false
+                }
+
+            // We ONLY sync back if it's definitely hidden OR it's definitely visible.
+            // We do NOT sync 'true' if it's a potential system lie (visible=true, height=0,
+            // hasKB=true).
+            // This allows the user to manually override via isImeRequested while keeping automatic
+            // cleanup robust.
+            if (!isVisuallyVisible) {
                 delay(500)
+                onImeVisibilityChanged(false)
+            } else if (currentBottomPadding > 0.dp || !hasPhysicalKeyboard) {
+                onImeVisibilityChanged(true)
             }
-            onImeVisibilityChanged(isWindowImeVisible)
         }
     }
 
     Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
         // Provide the stable total bottom height (IME + ModifierKeys) to the content
         val stableTotalPadding =
-            currentBottomPadding + (if (isWindowImeVisible) modifierKeysHeight else 0.dp)
+            currentBottomPadding + (if (shouldShowModifierKeys) modifierKeysHeight else 0.dp)
 
         content(stableTotalPadding)
 
         // Modifier Keys Layer: Follows IME animation in real-time.
-        if (isWindowImeVisible) {
+        if (shouldShowModifierKeys) {
             val imeInsets =
                 if (isFullscreen) {
                     WindowInsets.ime

@@ -22,6 +22,7 @@ import android.content.pm.PackageManager
 import android.hardware.input.InputManager
 import android.util.Log
 import android.view.InputDevice
+import android.view.KeyEvent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.virtualization.terminal.Logger
@@ -361,17 +362,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     mouseDeviceIds.add(id)
                 }
 
-                // Some Bluetooth keyboards might be initially detected as NON_ALPHABETIC
-                // before the first key press. Thus, we check SOURCE_KEYBOARD instead of
-                // isFullKeyboard.
+                // Only consider real keyboards that have control, alt, and esc keys.
+                // This filters out internal system buttons (power, volume).
                 val isKeyboard =
-                    (device.sources and InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD
+                    (device.sources and InputDevice.SOURCE_KEYBOARD) ==
+                        InputDevice.SOURCE_KEYBOARD &&
+                        device
+                            .hasKeys(
+                                KeyEvent.KEYCODE_CTRL_LEFT,
+                                KeyEvent.KEYCODE_ALT_LEFT,
+                                KeyEvent.KEYCODE_ESCAPE,
+                            )
+                            .all { it }
                 if (isKeyboard) {
                     keyboardDeviceIds.add(id)
                 }
             }
-            _hasMouse.value = mouseDeviceIds.isNotEmpty()
+            val wasPhysicalKeyboardConnected = _hasPhysicalKeyboard.value
             _hasPhysicalKeyboard.value = keyboardDeviceIds.isNotEmpty()
+            if (!wasPhysicalKeyboardConnected && _hasPhysicalKeyboard.value) {
+                _isImeVisible.value = false
+            }
+            _hasMouse.value = mouseDeviceIds.isNotEmpty()
         }
         updateDeviceStatus()
         inputManager.registerInputDeviceListener(

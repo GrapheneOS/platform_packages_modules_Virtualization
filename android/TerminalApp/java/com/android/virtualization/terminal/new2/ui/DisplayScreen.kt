@@ -120,6 +120,7 @@ fun DisplayScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
     var displaySurfaceView by remember { mutableStateOf<DisplaySurfaceView?>(null) }
 
     val isImeVisible by viewModel.isImeVisible.collectAsStateWithLifecycle()
+    val hasPhysicalKeyboard by viewModel.hasPhysicalKeyboard.collectAsStateWithLifecycle()
     val isPanZoomMode by viewModel.isPanZoomMode.collectAsStateWithLifecycle()
     val isFullscreen by viewModel.isFullscreen.collectAsStateWithLifecycle()
     val isMouseLocked by viewModel.isMouseLocked.collectAsStateWithLifecycle()
@@ -165,6 +166,8 @@ fun DisplayScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
         modifier = Modifier.background(Color.Black),
         isFocused = isFocused,
         isFullscreen = isFullscreen,
+        hasPhysicalKeyboard = hasPhysicalKeyboard,
+        isImeRequested = isImeVisible,
         onImeVisibilityChanged = { visible ->
             if (isImeVisible != visible) {
                 viewModel.setIsImeVisible(visible)
@@ -213,7 +216,12 @@ fun DisplayScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                                 layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
                                 isFocusable = true
                                 isFocusableInTouchMode = true
-                                setOnFocusChangeListener { _, hasFocus -> isFocused = hasFocus }
+                                setOnFocusChangeListener { _, hasFocus ->
+                                    isFocused = hasFocus
+                                    if (hasFocus) {
+                                        showSoftInput()
+                                    }
+                                }
                                 requestFocus()
                             }
                         val cursorView =
@@ -334,6 +342,7 @@ fun DisplayController(viewModel: MainViewModel) {
     }
 
     val isImeVisible by viewModel.isImeVisible.collectAsStateWithLifecycle()
+    val hasPhysicalKeyboard by viewModel.hasPhysicalKeyboard.collectAsStateWithLifecycle()
     val isPanZoomMode by viewModel.isPanZoomMode.collectAsStateWithLifecycle()
     val isMouseLocked by viewModel.isMouseLocked.collectAsStateWithLifecycle()
     val useDisplayAsTouchpad by viewModel.useDisplayAsTouchpad.collectAsStateWithLifecycle()

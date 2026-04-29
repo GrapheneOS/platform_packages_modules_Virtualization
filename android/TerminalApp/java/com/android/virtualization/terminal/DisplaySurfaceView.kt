@@ -17,6 +17,7 @@ package com.android.virtualization.terminal
 
 import android.content.Context
 import android.system.virtualmachine.VirtualMachine
+import android.text.InputType
 import android.util.AttributeSet
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -30,6 +31,13 @@ val HARDWARE_KEYCODE_SHIFT: Short = 42
 
 class DisplaySurfaceView(context: Context, attrs: AttributeSet?) : SurfaceView(context, attrs) {
     lateinit var virtualMachine: VirtualMachine
+
+    var isSoftInputAllowed: Boolean = true
+        set(value) {
+            field = value
+            val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.restartInput(this)
+        }
 
     init {
         setFocusable(true)
@@ -203,6 +211,11 @@ class DisplaySurfaceView(context: Context, attrs: AttributeSet?) : SurfaceView(c
     }
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
+        if (!isSoftInputAllowed) {
+            outAttrs.inputType = InputType.TYPE_NULL
+        } else {
+            outAttrs.inputType = InputType.TYPE_CLASS_TEXT
+        }
         outAttrs.imeOptions =
             outAttrs.imeOptions or
                 EditorInfo.IME_FLAG_NO_EXTRACT_UI or

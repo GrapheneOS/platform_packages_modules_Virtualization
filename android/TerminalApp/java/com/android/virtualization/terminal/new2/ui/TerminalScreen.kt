@@ -251,6 +251,7 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
         }
 
     val storedImeVisibility by mainViewModel.isImeVisible.collectAsStateWithLifecycle()
+    val hasPhysicalKeyboard by mainViewModel.hasPhysicalKeyboard.collectAsStateWithLifecycle()
     val isWindowImeVisible = WindowInsets.isImeVisible
     // isFocused is used to track whether this tab is currently active and focused.
     // This is necessary to gate IME visibility synchronization; only the focused tab
@@ -281,6 +282,8 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
 
     ImeAwareContainer(
         isFocused = isFocused,
+        hasPhysicalKeyboard = hasPhysicalKeyboard,
+        isImeRequested = storedImeVisibility,
         onImeVisibilityChanged = { visible ->
             if (storedImeVisibility != visible) {
                 mainViewModel.setIsImeVisible(visible)
@@ -337,7 +340,9 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
                                 ttydView.apply {
                                     setOnFocusChangeListener { _, hasFocus ->
                                         isFocused = hasFocus
-                                        if (!hasFocus) {
+                                        if (hasFocus) {
+                                            ttydView.showSoftInput()
+                                        } else {
                                             resetToggledKeys()
                                         }
                                     }
