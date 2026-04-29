@@ -15,6 +15,7 @@
 //! Functions for creating and collecting atoms.
 
 use crate::aidl;
+use crate::cpu_utils::get_num_cpus;
 use crate::crosvm::VmMetric;
 use crate::get_calling_uid;
 use crate::virtualmachine;
@@ -66,19 +67,7 @@ fn get_duration(vm_start_timestamp: Option<Instant>) -> Duration {
     }
 }
 
-// Returns the number of CPUs configured in the host system.
-// This matches how crosvm determines the number of logical cores.
-// For telemetry purposes only.
-pub(crate) fn get_num_cpus() -> Option<usize> {
-    // SAFETY: Only integer constants passed back and forth.
-    let ret = unsafe { libc::sysconf(libc::_SC_NPROCESSORS_CONF) };
-    if ret > 0 {
-        ret.try_into().ok()
-    } else {
-        None
-    }
-}
-
+// TODO(ioffe): this should take into account vm_profiles
 fn get_num_vcpus(cpu_options: &aidl::CpuOptions) -> i32 {
     match cpu_options.cpuTopology {
         aidl::CpuTopology::MatchHost(_) => {

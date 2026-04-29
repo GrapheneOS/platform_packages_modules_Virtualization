@@ -33,8 +33,8 @@ use super::{
     CONSOLE_TX_QUEUE_SIZE,
 };
 use crate::aidl;
-use crate::atom::get_num_cpus;
 use crate::composite;
+use crate::cpu_utils::{check_if_all_cpus_allowed, get_num_cpus};
 use crate::virtualmachine;
 use crate::virtualmachine::BorrowedOrOwned;
 use crate::vm_profiles;
@@ -1109,35 +1109,6 @@ impl CrosvmCommand {
         }
         Ok(())
     }
-}
-
-// Get Cpus_allowed mask
-fn check_if_all_cpus_allowed() -> Result<bool> {
-    let file = std::fs::read_to_string("/proc/self/status")?;
-    let lines: Vec<_> = file.split('\n').collect();
-
-    for line in lines {
-        if line.contains("Cpus_allowed_list") {
-            let prop: Vec<_> = line.split_whitespace().collect();
-            if prop.len() != 2 {
-                return Ok(false);
-            }
-            let cpu_list: Vec<_> = prop[1].split('-').collect();
-            //Only contiguous Cpu list allowed
-            if cpu_list.len() != 2 {
-                return Ok(false);
-            }
-            if let Some(cpus) = get_num_cpus() {
-                let max_cpu = cpu_list[1].parse::<usize>()?;
-                if max_cpu == cpus - 1 {
-                    return Ok(true);
-                } else {
-                    return Ok(false);
-                }
-            }
-        }
-    }
-    Ok(false)
 }
 
 #[cfg(test)]
