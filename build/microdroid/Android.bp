@@ -131,10 +131,8 @@ android_system_image {
                 "microdroid_manager",
                 "pageout_bomb",
                 "zipfuse",
-            ] + select(release_flag("RELEASE_AVF_ENABLE_DICE_CHANGES"), {
-                true: ["derive_microdroid_vendor_dice_node"],
-                default: [],
-            }),
+                "derive_microdroid_vendor_dice_node",
+            ],
         },
     },
     arch: {
@@ -160,10 +158,7 @@ android_system_image {
         compressor: "lz4hc,9",
     },
     base_dir: "system",
-    dirs: microdroid_rootdirs + select(release_flag("RELEASE_AVF_ENABLE_DICE_CHANGES"), {
-        true: ["microdroid_resources"],
-        default: [],
-    }),
+    dirs: microdroid_rootdirs + ["microdroid_resources"],
     symlinks: microdroid_symlinks,
     file_contexts: ":microdroid_file_contexts.gen",
     // For deterministic output, use fake_timestamp, hard-coded uuid
@@ -301,10 +296,8 @@ android_filesystem {
         "mnt",
         "debug_ramdisk",
         "second_stage_resources",
-    ] + select(release_flag("RELEASE_AVF_ENABLE_DICE_CHANGES"), {
-        true: ["microdroid_resources"],
-        default: [],
-    }),
+        "microdroid_resources",
+    ],
     type: "compressed_cpio",
 }
 
