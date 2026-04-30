@@ -24,8 +24,37 @@ use std::time::Duration;
 
 pub(crate) const IDENTIFIER: &str = "android.hardware.security.secretkeeper.ISecretkeeper/default";
 
-pub(crate) fn is_supported() -> bool {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SecretkeeperStatus {
+    Enabled,
+    Disabled,
+}
+
+impl SecretkeeperStatus {
+    pub fn is_enabled(&self) -> bool {
+        matches!(self, Self::Enabled)
+    }
+}
+
+pub(crate) fn is_declared() -> bool {
     binder::is_declared(IDENTIFIER).expect("Could not check for declared Secretkeeper interface")
+}
+
+/// Return whether the given VirtualMachineConfig expects to connect to
+/// Secretkeeper.
+pub(crate) fn status(config: &aidl::VirtualMachineConfig) -> SecretkeeperStatus {
+    let enabled = match config {
+        aidl::VirtualMachineConfig::RawConfig(config) => config.enableSecretkeeper,
+        aidl::VirtualMachineConfig::AppConfig(config) => {
+            config.customConfig.as_ref().is_none_or(|c| c.wantUpdatable)
+        }
+    };
+
+    if enabled {
+        SecretkeeperStatus::Enabled
+    } else {
+        SecretkeeperStatus::Disabled
+    }
 }
 
 // TODO(b/377616755): Specretkeeper HAL spec does not specify expected behavior

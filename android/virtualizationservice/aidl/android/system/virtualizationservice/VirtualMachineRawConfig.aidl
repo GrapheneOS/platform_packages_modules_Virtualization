@@ -168,4 +168,10 @@ parcelable VirtualMachineRawConfig {
      * can be overridden by OEM/SoC. See android/virtmgr/src/vm_profiles.rs for full documentation.
      */
     @nullable String profileName;
+
+    /**
+     * Whether the VM should be a client of Secretkeeper. This enables keeping secrets
+     * when the VM is updated, if possible.
+     */
+    boolean enableSecretkeeper = true;
 }
