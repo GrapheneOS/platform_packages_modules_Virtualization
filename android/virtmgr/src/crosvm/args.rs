@@ -376,18 +376,11 @@ impl CrosvmCommand {
     }
 
     fn add_gunyah_specific_arg(&mut self, context: &RunContext) -> Result<()> {
-        if !hypervisor_props::is_gunyah()? {
-            if context.config.enableHypervisorSpecificAuthMethod {
-                bail!("hypervisor specific auth method not supported for current hypervisor");
-            }
-            return Ok(());
-        }
-
-        if context.config.enableHypervisorSpecificAuthMethod {
-            if !context.config.protectedVm {
-                bail!("hypervisor specific auth method only supported for protected VMs");
-            }
-
+        if !context.config.enableHypervisorSpecificAuthMethod {
+            // Hypervisor-specific auth method disabled - nothing to do.
+        } else if !hypervisor_props::is_gunyah()? {
+            bail!("hypervisor specific auth method not supported for current hypervisor");
+        } else if context.config.protectedVm {
             // "QCOM Trusted VM" compatibility mode.
             //
             // When this mode is enabled, two hypervisor specific IDs are expected to be packed
@@ -400,6 +393,8 @@ impl CrosvmCommand {
             // Put the FDT close to the payload (default is end of RAM) to so that CMA can be used
             // without bloating memory usage.
             self.args(["--fdt-position", "after-payload"]);
+        } else {
+            bail!("hypervisor specific auth method only supported for protected VMs");
         }
         Ok(())
     }
