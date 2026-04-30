@@ -23,5 +23,10 @@
     "port": 21,
     "accessor_name": "android.os.IAccessor/IRemotelyProvisionedComponent/security_vm_keymint",
     "internal_rpc_service_name": "android.hardware.security.keymint.IRemotelyProvisionedComponent/default"
+  },
+  {
+    "port": 22,
+    "accessor_name": "android.os.IAccessor/IKeyMintDevice/security_vm_keymint",
+    "internal_rpc_service_name": "android.hardware.security.keymint.IKeyMintDevice/default"
   }
 ]
