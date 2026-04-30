@@ -632,6 +632,94 @@ public class VmMultiTenancyTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
+    public void testEncryptedStorageIsPersistentOnRemoveTenant() throws Exception {
+        assumeAdvanceMultiTenancySupport();
+
+        // First run with a multiple tenants.
+        VirtualMachineConfig config =
+                newVmConfigBuilderWithPayloadConfig("assets/vm_config_test_multi_tenants.json")
+                        .setMemoryBytes(minMemoryRequired())
+                        .setEncryptedStorageBytes(ENCRYPTED_STORAGE_BYTES)
+                        .setDebugLevel(VirtualMachineConfig.DEBUG_LEVEL_FULL)
+                        .build();
+        VirtualMachine vm =
+                forceCreateNewVirtualMachine("test_vm_tenant_encrypted_storage_persistent", config);
+
+        CompletableFuture<String> prop = new CompletableFuture<>();
+        CompletableFuture<Exception> exception = new CompletableFuture<>();
+        CompletableFuture<Integer> exitCodeFuture = new CompletableFuture<>();
+        VmEventListener listener =
+                new VmEventListener() {
+                    @Override
+                    public void onPayloadReady(VirtualMachine vm) {
+                        try {
+                            ITestService tsOnAPort =
+                                    ITestService.Stub.asInterface(
+                                            vm.connectToVsockServer(ITestService.PORT));
+                            ITestService tsOnAlternatePort =
+                                    ITestService.Stub.asInterface(
+                                            vm.connectToVsockServer(ITestService.ALTERNATE_PORT));
+
+                            String encryptedStoragePath = tsOnAPort.getEncryptedStoragePath();
+                            tsOnAPort.writeToFile(
+                                    /* content= */ EXAMPLE_STRING,
+                                    /* path= */ encryptedStoragePath + "/test_file");
+                            prop.complete(encryptedStoragePath);
+
+                            tsOnAPort.quit();
+                            tsOnAlternatePort.quit();
+                        } catch (Exception e) {
+                            exception.complete(e);
+                        }
+                    }
+
+                    @Override
+                    public void onPayloadFinished(VirtualMachine vm, int exitCode) {
+                        exitCodeFuture.complete(exitCode);
+                    }
+                };
+        listener.runToFinish(TAG, vm);
+        assertWithMessage(
+                        "Unexpected exception while running"
+                                + " test_vm_tenant_encrypted_storage_persistent's onPayloadReady"
+                                + " callback")
+                .that(exception.getNow(null))
+                .isNull();
+
+        String encryptedStoragePath = prop.getNow(null);
+        assertThat(encryptedStoragePath)
+                .isEqualTo(ENCRYPTEDSTORE_TENANTS_PATH + "com.android.microdroid.test");
+
+        assertThat(exitCodeFuture.getNow(500)).isEqualTo(0);
+
+        // Re-run the VM with single tenant.
+        String configFile = "assets/vm_config_single_tenant.json";
+        config =
+                newVmConfigBuilderWithPayloadConfig(configFile)
+                        .setMemoryBytes(minMemoryRequired())
+                        .setEncryptedStorageBytes(ENCRYPTED_STORAGE_BYTES)
+                        .setDebugLevel(VirtualMachineConfig.DEBUG_LEVEL_FULL)
+                        .build();
+        vm.setConfig(config);
+
+        TestResults testResults =
+                runVmTestService(
+                        TAG,
+                        vm,
+                        (ts, tr) -> {
+                            tr.mEncryptedStoragePath = ts.getEncryptedStoragePath();
+                            tr.mFileContent = ts.readFromFile(encryptedStoragePath + "/test_file");
+                        });
+        testResults.assertNoException();
+        assertThat(testResults.mEncryptedStoragePath)
+                .isEqualTo(ENCRYPTEDSTORE_TENANTS_PATH + "com.android.microdroid.test");
+
+        assertWithMessage("File content should be the same as before")
+                .that(testResults.mFileContent)
+                .isEqualTo(EXAMPLE_STRING);
+    }
+
+    @Test
     public void interTenantCommunication() throws Exception {
         assumeAdvanceMultiTenancySupport();
 
