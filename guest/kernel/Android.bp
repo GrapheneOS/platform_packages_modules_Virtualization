@@ -26,35 +26,56 @@ license {
     // large-scale-change unable to identify any license_text files
 }
 
+MICRODROID_KERNEL_ARM64 = select((
+    soong_config_variable("ANDROID", "avf_microdroid_kernel_version"),
+    release_flag("RELEASE_AVF_MICRODROID_KERNEL_VERSION"),
+), {
+    ("android15_66", any): ["android15-6.6/arm64/kernel-6.6"],
+    ("android15_66_desktop", any): ["android15-6.6/arm64/kernel-6.6"],
+    ("android16_612", any): ["android16-6.12/arm64/kernel-6.12"],
+    (default, "android15_66"): ["android15-6.6/arm64/kernel-6.6"],
+    (default, "android15_66_desktop"): ["android15-6.6/arm64/kernel-6.6"],
+    (default, "android16_612"): ["android16-6.12/arm64/kernel-6.12"],
+    (default, default): [],
+})
+
+MICRODROID_KERNEL_ARM64_16k = select((
+    soong_config_variable("ANDROID", "avf_microdroid_kernel_version"),
+    release_flag("RELEASE_AVF_MICRODROID_KERNEL_VERSION"),
+), {
+    ("android15_66", any): ["android15-6.6/arm64/16k/kernel-6.6"],
+    ("android15_66_desktop", any): ["android15-6.6/arm64/16k/kernel-6.6"],
+    ("android16_612", any): ["android16-6.12/arm64/16k/kernel-6.12"],
+    (default, "android15_66"): ["android15-6.6/arm64/16k/kernel-6.6"],
+    (default, "android15_66_desktop"): ["android15-6.6/arm64/16k/kernel-6.6"],
+    (default, "android16_612"): ["android16-6.12/arm64/16k/kernel-6.12"],
+    (default, default): [],
+})
+
+MICRODROID_KERNEL_X86_64 = select((
+    soong_config_variable("ANDROID", "avf_microdroid_kernel_version"),
+    release_flag("RELEASE_AVF_MICRODROID_KERNEL_VERSION"),
+), {
+    ("android15_66", any): ["android15-6.6/x86_64/kernel-6.6"],
+    ("android15_66_desktop", any): ["android15-6.6/x86_64-desktop/kernel-6.6-desktop"],
+    ("android16_612", any): ["android16-6.12/x86_64/kernel-6.12"],
+    (default, "android15_66"): ["android15-6.6/x86_64/kernel-6.6"],
+    (default, "android15_66_desktop"): ["android15-6.6/x86_64-desktop/kernel-6.6-desktop"],
+    (default, "android16_612"): ["android16-6.12/x86_64/kernel-6.12"],
+    (default, default): [],
+})
+
 filegroup {
     name: "microdroid_kernel_prebuilt-arm64",
-    // Below are properties that are conditionally set depending on value of build flags.
-    srcs: select(release_flag("RELEASE_AVF_MICRODROID_KERNEL_VERSION"), {
-        "android15_66": ["android15-6.6/arm64/kernel-6.6"],
-        "android15_66_desktop": ["android15-6.6/arm64/kernel-6.6"],
-        "android16_612": ["android16-6.12/arm64/kernel-6.12"],
-        default: [],
-    }),
+    srcs: MICRODROID_KERNEL_ARM64,
 }
 
 filegroup {
     name: "microdroid_kernel_prebuilt-x86_64",
-    // Below are properties that are conditionally set depending on value of build flags.
-    srcs: select(release_flag("RELEASE_AVF_MICRODROID_KERNEL_VERSION"), {
-        "android15_66": ["android15-6.6/x86_64/kernel-6.6"],
-        "android15_66_desktop": ["android15-6.6/x86_64-desktop/kernel-6.6-desktop"],
-        "android16_612": ["android16-6.12/x86_64/kernel-6.12"],
-        default: [],
-    }),
+    srcs: MICRODROID_KERNEL_X86_64,
 }
 
 filegroup {
     name: "microdroid_kernel_16k_prebuilt-arm64",
-    // Below are properties that are conditionally set depending on value of build flags.
-    srcs: select(release_flag("RELEASE_AVF_MICRODROID_KERNEL_VERSION"), {
-        "android15_66": ["android15-6.6/arm64/16k/kernel-6.6"],
-        "android15_66_desktop": ["android15-6.6/arm64/16k/kernel-6.6"],
-        "android16_612": ["android16-6.12/arm64/16k/kernel-6.12"],
-        default: [],
-    }),
+    srcs: MICRODROID_KERNEL_ARM64_16k,
 }
