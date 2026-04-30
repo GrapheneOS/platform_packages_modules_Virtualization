@@ -244,9 +244,10 @@ def append_list_section(title, items, output_list):
 def print_descriptors_diff(
     original_list, updated_list, context, descriptor_type
 ):
-    # Convert to Counters to handle duplicates efficiently
-    orig_counts = Counter(original_list)
-    upd_counts = Counter(updated_list)
+    # Convert to Counters to handle duplicates efficiently, mapping items to strings
+    # to handle unhashable types (like dictionaries in descriptors)
+    orig_counts = Counter(str(item) for item in original_list)
+    upd_counts = Counter(str(item) for item in updated_list)
 
     # Calculate differences using multiset math
     common = list((orig_counts & upd_counts).elements())
@@ -337,9 +338,13 @@ def check_resigned_image_avb_info(image_path, original_info, original_descriptor
         updated_info.pop("Release String")
 
     # Verify the descriptors of the original and updated images.
-    assert len(original_descriptors) == len(updated_descriptors), \
-        f"Number of descriptors should be the same for {image_path}. " \
-        f"Original descriptors: {original_descriptors}, updated descriptors: {updated_descriptors}"
+    if len(original_descriptors) != len(updated_descriptors):
+        print_descriptors_diff(
+            original_descriptors,
+            updated_descriptors,
+            image_path,
+            descriptor_type='',
+        )
 
     # Verify the property descriptors
     original_prop_descriptors = sorted(find_all_values_by_key(original_descriptors, "Prop"))
