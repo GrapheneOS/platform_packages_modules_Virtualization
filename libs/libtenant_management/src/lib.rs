@@ -88,12 +88,52 @@ fn setup_dir(mountpoint: &Path, dir_spec: &DirSpec) -> Result<()> {
     Ok(())
 }
 
-/// Create or update the directorys in dir_specs in mountpoint
-pub fn config_dirs(mountpoint: &Path, dir_specs: &Vec<DirSpec>) -> Result<()> {
+/// Sync the directories at the given mountpoint.
+///
+/// This function will create the directories if they don't exist, update the ownership of the
+/// directories if they already exist, and remove the directories that are not in the given
+/// directory specifications.
+pub fn sync_dirs(mountpoint: &Path, dir_specs: &Vec<DirSpec>) -> Result<()> {
+    let configured_names: std::collections::HashSet<&str> =
+        dir_specs.iter().map(|d| d.name.as_str()).collect();
+
     for dir_spec in dir_specs {
         setup_dir(mountpoint, dir_spec)?;
     }
-    // TODO(basantwani) - Cleanup the directories that aren't configured.
+
+    remove_unconfigured_dirs(mountpoint, &configured_names)?;
+
+    Ok(())
+}
+
+fn remove_unconfigured_dirs(
+    mountpoint: &Path,
+    configured_names: &std::collections::HashSet<&str>,
+) -> Result<()> {
+    if mountpoint.exists() {
+        for entry in fs::read_dir(mountpoint)? {
+            let entry = entry?;
+            let file_type = entry.file_type()?;
+            if file_type.is_dir() {
+                let file_name = entry.file_name();
+                let name = file_name.to_string_lossy();
+                if name != "lost+found" && !configured_names.contains(name.as_ref()) {
+                    let path = entry.path();
+                    info!("Removing unconfigured directory {}", path.display());
+
+                    // Take ownership and permissions of the directory before deleting
+                    nix::unistd::chown(&path, Some(nix::unistd::Uid::current()), None)
+                        .with_context(|| format!("Failed to chown directory {}", path.display()))?;
+                    fs::set_permissions(&path, fs::Permissions::from_mode(0o700))
+                        .with_context(|| format!("Failed to chmod directory {}", path.display()))?;
+
+                    fs::remove_dir_all(&path).with_context(|| {
+                        format!("Failed to remove unconfigured directory {}", path.display())
+                    })?;
+                }
+            }
+        }
+    }
     Ok(())
 }
 

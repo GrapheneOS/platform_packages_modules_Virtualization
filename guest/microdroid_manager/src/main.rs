@@ -113,7 +113,7 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
-use tenant_management::{config_dirs, ensure_users_dir_permissions, DirSpec};
+use tenant_management::{ensure_users_dir_permissions, sync_dirs, DirSpec};
 use vm_secret::VmSecret;
 use vsock::{VsockAddr, VsockListener, VsockStream, VMADDR_CID_ANY};
 
@@ -1484,8 +1484,8 @@ impl IMicrodroidGuestAgent for MicrodroidGuestAgent {
         self.user_key_descriptors.lock().unwrap().insert(user_id, key_identifier);
 
         let dir_specs = get_tenant_dir_specs(&self.tenant_manager);
-        config_dirs(&user_path, &dir_specs)
-            .context("Failed to create per user tenant directories")
+        sync_dirs(&user_path, &dir_specs)
+            .context("Failed to sync per user tenant directories")
             .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)?;
 
         self.user_storage_state_callback_manager.on_user_unlocked(user_id);

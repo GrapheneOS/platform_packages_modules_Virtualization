@@ -39,7 +39,7 @@ use std::os::unix::fs::{FileTypeExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::LazyLock;
-use tenant_management::{DirSpec, config_dirs, ensure_users_dir_permissions};
+use tenant_management::{DirSpec, ensure_users_dir_permissions, sync_dirs};
 use encryptedstore_query::{needs_formatting, UNFORMATTED_STORAGE_MAGIC};
 
 const E2FSCK_BIN: &str = "/system/bin/e2fsck";
@@ -134,7 +134,7 @@ fn try_main() -> Result<()> {
             ensure_users_dir_permissions(&tenants_dir)
                 .context("Failed to set up storage_de directory permissions")?;
         }
-        config_dirs(&tenants_dir, config_dir_specs)?;
+        sync_dirs(&tenants_dir, config_dir_specs)?;
     }
     Ok(())
 }
