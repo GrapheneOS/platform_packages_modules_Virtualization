@@ -33,7 +33,6 @@ apex {
     key: "com.android.compos.key",
     certificate: ":com.android.compos.certificate",
 
-    // TODO(b/206618706): make it updatable
     updatable: false,
     future_updatable: false,
     platform_apis: true,
