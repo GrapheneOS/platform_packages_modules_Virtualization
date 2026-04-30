@@ -282,6 +282,7 @@ impl DebugConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::aidl;
 
     #[test]
     fn test_read_avf_debug_policy_with_ramdump() -> Result<()> {
@@ -348,6 +349,10 @@ mod tests {
             DebugConfig::new_with_debug_level(aidl::DebugLevel::FULL).debug_level,
             aidl::DebugLevel::FULL
         );
+
+        let mut config = DebugConfig::new_with_debug_level(aidl::DebugLevel::NONE);
+        config.ramdump = true;
+        assert!(!config.is_ramdump_needed());
 
         Ok(())
     }
