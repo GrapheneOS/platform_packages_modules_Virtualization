@@ -643,14 +643,7 @@ fn maybe_create_reference_dt_overlay(
         .context("Failed to extract vendor hashtree digest")
         .or_service_specific_exception(-1)?;
 
-    // TODO(crmullins): remove this once desktop use of --disable-secretkeeper flag lands
-    let vm_runs_secretkeeper = match config {
-        I::VirtualMachineConfig::AppConfig(_) => false,
-        I::VirtualMachineConfig::RawConfig(config) => config.name == "security_vm",
-    };
-
-    let defer_rollback_protection =
-        secretkeeper::is_declared() && secretkeeper_status.is_enabled() && !vm_runs_secretkeeper;
+    let defer_rollback_protection = secretkeeper::is_declared() && secretkeeper_status.is_enabled();
     let secretkeeper_public_key = if defer_rollback_protection {
         let sk: Strong<dyn I::ISecretkeeper> = binder::wait_for_interface(SECRETKEEPER_IDENTIFIER)?;
         if sk.getInterfaceVersion()? >= 2 {
