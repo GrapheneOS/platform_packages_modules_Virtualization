@@ -15,64 +15,55 @@
 //! Implementation of the AIDL interface of the VirtualizationService.
 
 use crate::aidl;
-use crate::atom::write_vm_booted_stats;
 use crate::crosvm::{
-    AudioConfig, CrosvmCommand, CrosvmConfig, PayloadState, RunContext, SharedMemoryId, SharedPathConfig,
-    VmInstance, VmState, get_ramdump_mib, get_swiotlb_mib, is_valid_vm_name,
+    get_ramdump_mib, get_swiotlb_mib, is_valid_vm_name, AudioConfig, CrosvmCommand, CrosvmConfig,
+    RunContext, SharedPathConfig, VmInstance, VmState,
 };
 use crate::debug_config::DebugConfig;
-use crate::dt_overlay::{DeviceTreeOverlayProps, create_device_tree_overlay, VM_DT_OVERLAY_MAX_SIZE, VM_DT_OVERLAY_PATH};
-use crate::host_services;
+use crate::dt_overlay::{
+    create_device_tree_overlay, DeviceTreeOverlayProps, VM_DT_OVERLAY_MAX_SIZE, VM_DT_OVERLAY_PATH,
+};
 use crate::payload::{
     add_microdroid_payload_images, add_microdroid_system_images, add_microdroid_vendor_image,
 };
-use crate::virtualization_service::{
-    check_manage_access, check_use_custom_virtual_machine,
-    check_use_relaxed_microdroid_rollback_protection, find_partition, is_shutting_down,
-    CallingPartition, VirtualizationService,
-};
-use crate::secretkeeper::{self, SecretkeeperProxy, IDENTIFIER as SECRETKEEPER_IDENTIFIER};
+pub(crate) use crate::secretkeeper::{self, IDENTIFIER as SECRETKEEPER_IDENTIFIER};
 use crate::selinux::{
     check_host_service_permission, check_tee_service_permission, getfilecon, getprevcon, SeContext,
 };
+use crate::virtualization_service::{
+    check_use_custom_virtual_machine, check_use_relaxed_microdroid_rollback_protection,
+    find_partition, CallingPartition, VirtualizationService,
+};
+pub use crate::vm::aidl::{to_local_object, VirtualMachine, VirtualMachineCallbacks};
+use crate::vm_profiles::{get_vm_profiles_paths, VmProfiles};
 use crate::{get_calling_pid, get_calling_uid};
-use crate::vm_profiles::{VmProfiles, get_vm_profiles_paths};
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use apkverify::{HashAlgorithm, V4Signature};
 use avflog::LogResult;
 use binder::{
-    self, wait_for_interface, Accessor, BinderFeatures, ConnectionInfo, DeathRecipient,
-    ExceptionCode, IBinder, Interface, IntoBinderResult, ParcelFileDescriptor, SpIBinder, Status,
-    StatusCode, Strong,
+    self, wait_for_interface, DeathRecipient, ExceptionCode, IBinder, IntoBinderResult,
+    ParcelFileDescriptor, Status, Strong,
 };
 use glob::glob;
-use libc::{sa_family_t, sockaddr_vm, AF_VSOCK};
 use log::{debug, error, info, warn};
 use microdroid_payload_config::{ApexConfig, ApkConfig, Task, TaskType, VmPayloadConfig};
-use rpc_servicemanager_aidl::aidl::android::os::IRpcProvider::{
-    BnRpcProvider, IRpcProvider, ServiceConnectionInfo::ServiceConnectionInfo, Vsock::Vsock,
-};
-use rpcbinder::RpcServer;
 use rustutils::android::system_properties;
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 use std::convert::TryInto;
-use std::ffi::{CStr, CString};
+use std::ffi::CString;
 use std::fs;
 use std::fs::{create_dir_all, read_dir, remove_dir_all, remove_file, File};
 use std::io::{Seek, SeekFrom, Write};
 use std::iter;
 use std::num::NonZeroU16;
-use std::ops::{Deref, Range};
-use std::os::unix::io::{AsRawFd, FromRawFd, IntoRawFd};
+use std::ops::Range;
+use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
-use std::time::Duration;
 use vbmeta::VbMetaImage;
 use vmconfig::VmConfig;
-use vsock::VsockStream;
 use zip::ZipArchive;
-use android_hardware_virtualization_capabilities_capabilities_service::aidl::android::hardware::virtualization::capabilities::IVmCapabilitiesService::IVmCapabilitiesService;
 
 /// The unique ID of a VM used (together with a port number) for vsock communication.
 pub type Cid = u32;
@@ -87,7 +78,7 @@ const ANDROID_VM_INSTANCE_VERSION: u16 = 1;
 
 const MICRODROID_OS_NAME: &str = "microdroid";
 
-const VM_CAPABILITIES_HAL_IDENTIFIER: &str =
+pub(crate) const VM_CAPABILITIES_HAL_IDENTIFIER: &str =
     "android.hardware.virtualization.capabilities.IVmCapabilitiesService/default";
 
 const UNFORMATTED_STORAGE_MAGIC: &str = "UNFORMATTED-STORAGE";
@@ -111,7 +102,7 @@ const SECURITY_VM_INSTANCE_ID: &[u8; 64] =
 
 /// Socket that will be created to communicate between a vhost-user audio backend process and the
 /// main crosvm process. Does not need to be a full path.
-const AUDIO_CTRL_SOCKET: &str = "vhost_user_snd";
+pub(crate) const AUDIO_CTRL_SOCKET: &str = "vhost_user_snd";
 
 static GLOBAL_SERVICE: Mutex<Option<Strong<dyn aidl::IVirtualizationServiceInternal>>> =
     Mutex::new(None);
@@ -576,7 +567,9 @@ pub(crate) fn create_vm_internal(
 /// Register the VM to the global service so that the list of all VMs in the system can be
 /// retrieved via the global service. Also set up a death recipient so that the VMs are "re"
 /// registered to the global service if the service goes down and then is brought up again.
-fn register_to_global_service(vm: &Strong<dyn aidl::IVirtualMachine>) -> binder::Result<()> {
+pub(crate) fn register_to_global_service(
+    vm: &Strong<dyn aidl::IVirtualMachine>,
+) -> binder::Result<()> {
     if cfg!(early) {
         return Ok(());
     }
@@ -625,7 +618,7 @@ fn register_to_global_service(vm: &Strong<dyn aidl::IVirtualMachine>) -> binder:
 
 /// Returns whether a VM config represents a "custom" virtual machine, which requires the
 /// USE_CUSTOM_VIRTUAL_MACHINE.
-fn is_custom_config(config: &aidl::VirtualMachineConfig) -> bool {
+pub(crate) fn is_custom_config(config: &aidl::VirtualMachineConfig) -> bool {
     match config {
         // Any raw (non-Microdroid) VM is considered custom.
         aidl::VirtualMachineConfig::RawConfig(_) => true,
@@ -681,7 +674,7 @@ fn extract_vendor_hashtree_digest(config: &aidl::VirtualMachineConfig) -> Result
     Err(anyhow!("No hashtree digest is extracted from microdroid vendor image"))
 }
 
-fn maybe_create_reference_dt_overlay(
+pub(crate) fn maybe_create_reference_dt_overlay(
     config: &aidl::VirtualMachineConfig,
     instance_id: &[u8; 64],
     temporary_directory: &Path,
@@ -768,7 +761,7 @@ fn maybe_create_reference_dt_overlay(
     Ok(device_tree_overlay)
 }
 
-fn maybe_create_debug_policy_overlay(
+pub(crate) fn maybe_create_debug_policy_overlay(
     config: &DebugConfig,
     temporary_directory: &Path,
 ) -> binder::Result<Option<File>> {
@@ -807,7 +800,7 @@ pub(crate) fn round_up(input: u64, granularity: u64) -> u64 {
     (result / granularity) * granularity
 }
 
-fn assemble_shared_paths(
+pub(crate) fn assemble_shared_paths(
     shared_paths: &[aidl::SharedPath],
     temporary_directory: &Path,
 ) -> Result<Vec<SharedPathConfig>, Status> {
@@ -885,7 +878,7 @@ fn is_valid_os(os_name: &str) -> bool {
     SUPPORTED_OS_NAMES.contains(os_name)
 }
 
-fn load_app_config(
+pub(crate) fn load_app_config(
     config: &aidl::VirtualMachineAppConfig,
     debug_config: &DebugConfig,
     temporary_directory: &Path,
@@ -1038,7 +1031,7 @@ fn check_partition_for_file(
     Ok(())
 }
 
-fn check_partitions_for_files(
+pub(crate) fn check_partitions_for_files(
     config: &aidl::VirtualMachineRawConfig,
     calling_partition: CallingPartition,
 ) -> Result<()> {
@@ -1116,7 +1109,7 @@ fn create_vm_payload_config(
 
 /// Return whether a partition is exempt from selinux label checks, because we know that it does
 /// not contain code and is likely to be generated in an app-writable directory.
-fn is_safe_app_partition(label: &str) -> bool {
+pub(crate) fn is_safe_app_partition(label: &str) -> bool {
     // See add_microdroid_system_images & add_microdroid_payload_images in payload.rs.
     label == "vm-instance"
         || label == "encryptedstore"
@@ -1127,7 +1120,7 @@ fn is_safe_app_partition(label: &str) -> bool {
 }
 
 /// Returns whether a partition with the given label is safe for a raw config VM.
-fn is_safe_raw_partition(label: &str) -> bool {
+pub(crate) fn is_safe_raw_partition(label: &str) -> bool {
     label == "vm-instance"
 }
 
@@ -1157,7 +1150,7 @@ fn check_label_is_allowed(context: &SeContext, calling_partition: CallingPartiti
     }
 }
 
-fn check_label_for_partition(
+pub(crate) fn check_label_for_partition(
     partition: &aidl::Partition,
     calling_partition: CallingPartition,
 ) -> Result<()> {
@@ -1166,7 +1159,7 @@ fn check_label_for_partition(
         .with_context(|| format!("Partition {} invalid", &partition.label))
 }
 
-fn check_label_for_kernel_files(
+pub(crate) fn check_label_for_kernel_files(
     kernel: Option<&File>,
     initrd: Option<&File>,
     calling_partition: CallingPartition,
@@ -1179,7 +1172,7 @@ fn check_label_for_kernel_files(
     }
     Ok(())
 }
-fn check_label_for_file(
+pub(crate) fn check_label_for_file(
     file: &impl AsRawFd,
     name: &str,
     calling_partition: CallingPartition,
@@ -1188,503 +1181,8 @@ fn check_label_for_file(
         .with_context(|| format!("{name} file invalid"))
 }
 
-/// Implementation of the AIDL `IVirtualMachine` interface. Used as a handle to a VM.
-struct VirtualMachine {
-    instance: Arc<VmInstance>,
-    secretkeeper_status: secretkeeper::SecretkeeperStatus,
-}
-
-impl VirtualMachine {
-    fn create(
-        instance: Arc<VmInstance>,
-        secretkeeper_status: secretkeeper::SecretkeeperStatus,
-    ) -> Strong<dyn aidl::IVirtualMachine> {
-        aidl::BnVirtualMachine::new_binder(
-            VirtualMachine { instance, secretkeeper_status },
-            BinderFeatures::default(),
-        )
-    }
-
-    fn handle_vendor_tee_services(&self) -> binder::Result<()> {
-        self.handle_vendor_tee_services_internal().with_log().or_service_specific_exception(-1)
-    }
-
-    fn handle_vendor_tee_services_internal(&self) -> Result<()> {
-        let vm_fd = self
-            .instance
-            .get_vm_fd()
-            .with_context(|| format!("Error getting fd of VM with CID {}", self.instance.cid))?;
-
-        let vm_caps_hal: Strong<dyn IVmCapabilitiesService> =
-            binder::wait_for_interface(VM_CAPABILITIES_HAL_IDENTIFIER)?;
-
-        let vm_pfd = ParcelFileDescriptor::new(vm_fd);
-        vm_caps_hal
-            .grantAccessToVendorTeeServices(&vm_pfd, &self.instance.vendor_tee_services)
-            .context("grantAccessToVendorTeeServices failed")?;
-
-        self.instance
-            .resume_full()
-            .with_context(|| format!("Error resuming VM with CID {}", self.instance.cid))
-    }
-}
-
-/// Converts a strong binder reference to a local object if the reference is local. This function
-/// actually doesn't return the local object, but a holder object (VirtualMachineBinder) which is
-/// automatically dereferenced to the local object
-fn to_local_object(
-    binder: &Strong<dyn aidl::IVirtualMachine>,
-) -> Result<impl Deref<Target = VirtualMachine>> {
-    let binder = binder.as_binder().try_into().context("Not a local reference")?;
-    Ok(VirtualMachineBinder(binder))
-}
-
-/// Validates that a vsock port is either unprivileged (>= 1024) or within the allowed exception
-/// range for Trusty VMs.
-fn validate_vsock_port(port: u32) -> binder::Result<()> {
-    /// Vsock privileged ports are below this number.
-    const VSOCK_PRIV_PORT_MAX: u32 = 1024;
-    /// Min vsock port number used by Trusty VMs. See b/427392420 for more context.
-    const TRUSTY_VSOCK_PORT_MIN: u32 = 2;
-    /// Max vsock port number used by Trusty VMs.
-    const TRUSTY_VSOCK_PORT_MAX: u32 = 30;
-
-    let is_unprivileged = port >= VSOCK_PRIV_PORT_MAX;
-    let is_allowed_trusty_port = (TRUSTY_VSOCK_PORT_MIN..=TRUSTY_VSOCK_PORT_MAX).contains(&port);
-
-    if is_unprivileged || is_allowed_trusty_port {
-        Ok(())
-    } else {
-        Err(Status::new_service_specific_error_str(
-            aidl::ERROR_UNEXPECTED,
-            Some(format!("Can't connect to privileged port {port}")),
-        ))
-    }
-}
-
-struct VirtualMachineBinder(binder::binder_impl::Binder<aidl::BnVirtualMachine>);
-
-impl Deref for VirtualMachineBinder {
-    type Target = VirtualMachine;
-    fn deref(&self) -> &Self::Target {
-        self.0.downcast_binder().expect("IVirtualMachine is not implemented by VirtualMachine")
-    }
-}
-
-impl Interface for VirtualMachine {
-    fn dump(&self, writer: &mut dyn Write, args: &[&CStr]) -> Result<(), binder::StatusCode> {
-        if !self.instance.is_vm_running() {
-            writeln!(writer, "skipping dump: VM is not running")
-                .or(Err(StatusCode::UNKNOWN_ERROR))?;
-            return Ok(());
-        }
-
-        let args = args.iter().map(|x| x.to_string_lossy().to_string()).collect::<Vec<_>>();
-
-        let port = {
-            let Some(guest_agent) = &*self.instance.guest_agent.lock().unwrap() else {
-                writeln!(writer, "skipping dump: guest agent isn't registered")
-                    .or(Err(StatusCode::UNKNOWN_ERROR))?;
-                return Ok(());
-            };
-
-            match guest_agent.getAgentExtension(<crate::aidl::BnMicrodroidGuestAgent as binder::binder_impl::Remotable>::get_descriptor()) {
-                Ok(Some(binder)) => match binder.into_interface::<dyn crate::aidl::IMicrodroidGuestAgent>() {
-                    Ok(agent) => match agent.startDumpVsockServer(&args) {
-                        Ok(port) => port,
-                        Err(e) => {
-                            writeln!(writer, "skipping dump: failed to start dump vsock server: {e:?}")
-                                .or(Err(StatusCode::UNKNOWN_ERROR))?;
-                            return Ok(());
-                        }
-                    },
-                    Err(_) => {
-                        writeln!(writer, "skipping dump: invalid microdroid guest agent")
-                            .or(Err(StatusCode::UNKNOWN_ERROR))?;
-                        return Ok(());
-                    }
-                },
-                _ => {
-                    writeln!(writer, "skipping dump: microdroid guest agent extension not found")
-                        .or(Err(StatusCode::UNKNOWN_ERROR))?;
-                    return Ok(());
-                }
-            }
-        };
-
-        let mut stream = match VsockStream::connect_with_cid_port(self.instance.cid, port as u32) {
-            Ok(stream) => stream,
-            Err(e) => {
-                writeln!(writer, "skipping dump: failed to connect to dump vsock server: {e:?}")
-                    .or(Err(StatusCode::UNKNOWN_ERROR))?;
-                return Ok(());
-            }
-        };
-
-        // 5 seconds must be much longer than required.
-        stream.set_read_timeout(Some(Duration::from_secs(5))).or(Err(StatusCode::UNKNOWN_ERROR))?;
-
-        if let Err(e) = std::io::copy(&mut stream, writer) {
-            writeln!(writer, "skipping dump: failed to copy dump stream: {e:?}")
-                .or(Err(StatusCode::UNKNOWN_ERROR))?;
-        }
-
-        Ok(())
-    }
-}
-
-impl aidl::IVirtualMachine for VirtualMachine {
-    fn getCid(&self) -> binder::Result<i32> {
-        // Don't check permission. The owner of the VM might have passed this binder object to
-        // others.
-        Ok(self.instance.cid as i32)
-    }
-
-    fn getState(&self) -> binder::Result<aidl::VirtualMachineState> {
-        // Don't check permission. The owner of the VM might have passed this binder object to
-        // others.
-        Ok(get_state(&self.instance))
-    }
-
-    fn registerCallback(
-        &self,
-        callback: &Strong<dyn aidl::IVirtualMachineCallback>,
-    ) -> binder::Result<()> {
-        // Don't check permission. The owner of the VM might have passed this binder object to
-        // others.
-
-        // Only register callback if it may be notified.
-        // This also ensures no cyclic reference between callback and VmInstance after VM is died.
-        let vm_state = self.instance.vm_state.lock().unwrap();
-        if matches!(*vm_state, VmState::Dead) {
-            warn!("Ignoring registerCallback() after VM is died");
-        } else {
-            self.instance.callbacks.add(callback.clone());
-        }
-        drop(vm_state);
-
-        Ok(())
-    }
-
-    fn unregisterCallback(
-        &self,
-        callback: &Strong<dyn aidl::IVirtualMachineCallback>,
-    ) -> binder::Result<()> {
-        // Don't check permission. The owner of the VM might have passed this binder object to
-        // others.
-        self.instance.callbacks.remove(callback);
-        Ok(())
-    }
-
-    fn start(&self) -> binder::Result<()> {
-        if is_shutting_down()? {
-            self.instance
-                .callbacks
-                .callback_on_died(self.instance.cid, aidl::DeathReason::HOST_SHUTDOWN);
-            return Err(Status::new_service_specific_error_str(
-                aidl::ERROR_UNEXPECTED,
-                Some("Device is shutting down"),
-            ));
-        }
-        if self.instance.requires_vm_service {
-            let cid = self.instance.cid;
-            // Start VM service listening for connections from the new CID on port=CID.
-            let service =
-                VirtualMachineService::new_binder(self.instance.clone(), self.secretkeeper_status)
-                    .as_binder();
-            let port = cid;
-            let (vm_server, _) = RpcServer::new_vsock(service, cid, port)
-                .context(format!("Could not start RpcServer on port {port}"))
-                .or_service_specific_exception(-1)?;
-            vm_server.start();
-            *self.instance.vm_service.lock().unwrap() = Some(vm_server);
-        }
-        self.instance
-            .start()
-            .with_context(|| format!("Error starting VM with CID {}", self.instance.cid))
-            .with_log()
-            .or_service_specific_exception(-1)?;
-        if !self.instance.vendor_tee_services.is_empty() {
-            self.handle_vendor_tee_services()
-        } else {
-            Ok(())
-        }
-    }
-
-    fn stop(&self) -> binder::Result<()> {
-        self.instance
-            .kill()
-            .with_context(|| format!("Error stopping VM with CID {}", self.instance.cid))
-            .with_log()
-            .or_service_specific_exception(-1)
-    }
-
-    fn isMemoryBalloonEnabled(&self) -> binder::Result<bool> {
-        Ok(self.instance.balloon_enabled)
-    }
-
-    fn getActualMemoryBalloonBytes(&self) -> binder::Result<i64> {
-        let balloon = self
-            .instance
-            .get_actual_memory_balloon_bytes()
-            .with_context(|| format!("Error getting balloon for VM with CID {}", self.instance.cid))
-            .with_log()
-            .or_service_specific_exception(-1)?;
-        Ok(balloon.try_into().unwrap())
-    }
-
-    fn setMemoryBalloon(&self, num_bytes: i64) -> binder::Result<()> {
-        self.instance
-            .set_memory_balloon(num_bytes.try_into().unwrap())
-            .with_context(|| format!("Error setting balloon for VM with CID {}", self.instance.cid))
-            .with_log()
-            .or_service_specific_exception(-1)
-    }
-
-    fn connectVsock(&self, port: i32) -> binder::Result<ParcelFileDescriptor> {
-        if !matches!(&*self.instance.vm_state.lock().unwrap(), VmState::Running { .. }) {
-            return Err(Status::new_service_specific_error_str(
-                aidl::ERROR_UNEXPECTED,
-                Some("Virtual Machine is not running"),
-            ));
-        }
-        let port = port as u32;
-        validate_vsock_port(port)?;
-        let stream = VsockStream::connect_with_cid_port(self.instance.cid, port)
-            .context("Failed to connect")
-            .or_service_specific_exception(aidl::ERROR_UNEXPECTED)?;
-        Ok(vsock_stream_to_pfd(stream))
-    }
-
-    fn createAccessorBinder(&self, name: &str, port: i32) -> binder::Result<SpIBinder> {
-        if !matches!(&*self.instance.vm_state.lock().unwrap(), VmState::Running { .. }) {
-            return Err(Status::new_service_specific_error_str(
-                aidl::ERROR_UNEXPECTED,
-                Some("Virtual Machine is not running"),
-            ));
-        }
-        let port = port as u32;
-        validate_vsock_port(port)?;
-        let cid = self.instance.cid;
-        let addr = sockaddr_vm {
-            svm_family: AF_VSOCK as sa_family_t,
-            svm_reserved1: 0,
-            svm_port: port,
-            svm_cid: cid,
-            svm_zero: [0u8; 4],
-        };
-        let get_connection_info = move |_instance: &str| Some(ConnectionInfo::Vsock(addr));
-        let accessor = Accessor::new(name, get_connection_info);
-        accessor
-            .as_binder()
-            .context("The newly created Accessor should always have a binder")
-            .or_service_specific_exception(aidl::ERROR_UNEXPECTED)
-    }
-
-    fn setHostConsoleName(&self, ptsname: &str) -> binder::Result<()> {
-        if !self.instance.is_vm_running() {
-            return Err(Status::new_service_specific_error_str(
-                aidl::ERROR_UNEXPECTED,
-                Some("Virtual Machine is not running"),
-            ));
-        }
-        *self.instance.host_console_name.lock().unwrap() = Some(ptsname.to_string());
-        Ok(())
-    }
-
-    fn suspend(&self) -> binder::Result<()> {
-        self.instance
-            .suspend()
-            .with_context(|| format!("Error suspending VM with CID {}", self.instance.cid))
-            .with_log()
-            .or_service_specific_exception(-1)
-    }
-
-    fn resume(&self) -> binder::Result<()> {
-        self.instance
-            .resume()
-            .with_context(|| format!("Error resuming VM with CID {}", self.instance.cid))
-            .with_log()
-            .or_service_specific_exception(-1)
-    }
-
-    fn getDebugInfo(&self) -> binder::Result<aidl::VirtualMachineDebugInfo> {
-        info!("getDebugInfo called");
-        Ok(aidl::VirtualMachineDebugInfo {
-            name: self.instance.name.clone(),
-            cid: self.instance.cid.try_into().unwrap(),
-            temporaryDirectory: self.instance.temporary_directory.to_string_lossy().to_string(),
-            requesterUid: self.instance.requester_uid.try_into().unwrap(),
-            requesterPid: self.instance.requester_debug_pid,
-            hostConsoleName: self.instance.host_console_name.lock().unwrap().clone(),
-            instanceId: self.instance.instance_id,
-        })
-    }
-
-    fn addMemoryToGuest(
-        &self,
-        fd: &ParcelFileDescriptor,
-        offset: i64,
-        range_start: i64,
-        range_end: i64,
-        cacheable: bool,
-    ) -> binder::Result<i32> {
-        info!("addMemoryToGuest called");
-        check_memory_share_supported()?;
-        let fd = clone_file(fd)?;
-        let id = self
-            .instance
-            .add_memory(fd.into(), offset as u64, range_start as u64, range_end as u64, cacheable)
-            .with_context(|| format!("add memory failed. CID {}", self.instance.cid))
-            .with_log()
-            .or_service_specific_exception(-1)?;
-        Ok(id.0)
-    }
-
-    fn removeMemoryFromGuest(&self, memory_id: i32) -> binder::Result<()> {
-        info!("removeMemoryFromGuest called");
-        check_memory_share_supported()?;
-        let memory_id = SharedMemoryId(memory_id);
-        self.instance
-            .remove_memory(&memory_id)
-            .with_context(|| format!("remove memory failed. CID {}", self.instance.cid))
-            .with_log()
-            .or_service_specific_exception(-1)
-    }
-
-    fn getGuestAgentPort(&self) -> binder::Result<i32> {
-        let port = *self.instance.guest_agent_port.lock().unwrap();
-        port.ok_or_else(|| binder::Status::new_service_specific_error(-1, None))
-    }
-
-    fn addDisplay(&self, config: &aidl::DisplayConfig) -> binder::Result<()> {
-        check_manage_access()?;
-        self.instance.add_display(config).or_service_specific_exception(-1)
-    }
-
-    fn removeDisplay(&self, display_id: i32) -> binder::Result<()> {
-        check_manage_access()?;
-        self.instance.remove_display(display_id).or_service_specific_exception(-1)
-    }
-
-    fn getDisplays(&self) -> binder::Result<Vec<aidl::VirtualMachineDisplay>> {
-        // Don't check permission.
-        self.instance.list_displays().or_service_specific_exception(-1)
-    }
-}
-
-impl Drop for VirtualMachine {
-    fn drop(&mut self) {
-        info!("Dropping {}", self.instance);
-        if let Err(e) = self.instance.kill() {
-            debug!("Error stopping dropped VM with CID {}: {:?}", self.instance.cid, e);
-        }
-    }
-}
-
-/// A set of Binders to be called back in response to various events on the VM, such as when it
-/// dies.
-#[derive(Debug, Default)]
-pub struct VirtualMachineCallbacks(Mutex<Vec<Strong<dyn aidl::IVirtualMachineCallback>>>);
-
-impl VirtualMachineCallbacks {
-    /// Call all registered callbacks to notify that the payload has started.
-    pub fn notify_payload_started(&self, cid: Cid) {
-        let callbacks = &*self.0.lock().unwrap();
-        for callback in callbacks {
-            if let Err(e) = callback.onPayloadStarted(cid as i32) {
-                error!("Error notifying payload start event from VM CID {cid}: {e:?}");
-            }
-        }
-    }
-
-    /// Call all registered callbacks to notify that the payload is ready to serve.
-    pub fn notify_payload_ready(&self, cid: Cid) {
-        let callbacks = &*self.0.lock().unwrap();
-        for callback in callbacks {
-            if let Err(e) = callback.onPayloadReady(cid as i32) {
-                error!("Error notifying payload ready event from VM CID {cid}: {e:?}");
-            }
-        }
-    }
-
-    /// Call all registered callbacks to notify that the payload has finished.
-    pub fn notify_payload_finished(&self, cid: Cid, exit_code: i32) {
-        let callbacks = &*self.0.lock().unwrap();
-        for callback in callbacks {
-            if let Err(e) = callback.onPayloadFinished(cid as i32, exit_code) {
-                error!("Error notifying payload finish event from VM CID {cid}: {e:?}");
-            }
-        }
-    }
-
-    /// Call all registered callbacks to say that the VM encountered an error.
-    pub fn notify_error(&self, cid: Cid, error_code: aidl::ErrorCode, message: &str) {
-        let callbacks = &*self.0.lock().unwrap();
-        for callback in callbacks {
-            if let Err(e) = callback.onError(cid as i32, error_code, message) {
-                error!("Error notifying error event from VM CID {cid}: {e:?}");
-            }
-        }
-    }
-
-    /// Call all registered callbacks to say that the guest agent is registered
-    pub fn notify_guest_agent_registered(&self, cid: Cid, port: i32) {
-        let callbacks = &*self.0.lock().unwrap();
-        for callback in callbacks {
-            if let Err(e) = callback.onGuestAgentRegistered(cid as i32, port) {
-                error!("Error notifying guest agent registered event from VM CID {cid}: {e:?}");
-            }
-        }
-    }
-
-    /// Call all registered callbacks to say that the VM has died.
-    pub fn callback_on_died(&self, cid: Cid, reason: aidl::DeathReason) {
-        let mut callbacks = self.0.lock().unwrap();
-        for callback in &*callbacks {
-            if let Err(e) = callback.onDied(cid as i32, reason) {
-                error!("Error notifying exit of VM CID {cid}: {e:?}");
-            }
-        }
-
-        // Nothing to notify afterward because VM cannot be restarted.
-        // Explicitly clear callbacks to prevent potential cyclic references
-        // between callback and VmInstance.
-        (*callbacks).clear();
-    }
-
-    /// Add a new callback to the set.
-    fn add(&self, callback: Strong<dyn aidl::IVirtualMachineCallback>) {
-        self.0.lock().unwrap().push(callback);
-    }
-
-    /// Remove a callback from the set.
-    fn remove(&self, callback: &Strong<dyn aidl::IVirtualMachineCallback>) {
-        let mut callbacks = self.0.lock().unwrap();
-        callbacks.retain(|c| c.as_binder() != callback.as_binder());
-    }
-}
-
-/// Gets the `VirtualMachineState` of the given `VmInstance`.
-fn get_state(instance: &VmInstance) -> aidl::VirtualMachineState {
-    use aidl::VirtualMachineState;
-    match &*instance.vm_state.lock().unwrap() {
-        VmState::NotStarted { .. } => VirtualMachineState::NOT_STARTED,
-        VmState::Running { .. } => match instance.payload_state() {
-            PayloadState::Starting => VirtualMachineState::STARTING,
-            PayloadState::Started => VirtualMachineState::STARTED,
-            PayloadState::Ready => VirtualMachineState::READY,
-            PayloadState::Finished => VirtualMachineState::FINISHED,
-            PayloadState::Hangup => VirtualMachineState::DEAD,
-        },
-        VmState::ShuttingDown { .. } => VirtualMachineState::FINISHED,
-        VmState::Dead => VirtualMachineState::DEAD,
-        VmState::Failed => VirtualMachineState::DEAD,
-    }
-}
-
 /// Converts a `&ParcelFileDescriptor` to a `File` by cloning the file.
-pub fn clone_file(file: &ParcelFileDescriptor) -> binder::Result<File> {
+pub(crate) fn clone_file(file: &ParcelFileDescriptor) -> binder::Result<File> {
     file.as_ref()
         .try_clone()
         .context("Failed to clone File from ParcelFileDescriptor")
@@ -1697,22 +1195,15 @@ fn maybe_clone_file(file: Option<&ParcelFileDescriptor>) -> binder::Result<Optio
     file.map(clone_file).transpose()
 }
 
-/// Converts a `VsockStream` to a `ParcelFileDescriptor`.
-fn vsock_stream_to_pfd(stream: VsockStream) -> ParcelFileDescriptor {
-    // SAFETY: ownership is transferred from stream to f
-    let f = unsafe { File::from_raw_fd(stream.into_raw_fd()) };
-    ParcelFileDescriptor::new(f)
-}
-
 // TODO(jiyong): remove this function
-fn extract_instance_id(config: &aidl::VirtualMachineConfig) -> [u8; 64] {
+pub(crate) fn extract_instance_id(config: &aidl::VirtualMachineConfig) -> [u8; 64] {
     match config {
         aidl::VirtualMachineConfig::RawConfig(config) => config.instanceId,
         aidl::VirtualMachineConfig::AppConfig(config) => config.instanceId,
     }
 }
 
-fn extract_encrypted_store_kek(
+pub(crate) fn extract_encrypted_store_kek(
     config: &aidl::VirtualMachineConfig,
 ) -> Option<Strong<dyn aidl::IEncryptedStoreKEK>> {
     match config {
@@ -1763,17 +1254,6 @@ fn check_no_delay_enc_store(config: &aidl::VirtualMachineConfig) -> binder::Resu
     Ok(())
 }
 
-fn check_protected_vm_is_supported() -> binder::Result<()> {
-    let is_pvm_supported =
-        hypervisor_props::is_protected_vm_supported().or_service_specific_exception(-1)?;
-    if is_pvm_supported {
-        Ok(())
-    } else {
-        Err(anyhow!("pVM is not supported"))
-            .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
-    }
-}
-
 fn check_no_additional_tenants(config: &VmPayloadConfig) -> Result<()> {
     if config.tenants.is_empty() {
         return Ok(());
@@ -1803,7 +1283,7 @@ fn check_no_vm_profiles(config: &aidl::VirtualMachineConfig) -> binder::Result<(
     }
 }
 
-fn check_config_features(config: &aidl::VirtualMachineConfig) -> binder::Result<()> {
+pub(crate) fn check_config_features(config: &aidl::VirtualMachineConfig) -> binder::Result<()> {
     if !cfg!(vendor_modules) {
         check_no_vendor_modules(config)?;
     }
@@ -1825,24 +1305,14 @@ fn check_config_features(config: &aidl::VirtualMachineConfig) -> binder::Result<
     Ok(())
 }
 
-fn check_config_allowed_for_early_vms(config: &aidl::VirtualMachineConfig) -> binder::Result<()> {
+pub(crate) fn check_config_allowed_for_early_vms(
+    config: &aidl::VirtualMachineConfig,
+) -> binder::Result<()> {
     check_no_vendor_modules(config)?;
     check_no_devices(config)?;
-
     Ok(())
 }
 
-fn check_memory_share_supported() -> binder::Result<()> {
-    if !hypervisor_props::is_dynamic_zero_copy_memshare_supported().unwrap_or(false) {
-        Err(anyhow!("hypervisor doesn't support dynamic memory sharing with guest"))
-            .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
-    } else {
-        Ok(())
-    }
-}
-
-/// Simple utility for referencing Borrowed or Owned. Similar to std::borrow::Cow, but
-/// it doesn't require that T implements Clone.
 pub enum BorrowedOrOwned<'a, T> {
     Borrowed(&'a T),
     Owned(T),
@@ -1857,216 +1327,28 @@ impl<T> AsRef<T> for BorrowedOrOwned<'_, T> {
     }
 }
 
-struct HostRpcProvider {
-    vm_instance: Arc<VmInstance>,
-    // Keep a map of instances to ports to know if we've already set up a proxy
-    proxied_services: Mutex<HashMap<String, Vsock>>,
-}
-
-impl Interface for HostRpcProvider {}
-impl IRpcProvider for HostRpcProvider {
-    fn getServiceConnectionInfo(&self, name: &str) -> binder::Result<ServiceConnectionInfo> {
-        let vm = &self.vm_instance;
-        let cid = vm.cid;
-        if !vm.host_services.iter().any(|i| i == name) {
-            return Err(anyhow!(
-                "This VM is not configured to access the host service \
-                    {name}. The service must be added to the VM configuration in \
-                    the hostServices field."
-            ))
-            .or_service_specific_exception(-1);
-        }
-        // Check with servicemanager to make sure the VM owner still has permission to get this
-        // service
-        let caller_secontext = getprevcon().or_service_specific_exception(-1)?;
-        check_host_service_permission(
-            &caller_secontext,
-            &[name.to_string()],
-            vm.requester_debug_pid,
-            vm.requester_uid,
-        )
-        .with_log()
-        .or_binder_exception(ExceptionCode::SECURITY)?;
-
-        // If we've previously proxied this service, we only need to return the connection info
-        if let Some(p) = self.proxied_services.lock().unwrap().get(name) {
-            return Ok(ServiceConnectionInfo::Vsock(p.clone()));
-        }
-
-        let info = host_services::get_service_connection_info(name, cid)?;
-        self.proxied_services.lock().unwrap().insert(name.to_string(), info.clone());
-        Ok(ServiceConnectionInfo::Vsock(info.clone()))
-    }
-}
-
-/// Implementation of `IVirtualMachineService`, the entry point of the AIDL service.
-struct VirtualMachineService {
-    vm_instance: Arc<VmInstance>,
-    secretkeeper_status: secretkeeper::SecretkeeperStatus,
-}
-
-impl Interface for VirtualMachineService {}
-
-impl aidl::IVirtualMachineService for VirtualMachineService {
-    fn notifyPayloadStarted(&self) -> binder::Result<()> {
-        let vm = &self.vm_instance;
-        let cid = vm.cid;
-        info!("VM with CID {cid} started payload");
-        vm.update_payload_state(PayloadState::Started)
-            .or_binder_exception(ExceptionCode::ILLEGAL_STATE)?;
-        vm.callbacks.notify_payload_started(cid);
-
-        let vm_start_timestamp = vm.vm_metric.lock().unwrap().start_timestamp;
-        write_vm_booted_stats(vm.requester_uid as i32, &vm.name, vm_start_timestamp);
-        Ok(())
-    }
-
-    fn notifyPayloadReady(&self) -> binder::Result<()> {
-        let vm = &self.vm_instance;
-        let cid = vm.cid;
-        info!("VM with CID {cid} reported payload is ready");
-        vm.update_payload_state(PayloadState::Ready)
-            .or_binder_exception(ExceptionCode::ILLEGAL_STATE)?;
-        vm.callbacks.notify_payload_ready(cid);
-        Ok(())
-    }
-
-    fn notifyPayloadFinished(&self, exit_code: i32) -> binder::Result<()> {
-        let vm = &self.vm_instance;
-        let cid = vm.cid;
-        info!("VM with CID {cid} finished payload");
-        vm.update_payload_state(PayloadState::Finished)
-            .or_binder_exception(ExceptionCode::ILLEGAL_STATE)?;
-        vm.callbacks.notify_payload_finished(cid, exit_code);
-        Ok(())
-    }
-
-    fn notifyError(&self, error_code: aidl::ErrorCode, message: &str) -> binder::Result<()> {
-        let vm = &self.vm_instance;
-        let cid = vm.cid;
-        info!("VM with CID {cid} encountered an error: {error_code:?} message: {message}");
-        vm.update_payload_state(PayloadState::Finished)
-            .or_binder_exception(ExceptionCode::ILLEGAL_STATE)?;
-        vm.callbacks.notify_error(cid, error_code, message);
-        Ok(())
-    }
-
-    fn getSecretkeeper(&self) -> binder::Result<Strong<dyn aidl::ISecretkeeper>> {
-        if !(self.secretkeeper_status.is_enabled() && secretkeeper::is_declared()) {
-            return Err(StatusCode::NAME_NOT_FOUND)?;
-        }
-        let sk = binder::wait_for_interface(SECRETKEEPER_IDENTIFIER)?;
-        Ok(aidl::BnSecretkeeper::new_binder(SecretkeeperProxy(sk), BinderFeatures::default()))
-    }
-
-    fn requestAttestation(
-        &self,
-        csr: &[u8],
-        test_mode: bool,
-    ) -> binder::Result<Vec<aidl::Certificate>> {
-        if let Some(service) = global_service() {
-            service.requestAttestation(csr, get_calling_uid() as i32, test_mode)
-        } else {
-            Err(anyhow!("early VMs doesn't support requestAttestation"))
-                .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
-        }
-    }
-
-    fn claimSecretkeeperEntry(&self, id: &[u8; 64]) -> binder::Result<()> {
-        if let Some(service) = global_service() {
-            service.claimSecretkeeperEntry(id)
-        } else {
-            Err(anyhow!("early VMs doesn't support claimSecretkeeperEntry"))
-                .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
-        }
-    }
-
-    fn getHostRpcProvider(&self) -> binder::Result<Strong<dyn IRpcProvider>> {
-        Ok(BnRpcProvider::new_binder(
-            HostRpcProvider {
-                vm_instance: self.vm_instance.clone(),
-                proxied_services: Default::default(),
-            },
-            BinderFeatures::default(),
-        ))
-    }
-
-    fn registerGuestAgent(
-        &self,
-        port: i32,
-        guest_agent: &Strong<dyn aidl::IGuestAgent>,
-    ) -> binder::Result<()> {
-        let vm = &self.vm_instance;
-        let cid = vm.cid;
-        info!("VM with CID {cid} has registered guest agent on port {port}");
-        vm.set_guest_agent(port, guest_agent);
-        vm.callbacks.notify_guest_agent_registered(cid, port);
-        Ok(())
-    }
-
-    fn getEncryptedStoreKEK(&self) -> binder::Result<Option<Strong<dyn aidl::IEncryptedStoreKEK>>> {
-        let vm = &self.vm_instance;
-        if let Some(encrypted_store_kek) = &vm.encrypted_store_kek {
-            let kek_wrapper = aidl::BnEncryptedStoreKEK::new_binder(
-                EncryptedStoreKEKWrapper::new(encrypted_store_kek),
-                BinderFeatures::default(),
-            );
-            Ok(Some(kek_wrapper))
-        } else {
-            Ok(None)
-        }
-    }
-
-    fn forwardAtom(&self, atom: &aidl::Atom) -> binder::Result<()> {
-        let vm = &self.vm_instance;
-        let Some(service) = global_service() else {
-            return Err(anyhow!("early VMs don't support forwardAtom"))
-                .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION);
-        };
-        service.forwardAtom(atom, vm.requester_uid.try_into().unwrap(), &vm.name)
-    }
-}
-
-// Unfortunately it looks like we can't pass the IEncryptedStoreKEK object we got from the app all
-// the way to microdroid_manager, as calling functions on it fails with the "Cannot send binder
-// from unrelated binder RPC session" error. Hence we create another IEncryptedStoreKEK that wraps
-// the original one, and pass the wrapper to the microdroid_manager.
-struct EncryptedStoreKEKWrapper {
-    wrapped_kek: Strong<dyn aidl::IEncryptedStoreKEK>,
-}
-
-impl EncryptedStoreKEKWrapper {
-    fn new(kek: &Strong<dyn aidl::IEncryptedStoreKEK>) -> Self {
-        Self { wrapped_kek: kek.clone() }
-    }
-}
-
-impl Interface for EncryptedStoreKEKWrapper {}
-
-impl aidl::IEncryptedStoreKEK for EncryptedStoreKEKWrapper {
-    fn getKEK(&self) -> binder::Result<Option<Vec<u8>>> {
-        self.wrapped_kek.getKEK()
-    }
-
-    fn onKEKCreated(&self, kek: &[u8]) -> binder::Result<()> {
-        self.wrapped_kek.onKEKCreated(kek)
-    }
-}
-
-fn is_vm_capabilities_hal_supported() -> bool {
+pub(crate) fn is_vm_capabilities_hal_supported() -> bool {
     binder::is_declared(VM_CAPABILITIES_HAL_IDENTIFIER)
         .expect("failed to check if {VM_CAPABILITIES_HAL_IDENTIFIER} is present")
 }
 
-impl VirtualMachineService {
-    fn new_binder(
-        vm_instance: Arc<VmInstance>,
-        secretkeeper_status: secretkeeper::SecretkeeperStatus,
-    ) -> Strong<dyn aidl::IVirtualMachineService> {
-        aidl::BnVirtualMachineService::new_binder(
-            VirtualMachineService { vm_instance, secretkeeper_status },
-            BinderFeatures::default(),
-        )
+pub(crate) fn check_protected_vm_is_supported() -> binder::Result<()> {
+    let is_pvm_supported =
+        hypervisor_props::is_protected_vm_supported().or_service_specific_exception(-1)?;
+    if is_pvm_supported {
+        Ok(())
+    } else {
+        Err(anyhow!("pVM is not supported"))
+            .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
+    }
+}
+
+pub(crate) fn check_memory_share_supported() -> binder::Result<()> {
+    if !hypervisor_props::is_dynamic_zero_copy_memshare_supported().unwrap_or(false) {
+        Err(anyhow!("hypervisor doesn't support dynamic memory sharing with guest"))
+            .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
+    } else {
+        Ok(())
     }
 }
 
