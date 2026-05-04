@@ -96,10 +96,10 @@ Result<VerifiedDex2OatApi*> VerifiedDex2OatApi::CreateAndLoadOnce() {
     };
     std::unique_ptr<VerifiedDex2OatApi> api(new VerifiedDex2OatApi());
 
-#define SYMBOL(ReturnType, FunctionName, Args)                                         \
-    if (auto res = load_symbol(api->FunctionName, #FunctionName, handle); !res.ok()) { \
-        dlclose(handle);                                                               \
-        return res.error();                                                            \
+#define SYMBOL(ReturnType, FunctionName, Args)                                                \
+    if (auto res = load_symbol(api->FunctionName, #FunctionName, handle); !res.has_value()) { \
+        dlclose(handle);                                                                      \
+        return res.error();                                                                   \
     }
 #include "verified_dex2oat_compilation.symbols"
 #undef SYMBOL
@@ -110,7 +110,7 @@ Result<VerifiedDex2OatApi*> VerifiedDex2OatApi::CreateAndLoadOnce() {
 void OnSuccess(const AVerifiedDex2Oat_SuccessData* result_ctx, void* user_callback) {
     SecureCompilationContextInterface::SuccessMetrics success_metric{};
     auto api_result = VerifiedDex2OatApi::GetApi();
-    if (!api_result.ok()) {
+    if (!api_result.has_value()) {
         return;
     }
     auto* api = *api_result;
@@ -124,7 +124,7 @@ void OnSuccess(const AVerifiedDex2Oat_SuccessData* result_ctx, void* user_callba
 
 void OnFailure(const AVerifiedDex2Oat_FailureData* result_ctx, void* user_callback) {
     auto api_result = VerifiedDex2OatApi::GetApi();
-    if (!api_result.ok()) {
+    if (!api_result.has_value()) {
         return;
     }
     auto* api = *api_result;
@@ -171,14 +171,14 @@ SecureCompilationContext::SecureCompilationContext(
 
 SecureCompilationContext::~SecureCompilationContext() {
     auto api_result = VerifiedDex2OatApi::GetApi();
-    if (api_result.ok()) {
+    if (api_result.has_value()) {
         (*api_result)->AVerifiedDex2Oat_CompilationContext_destroy(compilation_context_);
     }
 }
 
 std::string_view SecureCompilationContext::StatusToString(AVerifiedDex2Oat_Status status) {
     auto api_result = VerifiedDex2OatApi::GetApi();
-    if (!api_result.ok()) {
+    if (!api_result.has_value()) {
         return "API level is too low for secure compilation support.";
     }
     return (*api_result)->AVerifiedDex2Oat_Status_toString(status);
@@ -187,7 +187,7 @@ std::string_view SecureCompilationContext::StatusToString(AVerifiedDex2Oat_Statu
 Result<std::unique_ptr<SecureCompilationContext>> SecureCompilationContext::Create(
         int timeout_seconds) {
     auto api_result = VerifiedDex2OatApi::GetApi();
-    if (!api_result.ok()) {
+    if (!api_result.has_value()) {
         return Errorf("Failed to load VerifiedDex2Oat API: {}", api_result.error().message());
     }
     auto* api = *api_result;
@@ -204,7 +204,7 @@ Result<std::unique_ptr<SecureCompilationContext>> SecureCompilationContext::Crea
 
 Result<void> SecureCompilationContext::AddArg(std::string_view arg, const std::vector<int>& fds) {
     auto api_result = VerifiedDex2OatApi::GetApi();
-    if (!api_result.ok()) {
+    if (!api_result.has_value()) {
         return Errorf("Failed to load VerifiedDex2Oat API: {}", api_result.error().message());
     }
     auto* api = *api_result;
@@ -223,7 +223,7 @@ Result<void> SecureCompilationContext::StartCompilation(
         std::function<void(const FailureMetrics&)>* failure_user_data, int32_t manifest_fd,
         uint32_t timeout_seconds) {
     auto api_result = VerifiedDex2OatApi::GetApi();
-    if (!api_result.ok()) {
+    if (!api_result.has_value()) {
         return Errorf("Failed to load VerifiedDex2Oat API: {}", api_result.error().message());
     }
     auto* api = *api_result;
@@ -239,7 +239,7 @@ Result<void> SecureCompilationContext::StartCompilation(
 
 Result<void> SecureCompilationContext::Cancel() {
     auto api_result = VerifiedDex2OatApi::GetApi();
-    if (!api_result.ok()) {
+    if (!api_result.has_value()) {
         return Errorf("Failed to load VerifiedDex2Oat API: {}", api_result.error().message());
     }
     auto* api = *api_result;
