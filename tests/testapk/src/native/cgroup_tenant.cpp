@@ -15,15 +15,12 @@ constexpr size_t sizeBytes = 85 * 1024 * 1024;
 constexpr size_t chunkBytes = 1 * 1024 * 1024;
 
 extern "C" int AVmPayload_main() {
-    uint8_t* mem = (uint8_t*)malloc(sizeBytes);
-
-    // TODO: Investigate why mlock fails after 8MB. b/505370620
-    for (size_t offset = 0; offset < sizeBytes; offset += chunkBytes) {
-        size_t current_chunk = std::min(chunkBytes, sizeBytes - offset);
-        memset(mem + offset, 1, current_chunk);
-        if (mlock(mem + offset, current_chunk) != 0) {
-            __android_log_print(ANDROID_LOG_WARN, TAG, "failed to mlock chunk at offset %zu: %s",
-                                offset, strerror(errno));
+    for (size_t iter = 0; iter < sizeBytes; iter += chunkBytes) {
+        uint8_t* mem = (uint8_t*)malloc(chunkBytes);
+        memset(mem, 1, chunkBytes);
+        if (mlock(mem, chunkBytes) != 0) {
+            __android_log_print(ANDROID_LOG_WARN, TAG, "failed to mlock chunk: %zu: %s", iter,
+                                strerror(errno));
         }
     }
     // Give the kernel some time to print the cgroup memory.high event
