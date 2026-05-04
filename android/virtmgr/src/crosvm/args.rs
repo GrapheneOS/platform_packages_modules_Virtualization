@@ -35,6 +35,7 @@ use super::{
 use crate::aidl;
 use crate::composite;
 use crate::cpu_utils::{check_if_all_cpus_allowed, get_num_cpus};
+use crate::virtualization_service;
 use crate::virtualmachine;
 use crate::virtualmachine::BorrowedOrOwned;
 use crate::vm_profiles;
@@ -489,7 +490,7 @@ impl CrosvmCommand {
         // CONFIG_RODATA_FULL_DEFAULT_ENABLED have been modified in the kernel so that it is only
         // set when it may be needed (i.e. if the kernel supports loadable kernel modules or BPF
         // programs.).
-        if virtualmachine::check_use_relaxed_microdroid_rollback_protection().is_ok() {
+        if virtualization_service::check_use_relaxed_microdroid_rollback_protection().is_ok() {
             self.args(["--params", "rodata=on"]);
         }
     }

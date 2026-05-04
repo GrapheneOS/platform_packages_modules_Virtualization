@@ -29,6 +29,7 @@ pub use runner::{
 use crate::aidl;
 use crate::atom::write_vm_exited_stats_sync;
 use crate::debug_config::DebugConfig;
+use crate::virtualization_service::check_use_relaxed_microdroid_rollback_protection;
 use crate::virtualmachine::{self, Cid, VirtualMachineCallbacks};
 use crate::vm_profiles::VmProfile;
 use anyhow::{anyhow, bail, ensure, Context, Error, Result};
@@ -162,7 +163,7 @@ impl VmState {
             // USE_RELAXED_MICRODROID_ROLLBACK_PROTECTION permission as a temporarily
             // solution. TODO(b/407079334): Replace with SystemApi.
             let trim_under_pressure = instance.balloon_enabled
-                && virtualmachine::check_use_relaxed_microdroid_rollback_protection().is_ok();
+                && check_use_relaxed_microdroid_rollback_protection().is_ok();
 
             let psi_thread_and_evt_fd = if trim_under_pressure {
                 let psi_monitor_kill_event = Arc::new(EventFd::new()?);

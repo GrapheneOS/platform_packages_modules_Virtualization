@@ -15,17 +15,21 @@
 //! Implementation of the AIDL interface of the VirtualizationService.
 
 use crate::aidl;
-use crate::atom::{write_vm_booted_stats, write_vm_creation_stats};
+use crate::atom::write_vm_booted_stats;
 use crate::crosvm::{
     AudioConfig, CrosvmCommand, CrosvmConfig, PayloadState, RunContext, SharedMemoryId, SharedPathConfig,
     VmInstance, VmState, get_ramdump_mib, get_swiotlb_mib, is_valid_vm_name,
 };
-use crate::debug_config::{DebugConfig, DebugPolicy};
+use crate::debug_config::DebugConfig;
 use crate::dt_overlay::{DeviceTreeOverlayProps, create_device_tree_overlay, VM_DT_OVERLAY_MAX_SIZE, VM_DT_OVERLAY_PATH};
 use crate::host_services;
 use crate::payload::{
     add_microdroid_payload_images, add_microdroid_system_images, add_microdroid_vendor_image,
-    ApexInfoList,
+};
+use crate::virtualization_service::{
+    check_manage_access, check_use_custom_virtual_machine,
+    check_use_relaxed_microdroid_rollback_protection, find_partition, is_shutting_down,
+    CallingPartition, VirtualizationService,
 };
 use crate::secretkeeper::{self, SecretkeeperProxy, IDENTIFIER as SECRETKEEPER_IDENTIFIER};
 use crate::selinux::{
@@ -56,13 +60,13 @@ use std::convert::TryInto;
 use std::ffi::{CStr, CString};
 use std::fs;
 use std::fs::{create_dir_all, read_dir, remove_dir_all, remove_file, File};
-use std::io::{Error, ErrorKind, Seek, SeekFrom, Write};
+use std::io::{Seek, SeekFrom, Write};
 use std::iter;
 use std::num::NonZeroU16;
 use std::ops::{Deref, Range};
 use std::os::unix::io::{AsRawFd, FromRawFd, IntoRawFd};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, LazyLock, Mutex, Weak};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 use vbmeta::VbMetaImage;
 use vmconfig::VmConfig;
@@ -87,9 +91,6 @@ const VM_CAPABILITIES_HAL_IDENTIFIER: &str =
     "android.hardware.virtualization.capabilities.IVmCapabilitiesService/default";
 
 const UNFORMATTED_STORAGE_MAGIC: &str = "UNFORMATTED-STORAGE";
-
-/// crosvm requires all partitions to be a multiple of 4KiB.
-const PARTITION_GRANULARITY_BYTES: u64 = 4096;
 
 const VM_REFERENCE_DT_ON_HOST_PATH: &str = "/proc/device-tree/avf/reference";
 
@@ -132,7 +133,7 @@ pub fn global_service() -> Option<Strong<dyn aidl::IVirtualizationServiceInterna
     Some(service.as_ref().unwrap().clone())
 }
 
-static SUPPORTED_OS_NAMES: LazyLock<HashSet<String>> =
+pub(crate) static SUPPORTED_OS_NAMES: LazyLock<HashSet<String>> =
     LazyLock::new(|| get_supported_os_names().expect("Failed to get list of supported os names"));
 
 static CALLING_EXE_PATH: LazyLock<Option<PathBuf>> = LazyLock::new(|| {
@@ -152,7 +153,7 @@ static CALLING_EXE_PATH: LazyLock<Option<PathBuf>> = LazyLock::new(|| {
 
 static COMBINED_VM_PROFILES: LazyLock<VmProfiles> = LazyLock::new(build_combined_vm_profiles);
 
-fn create_or_update_idsig_file(
+pub(crate) fn create_or_update_idsig_file(
     input_fd: &ParcelFileDescriptor,
     idsig_fd: &ParcelFileDescriptor,
 ) -> Result<()> {
@@ -254,697 +255,322 @@ pub(crate) fn to_death_reason(
     }
 }
 
-/// Implementation of `IVirtualizationService`, the entry point of the AIDL service.
-#[derive(Debug, Default)]
-pub struct VirtualizationService {
-    /// The VMs which have been created. When VMs are created a weak reference is added to this
-    /// list while a strong reference is returned to the caller over Binder. Once all copies of
-    /// the Binder client are dropped the weak reference here will become invalid, and will be
-    /// removed from the list opportunistically the next time `add_vm` is called.
-    pub vms: Mutex<Vec<Weak<VmInstance>>>,
-    server: Mutex<Option<Weak<RpcServer>>>,
-}
-
-impl Interface for VirtualizationService {
-    fn dump(&self, writer: &mut dyn Write, _args: &[&CStr]) -> Result<(), StatusCode> {
-        check_permission("android.permission.DUMP").or(Err(StatusCode::PERMISSION_DENIED))?;
-        let vms = self.get_vms();
-        writeln!(writer, "Running {0} VMs:", vms.len()).or(Err(StatusCode::UNKNOWN_ERROR))?;
-        for vm in vms {
-            writeln!(writer, "VM CID: {}", vm.cid).or(Err(StatusCode::UNKNOWN_ERROR))?;
-            writeln!(writer, "\tState: {:?}", vm.vm_state.lock().unwrap())
-                .or(Err(StatusCode::UNKNOWN_ERROR))?;
-            writeln!(writer, "\tPayload state {:?}", vm.payload_state())
-                .or(Err(StatusCode::UNKNOWN_ERROR))?;
-            writeln!(writer, "\tProtected: {}", vm.protected).or(Err(StatusCode::UNKNOWN_ERROR))?;
-            writeln!(writer, "\ttemporary_directory: {}", vm.temporary_directory.to_string_lossy())
-                .or(Err(StatusCode::UNKNOWN_ERROR))?;
-            writeln!(writer, "\trequester_uid: {}", vm.requester_uid)
-                .or(Err(StatusCode::UNKNOWN_ERROR))?;
-            writeln!(writer, "\trequester_debug_pid: {}", vm.requester_debug_pid)
-                .or(Err(StatusCode::UNKNOWN_ERROR))?;
+pub(crate) fn create_early_vm_context(
+    config: &aidl::VirtualMachineConfig,
+    calling_exe_path: Option<&Path>,
+    calling_partition: CallingPartition,
+) -> binder::Result<(Cid, PathBuf)> {
+    let name = match config {
+        aidl::VirtualMachineConfig::RawConfig(config) => &config.name,
+        aidl::VirtualMachineConfig::AppConfig(config) => &config.name,
+    };
+    let early_vm =
+        find_early_vm_for_partition(calling_partition, name).or_service_specific_exception(-1)?;
+    let calling_exe_path = match calling_exe_path {
+        Some(path) => path,
+        None => {
+            return Err(anyhow!("Can't verify the path of PID {}", get_calling_pid()))
+                .or_service_specific_exception(-1)
         }
-        Ok(())
-    }
-}
+    };
+    early_vm.check_exe_paths_match(calling_exe_path)?;
 
-fn is_shutting_down() -> binder::Result<bool> {
-    let shutdown_sysprop =
-        system_properties::read("sys.shutdown.requested").or_service_specific_exception(-1)?;
-    if shutdown_sysprop.is_none() {
-        return Ok(false);
-    }
-    Ok(!shutdown_sysprop.unwrap().is_empty())
-}
-
-impl aidl::IVirtualizationService for VirtualizationService {
-    /// Creates (but does not start) a new VM with the given configuration, assigning it the next
-    /// available CID.
-    ///
-    /// Returns a binder `IVirtualMachine` object referring to it, as a handle for the client.
-    fn createVm(
-        &self,
-        config: &aidl::VirtualMachineConfig,
-        console_out_fd: Option<&ParcelFileDescriptor>,
-        console_in_fd: Option<&ParcelFileDescriptor>,
-        log_fd: Option<&ParcelFileDescriptor>,
-        dump_dt_fd: Option<&ParcelFileDescriptor>,
-    ) -> binder::Result<Strong<dyn aidl::IVirtualMachine>> {
-        let mut is_protected = false;
-        let ret = self.create_vm_internal(
-            config,
-            console_out_fd,
-            console_in_fd,
-            log_fd,
-            &mut is_protected,
-            dump_dt_fd,
-        );
-        write_vm_creation_stats(config, is_protected, &ret);
-        ret
-    }
-
-    /// Allocate a new instance_id to the VM
-    fn allocateInstanceId(&self) -> binder::Result<[u8; 64]> {
-        check_manage_access()?;
-        if let Some(service) = global_service() {
-            service.allocateInstanceId()
-        } else {
-            Err(anyhow!("early_virtmgr doesn't support allocateInstanceId"))
-                .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
-        }
-    }
-
-    /// Initialise an empty partition image of the given size to be used as a writable partition.
-    fn initializeWritablePartition(
-        &self,
-        image_fd: &ParcelFileDescriptor,
-        size_bytes: i64,
-        partition_type: aidl::PartitionType,
-    ) -> binder::Result<()> {
-        check_manage_access()?;
-        let size_bytes = size_bytes
-            .try_into()
-            .with_context(|| format!("Invalid size: {size_bytes}"))
-            .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT)?;
-        let size_bytes = round_up(size_bytes, PARTITION_GRANULARITY_BYTES);
-        let mut image = clone_file(image_fd)?;
-        // initialize the file. Any data in the file will be erased.
-        image
-            .seek(SeekFrom::Start(0))
-            .context("failed to move cursor to start")
-            .or_service_specific_exception(-1)?;
-        image.set_len(0).context("Failed to reset a file").or_service_specific_exception(-1)?;
-        // Set the file length. In most filesystems, this will not allocate any physical disk
-        // space, it will only change the logical size.
-        image
-            .set_len(size_bytes)
-            .context("Failed to extend file")
-            .or_service_specific_exception(-1)?;
-
-        use aidl::PartitionType;
-        match partition_type {
-            PartitionType::RAW => Ok(()),
-            PartitionType::ANDROID_VM_INSTANCE => format_as_android_vm_instance(&mut image),
-            PartitionType::ENCRYPTEDSTORE => format_as_encryptedstore(&mut image),
-            _ => Err(Error::new(
-                ErrorKind::Unsupported,
-                format!("Unsupported partition type {partition_type:?}"),
-            )),
-        }
-        .with_context(|| format!("Failed to initialize partition as {partition_type:?}"))
+    let cid = early_vm.cid as Cid;
+    let temp_dir = PathBuf::from(format!("/mnt/vm/early/{cid}"));
+    let _ = remove_dir_all(&temp_dir);
+    create_dir_all(&temp_dir)
+        .context(format!("can't create '{}'", temp_dir.display()))
         .or_service_specific_exception(-1)?;
 
-        Ok(())
-    }
-
-    fn setEncryptedStorageSize(
-        &self,
-        image_fd: &ParcelFileDescriptor,
-        size: i64,
-    ) -> binder::Result<()> {
-        check_manage_access()?;
-
-        let size = size
-            .try_into()
-            .with_context(|| format!("Invalid size: {size}"))
-            .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT)?;
-        let size = round_up(size, PARTITION_GRANULARITY_BYTES);
-
-        let image = clone_file(image_fd)?;
-        let image_size = image.metadata().unwrap().len();
-
-        if image_size > size {
-            return Err(Status::new_exception_str(
-                ExceptionCode::ILLEGAL_ARGUMENT,
-                Some("Can't shrink encrypted storage"),
-            ));
-        }
-        // Reset the file length. In most filesystems, this will not allocate any physical disk
-        // space, it will only change the logical size.
-        image.set_len(size).context("Failed to extend file").or_service_specific_exception(-1)?;
-        Ok(())
-    }
-
-    /// Creates or update the idsig file by digesting the input APK file.
-    fn createOrUpdateIdsigFile(
-        &self,
-        input_fd: &ParcelFileDescriptor,
-        idsig_fd: &ParcelFileDescriptor,
-    ) -> binder::Result<()> {
-        check_manage_access()?;
-
-        create_or_update_idsig_file(input_fd, idsig_fd).or_service_specific_exception(-1)?;
-        Ok(())
-    }
-
-    /// Get a list of all currently running VMs. This method is only intended for debug purposes,
-    /// and as such is only permitted from the shell user.
-    fn debugListVms(&self) -> binder::Result<Vec<aidl::VirtualMachineDebugInfo>> {
-        // Delegate to the global service, including checking the debug permission.
-        if let Some(service) = global_service() {
-            service.debugListVms()
-        } else {
-            Err(anyhow!("early_virtmgr doesn't support debugListVms"))
-                .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
-        }
-    }
-
-    /// Get a list of assignable device types.
-    fn getAssignableDevices(&self) -> binder::Result<Vec<aidl::AssignableDevice>> {
-        // Delegate to the global service, including checking the permission.
-        if let Some(service) = global_service() {
-            service.getAssignableDevices()
-        } else {
-            Err(anyhow!("early_virtmgr doesn't support getAssignableDevices"))
-                .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
-        }
-    }
-
-    /// Get a list of supported OSes.
-    fn getSupportedOSList(&self) -> binder::Result<Vec<String>> {
-        Ok(Vec::from_iter(SUPPORTED_OS_NAMES.iter().cloned()))
-    }
-
-    /// Get printable debug policy for testing and debugging
-    fn getDebugPolicy(&self) -> binder::Result<String> {
-        let debug_policy = DebugPolicy::from_host();
-        Ok(format!("{debug_policy:?}"))
-    }
-
-    /// Returns whether given feature is enabled
-    fn isFeatureEnabled(&self, feature: &str) -> binder::Result<bool> {
-        check_manage_access()?;
-        Ok(avf_features::is_feature_enabled(feature))
-    }
-
-    fn enableTestAttestation(&self) -> binder::Result<()> {
-        if let Some(service) = global_service() {
-            service.enableTestAttestation()
-        } else {
-            Err(anyhow!("early_virtmgr doesn't support enableTestAttestation"))
-                .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
-        }
-    }
-
-    fn isRemoteAttestationSupported(&self) -> binder::Result<bool> {
-        check_manage_access()?;
-        if let Some(service) = global_service() {
-            service.isRemoteAttestationSupported()
-        } else {
-            Err(anyhow!("early_virtmgr doesn't support isRemoteAttestationSupported"))
-                .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
-        }
-    }
-
-    fn isUpdatableVmSupported(&self) -> binder::Result<bool> {
-        // The response is specific to Microdroid. Updatable VMs are only possible if device
-        // supports Secretkeeper. Guest OS needs to use Secretkeeper based secrets. Microdroid does
-        // this, however other guest OSes may do things differently.
-        check_manage_access()?;
-        Ok(secretkeeper::is_declared())
-    }
-
-    fn removeVmInstance(&self, instance_id: &[u8; 64]) -> binder::Result<()> {
-        check_manage_access()?;
-        if let Some(service) = global_service() {
-            service.removeVmInstance(instance_id)
-        } else {
-            Err(anyhow!("early_virtmgr doesn't support removeVmInstance"))
-                .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
-        }
-    }
-
-    fn claimVmInstance(&self, instance_id: &[u8; 64]) -> binder::Result<()> {
-        check_manage_access()?;
-        if let Some(service) = global_service() {
-            service.claimVmInstance(instance_id)
-        } else {
-            Err(anyhow!("early_virtmgr doesn't support claimVmInstance"))
-                .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
-        }
-    }
-
-    fn startOrStopAdbd(&self, cid: i32, start: bool) -> binder::Result<()> {
-        // Delegate to the global service, including checking the debug permission.
-        if let Some(service) = global_service() {
-            service.startOrStopAdbd(cid, start)
-        } else {
-            Err(anyhow!("early_virtmgr doesn't support startOrStopAdbd"))
-                .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
-        }
-    }
-
-    fn requestShutdown(&self) -> binder::Result<()> {
-        info!("Shutdown requested");
-        if let Some(server) = self.server.lock().unwrap().as_ref().and_then(|s| s.upgrade()) {
-            server.shutdown().map_err(|e| {
-                error!("Failed to shutdown RpcServer: {e:?}");
-                StatusCode::UNKNOWN_ERROR
-            })?;
-        }
-        Ok(())
-    }
+    Ok((cid, temp_dir))
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum CallingPartition {
-    Odm,
-    Product,
-    System,
-    SystemExt,
-    Vendor,
-    Unknown,
+pub(crate) fn create_vm_context() -> binder::Result<(Cid, PathBuf)> {
+    let vm_context = global_service().unwrap().allocateVmContext()?;
+    let cid = vm_context.cid as Cid;
+    let temp_dir: PathBuf = vm_context.tempDir.clone().into();
+    Ok((cid, temp_dir))
 }
 
-impl CallingPartition {
-    fn as_str(&self) -> &'static str {
-        match self {
-            CallingPartition::Odm => "odm",
-            CallingPartition::Product => "product",
-            CallingPartition::System => "system",
-            CallingPartition::SystemExt => "system_ext",
-            CallingPartition::Vendor => "vendor",
-            CallingPartition::Unknown => "[unknown]",
-        }
-    }
-}
+pub(crate) fn create_vm_internal(
+    service: &VirtualizationService,
+    config: &aidl::VirtualMachineConfig,
+    console_out_fd: Option<&ParcelFileDescriptor>,
+    console_in_fd: Option<&ParcelFileDescriptor>,
+    log_fd: Option<&ParcelFileDescriptor>,
+    is_protected: &mut bool,
+    dump_dt_fd: Option<&ParcelFileDescriptor>,
+) -> binder::Result<Strong<dyn aidl::IVirtualMachine>> {
+    let requester_uid = get_calling_uid();
+    let requester_debug_pid = get_calling_pid();
 
-impl std::fmt::Display for CallingPartition {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.as_str())
-    }
-}
-
-fn find_partition(path: Option<&Path>) -> binder::Result<CallingPartition> {
-    let Some(path) = path else {
-        return Ok(CallingPartition::System);
+    let name = match config {
+        aidl::VirtualMachineConfig::RawConfig(c) => &c.name,
+        aidl::VirtualMachineConfig::AppConfig(c) => &c.name,
     };
-    if path.starts_with("/system/system_ext/") {
-        return Ok(CallingPartition::SystemExt);
+    if !name.is_empty() && !is_valid_vm_name(name) {
+        return Err(anyhow!("Invalid VM name \"{name}\""))
+            .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT);
     }
-    if path.starts_with("/system/product/") || path.starts_with("/mnt/product/") {
-        return Ok(CallingPartition::Product);
-    }
-    if path.starts_with("/data/nativetest/vendor/")
-        || path.starts_with("/data/nativetest64/vendor/")
-        || path.starts_with("/mnt/vendor/")
+
+    let calling_partition = find_partition(CALLING_EXE_PATH.as_deref())?;
+
+    let instance_id = extract_instance_id(config);
+
+    let encrypted_store_kek = extract_encrypted_store_kek(config);
+    // Determine whether a VM config requires VirtualMachineService running on the host. Only
+    // Microdroid VM (i.e. AppConfig) requires it. However, a few Microdroid tests use
+    // RawConfig for Microdroid VM. And also Debian VM supports GuestAgent as well.
+    // To handle the exceptional case, we use name as a second criteria;
+    // if the name is "microdroid" or "debian", we run VirtualMachineService
+    let requires_vm_service = match config {
+        aidl::VirtualMachineConfig::AppConfig(_) => true,
+        aidl::VirtualMachineConfig::RawConfig(config) => {
+            config.name == "microdroid" || config.name == "debian"
+        }
+    };
+    // Require vendor instance IDs to start with a specific prefix so that they don't conflict
+    // with system instance IDs.
+    //
+    // We should also make sure that non-vendor VMs do not use the vendor prefix, but there are
+    // already system VMs in the wild that may have randomly generated IDs with the prefix, so,
+    // for now, we only check in one direction.
+    const INSTANCE_ID_VENDOR_PREFIX: &[u8] = &[0xFF, 0xFF, 0xFF, 0xFF];
+    if matches!(calling_partition, CallingPartition::Vendor | CallingPartition::Odm)
+        && !instance_id.starts_with(INSTANCE_ID_VENDOR_PREFIX)
     {
-        return Ok(CallingPartition::Vendor);
+        return Err(anyhow!(
+            "vendor initiated VMs must have instance IDs starting with 0xFFFFFFFF, got {}",
+            hex::encode(instance_id)
+        ))
+        .or_service_specific_exception(-1);
     }
 
-    let partition = {
-        let mut components = path.components();
-        let Some(std::path::Component::Normal(partition)) = components.nth(1) else {
-            return Err(anyhow!("Can't find partition in '{}'", path.display()))
-                .or_service_specific_exception(-1);
-        };
+    check_config_features(config)?;
 
-        // If path is under /apex, find a partition of the preinstalled .apex path
-        if partition == "apex" {
-            let Some(std::path::Component::Normal(apex_name)) = components.next() else {
-                return Err(anyhow!("Can't find apex name for '{}'", path.display()))
-                    .or_service_specific_exception(-1);
-            };
-            let apex_info_list = ApexInfoList::load()
-                .context("Failed to get apex info list")
-                .or_service_specific_exception(-1)?;
-            apex_info_list
-                .list
-                .iter()
-                .find(|apex_info| apex_info.name.as_str() == apex_name)
-                .map(|apex_info| apex_info.partition.to_lowercase())
-                .ok_or(anyhow!("Can't find apex info for {apex_name:?}"))
-                .or_service_specific_exception(-1)?
-        } else {
-            partition.to_string_lossy().into_owned()
+    if cfg!(early) {
+        check_config_allowed_for_early_vms(config)?;
+    }
+
+    let caller_secontext = getprevcon().or_service_specific_exception(-1)?;
+    info!("callers secontext: {caller_secontext}");
+
+    // Allocating VM context checks the MANAGE_VIRTUAL_MACHINE permission.
+    let (cid, temporary_directory) = if cfg!(early) {
+        create_early_vm_context(config, CALLING_EXE_PATH.as_deref(), calling_partition)?
+    } else {
+        create_vm_context()?
+    };
+
+    if is_custom_config(config) {
+        check_use_custom_virtual_machine()?;
+    }
+
+    let secretkeeper_status = secretkeeper::status(config);
+
+    let mut device_tree_overlays = vec![];
+    if let Some(dt_overlay) = maybe_create_reference_dt_overlay(
+        config,
+        &instance_id,
+        &temporary_directory,
+        secretkeeper_status,
+    )? {
+        device_tree_overlays.push(dt_overlay);
+    }
+
+    let debug_config = DebugConfig::new(config);
+    if let Some(dt_overlay) =
+        maybe_create_debug_policy_overlay(&debug_config, &temporary_directory)?
+    {
+        device_tree_overlays.push(dt_overlay);
+    }
+
+    let (is_app_config, config) = match config {
+        aidl::VirtualMachineConfig::RawConfig(config) => (false, BorrowedOrOwned::Borrowed(config)),
+        aidl::VirtualMachineConfig::AppConfig(config) => {
+            let config = load_app_config(config, &debug_config, &temporary_directory)
+                .or_service_specific_exception_with(-1, |e| {
+                    *is_protected = config.protectedVm;
+                    let message = format!("Failed to load app config: {e:?}");
+                    error!("{message}");
+                    message
+                })?;
+            (true, BorrowedOrOwned::Owned(config))
         }
     };
-    Ok(match partition.as_str() {
-        "odm" => CallingPartition::Odm,
-        "product" => CallingPartition::Product,
-        "system" => CallingPartition::System,
-        "system_ext" => CallingPartition::SystemExt,
-        "vendor" => CallingPartition::Vendor,
-        _ => {
-            warn!("unknown partition for '{}'", path.display());
-            CallingPartition::Unknown
+    let config = config.as_ref();
+    *is_protected = config.protectedVm;
+
+    if !config.teeServices.is_empty() {
+        if !config.protectedVm {
+            return Err(anyhow!("only protected VMs can request tee services"))
+                .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION);
         }
-    })
-}
-
-impl VirtualizationService {
-    pub fn init() -> VirtualizationService {
-        VirtualizationService::default()
-    }
-
-    pub fn set_server(&self, server: Weak<RpcServer>) {
-        *self.server.lock().unwrap() = Some(server);
-    }
-
-    fn create_early_vm_context(
-        &self,
-        config: &aidl::VirtualMachineConfig,
-        calling_exe_path: Option<&Path>,
-        calling_partition: CallingPartition,
-    ) -> binder::Result<(Cid, PathBuf)> {
-        let name = match config {
-            aidl::VirtualMachineConfig::RawConfig(config) => &config.name,
-            aidl::VirtualMachineConfig::AppConfig(config) => &config.name,
-        };
-        let early_vm = find_early_vm_for_partition(calling_partition, name)
-            .or_service_specific_exception(-1)?;
-        let calling_exe_path = match calling_exe_path {
-            Some(path) => path,
-            None => {
-                return Err(anyhow!("Can't verify the path of PID {}", get_calling_pid()))
-                    .or_service_specific_exception(-1)
-            }
-        };
-        early_vm.check_exe_paths_match(calling_exe_path)?;
-
-        let cid = early_vm.cid as Cid;
-        let temp_dir = PathBuf::from(format!("/mnt/vm/early/{cid}"));
-        let _ = remove_dir_all(&temp_dir);
-        create_dir_all(&temp_dir)
-            .context(format!("can't create '{}'", temp_dir.display()))
-            .or_service_specific_exception(-1)?;
-
-        Ok((cid, temp_dir))
-    }
-
-    fn create_vm_context(&self) -> binder::Result<(Cid, PathBuf)> {
-        let vm_context = global_service().unwrap().allocateVmContext()?;
-        let cid = vm_context.cid as Cid;
-        let temp_dir: PathBuf = vm_context.tempDir.clone().into();
-        Ok((cid, temp_dir))
-    }
-
-    fn create_vm_internal(
-        &self,
-        config: &aidl::VirtualMachineConfig,
-        console_out_fd: Option<&ParcelFileDescriptor>,
-        console_in_fd: Option<&ParcelFileDescriptor>,
-        log_fd: Option<&ParcelFileDescriptor>,
-        is_protected: &mut bool,
-        dump_dt_fd: Option<&ParcelFileDescriptor>,
-    ) -> binder::Result<Strong<dyn aidl::IVirtualMachine>> {
-        let requester_uid = get_calling_uid();
-        let requester_debug_pid = get_calling_pid();
-
-        let name = match config {
-            aidl::VirtualMachineConfig::RawConfig(c) => &c.name,
-            aidl::VirtualMachineConfig::AppConfig(c) => &c.name,
-        };
-        if !name.is_empty() && !is_valid_vm_name(name) {
-            return Err(anyhow!("Invalid VM name \"{name}\""))
-                .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT);
-        }
-
-        let calling_partition = find_partition(CALLING_EXE_PATH.as_deref())?;
-
-        let instance_id = extract_instance_id(config);
-
-        let encrypted_store_kek = extract_encrypted_store_kek(config);
-        // Determine whether a VM config requires VirtualMachineService running on the host. Only
-        // Microdroid VM (i.e. AppConfig) requires it. However, a few Microdroid tests use
-        // RawConfig for Microdroid VM. And also Debian VM supports GuestAgent as well.
-        // To handle the exceptional case, we use name as a second criteria;
-        // if the name is "microdroid" or "debian", we run VirtualMachineService
-        let requires_vm_service = match config {
-            aidl::VirtualMachineConfig::AppConfig(_) => true,
-            aidl::VirtualMachineConfig::RawConfig(config) => {
-                config.name == "microdroid" || config.name == "debian"
-            }
-        };
-        // Require vendor instance IDs to start with a specific prefix so that they don't conflict
-        // with system instance IDs.
-        //
-        // We should also make sure that non-vendor VMs do not use the vendor prefix, but there are
-        // already system VMs in the wild that may have randomly generated IDs with the prefix, so,
-        // for now, we only check in one direction.
-        const INSTANCE_ID_VENDOR_PREFIX: &[u8] = &[0xFF, 0xFF, 0xFF, 0xFF];
-        if matches!(calling_partition, CallingPartition::Vendor | CallingPartition::Odm)
-            && !instance_id.starts_with(INSTANCE_ID_VENDOR_PREFIX)
-        {
-            return Err(anyhow!(
-                "vendor initiated VMs must have instance IDs starting with 0xFFFFFFFF, got {}",
-                hex::encode(instance_id)
-            ))
-            .or_service_specific_exception(-1);
-        }
-
-        check_config_features(config)?;
-
-        if cfg!(early) {
-            check_config_allowed_for_early_vms(config)?;
-        }
-
-        let caller_secontext = getprevcon().or_service_specific_exception(-1)?;
-        info!("callers secontext: {caller_secontext}");
-
-        // Allocating VM context checks the MANAGE_VIRTUAL_MACHINE permission.
-        let (cid, temporary_directory) = if cfg!(early) {
-            self.create_early_vm_context(config, CALLING_EXE_PATH.as_deref(), calling_partition)?
-        } else {
-            self.create_vm_context()?
-        };
-
-        if is_custom_config(config) {
-            check_use_custom_virtual_machine()?;
-        }
-
-        let secretkeeper_status = secretkeeper::status(config);
-
-        let mut device_tree_overlays = vec![];
-        if let Some(dt_overlay) = maybe_create_reference_dt_overlay(
-            config,
-            &instance_id,
-            &temporary_directory,
-            secretkeeper_status,
-        )? {
-            device_tree_overlays.push(dt_overlay);
-        }
-
-        let debug_config = DebugConfig::new(config);
-        if let Some(dt_overlay) =
-            maybe_create_debug_policy_overlay(&debug_config, &temporary_directory)?
-        {
-            device_tree_overlays.push(dt_overlay);
-        }
-
-        let (is_app_config, config) = match config {
-            aidl::VirtualMachineConfig::RawConfig(config) => {
-                (false, BorrowedOrOwned::Borrowed(config))
-            }
-            aidl::VirtualMachineConfig::AppConfig(config) => {
-                let config = load_app_config(config, &debug_config, &temporary_directory)
-                    .or_service_specific_exception_with(-1, |e| {
-                        *is_protected = config.protectedVm;
-                        let message = format!("Failed to load app config: {e:?}");
-                        error!("{message}");
-                        message
-                    })?;
-                (true, BorrowedOrOwned::Owned(config))
-            }
-        };
-        let config = config.as_ref();
-        *is_protected = config.protectedVm;
-
-        if !config.teeServices.is_empty() {
-            if !config.protectedVm {
-                return Err(anyhow!("only protected VMs can request tee services"))
-                    .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION);
-            }
-            check_tee_service_permission(&caller_secontext, &config.teeServices)
-                .with_log()
-                .or_binder_exception(ExceptionCode::SECURITY)?;
-        }
-
-        let mut vendor_tee_services = Vec::new();
-        for tee_service in config.teeServices.clone() {
-            if tee_service.starts_with("vendor.") {
-                vendor_tee_services.push(tee_service);
-            }
-        }
-
-        if !vendor_tee_services.is_empty() && !is_vm_capabilities_hal_supported() {
-            return Err(anyhow!(
-                "requesting access to tee services requires {VM_CAPABILITIES_HAL_IDENTIFIER}"
-            ))
-            .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION);
-        }
-
-        // Verify the VM owner has permissions to get all of these host services
-        // now to get early feedback. Each individual service is checked again
-        // when the client in the VM is requesting the specific services.
-        if !config.hostServices.is_empty() {
-            check_host_service_permission(
-                &caller_secontext,
-                &config.hostServices,
-                requester_debug_pid,
-                requester_uid,
-            )
+        check_tee_service_permission(&caller_secontext, &config.teeServices)
             .with_log()
             .or_binder_exception(ExceptionCode::SECURITY)?;
+    }
+
+    let mut vendor_tee_services = Vec::new();
+    for tee_service in config.teeServices.clone() {
+        if tee_service.starts_with("vendor.") {
+            vendor_tee_services.push(tee_service);
         }
+    }
 
-        let vm_profile = if let Some(name) = &config.profileName {
-            let vm_profile = COMBINED_VM_PROFILES.get(name);
-            if vm_profile.is_none() {
-                return Err(anyhow!("Unknown VM profile {name}")).or_service_specific_exception(-1);
-            }
-            vm_profile
-        } else {
-            #[cfg(vm_profiles)]
-            warn!("VM profile is missing. It is recommended to specify one");
-            None
-        };
+    if !vendor_tee_services.is_empty() && !is_vm_capabilities_hal_supported() {
+        return Err(anyhow!(
+            "requesting access to tee services requires {VM_CAPABILITIES_HAL_IDENTIFIER}"
+        ))
+        .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION);
+    }
 
-        let kernel = maybe_clone_file(config.kernel.as_ref())?;
-        let initrd = maybe_clone_file(config.initrd.as_ref())?;
+    // Verify the VM owner has permissions to get all of these host services
+    // now to get early feedback. Each individual service is checked again
+    // when the client in the VM is requesting the specific services.
+    if !config.hostServices.is_empty() {
+        check_host_service_permission(
+            &caller_secontext,
+            &config.hostServices,
+            requester_debug_pid,
+            requester_uid,
+        )
+        .with_log()
+        .or_binder_exception(ExceptionCode::SECURITY)?;
+    }
 
-        if config.protectedVm {
-            // Fail fast with a meaningful error message in case device doesn't support pVMs.
-            check_protected_vm_is_supported()?;
-
-            // In a protected VM, we require custom kernels to come from a trusted source
-            // (b/237054515).
-            check_label_for_kernel_files(kernel.as_ref(), initrd.as_ref(), calling_partition)
-                .or_service_specific_exception(-1)?;
-
-            // Check if partition images are labeled incorrectly. This is to prevent random images
-            // which are not protected by the Android Verified Boot (e.g. bits downloaded by apps)
-            // from being loaded in a pVM. This applies to everything but the instance image in the
-            // raw config, and everything but the non-executable, generated partitions in the app
-            // config.
-            config
-                .disks
-                .iter()
-                .flat_map(|disk| disk.image.as_ref())
-                .try_for_each(|image| check_label_for_file(image, "disk image", calling_partition))
-                .or_service_specific_exception(-1)?;
-            config
-                .disks
-                .iter()
-                .flat_map(|disk| disk.partitions.iter())
-                .filter(|partition| {
-                    if is_app_config {
-                        !is_safe_app_partition(&partition.label)
-                    } else {
-                        !is_safe_raw_partition(&partition.label)
-                    }
-                })
-                .try_for_each(|partition| check_label_for_partition(partition, calling_partition))
-                .or_service_specific_exception(-1)?;
+    let vm_profile = if let Some(name) = &config.profileName {
+        let vm_profile = COMBINED_VM_PROFILES.get(name);
+        if vm_profile.is_none() {
+            return Err(anyhow!("Unknown VM profile {name}")).or_service_specific_exception(-1);
         }
+        vm_profile
+    } else {
+        #[cfg(vm_profiles)]
+        warn!("VM profile is missing. It is recommended to specify one");
+        None
+    };
 
-        // Check if files for payloads and bases are on the same side of the Treble boundary as the
-        // calling process, as they may have unstable interfaces.
-        check_partitions_for_files(config, calling_partition).or_service_specific_exception(-1)?;
+    let kernel = maybe_clone_file(config.kernel.as_ref())?;
+    let initrd = maybe_clone_file(config.initrd.as_ref())?;
 
-        let shared_paths = assemble_shared_paths(&config.sharedPaths, &temporary_directory)?;
-        let audio = config.audioConfig.as_ref().map(|audio_config| AudioConfig {
-            use_microphone: audio_config.useMicrophone,
-            use_speaker: audio_config.useSpeaker,
-            socket_path: temporary_directory.join(AUDIO_CTRL_SOCKET).to_string_lossy().to_string(),
-        });
+    if config.protectedVm {
+        // Fail fast with a meaningful error message in case device doesn't support pVMs.
+        check_protected_vm_is_supported()?;
 
-        let gdb_port = NonZeroU16::new(config.gdbPort as u16);
-        let detect_hangup = is_app_config && gdb_port.is_none();
-
-        // TODO(ioffe): query the sysprop here to enable VM boot tracing.
-        // TODO(ioffe): also provide a way to configure what trace events should be enabled during
-        //  kernel init.
-        let start_suspended = !vendor_tee_services.is_empty();
-        let swiotlb_mib = get_swiotlb_mib(config);
-        let ramdump_mib = get_ramdump_mib(config, &debug_config);
-
-        let context = RunContext {
-            config,
-            debug_config: &debug_config,
-            cid,
-            temp_dir: &temporary_directory,
-            console_out: console_out_fd,
-            console_in: console_in_fd,
-            log_out: log_fd,
-            devicetree_dump_out: dump_dt_fd,
-            device_tree_overlays,
-            shared_paths: shared_paths.clone(),
-            audio: audio.clone(),
-            swiotlb_mib,
-            ramdump_mib,
-            start_suspended,
-            vm_profile,
-        };
-        let command = CrosvmCommand::build_from(context).or_service_specific_exception(-1)?;
-
-        // Actually start the VM.
-        let crosvm_config = CrosvmConfig {
-            cid,
-            name: config.name.clone(),
-            shared_paths,
-            audio,
-            protected: *is_protected,
-            detect_hangup,
-            command,
-        };
-
-        let instance = Arc::new(
-            VmInstance::new(
-                crosvm_config,
-                temporary_directory,
-                requester_uid,
-                requester_debug_pid,
-                requires_vm_service,
-                instance_id,
-                vendor_tee_services,
-                config.hostServices.clone(),
-                encrypted_store_kek,
-            )
-            .with_context(|| format!("Failed to create VM with config {config:?}"))
-            .with_log()
-            .or_service_specific_exception(-1)?,
-        );
-        {
-            let mut vms = self.vms.lock().unwrap();
-            // Garbage collect any entries from the stored list which no longer exist.
-            vms.retain(|vm| vm.strong_count() > 0);
-            // Actually add the new VM.
-            vms.push(Arc::downgrade(&instance));
-        }
-
-        let vm = VirtualMachine::create(instance, secretkeeper_status);
-
-        register_to_global_service(&vm)
-            .context(format!("Failed to register VM ({cid}) to the global service"))
+        // In a protected VM, we require custom kernels to come from a trusted source
+        // (b/237054515).
+        check_label_for_kernel_files(kernel.as_ref(), initrd.as_ref(), calling_partition)
             .or_service_specific_exception(-1)?;
 
-        Ok(vm)
+        // Check if partition images are labeled incorrectly. This is to prevent random images
+        // which are not protected by the Android Verified Boot (e.g. bits downloaded by apps)
+        // from being loaded in a pVM. This applies to everything but the instance image in the
+        // raw config, and everything but the non-executable, generated partitions in the app
+        // config.
+        config
+            .disks
+            .iter()
+            .flat_map(|disk| disk.image.as_ref())
+            .try_for_each(|image| check_label_for_file(image, "disk image", calling_partition))
+            .or_service_specific_exception(-1)?;
+        config
+            .disks
+            .iter()
+            .flat_map(|disk| disk.partitions.iter())
+            .filter(|partition| {
+                if is_app_config {
+                    !is_safe_app_partition(&partition.label)
+                } else {
+                    !is_safe_raw_partition(&partition.label)
+                }
+            })
+            .try_for_each(|partition| check_label_for_partition(partition, calling_partition))
+            .or_service_specific_exception(-1)?;
     }
 
-    pub fn get_vms(&self) -> Vec<Arc<VmInstance>> {
-        self.vms.lock().unwrap().iter().filter_map(Weak::upgrade).collect()
+    // Check if files for payloads and bases are on the same side of the Treble boundary as the
+    // calling process, as they may have unstable interfaces.
+    check_partitions_for_files(config, calling_partition).or_service_specific_exception(-1)?;
+
+    let shared_paths = assemble_shared_paths(&config.sharedPaths, &temporary_directory)?;
+    let audio = config.audioConfig.as_ref().map(|audio_config| AudioConfig {
+        use_microphone: audio_config.useMicrophone,
+        use_speaker: audio_config.useSpeaker,
+        socket_path: temporary_directory.join(AUDIO_CTRL_SOCKET).to_string_lossy().to_string(),
+    });
+
+    let gdb_port = NonZeroU16::new(config.gdbPort as u16);
+    let detect_hangup = is_app_config && gdb_port.is_none();
+
+    // TODO(ioffe): query the sysprop here to enable VM boot tracing.
+    // TODO(ioffe): also provide a way to configure what trace events should be enabled during
+    //  kernel init.
+    let start_suspended = !vendor_tee_services.is_empty();
+    let swiotlb_mib = get_swiotlb_mib(config);
+    let ramdump_mib = get_ramdump_mib(config, &debug_config);
+
+    let context = RunContext {
+        config,
+        debug_config: &debug_config,
+        cid,
+        temp_dir: &temporary_directory,
+        console_out: console_out_fd,
+        console_in: console_in_fd,
+        log_out: log_fd,
+        devicetree_dump_out: dump_dt_fd,
+        device_tree_overlays,
+        shared_paths: shared_paths.clone(),
+        audio: audio.clone(),
+        swiotlb_mib,
+        ramdump_mib,
+        start_suspended,
+        vm_profile,
+    };
+    let command = CrosvmCommand::build_from(context).or_service_specific_exception(-1)?;
+
+    // Actually start the VM.
+    let crosvm_config = CrosvmConfig {
+        cid,
+        name: config.name.clone(),
+        shared_paths,
+        audio,
+        protected: *is_protected,
+        detect_hangup,
+        command,
+    };
+
+    let instance = Arc::new(
+        VmInstance::new(
+            crosvm_config,
+            temporary_directory.to_path_buf(),
+            requester_uid,
+            requester_debug_pid,
+            requires_vm_service,
+            instance_id,
+            vendor_tee_services,
+            config.hostServices.clone(),
+            encrypted_store_kek,
+        )
+        .with_context(|| format!("Failed to create VM with config {config:?}"))
+        .with_log()
+        .or_service_specific_exception(-1)?,
+    );
+    {
+        let mut vms = service.vms.lock().unwrap();
+        // Garbage collect any entries from the stored list which no longer exist.
+        vms.retain(|vm: &std::sync::Weak<crate::crosvm::VmInstance>| vm.strong_count() > 0);
+        // Actually add the new VM.
+        vms.push(Arc::downgrade(&instance));
     }
+
+    let vm = VirtualMachine::create(instance, secretkeeper_status);
+
+    register_to_global_service(&vm)
+        .context(format!("Failed to register VM ({cid}) to the global service"))
+        .or_service_specific_exception(-1)?;
+
+    Ok(vm)
 }
 
 /// Register the VM to the global service so that the list of all VMs in the system can be
@@ -1161,18 +787,18 @@ fn maybe_create_debug_policy_overlay(
     }
 }
 
-fn format_as_android_vm_instance(part: &mut dyn Write) -> std::io::Result<()> {
+pub(crate) fn format_as_android_vm_instance(part: &mut dyn Write) -> std::io::Result<()> {
     part.write_all(ANDROID_VM_INSTANCE_MAGIC.as_bytes())?;
     part.write_all(&ANDROID_VM_INSTANCE_VERSION.to_le_bytes())?;
     part.flush()
 }
 
-fn format_as_encryptedstore(part: &mut dyn Write) -> std::io::Result<()> {
+pub(crate) fn format_as_encryptedstore(part: &mut dyn Write) -> std::io::Result<()> {
     part.write_all(UNFORMATTED_STORAGE_MAGIC.as_bytes())?;
     part.flush()
 }
 
-fn round_up(input: u64, granularity: u64) -> u64 {
+pub(crate) fn round_up(input: u64, granularity: u64) -> u64 {
     if granularity == 0 {
         return input;
     }
@@ -1486,44 +1112,6 @@ fn create_vm_payload_config(
     } else {
         Ok(VmPayloadConfig { task: Some(task), extra_apks, ..Default::default() })
     }
-}
-
-/// Checks whether the caller has a specific permission
-fn check_permission(perm: &str) -> binder::Result<()> {
-    if cfg!(early) {
-        // Skip permission check for early VMs, in favor of SELinux
-        return Ok(());
-    }
-    let calling_pid = get_calling_pid();
-    let calling_uid = get_calling_uid();
-    // Root can do anything
-    if calling_uid == 0 {
-        return Ok(());
-    }
-    let perm_svc: Strong<dyn aidl::IPermissionController> =
-        binder::wait_for_interface("permission")?;
-    if perm_svc.checkPermission(perm, calling_pid, calling_uid as i32)? {
-        Ok(())
-    } else {
-        Err(anyhow!("does not have the {} permission", perm))
-            .or_binder_exception(ExceptionCode::SECURITY)
-    }
-}
-
-/// Check whether the caller of the current Binder method is allowed to manage VMs
-fn check_manage_access() -> binder::Result<()> {
-    check_permission("android.permission.MANAGE_VIRTUAL_MACHINE")
-}
-
-/// Check whether the caller of the current Binder method is allowed to create custom VMs
-fn check_use_custom_virtual_machine() -> binder::Result<()> {
-    check_permission("android.permission.USE_CUSTOM_VIRTUAL_MACHINE")
-}
-
-/// Check whether the caller of the current binder method is allowed to use relaxed microdroid
-/// rollback protection schema.
-pub fn check_use_relaxed_microdroid_rollback_protection() -> binder::Result<()> {
-    check_permission("android.permission.USE_RELAXED_MICRODROID_ROLLBACK_PROTECTION")
 }
 
 /// Return whether a partition is exempt from selinux label checks, because we know that it does
@@ -2565,7 +2153,8 @@ fn get_early_vms_in_partition(partition: CallingPartition) -> Result<Vec<EarlyVm
     let mut cache = EARLY_VMS_CACHE.lock().unwrap();
 
     if let Some(result) = cache.get(&partition) {
-        return Ok(result.clone());
+        let res: Vec<EarlyVm> = result.clone();
+        return Ok(res);
     }
 
     let pattern = format!("/{partition}/etc/avf/early_vms*.xml");

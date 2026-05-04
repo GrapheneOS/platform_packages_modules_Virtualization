@@ -25,10 +25,11 @@ mod host_services;
 mod payload;
 mod secretkeeper;
 mod selinux;
+mod virtualization_service;
 mod virtualmachine;
 mod vm_profiles;
 
-use crate::virtualmachine::VirtualizationService;
+use crate::virtualization_service::VirtualizationService;
 use anyhow::{bail, Result};
 use binder::{BinderFeatures, ProcessState};
 use clap::Parser;
