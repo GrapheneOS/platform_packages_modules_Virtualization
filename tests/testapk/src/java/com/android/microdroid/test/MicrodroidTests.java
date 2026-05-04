@@ -177,7 +177,9 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         }
         mCreatedVms.clear();
         VirtualMachineManager vmm = getVirtualMachineManager();
-        vmm.testOnlyDeregisterService();
+        if (vmm != null) {
+            vmm.testOnlyDeregisterService();
+        }
         deleteAllExistingVMsByApp();
         revokePermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION);
         // Some tests might install additional apks, so we need to clean them up here.
