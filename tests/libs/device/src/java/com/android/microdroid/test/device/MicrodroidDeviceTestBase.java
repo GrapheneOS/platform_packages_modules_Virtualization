@@ -238,6 +238,10 @@ public abstract class MicrodroidDeviceTestBase {
                             + vmDir);
         }
         VirtualMachineManager vmm = getVirtualMachineManager();
+        if (vmm == null) {
+            Log.w(TAG, "VirtualMachineManager is not available");
+            return;
+        }
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(vmDir)) {
             // Iterate over all the VM directories to find names of the VM
             for (Path entry : stream) {
