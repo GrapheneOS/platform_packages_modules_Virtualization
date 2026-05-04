@@ -71,7 +71,7 @@ pub mod restricted {
 macro_rules! main {
     ($name:path) => {
         // Export a symbol with a name matching the extern declaration below.
-        #[export_name = "rust_main"]
+        #[unsafe(export_name = "rust_main")]
         fn __main() {
             // Ensure that the main function provided by the application has the correct type.
             $name()
