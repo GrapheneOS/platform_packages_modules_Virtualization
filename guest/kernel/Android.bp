@@ -36,6 +36,7 @@ MICRODROID_KERNEL_ARM64 = select((
     (default, "android15_66"): ["android15-6.6/arm64/kernel-6.6"],
     (default, "android15_66_desktop"): ["android15-6.6/arm64/kernel-6.6"],
     (default, "android16_612"): ["android16-6.12/arm64/kernel-6.12"],
+    (default, "android17_618"): ["android17-6.18/arm64/kernel-6.18"],
     (default, default): [],
 })
 
@@ -49,6 +50,7 @@ MICRODROID_KERNEL_ARM64_16k = select((
     (default, "android15_66"): ["android15-6.6/arm64/16k/kernel-6.6"],
     (default, "android15_66_desktop"): ["android15-6.6/arm64/16k/kernel-6.6"],
     (default, "android16_612"): ["android16-6.12/arm64/16k/kernel-6.12"],
+    (default, "android17_618"): ["android17-6.18/arm64/16k/kernel-6.18"],
     (default, default): [],
 })
 
@@ -62,6 +64,7 @@ MICRODROID_KERNEL_X86_64 = select((
     (default, "android15_66"): ["android15-6.6/x86_64/kernel-6.6"],
     (default, "android15_66_desktop"): ["android15-6.6/x86_64-desktop/kernel-6.6-desktop"],
     (default, "android16_612"): ["android16-6.12/x86_64/kernel-6.12"],
+    (default, "android17_618"): ["android17-6.18/x86_64/kernel-6.18"],
     (default, default): [],
 })
 

@@ -66,7 +66,7 @@ int main() {
             if (stat(INITRD, &st) == 0) {
                 initrd_size = st.st_size;
             }
-            fprintf(stderr, "Image size too big? %s:%ld bytes, %s:%ld bytes", KERNEL, kernel_size,
+            fprintf(stderr, "Image size too big? %s:%ld bytes, %s:%ld bytes\n", KERNEL, kernel_size,
                     INITRD, initrd_size);
         }
         return 1;

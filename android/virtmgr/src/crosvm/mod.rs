@@ -1273,7 +1273,8 @@ pub fn get_ramdump_mib(config: &aidl::VirtualMachineRawConfig, debug_config: &De
     let using_gki =
         if !cfg!(vendor_module) { false } else { config.osName.starts_with("microdroid_gki-") };
     if debug_config.is_ramdump_needed() && !using_gki {
-        17 + get_swiotlb_mib(config)
+        let base = if cfg!(microdroid_kernel_618) { 19 } else { 17 };
+        base + get_swiotlb_mib(config)
     } else {
         0
     }
