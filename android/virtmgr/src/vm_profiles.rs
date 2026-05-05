@@ -43,6 +43,7 @@
 //! When using the /apex/com.android.virt/bin/vm cli the VM profile can be specified via --profile
 //! arg.
 use crate::aidl;
+use crate::cpu_utils::{check_if_all_cpus_allowed, get_num_cpus};
 use anyhow::{ensure, Context, Result};
 use indexmap::IndexMap;
 use log::{info, warn};
@@ -70,7 +71,6 @@ pub fn get_vm_profiles_paths() -> Vec<&'static Path> {
 
 /// Represent a CPU topology of a scheduling part of a VM profile.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[allow(dead_code)]
 pub enum CpuTopology {
     /// Number of vCPUs the VM will have.
     NumCpus(usize),
@@ -97,6 +97,27 @@ impl VmSchedProfile {
             );
         }
         Ok(())
+    }
+
+    /// Computes the actual scheduling profile based on the CPU affinity of the calling process.
+    #[allow(dead_code)]
+    pub fn compute_actual_sched_profile(&self) -> Result<VmSchedProfile> {
+        match self.cpu_topology {
+            CpuTopology::MatchHost => {
+                if check_if_all_cpus_allowed()? {
+                    Ok(self.clone())
+                } else {
+                    warn!("not all CPUs are allowed, falling back to NumCpus(`nr_cpus`) topology");
+                    Ok(VmSchedProfile {
+                        cpu_topology: CpuTopology::NumCpus(
+                            get_num_cpus().context("failed to get CPU count")?,
+                        ),
+                        use_virtfreq: false,
+                    })
+                }
+            }
+            CpuTopology::NumCpus(_) => Ok(self.clone()),
+        }
     }
 }
 
@@ -188,6 +209,8 @@ impl VmProfiles {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use nix::sched::{sched_setaffinity, CpuSet};
+    use nix::unistd::getpid;
     use tempfile::NamedTempFile;
 
     #[test]
@@ -319,5 +342,50 @@ mod tests {
             VmSchedProfile::from(&cpu_options),
             VmSchedProfile { cpu_topology: CpuTopology::NumCpus(7), use_virtfreq: false }
         );
+    }
+
+    #[test]
+    fn test_compute_actual_shed_profile_num_cpus() -> Result<()> {
+        let sched_config =
+            VmSchedProfile { cpu_topology: CpuTopology::NumCpus(7), use_virtfreq: false };
+        assert_eq!(sched_config.compute_actual_sched_profile()?, sched_config);
+        Ok(())
+    }
+
+    #[test]
+    fn test_compute_actual_shed_profile_match_host_all_cpus_allowed() -> Result<()> {
+        let cpu_count = get_num_cpus().unwrap();
+        let mut cpu_set = CpuSet::new();
+        for i in 0..cpu_count {
+            cpu_set.set(i)?;
+        }
+        sched_setaffinity(getpid(), &cpu_set)?;
+        let sched_config =
+            VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true };
+        assert_eq!(sched_config.compute_actual_sched_profile()?, sched_config);
+        Ok(())
+    }
+
+    #[test]
+    fn test_compute_actual_shed_profile_match_host_not_all_cpus_allowed() -> Result<()> {
+        let cpu_count = get_num_cpus().unwrap();
+        if cpu_count == 1 {
+            // Can't really run this test on single CPU.
+            return Ok(());
+        }
+
+        let mut cpu_set = CpuSet::new();
+        cpu_set.set(0)?;
+        for i in 1..cpu_count {
+            cpu_set.unset(i)?;
+        }
+        sched_setaffinity(getpid(), &cpu_set)?;
+        let sched_config =
+            VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true };
+        assert_eq!(
+            sched_config.compute_actual_sched_profile()?,
+            VmSchedProfile { cpu_topology: CpuTopology::NumCpus(cpu_count), use_virtfreq: false }
+        );
+        Ok(())
     }
 }
