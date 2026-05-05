@@ -55,7 +55,7 @@ pub fn wait_for_path_disappears<P: AsRef<Path>>(path: P) -> Result<()> {
 /// fstat that accepts a path rather than FD
 pub fn fstat(p: &Path) -> Result<FileStat> {
     let f = File::open(p)?;
-    Ok(nix::sys::stat::fstat(f.as_raw_fd())?)
+    Ok(nix::sys::stat::fstat(f)?)
 }
 
 // From include/uapi/linux/fs.h

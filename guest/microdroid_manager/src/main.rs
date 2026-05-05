@@ -43,6 +43,7 @@ use android_system_virtualmachineservice::aidl::android::system::virtualmachines
 use android_system_virtualization_internal::aidl::android::system::virtualization::internal::IVmInternalService::{
     BnVmInternalService, VM_INTERNAL_SERVICE_SOCKET_NAME,
 };
+use nix::fcntl::AT_FDCWD;
 use android_system_virtualization_payload::aidl::android::system::virtualization::payload::IVmPayloadService::{
     BnVmPayloadService,
     VM_APK_CONTENTS_PATH,
@@ -1593,9 +1594,9 @@ impl GuestAgent {
 }
 
 fn force_remove_all(path: &Path) -> std::io::Result<()> {
-    fchownat(None, path, Some(Uid::current()), None, AtFlags::empty())?;
+    fchownat(AT_FDCWD, path, Some(Uid::current()), None, AtFlags::empty())?;
     fchmodat(
-        None,
+        AT_FDCWD,
         path,
         Mode::S_IRUSR | Mode::S_IWUSR | Mode::S_IXUSR,
         FchmodatFlags::NoFollowSymlink,
