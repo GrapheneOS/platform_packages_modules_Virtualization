@@ -17,6 +17,7 @@
 mod aidl;
 mod atom;
 mod composite;
+mod cpu_utils;
 mod crosvm;
 mod debug_config;
 mod dt_overlay;
