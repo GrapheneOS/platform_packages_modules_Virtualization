@@ -477,11 +477,11 @@ impl std::fmt::Debug for PrintableVmInfo<'_> {
     }
 }
 
-/// List the VMs currently running.
+/// On device VMs on the device.
 fn command_list(service: &dyn IVirtualizationService) -> Result<(), Error> {
     let vms = service.debugListVms().context("Failed to get list of VMs")?;
     let printable_vms: Vec<_> = vms.iter().map(PrintableVmInfo).collect();
-    println!("Running VMs: {printable_vms:#?}");
+    println!("On device VMs: {printable_vms:#?}");
     Ok(())
 }
 

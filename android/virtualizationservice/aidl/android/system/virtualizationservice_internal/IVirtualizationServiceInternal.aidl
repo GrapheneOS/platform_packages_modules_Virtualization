@@ -56,7 +56,7 @@ interface IVirtualizationServiceInternal {
     /** Forwards an atom to statsd. */
     void forwardAtom(in Atom atom, in int requesterUid, in String vmIdentifier);
 
-    /** Get a list of all currently running VMs. */
+    /** Get a list of all on device VMs. */
     VirtualMachineDebugInfo[] debugListVms();
 
     /**
