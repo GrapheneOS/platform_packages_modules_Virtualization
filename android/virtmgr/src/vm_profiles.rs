@@ -119,6 +119,15 @@ impl VmSchedProfile {
             CpuTopology::NumCpus(_) => Ok(self.clone()),
         }
     }
+
+    /// Returns number of vCPUs a VM with given scheduling profile will have.
+    #[allow(dead_code)]
+    pub fn get_num_vcpus(&self) -> Result<usize> {
+        match self.cpu_topology {
+            CpuTopology::MatchHost => get_num_cpus(),
+            CpuTopology::NumCpus(num_cpus) => Ok(num_cpus),
+        }
+    }
 }
 
 impl From<&aidl::CpuOptions> for VmSchedProfile {
@@ -386,6 +395,22 @@ mod tests {
             sched_config.compute_actual_sched_profile()?,
             VmSchedProfile { cpu_topology: CpuTopology::NumCpus(cpu_count), use_virtfreq: false }
         );
+        Ok(())
+    }
+
+    #[test]
+    fn test_get_num_vcpus_cpu_topology_num_cpus() -> Result<()> {
+        let sched_config =
+            VmSchedProfile { cpu_topology: CpuTopology::NumCpus(5), use_virtfreq: false };
+        assert_eq!(5, sched_config.get_num_vcpus()?);
+        Ok(())
+    }
+
+    #[test]
+    fn test_get_num_vcpus_cpu_topology_match_host() -> Result<()> {
+        let sched_config =
+            VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: false };
+        assert_eq!(get_num_cpus()?, sched_config.get_num_vcpus()?);
         Ok(())
     }
 }
