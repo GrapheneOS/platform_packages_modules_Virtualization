@@ -343,7 +343,7 @@ impl CrosvmCommand {
                     Some(get_num_cpus_fn().context("can't get number of CPUs")?)
                 }
             }
-            vm_profiles::CpuTopology::NumCpus(count) => Some(count.try_into().unwrap()),
+            vm_profiles::CpuTopology::NumCpus(count) => Some(count),
         };
 
         let mut cpu_args = Vec::new();
