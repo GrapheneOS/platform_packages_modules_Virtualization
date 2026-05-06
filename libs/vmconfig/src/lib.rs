@@ -111,6 +111,7 @@ impl VmConfig {
 
     /// Convert the `VmConfig` to a [`VirtualMachineConfig`] which can be passed to the Virt
     /// Manager.
+    #[allow(clippy::needless_update)]
     pub fn to_parcelable(&self) -> Result<VirtualMachineRawConfig, Error> {
         let memory_mib = if let Some(memory_mib) = self.memory_mib {
             memory_mib.get().try_into().context("Invalid memory_mib")?
@@ -123,7 +124,7 @@ impl VmConfig {
             Some("match_host") => CpuTopology::MatchHost(true),
             Some(cpu_topology) => bail!("Invalid cpu topology {}", cpu_topology),
         };
-        let cpu_options = CpuOptions { cpuTopology: cpu_topology };
+        let cpu_options = CpuOptions { cpuTopology: cpu_topology, ..Default::default() };
         let usb_config = self.usb_config.clone().map(|x| x.to_parcelable()).transpose()?;
         let instance_id = if let Some(path) = self.instance_id.as_ref() {
             load_instance_id(path)?

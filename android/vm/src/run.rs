@@ -45,6 +45,7 @@ use vmconfig::{get_debug_level, open_parcel_file, VmConfig};
 use zip::ZipArchive;
 
 /// Run a VM from the given APK, idsig, and config.
+#[allow(clippy::needless_update)]
 pub fn command_run_app(
     service: &dyn IVirtualizationService,
     config: RunAppConfig,
@@ -165,7 +166,7 @@ pub fn command_run_app(
         ..Default::default()
     };
 
-    let cpu_options = CpuOptions { cpuTopology: config.common.cpu_topology };
+    let cpu_options = CpuOptions { cpuTopology: config.common.cpu_topology, ..Default::default() };
     if config.debug.enable_earlycon() {
         if config.debug.debug != DebugLevel::FULL {
             bail!("earlycon is only supported for debuggable VMs")
@@ -284,6 +285,7 @@ pub fn command_run_microdroid(
 }
 
 /// Run a VM from the given configuration file.
+#[allow(clippy::needless_update)]
 pub fn command_run(
     service: &dyn IVirtualizationService,
     config: RunCustomVmConfig,
@@ -304,7 +306,8 @@ pub fn command_run(
     if let Some(gdb) = config.debug.gdb {
         vm_config.gdbPort = gdb.get() as i32;
     }
-    vm_config.cpuOptions = CpuOptions { cpuTopology: config.common.cpu_topology.clone() };
+    vm_config.cpuOptions =
+        CpuOptions { cpuTopology: config.common.cpu_topology.clone(), ..Default::default() };
     vm_config.hugePages = config.common.hugepages;
     vm_config.boostUclamp = config.common.boost_uclamp;
     vm_config.teeServices = config.common.tee_services;

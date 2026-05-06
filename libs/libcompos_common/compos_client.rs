@@ -97,6 +97,7 @@ pub struct VmParameters {
 #[cfg_attr(test, mockall::automock)]
 impl ComposClient {
     /// Start a new CompOS VM instance using the specified instance image file and parameters.
+    #[allow(clippy::needless_update)]
     pub fn start(
         service: &dyn IVirtualizationService,
         instance_id: [u8; 64],
@@ -148,7 +149,7 @@ impl ComposClient {
             VmCpuTopology::OneCpu => CpuTopology::CpuCount(1),
             VmCpuTopology::MatchHost => CpuTopology::MatchHost(true),
         };
-        let cpu_options = CpuOptions { cpuTopology: cpu_topology };
+        let cpu_options = CpuOptions { cpuTopology: cpu_topology, ..Default::default() };
 
         // The CompOS VM doesn't need to be updatable (by design it should run exactly twice,
         // with the same APKs and APEXes each time). And having it so causes some interesting
