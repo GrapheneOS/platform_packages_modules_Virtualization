@@ -100,7 +100,6 @@ impl VmSchedProfile {
     }
 
     /// Computes the actual scheduling profile based on the CPU affinity of the calling process.
-    #[allow(dead_code)]
     pub fn compute_actual_sched_profile(&self) -> Result<VmSchedProfile> {
         match self.cpu_topology {
             CpuTopology::MatchHost => {

@@ -35,7 +35,7 @@ use crate::virtualization_service::{
     find_partition, CallingPartition, VirtualizationService,
 };
 pub mod aidl;
-use crate::vm_profiles::{get_vm_profiles_paths, VmProfiles};
+use crate::vm_profiles::{get_vm_profiles_paths, VmProfiles, VmSchedProfile};
 use crate::{get_calling_pid, get_calling_uid};
 pub use aidl::{to_local_object, VirtualMachine, VirtualMachineCallbacks};
 use anyhow::{anyhow, bail, ensure, Context, Result};
@@ -504,6 +504,16 @@ pub(crate) fn create_vm_internal(
     let swiotlb_mib = get_swiotlb_mib(config);
     let ramdump_mib = get_ramdump_mib(config, &debug_config);
 
+    let sched_profile = match vm_profile {
+        Some(vm_profile) => BorrowedOrOwned::Borrowed(&vm_profile.sched),
+        None => BorrowedOrOwned::Owned(VmSchedProfile::from(&config.cpuOptions)),
+    };
+    let sched_profile = sched_profile
+        .as_ref()
+        .compute_actual_sched_profile()
+        .context("failed to compute sched profile")
+        .or_service_specific_exception(-1)?;
+
     let context = RunContext {
         config,
         debug_config: &debug_config,
@@ -519,7 +529,7 @@ pub(crate) fn create_vm_internal(
         swiotlb_mib,
         ramdump_mib,
         start_suspended,
-        vm_profile,
+        sched_profile: &sched_profile,
     };
     let command = CrosvmCommand::build_from(context).or_service_specific_exception(-1)?;
 
@@ -1324,7 +1334,7 @@ pub(crate) fn check_config_allowed_for_early_vms(
     Ok(())
 }
 
-pub enum BorrowedOrOwned<'a, T> {
+enum BorrowedOrOwned<'a, T> {
     Borrowed(&'a T),
     Owned(T),
 }
