@@ -271,26 +271,34 @@ fn patch_memory_range(fdt: &mut Fdt, memory_range: &Range<usize>) -> libfdt::Res
 
 #[derive(Debug, Default)]
 struct CpuInfo {
-    opptable_info: Option<ArrayVec<[u64; CpuInfo::MAX_OPPTABLES]>>,
+    // CRITICAL: Migrated to heap-allocated Vec<u64> to prevent fatal stack overflow.
+    // Expanding MAX_OPPTABLES to 32 for modern SoCs significantly increased the size of
+    // CpuInfo. When allocated as an inline stack array (ArrayVec), this caused severe stack frame
+    // bloat, exceeding pvmfw's fixed stack boundary and triggering a hardware fault:
+    // sync_exception_current
+    // Error while updating page table: Page table entry is not valid
+    // ArmException: esr=Translation fault, far=0x000000007fff3eb0, elr=0x7fc2c734
+    opptable_info: Option<Vec<u64>>,
     cpu_capacity: Option<u32>,
 }
 
 impl CpuInfo {
-    const MAX_OPPTABLES: usize = 20;
+    const MAX_OPPTABLES: usize = 32;
 }
 
-fn read_opp_info_from(
-    opp_node: FdtNode,
-) -> libfdt::Result<ArrayVec<[u64; CpuInfo::MAX_OPPTABLES]>> {
-    let mut table = ArrayVec::new();
+fn read_opp_info_from(opp_node: FdtNode) -> libfdt::Result<Vec<u64>> {
+    let mut table = Vec::new();
     let mut opp_nodes = opp_node.subnodes()?;
-    for subnode in opp_nodes.by_ref().take(table.capacity()) {
+    for subnode in opp_nodes.by_ref().take(CpuInfo::MAX_OPPTABLES) {
         let prop = subnode.getprop_u64(c"opp-hz")?.ok_or(FdtError::NotFound)?;
         table.push(prop);
     }
 
     if opp_nodes.next().is_some() {
-        warn!("OPP table has more than {} entries: discarding extra nodes.", table.capacity());
+        warn!(
+            "OPP table has more than {} entries: discarding extra nodes.",
+            CpuInfo::MAX_OPPTABLES
+        );
     }
 
     Ok(table)
@@ -392,7 +400,7 @@ fn validate_cpu_info(cpus: &[CpuInfo]) -> Result<(), FdtValidationError> {
 }
 
 fn read_vcpufreq_info(fdt: &Fdt) -> libfdt::Result<Option<VcpufreqInfo>> {
-    let mut nodes = fdt.compatible_nodes(c"virtual,android-v-only-cpufreq")?;
+    let mut nodes = fdt.compatible_nodes(c"qemu,virtual-cpufreq")?;
     let Some(node) = nodes.next() else {
         return Ok(None);
     };
@@ -413,7 +421,7 @@ fn validate_vcpufreq_info(
     cpus: &[CpuInfo],
 ) -> Result<(), FdtValidationError> {
     const VCPUFREQ_BASE_ADDR: u64 = 0x1040000;
-    const VCPUFREQ_SIZE_PER_CPU: u64 = 0x8;
+    const VCPUFREQ_SIZE_PER_CPU: u64 = 0x1000; // 4KB per CPU for V2
 
     let base = vcpufreq_info.addr;
     let size = vcpufreq_info.size;
@@ -426,10 +434,7 @@ fn validate_vcpufreq_info(
     Ok(())
 }
 
-fn patch_opptable(
-    node: FdtNodeMut,
-    opptable: Option<ArrayVec<[u64; CpuInfo::MAX_OPPTABLES]>>,
-) -> libfdt::Result<()> {
+fn patch_opptable(node: FdtNodeMut, opptable: Option<&[u64]>) -> libfdt::Result<()> {
     let oppcompat = c"operating-points-v2";
     let next = node.next_compatible(oppcompat)?.ok_or(FdtError::NoSpace)?;
 
@@ -439,7 +444,7 @@ fn patch_opptable(
 
     let mut next_subnode = next.first_subnode()?;
 
-    for entry in opptable {
+    for &entry in opptable {
         let mut subnode = next_subnode.ok_or(FdtError::NoSpace)?;
         subnode.setprop_inplace(c"opp-hz", &entry.to_be_bytes())?;
         next_subnode = subnode.next_subnode()?;
@@ -479,7 +484,7 @@ fn patch_cpus(
         if let Some(cpu_capacity) = cpu.cpu_capacity {
             cur.setprop_inplace(c"capacity-dmips-mhz", &cpu_capacity.to_be_bytes())?;
         }
-        patch_opptable(cur, cpu.opptable_info)?;
+        patch_opptable(cur, cpu.opptable_info.as_deref())?;
     }
     let mut next = get_nth_compatible(fdt, cpus.len(), COMPAT)?;
     while let Some(current) = next {
