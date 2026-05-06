@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.apache.commons.compress.archivers.ArchiveEntry
+import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
 
@@ -180,13 +181,27 @@ internal class ImageArchive {
                         Files.createDirectories(dir)
                         var entry: ArchiveEntry?
                         while ((tarStream.nextEntry.also { entry = it }) != null) {
-                            val name = entry!!.getName().removePrefix("./")
+                            val currentEntry = entry ?: continue
+                            if (
+                                currentEntry is TarArchiveEntry &&
+                                    (currentEntry.isSymbolicLink || currentEntry.isLink)
+                            ) {
+                                throw IOException(
+                                    "Symbolic or hard links are not allowed in tar archive: ${currentEntry.getName()}"
+                                )
+                            }
+                            val name = currentEntry.getName().removePrefix("./")
                             hasCidataInImage = if (name == CIDATA_NAME) true else hasCidataInImage
                             hasCidataBuildIdInImage =
                                 if (name == InstalledImage.CIDATA_BUILD_ID_FILENAME) true
                                 else hasCidataBuildIdInImage
-                            val to = dir.resolve(name)
-                            if (Files.isDirectory(to)) {
+                            val to = dir.resolve(name).normalize()
+                            if (!to.startsWith(dir.normalize())) {
+                                throw IOException(
+                                    "tar entry escapes install dir: ${currentEntry.getName()}"
+                                )
+                            }
+                            if (currentEntry.isDirectory) {
                                 Files.createDirectories(to)
                                 continue
                             }
