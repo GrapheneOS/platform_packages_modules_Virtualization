@@ -82,7 +82,7 @@ template <typename T>
 Result<T> report_test(std::string name, Result<T> result) {
     auto property = "debug.microdroid.test." + name;
     std::stringstream outcome;
-    if (result.ok()) {
+    if (result.has_value()) {
         outcome << "PASS";
     } else {
         outcome << "FAIL: " << result.error();
@@ -158,7 +158,7 @@ Result<void> start_echo_reverse_server() {
 
     std::thread accept_thread{[listening_fd = std::move(server_fd)] {
         Result<void> result;
-        while ((result = run_echo_reverse_server(listening_fd)).ok()) {
+        while ((result = run_echo_reverse_server(listening_fd)).has_value()) {
         }
         __android_log_write(ANDROID_LOG_ERROR, TAG, result.error().message().c_str());
         // Make sure the VM exits so the test will fail solidly
@@ -321,7 +321,7 @@ Result<void> start_test_service() {
 
         ScopedAStatus runEchoReverseServer() override {
             auto result = start_echo_reverse_server();
-            if (result.ok()) {
+            if (result.has_value()) {
                 return ScopedAStatus::ok();
             } else {
                 std::string message = result.error().message();
@@ -574,7 +574,7 @@ Result<void> start_test_service() {
         ScopedAStatus startUdsClientAndGetData(std::string* out) override {
             if (__builtin_available(android 37, *)) {
                 auto client_session_result = startUdsClient();
-                if (!client_session_result.ok()) {
+                if (!client_session_result.has_value()) {
                     return ScopedAStatus::fromServiceSpecificErrorWithMessage(-1,
                                                                               client_session_result
                                                                                       .error()
@@ -726,7 +726,7 @@ extern "C" int AVmPayload_main() {
 
     __system_property_set("debug.microdroid.app.run", "true");
 
-    if (auto res = start_test_service(); res.ok()) {
+    if (auto res = start_test_service(); res.has_value()) {
         return 0;
     } else {
         __android_log_write(ANDROID_LOG_ERROR, TAG, res.error().message().c_str());
