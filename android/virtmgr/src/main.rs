@@ -27,7 +27,6 @@ mod secretkeeper;
 mod selinux;
 mod virtualization_service;
 mod virtualmachine;
-mod vm;
 mod vm_profiles;
 
 use crate::virtualization_service::VirtualizationService;

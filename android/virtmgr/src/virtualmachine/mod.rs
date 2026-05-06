@@ -14,7 +14,7 @@
 
 //! Implementation of the AIDL interface of the VirtualizationService.
 
-use crate::aidl;
+use crate::aidl as aidl_iface;
 use crate::crosvm::{
     get_ramdump_mib, get_swiotlb_mib, is_valid_vm_name, AudioConfig, CrosvmCommand, CrosvmConfig,
     RunContext, SharedPathConfig, VmInstance, VmState,
@@ -34,9 +34,10 @@ use crate::virtualization_service::{
     check_use_custom_virtual_machine, check_use_relaxed_microdroid_rollback_protection,
     find_partition, CallingPartition, VirtualizationService,
 };
-pub use crate::vm::aidl::{to_local_object, VirtualMachine, VirtualMachineCallbacks};
+pub mod aidl;
 use crate::vm_profiles::{get_vm_profiles_paths, VmProfiles};
 use crate::{get_calling_pid, get_calling_uid};
+pub use aidl::{to_local_object, VirtualMachine, VirtualMachineCallbacks};
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use apkverify::{HashAlgorithm, V4Signature};
 use avflog::LogResult;
@@ -104,10 +105,10 @@ const SECURITY_VM_INSTANCE_ID: &[u8; 64] =
 /// main crosvm process. Does not need to be a full path.
 pub(crate) const AUDIO_CTRL_SOCKET: &str = "vhost_user_snd";
 
-static GLOBAL_SERVICE: Mutex<Option<Strong<dyn aidl::IVirtualizationServiceInternal>>> =
+static GLOBAL_SERVICE: Mutex<Option<Strong<dyn aidl_iface::IVirtualizationServiceInternal>>> =
     Mutex::new(None);
 
-pub fn global_service() -> Option<Strong<dyn aidl::IVirtualizationServiceInternal>> {
+pub fn global_service() -> Option<Strong<dyn aidl_iface::IVirtualizationServiceInternal>> {
     use binder::IBinder; // for ping_binder
 
     if cfg!(early) {
@@ -196,12 +197,12 @@ pub fn remove_temporary_files(path: &PathBuf) -> Result<()> {
 pub(crate) fn to_death_reason(
     result: &std::io::Result<std::process::ExitStatus>,
     mut failure_reason: &str,
-) -> aidl::DeathReason {
+) -> aidl_iface::DeathReason {
     use crate::crosvm::{
         CROSVM_CRASH_STATUS, CROSVM_REBOOT_STATUS, CROSVM_START_ERROR_STATUS,
         CROSVM_WATCHDOG_REBOOT_STATUS,
     };
-    use aidl::DeathReason;
+    use aidl_iface::DeathReason;
 
     if let Some((reason, info)) = failure_reason.split_once('|') {
         // Separator indicates extra context information is present after the failure name.
@@ -247,13 +248,13 @@ pub(crate) fn to_death_reason(
 }
 
 pub(crate) fn create_early_vm_context(
-    config: &aidl::VirtualMachineConfig,
+    config: &aidl_iface::VirtualMachineConfig,
     calling_exe_path: Option<&Path>,
     calling_partition: CallingPartition,
 ) -> binder::Result<(Cid, PathBuf)> {
     let name = match config {
-        aidl::VirtualMachineConfig::RawConfig(config) => &config.name,
-        aidl::VirtualMachineConfig::AppConfig(config) => &config.name,
+        aidl_iface::VirtualMachineConfig::RawConfig(config) => &config.name,
+        aidl_iface::VirtualMachineConfig::AppConfig(config) => &config.name,
     };
     let early_vm =
         find_early_vm_for_partition(calling_partition, name).or_service_specific_exception(-1)?;
@@ -285,19 +286,19 @@ pub(crate) fn create_vm_context() -> binder::Result<(Cid, PathBuf)> {
 
 pub(crate) fn create_vm_internal(
     service: &VirtualizationService,
-    config: &aidl::VirtualMachineConfig,
+    config: &aidl_iface::VirtualMachineConfig,
     console_out_fd: Option<&ParcelFileDescriptor>,
     console_in_fd: Option<&ParcelFileDescriptor>,
     log_fd: Option<&ParcelFileDescriptor>,
     is_protected: &mut bool,
     dump_dt_fd: Option<&ParcelFileDescriptor>,
-) -> binder::Result<Strong<dyn aidl::IVirtualMachine>> {
+) -> binder::Result<Strong<dyn aidl_iface::IVirtualMachine>> {
     let requester_uid = get_calling_uid();
     let requester_debug_pid = get_calling_pid();
 
     let name = match config {
-        aidl::VirtualMachineConfig::RawConfig(c) => &c.name,
-        aidl::VirtualMachineConfig::AppConfig(c) => &c.name,
+        aidl_iface::VirtualMachineConfig::RawConfig(c) => &c.name,
+        aidl_iface::VirtualMachineConfig::AppConfig(c) => &c.name,
     };
     if !name.is_empty() && !is_valid_vm_name(name) {
         return Err(anyhow!("Invalid VM name \"{name}\""))
@@ -315,8 +316,8 @@ pub(crate) fn create_vm_internal(
     // To handle the exceptional case, we use name as a second criteria;
     // if the name is "microdroid" or "debian", we run VirtualMachineService
     let requires_vm_service = match config {
-        aidl::VirtualMachineConfig::AppConfig(_) => true,
-        aidl::VirtualMachineConfig::RawConfig(config) => {
+        aidl_iface::VirtualMachineConfig::AppConfig(_) => true,
+        aidl_iface::VirtualMachineConfig::RawConfig(config) => {
             config.name == "microdroid" || config.name == "debian"
         }
     };
@@ -377,8 +378,10 @@ pub(crate) fn create_vm_internal(
     }
 
     let (is_app_config, config) = match config {
-        aidl::VirtualMachineConfig::RawConfig(config) => (false, BorrowedOrOwned::Borrowed(config)),
-        aidl::VirtualMachineConfig::AppConfig(config) => {
+        aidl_iface::VirtualMachineConfig::RawConfig(config) => {
+            (false, BorrowedOrOwned::Borrowed(config))
+        }
+        aidl_iface::VirtualMachineConfig::AppConfig(config) => {
             let config = load_app_config(config, &debug_config, &temporary_directory)
                 .or_service_specific_exception_with(-1, |e| {
                     *is_protected = config.protectedVm;
@@ -568,7 +571,7 @@ pub(crate) fn create_vm_internal(
 /// retrieved via the global service. Also set up a death recipient so that the VMs are "re"
 /// registered to the global service if the service goes down and then is brought up again.
 pub(crate) fn register_to_global_service(
-    vm: &Strong<dyn aidl::IVirtualMachine>,
+    vm: &Strong<dyn aidl_iface::IVirtualMachine>,
 ) -> binder::Result<()> {
     if cfg!(early) {
         return Ok(());
@@ -618,11 +621,11 @@ pub(crate) fn register_to_global_service(
 
 /// Returns whether a VM config represents a "custom" virtual machine, which requires the
 /// USE_CUSTOM_VIRTUAL_MACHINE.
-pub(crate) fn is_custom_config(config: &aidl::VirtualMachineConfig) -> bool {
+pub(crate) fn is_custom_config(config: &aidl_iface::VirtualMachineConfig) -> bool {
     match config {
         // Any raw (non-Microdroid) VM is considered custom.
-        aidl::VirtualMachineConfig::RawConfig(_) => true,
-        aidl::VirtualMachineConfig::AppConfig(config) => {
+        aidl_iface::VirtualMachineConfig::RawConfig(_) => true,
+        aidl_iface::VirtualMachineConfig::AppConfig(config) => {
             // Some features are reserved for platform apps only, even when using
             // VirtualMachineAppConfig. Almost all of these features are grouped in the
             // CustomConfig struct:
@@ -638,8 +641,8 @@ pub(crate) fn is_custom_config(config: &aidl::VirtualMachineConfig) -> bool {
                 // - specifying extra APKs;
                 // - specifying an OS other than Microdroid.
                 (match &config.payload {
-                    aidl::Payload::ConfigPath(_) => true,
-                    aidl::Payload::PayloadConfig(payload_config) => {
+                    aidl_iface::Payload::ConfigPath(_) => true,
+                    aidl_iface::Payload::PayloadConfig(payload_config) => {
                         !payload_config.extraApks.is_empty()
                     }
                 }) || config.osName != MICRODROID_OS_NAME
@@ -648,8 +651,10 @@ pub(crate) fn is_custom_config(config: &aidl::VirtualMachineConfig) -> bool {
     }
 }
 
-fn extract_vendor_hashtree_digest(config: &aidl::VirtualMachineConfig) -> Result<Option<Vec<u8>>> {
-    let aidl::VirtualMachineConfig::AppConfig(config) = config else {
+fn extract_vendor_hashtree_digest(
+    config: &aidl_iface::VirtualMachineConfig,
+) -> Result<Option<Vec<u8>>> {
+    let aidl_iface::VirtualMachineConfig::AppConfig(config) = config else {
         return Ok(None);
     };
     let Some(custom_config) = &config.customConfig else {
@@ -675,7 +680,7 @@ fn extract_vendor_hashtree_digest(config: &aidl::VirtualMachineConfig) -> Result
 }
 
 pub(crate) fn maybe_create_reference_dt_overlay(
-    config: &aidl::VirtualMachineConfig,
+    config: &aidl_iface::VirtualMachineConfig,
     instance_id: &[u8; 64],
     temporary_directory: &Path,
     secretkeeper_status: secretkeeper::SecretkeeperStatus,
@@ -698,17 +703,17 @@ pub(crate) fn maybe_create_reference_dt_overlay(
 
     // TODO(crmullins): remove this once desktop use of --disable-secretkeeper flag lands
     let vm_runs_secretkeeper = match config {
-        aidl::VirtualMachineConfig::AppConfig(_) => false,
-        aidl::VirtualMachineConfig::RawConfig(config) => config.name == "security_vm",
+        aidl_iface::VirtualMachineConfig::AppConfig(_) => false,
+        aidl_iface::VirtualMachineConfig::RawConfig(config) => config.name == "security_vm",
     };
 
     let defer_rollback_protection =
         secretkeeper::is_declared() && secretkeeper_status.is_enabled() && !vm_runs_secretkeeper;
     let secretkeeper_public_key = if defer_rollback_protection {
-        let sk: Strong<dyn aidl::ISecretkeeper> =
+        let sk: Strong<dyn aidl_iface::ISecretkeeper> =
             binder::wait_for_interface(SECRETKEEPER_IDENTIFIER)?;
         if sk.getInterfaceVersion()? >= 2 {
-            let aidl::PublicKey { keyMaterial } = sk.getSecretkeeperIdentity()?;
+            let aidl_iface::PublicKey { keyMaterial } = sk.getSecretkeeperIdentity()?;
             Some(keyMaterial)
         } else {
             None
@@ -801,7 +806,7 @@ pub(crate) fn round_up(input: u64, granularity: u64) -> u64 {
 }
 
 pub(crate) fn assemble_shared_paths(
-    shared_paths: &[aidl::SharedPath],
+    shared_paths: &[aidl_iface::SharedPath],
     temporary_directory: &Path,
 ) -> Result<Vec<SharedPathConfig>, Status> {
     if shared_paths.is_empty() {
@@ -828,7 +833,7 @@ pub(crate) fn assemble_shared_paths(
         .collect()
 }
 
-fn append_kernel_param(param: &str, vm_config: &mut aidl::VirtualMachineRawConfig) {
+fn append_kernel_param(param: &str, vm_config: &mut aidl_iface::VirtualMachineRawConfig) {
     if let Some(ref mut params) = vm_config.params {
         params.push(' ');
         params.push_str(param)
@@ -879,10 +884,10 @@ fn is_valid_os(os_name: &str) -> bool {
 }
 
 pub(crate) fn load_app_config(
-    config: &aidl::VirtualMachineAppConfig,
+    config: &aidl_iface::VirtualMachineAppConfig,
     debug_config: &DebugConfig,
     temporary_directory: &Path,
-) -> Result<aidl::VirtualMachineRawConfig> {
+) -> Result<aidl_iface::VirtualMachineRawConfig> {
     let apk_file = clone_file(config.apk.as_ref().unwrap())?;
     let idsig_file = clone_file(config.idsig.as_ref().unwrap())?;
     let instance_file = clone_file(config.instanceImage.as_ref().unwrap())?;
@@ -896,7 +901,7 @@ pub(crate) fn load_app_config(
     let vm_payload_config;
     let extra_apk_files: Vec<_>;
     match &config.payload {
-        aidl::Payload::ConfigPath(config_path) => {
+        aidl_iface::Payload::ConfigPath(config_path) => {
             vm_payload_config =
                 load_vm_payload_config_from_file(&apk_file, config_path.as_str())
                     .with_context(|| format!("Couldn't read config from {config_path}"))?;
@@ -910,7 +915,7 @@ pub(crate) fn load_app_config(
                 })
                 .collect::<Result<_>>()?;
         }
-        aidl::Payload::PayloadConfig(payload_config) => {
+        aidl_iface::Payload::PayloadConfig(payload_config) => {
             vm_payload_config = create_vm_payload_config(payload_config)?;
             extra_apk_files =
                 payload_config.extraApks.iter().map(clone_file).collect::<binder::Result<_>>()?;
@@ -949,7 +954,7 @@ pub(crate) fn load_app_config(
             append_kernel_param("androidboot.microdroid.mount_vendor=1", &mut vm_config)
         }
 
-        vm_config.devices = aidl::AssignedDevices::Devices(custom_config.devices.clone());
+        vm_config.devices = aidl_iface::AssignedDevices::Devices(custom_config.devices.clone());
         vm_config.networkSupported = custom_config.networkSupported;
 
         for param in custom_config.extraKernelCmdlineParams.iter() {
@@ -961,7 +966,7 @@ pub(crate) fn load_app_config(
         vm_config.gdbPort = custom_config.gdbPort;
     }
 
-    if config.autoStartAdbd && debug_config.debug_level == aidl::DebugLevel::FULL {
+    if config.autoStartAdbd && debug_config.debug_level == aidl_iface::DebugLevel::FULL {
         append_kernel_param("androidboot.microdroid.adbd.start=1", &mut vm_config);
     }
 
@@ -1032,7 +1037,7 @@ fn check_partition_for_file(
 }
 
 pub(crate) fn check_partitions_for_files(
-    config: &aidl::VirtualMachineRawConfig,
+    config: &aidl_iface::VirtualMachineRawConfig,
     calling_partition: CallingPartition,
 ) -> Result<()> {
     config
@@ -1065,7 +1070,7 @@ fn load_vm_payload_config_from_file(apk_file: &File, config_path: &str) -> Resul
 }
 
 fn create_vm_payload_config(
-    payload_config: &aidl::VirtualMachinePayloadConfig,
+    payload_config: &aidl_iface::VirtualMachinePayloadConfig,
 ) -> Result<VmPayloadConfig> {
     // There isn't an actual config file. Construct a synthetic VmPayloadConfig from the explicit
     // parameters we've been given. Microdroid will do something equivalent inside the VM using the
@@ -1151,7 +1156,7 @@ fn check_label_is_allowed(context: &SeContext, calling_partition: CallingPartiti
 }
 
 pub(crate) fn check_label_for_partition(
-    partition: &aidl::Partition,
+    partition: &aidl_iface::Partition,
     calling_partition: CallingPartition,
 ) -> Result<()> {
     let file = partition.image.as_ref().unwrap().as_ref();
@@ -1196,24 +1201,24 @@ fn maybe_clone_file(file: Option<&ParcelFileDescriptor>) -> binder::Result<Optio
 }
 
 // TODO(jiyong): remove this function
-pub(crate) fn extract_instance_id(config: &aidl::VirtualMachineConfig) -> [u8; 64] {
+pub(crate) fn extract_instance_id(config: &aidl_iface::VirtualMachineConfig) -> [u8; 64] {
     match config {
-        aidl::VirtualMachineConfig::RawConfig(config) => config.instanceId,
-        aidl::VirtualMachineConfig::AppConfig(config) => config.instanceId,
+        aidl_iface::VirtualMachineConfig::RawConfig(config) => config.instanceId,
+        aidl_iface::VirtualMachineConfig::AppConfig(config) => config.instanceId,
     }
 }
 
 pub(crate) fn extract_encrypted_store_kek(
-    config: &aidl::VirtualMachineConfig,
-) -> Option<Strong<dyn aidl::IEncryptedStoreKEK>> {
+    config: &aidl_iface::VirtualMachineConfig,
+) -> Option<Strong<dyn aidl_iface::IEncryptedStoreKEK>> {
     match config {
-        aidl::VirtualMachineConfig::RawConfig(_) => None,
-        aidl::VirtualMachineConfig::AppConfig(config) => config.encryptedStoreKEK.clone(),
+        aidl_iface::VirtualMachineConfig::RawConfig(_) => None,
+        aidl_iface::VirtualMachineConfig::AppConfig(config) => config.encryptedStoreKEK.clone(),
     }
 }
 
-fn check_no_vendor_modules(config: &aidl::VirtualMachineConfig) -> binder::Result<()> {
-    let aidl::VirtualMachineConfig::AppConfig(config) = config else { return Ok(()) };
+fn check_no_vendor_modules(config: &aidl_iface::VirtualMachineConfig) -> binder::Result<()> {
+    let aidl_iface::VirtualMachineConfig::AppConfig(config) = config else { return Ok(()) };
     if let Some(custom_config) = &config.customConfig {
         if custom_config.vendorImage.is_some() || custom_config.customKernelImage.is_some() {
             return Err(anyhow!("vendor modules feature is disabled"))
@@ -1223,8 +1228,8 @@ fn check_no_vendor_modules(config: &aidl::VirtualMachineConfig) -> binder::Resul
     Ok(())
 }
 
-fn check_no_devices(config: &aidl::VirtualMachineConfig) -> binder::Result<()> {
-    let aidl::VirtualMachineConfig::AppConfig(config) = config else { return Ok(()) };
+fn check_no_devices(config: &aidl_iface::VirtualMachineConfig) -> binder::Result<()> {
+    let aidl_iface::VirtualMachineConfig::AppConfig(config) = config else { return Ok(()) };
     if let Some(custom_config) = &config.customConfig {
         if !custom_config.devices.is_empty() {
             return Err(anyhow!("device assignment feature is disabled"))
@@ -1234,8 +1239,10 @@ fn check_no_devices(config: &aidl::VirtualMachineConfig) -> binder::Result<()> {
     Ok(())
 }
 
-fn check_no_extra_kernel_cmdline_params(config: &aidl::VirtualMachineConfig) -> binder::Result<()> {
-    let aidl::VirtualMachineConfig::AppConfig(config) = config else { return Ok(()) };
+fn check_no_extra_kernel_cmdline_params(
+    config: &aidl_iface::VirtualMachineConfig,
+) -> binder::Result<()> {
+    let aidl_iface::VirtualMachineConfig::AppConfig(config) = config else { return Ok(()) };
     if let Some(custom_config) = &config.customConfig {
         if !custom_config.extraKernelCmdlineParams.is_empty() {
             return Err(anyhow!("debuggable_vms_improvements feature is disabled"))
@@ -1245,8 +1252,8 @@ fn check_no_extra_kernel_cmdline_params(config: &aidl::VirtualMachineConfig) -> 
     Ok(())
 }
 
-fn check_no_delay_enc_store(config: &aidl::VirtualMachineConfig) -> binder::Result<()> {
-    let aidl::VirtualMachineConfig::AppConfig(config) = config else { return Ok(()) };
+fn check_no_delay_enc_store(config: &aidl_iface::VirtualMachineConfig) -> binder::Result<()> {
+    let aidl_iface::VirtualMachineConfig::AppConfig(config) = config else { return Ok(()) };
     if config.shouldDelayEncryptedStoreSetup {
         return Err(anyhow!("long_running_vms feature is disabled"))
             .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION);
@@ -1261,8 +1268,10 @@ fn check_no_additional_tenants(config: &VmPayloadConfig) -> Result<()> {
     Err(anyhow!("Multitenancy is not supported"))
 }
 
-fn check_no_additional_tenants_idsig(config: &aidl::VirtualMachineConfig) -> binder::Result<()> {
-    let aidl::VirtualMachineConfig::AppConfig(config) = config else { return Ok(()) };
+fn check_no_additional_tenants_idsig(
+    config: &aidl_iface::VirtualMachineConfig,
+) -> binder::Result<()> {
+    let aidl_iface::VirtualMachineConfig::AppConfig(config) = config else { return Ok(()) };
     if config.tenantIdsigs.is_empty() {
         return Ok(());
     }
@@ -1270,10 +1279,10 @@ fn check_no_additional_tenants_idsig(config: &aidl::VirtualMachineConfig) -> bin
         .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
 }
 
-fn check_no_vm_profiles(config: &aidl::VirtualMachineConfig) -> binder::Result<()> {
+fn check_no_vm_profiles(config: &aidl_iface::VirtualMachineConfig) -> binder::Result<()> {
     let profile = match config {
-        aidl::VirtualMachineConfig::RawConfig(config) => &config.profileName,
-        aidl::VirtualMachineConfig::AppConfig(config) => &config.profileName,
+        aidl_iface::VirtualMachineConfig::RawConfig(config) => &config.profileName,
+        aidl_iface::VirtualMachineConfig::AppConfig(config) => &config.profileName,
     };
     if profile.is_some() {
         Err(anyhow!("vm_profiles feature is not supported"))
@@ -1283,7 +1292,9 @@ fn check_no_vm_profiles(config: &aidl::VirtualMachineConfig) -> binder::Result<(
     }
 }
 
-pub(crate) fn check_config_features(config: &aidl::VirtualMachineConfig) -> binder::Result<()> {
+pub(crate) fn check_config_features(
+    config: &aidl_iface::VirtualMachineConfig,
+) -> binder::Result<()> {
     if !cfg!(vendor_modules) {
         check_no_vendor_modules(config)?;
     }
@@ -1306,7 +1317,7 @@ pub(crate) fn check_config_features(config: &aidl::VirtualMachineConfig) -> bind
 }
 
 pub(crate) fn check_config_allowed_for_early_vms(
-    config: &aidl::VirtualMachineConfig,
+    config: &aidl_iface::VirtualMachineConfig,
 ) -> binder::Result<()> {
     check_no_vendor_modules(config)?;
     check_no_devices(config)?;
@@ -1628,14 +1639,14 @@ mod tests {
     }
     #[test]
     fn test_append_kernel_param_first_param() {
-        let mut vm_config = aidl::VirtualMachineRawConfig { ..Default::default() };
+        let mut vm_config = aidl_iface::VirtualMachineRawConfig { ..Default::default() };
         append_kernel_param("foo=1", &mut vm_config);
         assert_eq!(vm_config.params, Some("foo=1".to_owned()))
     }
 
     #[test]
     fn test_append_kernel_param() {
-        let mut vm_config = aidl::VirtualMachineRawConfig {
+        let mut vm_config = aidl_iface::VirtualMachineRawConfig {
             params: Some("foo=5".to_owned()),
             ..Default::default()
         };
