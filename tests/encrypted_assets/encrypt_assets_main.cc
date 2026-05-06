@@ -64,12 +64,12 @@ Result<Args> parseArgs(int argc, char** argv) {
     }
 
     auto key = readBinaryFile(argv[1]);
-    if (!key.ok()) {
+    if (!key.has_value()) {
         return Error() << "Failed to read key file: " << key.error();
     }
 
     auto input = readBinaryFile(argv[2]);
-    if (!input.ok()) {
+    if (!input.has_value()) {
         return Error() << "Failed to read input file: " << input.error();
     }
 
@@ -213,7 +213,7 @@ Result<std::vector<uint8_t>> aesXtsPlain64Encrypt(const std::vector<uint8_t>& ke
         // Tweak0 = AES-ECB(K2, IV)
         uint8_t tweak[kAesBlockSize] = {};
         auto tweak_result = ecb_encrypt(k2, iv, tweak, sizeof(tweak));
-        if (!tweak_result.ok()) {
+        if (!tweak_result.has_value()) {
             return Error() << "Failed to generate tweak: " << tweak_result.error();
         }
 
@@ -225,7 +225,7 @@ Result<std::vector<uint8_t>> aesXtsPlain64Encrypt(const std::vector<uint8_t>& ke
 
         // Encrypts the masked sector data.
         auto encrypt_result = ecb_encrypt(k1, sector_data.data(), sector_data.data(), sector_size);
-        if (!encrypt_result.ok()) {
+        if (!encrypt_result.has_value()) {
             return Error() << "Failed to encrypt sector: " << encrypt_result.error();
         }
 
@@ -246,13 +246,13 @@ int main(int argc, char** argv) {
     }
 
     auto args = parseArgs(argc, argv);
-    if (!args.ok()) {
+    if (!args.has_value()) {
         std::cerr << "Failed to parse arguments: " << args.error() << std::endl;
         return EXIT_FAILURE;
     }
 
     auto output = aesXtsPlain64Encrypt(args->key, args->input, args->sector_size);
-    if (!output.ok()) {
+    if (!output.has_value()) {
         std::cerr << "Failed to encrypt input: " << output.error() << std::endl;
         return EXIT_FAILURE;
     }
