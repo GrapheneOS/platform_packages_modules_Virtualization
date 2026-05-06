@@ -158,9 +158,9 @@ fn new_vm_parameters(name: String, compos_type: CompOsType, base_os: &str) -> Re
 }
 
 fn compos_memory_mib() -> Result<i32> {
-    // Enough memory to complete odrefresh in the VM, for older versions of ART that don't set the
+    // Enough memory to complete compilation in the VM, for older versions of ART that don't set the
     // property explicitly.
-    const DEFAULT_MEMORY_MIB: u32 = 600;
+    const DEFAULT_MEMORY_MIB: u32 = 800;
 
     let art_requested_mib =
         read_property("composd.vm.art.memory_mib.config")?.unwrap_or(DEFAULT_MEMORY_MIB);
@@ -264,7 +264,7 @@ mod test {
             base_os: BASE_OS.to_owned(),
             debug_mode: false,
             cpu_topology: VmCpuTopology::MatchHost,
-            memory_mib: Some(600),
+            memory_mib: Some(800),
             prefer_staged: true,
             compos_type: CompOsType::OdRefresh,
         };

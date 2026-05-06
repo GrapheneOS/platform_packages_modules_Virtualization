@@ -265,7 +265,7 @@ mod test {
             name: "test".to_string(),
             base_os: "microdroid".to_string(),
             cpu_topology: VmCpuTopology::MatchHost,
-            memory_mib: Some(600),
+            memory_mib: Some(800),
             prefer_staged: false,
             compos_type: CompOsType::OdRefresh,
             debug_mode: false,
