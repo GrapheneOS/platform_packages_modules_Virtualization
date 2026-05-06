@@ -73,7 +73,7 @@ interface IVirtualizationService {
     void createOrUpdateIdsigFile(in ParcelFileDescriptor inputFd, in ParcelFileDescriptor idsigFd);
 
     /**
-     * Get a list of all currently running VMs. This method is only intended for debug purposes,
+     * Get a list of all on device VMs. This method is only intended for debug purposes,
      * and as such is only permitted from the shell user.
      */
     VirtualMachineDebugInfo[] debugListVms();
