@@ -34,7 +34,7 @@ use zerocopy::{
 
 // Device bound to VFIO driver.
 struct BoundDevice {
-    sysfs_path: String,
+    device_name: String,
     dtbo_label: String,
 }
 
@@ -42,7 +42,8 @@ impl Interface for BoundDevice {}
 
 impl IBoundDevice for BoundDevice {
     fn getSysfsPath(&self) -> binder::Result<String> {
-        Ok(self.sysfs_path.clone())
+        let path = get_vfio_device_path(&self.device_name);
+        Ok(path.to_str().unwrap().to_string())
     }
 
     fn getDtboLabel(&self) -> binder::Result<String> {
@@ -52,15 +53,18 @@ impl IBoundDevice for BoundDevice {
 
 impl Drop for BoundDevice {
     fn drop(&mut self) {
-        unbind_device(Path::new(&self.sysfs_path)).unwrap_or_else(|e| {
-            error!("did not restore {} driver: {}", self.sysfs_path, e);
+        unbind_device_from_vfio_driver(&self.device_name).unwrap_or_else(|e| {
+            error!("did not restore {} driver: {}", self.device_name, e);
         });
     }
 }
 
 impl BoundDevice {
-    fn new_binder(sysfs_path: String, dtbo_label: String) -> Strong<dyn IBoundDevice> {
-        BnBoundDevice::new_binder(BoundDevice { sysfs_path, dtbo_label }, BinderFeatures::default())
+    fn new_binder(device_name: String, dtbo_label: String) -> Strong<dyn IBoundDevice> {
+        BnBoundDevice::new_binder(
+            BoundDevice { device_name, dtbo_label },
+            BinderFeatures::default(),
+        )
     }
 }
 
@@ -88,8 +92,9 @@ impl IVfioHandler for VfioHandler {
         devices
             .iter()
             .map(|d| {
-                bind_device(Path::new(&d.sysfsPath))?;
-                Ok(BoundDevice::new_binder(d.sysfsPath.clone(), d.dtboLabel.clone()))
+                let device_name = get_vfio_device_name(Path::new(&d.sysfsPath))?;
+                bind_device_to_vfio_driver(&device_name)?;
+                Ok(BoundDevice::new_binder(device_name, d.dtboLabel.clone()))
             })
             .collect::<binder::Result<Vec<_>>>()
     }
@@ -172,18 +177,31 @@ static IS_VFIO_SUPPORTED: LazyLock<bool> = LazyLock::new(|| {
     Path::new(DEV_VFIO_PATH).exists() && Path::new(VFIO_PLATFORM_DRIVER_PATH).exists()
 });
 
-fn check_platform_device(path: &Path) -> binder::Result<()> {
-    if !path.exists() {
-        return Err(anyhow!("no such device {path:?}"))
-            .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT);
-    }
+pub(crate) fn get_vfio_device_name(path: &Path) -> binder::Result<String> {
+    let path = path
+        .canonicalize()
+        .with_context(|| format!("can't canonicalize {path:?}"))
+        .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT)?;
 
     if !path.starts_with(SYSFS_PLATFORM_DEVICES_PATH) {
         return Err(anyhow!("{path:?} is not a platform device"))
             .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT);
     }
 
-    Ok(())
+    let Some(device) = path.file_name() else {
+        return Err(anyhow!("can't get device name from {path:?}"))
+            .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT);
+    };
+    let Some(device_str) = device.to_str() else {
+        return Err(anyhow!("invalid filename {device:?}"))
+            .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT);
+    };
+
+    Ok(device_str.to_string())
+}
+
+pub(crate) fn get_vfio_device_path(device_name: &str) -> PathBuf {
+    Path::new(SYSFS_PLATFORM_DEVICES_PATH).join(device_name)
 }
 
 fn get_device_iommu_group(path: &Path) -> Option<u64> {
@@ -199,58 +217,45 @@ fn current_driver(path: &Path) -> Option<String> {
 }
 
 // Try to bind device driver by writing its name to driver_override and triggering driver probe.
-fn try_bind_driver(path: &Path, driver: &str) -> binder::Result<()> {
-    if Some(driver) == current_driver(path).as_deref() {
+fn try_bind_driver(device_name: &str, driver: &str) -> binder::Result<PathBuf> {
+    let path = get_vfio_device_path(device_name);
+    if Some(driver) == current_driver(&path).as_deref() {
         // already bound
-        return Ok(());
+        return Ok(path);
     }
 
     // unbind
-    let Some(device) = path.file_name() else {
-        return Err(anyhow!("can't get device name from {path:?}"))
-            .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT);
-    };
-    let Some(device_str) = device.to_str() else {
-        return Err(anyhow!("invalid filename {device:?}"))
-            .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT);
-    };
     let unbind_path = path.join("driver/unbind");
     if unbind_path.exists() {
-        write(&unbind_path, device_str.as_bytes())
-            .with_context(|| format!("could not unbind {device_str}"))
+        write(&unbind_path, device_name.as_bytes())
+            .with_context(|| format!("could not unbind {device_name}"))
             .or_service_specific_exception(-1)?;
     }
     if path.join("driver").exists() {
-        return Err(anyhow!("could not unbind {device_str}")).or_service_specific_exception(-1);
+        return Err(anyhow!("could not unbind {device_name}")).or_service_specific_exception(-1);
     }
 
     // bind to new driver
     write(path.join("driver_override"), driver.as_bytes())
-        .with_context(|| format!("could not bind {device_str} to '{driver}' driver"))
+        .with_context(|| format!("could not bind {device_name} to '{driver}' driver"))
         .or_service_specific_exception(-1)?;
 
-    write(SYSFS_PLATFORM_DRIVERS_PROBE_PATH, device_str.as_bytes())
-        .with_context(|| format!("could not write {device_str} to drivers-probe"))
+    write(SYSFS_PLATFORM_DRIVERS_PROBE_PATH, device_name.as_bytes())
+        .with_context(|| format!("could not write {device_name} to drivers-probe"))
         .or_service_specific_exception(-1)?;
 
     // final check
-    let new_driver = current_driver(path);
+    let new_driver = current_driver(&path);
     if new_driver.is_none() || Some(driver) != new_driver.as_deref() && driver != DEFAULT_DRIVER {
         return Err(anyhow!("{path:?} still not bound to '{driver}' driver"))
             .or_service_specific_exception(-1);
     }
 
-    Ok(())
+    Ok(path)
 }
 
-fn bind_device(path: &Path) -> binder::Result<()> {
-    let path = path
-        .canonicalize()
-        .with_context(|| format!("can't canonicalize {path:?}"))
-        .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT)?;
-
-    check_platform_device(&path)?;
-    try_bind_driver(&path, VFIO_PLATFORM_DRIVER_NAME)?;
+pub(crate) fn bind_device_to_vfio_driver(device_name: &str) -> binder::Result<()> {
+    let path = try_bind_driver(device_name, VFIO_PLATFORM_DRIVER_NAME)?;
 
     if get_device_iommu_group(&path).is_none() {
         Err(anyhow!("can't get iommu group for {path:?}")).or_service_specific_exception(-1)
@@ -259,14 +264,8 @@ fn bind_device(path: &Path) -> binder::Result<()> {
     }
 }
 
-fn unbind_device(path: &Path) -> binder::Result<()> {
-    let path = path
-        .canonicalize()
-        .with_context(|| format!("can't canonicalize {path:?}"))
-        .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT)?;
-
-    check_platform_device(&path)?;
-    try_bind_driver(&path, DEFAULT_DRIVER)?;
+pub(crate) fn unbind_device_from_vfio_driver(device_name: &str) -> binder::Result<()> {
+    let path = try_bind_driver(device_name, DEFAULT_DRIVER)?;
 
     if Some(VFIO_PLATFORM_DRIVER_NAME) == current_driver(&path).as_deref() {
         Err(anyhow!("{path:?} still bound to vfio driver")).or_service_specific_exception(-1)
