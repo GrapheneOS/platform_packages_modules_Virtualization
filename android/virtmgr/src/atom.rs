@@ -70,12 +70,10 @@ fn get_duration(vm_start_timestamp: Option<Instant>) -> Duration {
 // TODO(ioffe): this should take into account vm_profiles
 fn get_num_vcpus(cpu_options: &aidl::CpuOptions) -> i32 {
     match cpu_options.cpuTopology {
-        aidl::CpuTopology::MatchHost(_) => {
-            get_num_cpus().and_then(|v| v.try_into().ok()).unwrap_or_else(|| {
-                warn!("Failed to determine the number of CPUs in the host");
-                INVALID_NUM_CPUS
-            })
-        }
+        aidl::CpuTopology::MatchHost(_) => get_num_cpus().map(|v| v as i32).unwrap_or_else(|e| {
+            warn!("Failed to determine the number of CPUs in the host: {e:#?}");
+            INVALID_NUM_CPUS
+        }),
         aidl::CpuTopology::CpuCount(count) => count,
     }
 }

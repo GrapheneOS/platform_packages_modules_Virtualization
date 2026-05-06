@@ -73,7 +73,7 @@ pub fn get_vm_profiles_paths() -> Vec<&'static Path> {
 #[allow(dead_code)]
 pub enum CpuTopology {
     /// Number of vCPUs the VM will have.
-    NumCpus(u32),
+    NumCpus(usize),
     /// VM vCPU topology should match the CPU topology of the host. If set to true then `num_cpus`
     /// must not be set.
     MatchHost,

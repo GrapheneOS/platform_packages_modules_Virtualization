@@ -326,7 +326,7 @@ impl CrosvmCommand {
     ) -> Result<()>
     where
         CheckAllCpusAllowedFn: FnOnce() -> Result<bool>,
-        GetNumCpuFn: FnOnce() -> Option<usize>,
+        GetNumCpuFn: FnOnce() -> Result<usize>,
     {
         let config = context.config;
         // TODO(ioffe): move this to an upper layer.
@@ -344,7 +344,7 @@ impl CrosvmCommand {
                     Some(get_num_cpus_fn().context("can't get number of CPUs")?)
                 }
             }
-            vm_profiles::CpuTopology::NumCpus(count) => Some(count.try_into().unwrap()),
+            vm_profiles::CpuTopology::NumCpus(count) => Some(count),
         };
 
         let mut cpu_args = Vec::new();
@@ -1163,7 +1163,7 @@ mod tests {
         let context = create_context_for_test(&config, None, &debug_config);
 
         let mut command = crosvm_command_for_test();
-        command.add_cpu_arg(&context, || Ok(true), || Some(5)).unwrap();
+        command.add_cpu_arg(&context, || Ok(true), || Ok(5)).unwrap();
 
         let mut expected_args = Vec::new();
         expected_args.push(OsString::from("--host-cpu-topology".to_string()));
@@ -1189,7 +1189,7 @@ mod tests {
         let context = create_context_for_test(&config, None, &debug_config);
 
         let mut command = crosvm_command_for_test();
-        command.add_cpu_arg(&context, || Ok(false), || Some(5)).unwrap();
+        command.add_cpu_arg(&context, || Ok(false), || Ok(5)).unwrap();
 
         let mut expected_args = Vec::new();
         expected_args.push(OsString::from("--cpus".to_string()));
@@ -1211,7 +1211,7 @@ mod tests {
         let context = create_context_for_test(&config, None, &debug_config);
 
         let mut command = crosvm_command_for_test();
-        command.add_cpu_arg(&context, || Ok(true), || Some(5)).unwrap();
+        command.add_cpu_arg(&context, || Ok(true), || Ok(5)).unwrap();
 
         let mut expected_args = Vec::new();
         expected_args.push(OsString::from("--cpus".to_string()));
@@ -1237,7 +1237,7 @@ mod tests {
         let context = create_context_for_test(&config, Some(&profile), &debug_config);
 
         let mut command = crosvm_command_for_test();
-        command.add_cpu_arg(&context, || Ok(true), || Some(5)).unwrap();
+        command.add_cpu_arg(&context, || Ok(true), || Ok(5)).unwrap();
 
         let mut expected_args = Vec::new();
         expected_args.push(OsString::from("--host-cpu-topology".to_string()));
@@ -1267,7 +1267,7 @@ mod tests {
         let context = create_context_for_test(&config, Some(&profile), &debug_config);
 
         let mut command = crosvm_command_for_test();
-        command.add_cpu_arg(&context, || Ok(true), || Some(5)).unwrap();
+        command.add_cpu_arg(&context, || Ok(true), || Ok(5)).unwrap();
 
         let mut expected_args = Vec::new();
         expected_args.push(OsString::from("--host-cpu-topology".to_string()));
@@ -1292,7 +1292,7 @@ mod tests {
         let context = create_context_for_test(&config, Some(&profile), &debug_config);
 
         let mut command = crosvm_command_for_test();
-        command.add_cpu_arg(&context, || Ok(false), || Some(7)).unwrap();
+        command.add_cpu_arg(&context, || Ok(false), || Ok(7)).unwrap();
 
         let mut expected_args = Vec::new();
         expected_args.push(OsString::from("--cpus".to_string()));
@@ -1318,7 +1318,7 @@ mod tests {
         let context = create_context_for_test(&config, Some(&profile), &debug_config);
 
         let mut command = crosvm_command_for_test();
-        command.add_cpu_arg(&context, || Ok(true), || Some(7)).unwrap();
+        command.add_cpu_arg(&context, || Ok(true), || Ok(7)).unwrap();
 
         let mut expected_args = Vec::new();
         expected_args.push(OsString::from("--cpus".to_string()));
