@@ -14,7 +14,7 @@
 
 //! Implementation of the AIDL interface of VfioHandler.
 
-use anyhow::{anyhow, Context};
+use anyhow::{anyhow, bail, Context};
 use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IBoundDevice::{IBoundDevice, BnBoundDevice};
 use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IVfioHandler::IVfioHandler;
 use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IVfioHandler::VfioDev::VfioDev;
@@ -92,8 +92,9 @@ impl IVfioHandler for VfioHandler {
         devices
             .iter()
             .map(|d| {
-                let device_name = get_vfio_device_name(Path::new(&d.sysfsPath))?;
-                bind_device_to_vfio_driver(&device_name)?;
+                let device_name = get_vfio_device_name(Path::new(&d.sysfsPath))
+                    .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT)?;
+                bind_device_to_vfio_driver(&device_name).or_service_specific_exception(-1)?;
                 Ok(BoundDevice::new_binder(device_name, d.dtboLabel.clone()))
             })
             .collect::<binder::Result<Vec<_>>>()
@@ -107,7 +108,7 @@ impl IVfioHandler for VfioHandler {
                 .context("Failed to create File from ParcelFileDescriptor")
                 .or_binder_exception(ExceptionCode::BAD_PARCELABLE)?,
         );
-        write_vm_dtbo(&mut dtbo_out)
+        write_vm_dtbo(&mut dtbo_out).or_service_specific_exception(-1)
     }
 }
 
@@ -167,27 +168,21 @@ static IS_VFIO_SUPPORTED: LazyLock<bool> = LazyLock::new(|| {
     Path::new(DEV_VFIO_PATH).exists() && Path::new(VFIO_PLATFORM_DRIVER_PATH).exists()
 });
 
-pub(crate) fn get_vfio_device_name(path: &Path) -> binder::Result<String> {
-    let path = path
-        .canonicalize()
-        .with_context(|| format!("can't canonicalize {path:?}"))
-        .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT)?;
+pub(crate) fn get_vfio_device_name(path: &Path) -> anyhow::Result<String> {
+    let path = path.canonicalize().with_context(|| format!("can't canonicalize {path:?}"))?;
 
     if !path.starts_with(SYSFS_PLATFORM_DEVICES_PATH) {
-        return Err(anyhow!("{path:?} is not a platform device"))
-            .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT);
+        bail!("{path:?} is not a platform device");
     }
 
-    let Some(device) = path.file_name() else {
-        return Err(anyhow!("can't get device name from {path:?}"))
-            .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT);
-    };
-    let Some(device_str) = device.to_str() else {
-        return Err(anyhow!("invalid filename {device:?}"))
-            .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT);
-    };
+    let device_name = path
+        .file_name()
+        .with_context(|| format!("can't get device name from {path:?}"))?
+        .to_str()
+        .context("invalid filename")?
+        .to_string();
 
-    Ok(device_str.to_string())
+    Ok(device_name)
 }
 
 pub(crate) fn get_vfio_device_path(device_name: &str) -> PathBuf {
@@ -207,7 +202,7 @@ fn current_driver(path: &Path) -> Option<String> {
 }
 
 // Try to bind device driver by writing its name to driver_override and triggering driver probe.
-fn try_bind_driver(device_name: &str, driver: &str) -> binder::Result<PathBuf> {
+fn try_bind_driver(device_name: &str, driver: &str) -> anyhow::Result<PathBuf> {
     let path = get_vfio_device_path(device_name);
     if Some(driver) == current_driver(&path).as_deref() {
         // already bound
@@ -218,95 +213,79 @@ fn try_bind_driver(device_name: &str, driver: &str) -> binder::Result<PathBuf> {
     let unbind_path = path.join("driver/unbind");
     if unbind_path.exists() {
         write(&unbind_path, device_name.as_bytes())
-            .with_context(|| format!("could not unbind {device_name}"))
-            .or_service_specific_exception(-1)?;
+            .with_context(|| format!("could not unbind {device_name}"))?;
     }
     if path.join("driver").exists() {
-        return Err(anyhow!("could not unbind {device_name}")).or_service_specific_exception(-1);
+        bail!("could not unbind {device_name}");
     }
 
     // bind to new driver
     write(path.join("driver_override"), driver.as_bytes())
-        .with_context(|| format!("could not bind {device_name} to '{driver}' driver"))
-        .or_service_specific_exception(-1)?;
+        .with_context(|| format!("could not bind {device_name} to '{driver}' driver"))?;
 
     write(SYSFS_PLATFORM_DRIVERS_PROBE_PATH, device_name.as_bytes())
-        .with_context(|| format!("could not write {device_name} to drivers-probe"))
-        .or_service_specific_exception(-1)?;
+        .with_context(|| format!("could not write {device_name} to drivers-probe"))?;
 
     // final check
     let new_driver = current_driver(&path);
     if new_driver.is_none() || Some(driver) != new_driver.as_deref() && driver != DEFAULT_DRIVER {
-        return Err(anyhow!("{path:?} still not bound to '{driver}' driver"))
-            .or_service_specific_exception(-1);
+        bail!("{path:?} still not bound to '{driver}' driver");
     }
 
     Ok(path)
 }
 
-pub(crate) fn bind_device_to_vfio_driver(device_name: &str) -> binder::Result<()> {
+pub(crate) fn bind_device_to_vfio_driver(device_name: &str) -> anyhow::Result<()> {
     let path = try_bind_driver(device_name, VFIO_PLATFORM_DRIVER_NAME)?;
 
     if get_device_iommu_group(&path).is_none() {
-        Err(anyhow!("can't get iommu group for {path:?}")).or_service_specific_exception(-1)
-    } else {
-        Ok(())
+        bail!("can't get iommu group for {device_name}");
     }
+
+    Ok(())
 }
 
-pub(crate) fn unbind_device_from_vfio_driver(device_name: &str) -> binder::Result<()> {
+pub(crate) fn unbind_device_from_vfio_driver(device_name: &str) -> anyhow::Result<()> {
     let path = try_bind_driver(device_name, DEFAULT_DRIVER)?;
 
     if Some(VFIO_PLATFORM_DRIVER_NAME) == current_driver(&path).as_deref() {
-        Err(anyhow!("{path:?} still bound to vfio driver")).or_service_specific_exception(-1)
-    } else {
-        Ok(())
+        bail!("{device_name} still bound to vfio driver");
     }
+
+    Ok(())
 }
 
-fn open_vm_dtbo_img() -> binder::Result<File> {
+fn open_vm_dtbo_img() -> anyhow::Result<File> {
     let slot_suffix = system_properties::read("ro.boot.slot_suffix")
-        .context("Failed to read ro.boot.slot_suffix")
-        .or_service_specific_exception(-1)?
-        .ok_or_else(|| anyhow!("slot_suffix is none"))
-        .or_service_specific_exception(-1)?;
+        .context("Failed to read ro.boot.slot_suffix")?
+        .context("slot_suffix is none")?;
     let dtbo_path = PathBuf::from(format!("/dev/block/by-name/dtbo{slot_suffix}"));
-    File::open(dtbo_path).context("Failed to open DTBO partition").or_service_specific_exception(-1)
+    File::open(dtbo_path).context("Failed to open DTBO partition")
 }
 
-fn get_vm_dtbo_idx() -> binder::Result<u32> {
+fn get_vm_dtbo_idx() -> anyhow::Result<u32> {
     let vm_dtbo_idx = system_properties::read("ro.boot.hypervisor.vm_dtbo_idx")
-        .context("Failed to read vm_dtbo_idx")
-        .or_service_specific_exception(-1)?
-        .ok_or_else(|| anyhow!("vm_dtbo_idx is none"))
-        .or_service_specific_exception(-1)?;
-    let vm_dtbo_idx = vm_dtbo_idx
-        .parse()
-        .context("vm_dtbo_idx is not an integer")
-        .or_service_specific_exception(-1)?;
+        .context("Failed to read vm_dtbo_idx")?
+        .context("vm_dtbo_idx is none")?;
+    let vm_dtbo_idx = vm_dtbo_idx.parse().context("vm_dtbo_idx is not an integer")?;
     Ok(vm_dtbo_idx)
 }
 
-fn read_values(file: &mut File, size: usize, offset: u64) -> binder::Result<Vec<u8>> {
-    file.seek(SeekFrom::Start(offset))
-        .context("Cannot seek the offset")
-        .or_service_specific_exception(-1)?;
+fn read_values(file: &mut File, size: usize, offset: u64) -> anyhow::Result<Vec<u8>> {
+    file.seek(SeekFrom::Start(offset)).context("Cannot seek the offset")?;
     let mut buffer = vec![0_u8; size];
-    file.read_exact(&mut buffer)
-        .context("Failed to read buffer")
-        .or_service_specific_exception(-1)?;
+    file.read_exact(&mut buffer).context("Failed to read buffer")?;
     Ok(buffer)
 }
 
-fn get_dt_table_header(file: &mut File) -> binder::Result<DtTableHeader> {
+fn get_dt_table_header(file: &mut File) -> anyhow::Result<DtTableHeader> {
     let values = read_values(file, size_of::<DtTableHeader>(), 0)?;
-    let dt_table_header = DtTableHeader::read_from(values.as_slice())
-        .context("DtTableHeader is invalid")
-        .or_service_specific_exception(-1)?;
+    let dt_table_header =
+        DtTableHeader::read_from(values.as_slice()).context("DtTableHeader is invalid")?;
     if dt_table_header.magic.get() != DT_TABLE_MAGIC
         || dt_table_header.header_size.get() as usize != size_of::<DtTableHeader>()
     {
-        return Err(anyhow!("DtTableHeader is invalid")).or_service_specific_exception(-1);
+        bail!("DtTableHeader is invalid");
     }
     Ok(dt_table_header)
 }
@@ -315,44 +294,33 @@ fn get_dt_table_entry(
     file: &mut File,
     header: &DtTableHeader,
     index: u32,
-) -> binder::Result<DtTableEntry> {
+) -> anyhow::Result<DtTableEntry> {
     if index >= header.dt_entry_count.get() {
-        return Err(anyhow!("Invalid dtbo index {index}")).or_service_specific_exception(-1);
+        bail!("Invalid dtbo index {index}");
     }
     let Some(prev_dt_entry_total_size) = header.dt_entry_size.get().checked_mul(index) else {
-        return Err(anyhow!("Unexpected arithmetic result"))
-            .or_binder_exception(ExceptionCode::ILLEGAL_STATE);
+        bail!("Unexpected arithmetic result");
     };
     let Some(dt_entry_offset) =
         prev_dt_entry_total_size.checked_add(header.dt_entries_offset.get())
     else {
-        return Err(anyhow!("Unexpected arithmetic result"))
-            .or_binder_exception(ExceptionCode::ILLEGAL_STATE);
+        bail!("Unexpected arithmetic result");
     };
     let values = read_values(file, size_of::<DtTableEntry>(), dt_entry_offset.into())?;
     let dt_table_entry = DtTableEntry::read_from(values.as_slice())
-        .with_context(|| format!("DtTableEntry at index {index} is invalid."))
-        .or_service_specific_exception(-1)?;
+        .with_context(|| format!("DtTableEntry at index {index} is invalid."))?;
     Ok(dt_table_entry)
 }
 
-pub(crate) fn write_vm_dtbo(writer: &mut dyn Write) -> binder::Result<()> {
+pub(crate) fn write_vm_dtbo(writer: &mut dyn Write) -> anyhow::Result<()> {
     let vm_dtbo_idx = get_vm_dtbo_idx()?;
     let mut dtbo_img = open_vm_dtbo_img()?;
     let dt_table_header = get_dt_table_header(&mut dtbo_img)?;
     let entry = get_dt_table_entry(&mut dtbo_img, &dt_table_header, vm_dtbo_idx)?;
 
-    let dt_size = entry
-        .dt_size
-        .get()
-        .try_into()
-        .context("Failed to convert type")
-        .or_binder_exception(ExceptionCode::ILLEGAL_STATE)?;
+    let dt_size = entry.dt_size.get().try_into().context("Failed to convert type")?;
     let buffer = read_values(&mut dtbo_img, dt_size, entry.dt_offset.get().into())?;
 
-    writer
-        .write_all(&buffer)
-        .context("Failed to write dtbo file")
-        .or_service_specific_exception(-1)?;
+    writer.write_all(&buffer).context("Failed to write dtbo file")?;
     Ok(())
 }
