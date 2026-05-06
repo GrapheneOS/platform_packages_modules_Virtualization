@@ -16,6 +16,7 @@
 
 mod aidl;
 mod atom;
+mod device_assignment;
 mod maintenance;
 mod remote_provisioning;
 mod rkpvm;

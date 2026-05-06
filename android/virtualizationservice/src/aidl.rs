@@ -15,6 +15,7 @@
 //! Implementation of the AIDL interface of the VirtualizationService.
 
 use crate::atom::write_atom;
+use crate::device_assignment::get_assignable_devices;
 use crate::maintenance;
 use crate::remote_provisioning;
 use crate::rkpvm::{generate_ecdsa_p256_key_pair, request_attestation};
@@ -46,14 +47,13 @@ use rustutils::android::{
     system_properties,
     users::{multiuser_get_app_id, multiuser_get_uid, multiuser_get_user_id, AID_ROOT, AID_SYSTEM},
 };
-use serde::Deserialize;
 use service_vm_comm::Response;
 use android_system_virtualizationcommon::aidl::android::system::virtualizationcommon::IGuestAgent::IGuestAgent;
 use android_system_virtualizationcommon::aidl::android::system::virtualizationcommon::IMicrodroidGuestAgent::{IMicrodroidGuestAgent, BpMicrodroidGuestAgent};
 use rpcbinder::RpcSession;
 use std::collections::{HashMap, HashSet};
 use std::ffi::CStr;
-use std::fs::{self, create_dir, remove_dir_all, set_permissions, File, Permissions};
+use std::fs::{create_dir, remove_dir_all, set_permissions, File, Permissions};
 use std::io::{Read, Write};
 use std::os::fd::{AsFd, OwnedFd};
 use std::os::unix::fs::PermissionsExt;
@@ -827,56 +827,6 @@ impl IVirtualizationMaintenance for VirtualizationServiceInternal {
     }
 }
 
-#[derive(Debug, Deserialize)]
-struct Device {
-    dtbo_label: String,
-    sysfs_path: String,
-}
-
-#[derive(Debug, Default, Deserialize)]
-struct Devices {
-    device: Vec<Device>,
-}
-
-fn get_assignable_devices() -> binder::Result<Devices> {
-    let xml_path = Path::new("/vendor/etc/avf/assignable_devices.xml");
-    if !xml_path.exists() {
-        return Ok(Devices { ..Default::default() });
-    }
-
-    let xml = fs::read(xml_path)
-        .context("Failed to read assignable_devices.xml")
-        .with_log()
-        .or_service_specific_exception(-1)?;
-
-    let xml = String::from_utf8(xml)
-        .context("assignable_devices.xml is not a valid UTF-8 file")
-        .with_log()
-        .or_service_specific_exception(-1)?;
-
-    let mut devices: Devices = serde_xml_rs::from_str(&xml)
-        .context("can't parse assignable_devices.xml")
-        .with_log()
-        .or_service_specific_exception(-1)?;
-
-    let mut device_set = HashSet::new();
-    devices.device.retain(move |device| {
-        if device_set.contains(&device.sysfs_path) {
-            warn!("duplicated assignable device {device:?}; ignoring...");
-            return false;
-        }
-
-        if !Path::new(&device.sysfs_path).exists() {
-            warn!("assignable device {device:?} doesn't exist; ignoring...");
-            return false;
-        }
-
-        device_set.insert(device.sysfs_path.clone());
-        true
-    });
-    Ok(devices)
-}
-
 fn split_x509_certificate_chain(cert_chain: &[u8]) -> Result<Vec<Certificate>> {
     let mut out = Vec::new();
     let mut reader = der::SliceReader::new(cert_chain)?;
@@ -1308,6 +1258,7 @@ extern "C" fn handle_sigterm(_signal: libc::c_int) {
 mod tests {
     use super::*;
     use der::{Decode, Encode};
+    use std::fs;
     use x509_cert::Certificate;
 
     const TEST_RKP_CERT_CHAIN_PATH: &str = "testdata/rkp_cert_chain.der";
