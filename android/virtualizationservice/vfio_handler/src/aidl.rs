@@ -100,24 +100,14 @@ impl IVfioHandler for VfioHandler {
     }
 
     fn writeVmDtbo(&self, dtbo_fd: &ParcelFileDescriptor) -> binder::Result<()> {
-        let dtbo_path = get_dtbo_img_path()?;
-        let mut dtbo_img = File::open(dtbo_path)
-            .context("Failed to open DTBO partition")
-            .or_service_specific_exception(-1)?;
-
-        let dt_table_header = get_dt_table_header(&mut dtbo_img)?;
-        let vm_dtbo_idx = system_properties::read("ro.boot.hypervisor.vm_dtbo_idx")
-            .context("Failed to read vm_dtbo_idx")
-            .or_service_specific_exception(-1)?
-            .ok_or_else(|| anyhow!("vm_dtbo_idx is none"))
-            .or_service_specific_exception(-1)?;
-        let vm_dtbo_idx = vm_dtbo_idx
-            .parse()
-            .context("vm_dtbo_idx is not an integer")
-            .or_service_specific_exception(-1)?;
-        let dt_table_entry = get_dt_table_entry(&mut dtbo_img, &dt_table_header, vm_dtbo_idx)?;
-        write_vm_full_dtbo_from_img(&mut dtbo_img, &dt_table_entry, dtbo_fd)?;
-        Ok(())
+        let mut dtbo_out = File::from(
+            dtbo_fd
+                .as_ref()
+                .try_clone()
+                .context("Failed to create File from ParcelFileDescriptor")
+                .or_binder_exception(ExceptionCode::BAD_PARCELABLE)?,
+        );
+        write_vm_dtbo(&mut dtbo_out)
     }
 }
 
@@ -274,13 +264,27 @@ pub(crate) fn unbind_device_from_vfio_driver(device_name: &str) -> binder::Resul
     }
 }
 
-fn get_dtbo_img_path() -> binder::Result<PathBuf> {
+fn open_vm_dtbo_img() -> binder::Result<File> {
     let slot_suffix = system_properties::read("ro.boot.slot_suffix")
         .context("Failed to read ro.boot.slot_suffix")
         .or_service_specific_exception(-1)?
         .ok_or_else(|| anyhow!("slot_suffix is none"))
         .or_service_specific_exception(-1)?;
-    Ok(PathBuf::from(format!("/dev/block/by-name/dtbo{slot_suffix}")))
+    let dtbo_path = PathBuf::from(format!("/dev/block/by-name/dtbo{slot_suffix}"));
+    File::open(dtbo_path).context("Failed to open DTBO partition").or_service_specific_exception(-1)
+}
+
+fn get_vm_dtbo_idx() -> binder::Result<u32> {
+    let vm_dtbo_idx = system_properties::read("ro.boot.hypervisor.vm_dtbo_idx")
+        .context("Failed to read vm_dtbo_idx")
+        .or_service_specific_exception(-1)?
+        .ok_or_else(|| anyhow!("vm_dtbo_idx is none"))
+        .or_service_specific_exception(-1)?;
+    let vm_dtbo_idx = vm_dtbo_idx
+        .parse()
+        .context("vm_dtbo_idx is not an integer")
+        .or_service_specific_exception(-1)?;
+    Ok(vm_dtbo_idx)
 }
 
 fn read_values(file: &mut File, size: usize, offset: u64) -> binder::Result<Vec<u8>> {
@@ -332,28 +336,21 @@ fn get_dt_table_entry(
     Ok(dt_table_entry)
 }
 
-fn write_vm_full_dtbo_from_img(
-    dtbo_img_file: &mut File,
-    entry: &DtTableEntry,
-    dtbo_fd: &ParcelFileDescriptor,
-) -> binder::Result<()> {
+pub(crate) fn write_vm_dtbo(writer: &mut dyn Write) -> binder::Result<()> {
+    let vm_dtbo_idx = get_vm_dtbo_idx()?;
+    let mut dtbo_img = open_vm_dtbo_img()?;
+    let dt_table_header = get_dt_table_header(&mut dtbo_img)?;
+    let entry = get_dt_table_entry(&mut dtbo_img, &dt_table_header, vm_dtbo_idx)?;
+
     let dt_size = entry
         .dt_size
         .get()
         .try_into()
         .context("Failed to convert type")
         .or_binder_exception(ExceptionCode::ILLEGAL_STATE)?;
-    let buffer = read_values(dtbo_img_file, dt_size, entry.dt_offset.get().into())?;
+    let buffer = read_values(&mut dtbo_img, dt_size, entry.dt_offset.get().into())?;
 
-    let mut dtbo_fd = File::from(
-        dtbo_fd
-            .as_ref()
-            .try_clone()
-            .context("Failed to create File from ParcelFileDescriptor")
-            .or_binder_exception(ExceptionCode::BAD_PARCELABLE)?,
-    );
-
-    dtbo_fd
+    writer
         .write_all(&buffer)
         .context("Failed to write dtbo file")
         .or_service_specific_exception(-1)?;
