@@ -31,7 +31,7 @@ use crate::atom::write_vm_exited_stats_sync;
 use crate::debug_config::DebugConfig;
 use crate::virtualization_service::check_use_relaxed_microdroid_rollback_protection;
 use crate::virtualmachine::{self, Cid, VirtualMachineCallbacks};
-use crate::vm_profiles::VmProfile;
+use crate::vm_profiles::VmSchedProfile;
 use anyhow::{anyhow, bail, ensure, Context, Error, Result};
 use binder::{DeathRecipient, ParcelFileDescriptor, Strong};
 use log::{debug, error, info, warn};
@@ -1160,7 +1160,7 @@ pub struct RunContext<'a> {
     pub swiotlb_mib: u32,
     pub ramdump_mib: u32,
     pub start_suspended: bool,
-    pub vm_profile: Option<&'a VmProfile>,
+    pub sched_profile: &'a VmSchedProfile,
 }
 
 pub type Cleaner = dyn FnOnce(&CleanerContext) -> Result<()> + Send;
