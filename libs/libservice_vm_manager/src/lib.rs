@@ -222,6 +222,7 @@ impl Drop for ServiceVm {
 }
 
 /// Returns a `VmInstance` of a protected VM with the instance image from the given path.
+#[allow(clippy::needless_update)]
 pub fn protected_vm_instance(instance_img_path: PathBuf) -> Result<VmInstance> {
     let virtmgr = vmclient::VirtualizationService::new().context("Failed to spawn VirtMgr")?;
     let service = virtmgr.connect().context("Failed to connect to VirtMgr")?;
@@ -234,7 +235,7 @@ pub fn protected_vm_instance(instance_img_path: PathBuf) -> Result<VmInstance> {
         writable: true,
         guid: None,
     }];
-    let cpu_options = CpuOptions { cpuTopology: CpuTopology::CpuCount(1) };
+    let cpu_options = CpuOptions { cpuTopology: CpuTopology::CpuCount(1), ..Default::default() };
     let service_vm =
         File::open(SERVICE_VM_KERNEL_PATH).context("Failed to open Service VM kernel binary")?;
     let instance_id_file = Path::new(VIRT_DATA_DIR).join(INSTANCE_ID_FILENAME);

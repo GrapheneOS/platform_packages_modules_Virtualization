@@ -217,6 +217,7 @@ pub unsafe extern "C" fn AVirtualMachineRawConfig_setSwiotlbMiB(
 /// # Safety
 /// `config` must be a pointer returned by `AVirtualMachineRawConfig_create`.
 #[unsafe(no_mangle)]
+#[allow(clippy::needless_update)]
 pub unsafe extern "C" fn AVirtualMachineRawConfig_setVCpuCount(
     config: *mut VirtualMachineRawConfig,
     n: i32,
@@ -224,7 +225,7 @@ pub unsafe extern "C" fn AVirtualMachineRawConfig_setVCpuCount(
     // SAFETY: `config` is assumed to be a valid, non-null pointer returned by
     // AVirtualMachineRawConfig_create. It's the only reference to the object.
     let config = unsafe { &mut *config };
-    config.cpuOptions = CpuOptions { cpuTopology: CpuTopology::CpuCount(n) };
+    config.cpuOptions = CpuOptions { cpuTopology: CpuTopology::CpuCount(n), ..Default::default() };
 }
 
 /// Set whether a virtual machine is protected or not.
