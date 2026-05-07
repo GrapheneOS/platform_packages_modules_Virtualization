@@ -412,4 +412,12 @@ mod tests {
         assert_eq!(get_num_cpus()?, sched_config.get_num_vcpus()?);
         Ok(())
     }
+
+    #[test]
+    fn test_can_parse_vm_profiles_files() -> Result<()> {
+        for path in get_vm_profiles_paths() {
+            VmProfiles::parse(path)?;
+        }
+        Ok(())
+    }
 }
