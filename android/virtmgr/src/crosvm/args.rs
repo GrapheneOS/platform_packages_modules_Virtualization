@@ -341,8 +341,10 @@ impl CrosvmCommand {
 
     fn add_cpu_arg(&mut self, context: &RunContext) -> Result<()> {
         let mut cpu_args = Vec::new();
-        match context.sched_profile.cpu_topology {
-            CpuTopology::NumCpus(num_cores) => cpu_args.push(format!("num-cores={num_cores}")),
+        match &context.sched_profile.cpu_topology {
+            CpuTopology::VCpuTopology(vcpu_topology) => {
+                cpu_args.push(format!("num-cores={}", vcpu_topology.num_cpus))
+            }
             CpuTopology::MatchHost => {
                 self.arg("--host-cpu-topology");
                 #[cfg(target_arch = "aarch64")]
@@ -1106,7 +1108,7 @@ mod tests {
     use super::*;
     use crate::debug_config::DebugConfig;
     use crate::virtualmachine::Cid;
-    use crate::vm_profiles::VmSchedProfile;
+    use crate::vm_profiles::{VCpuTopologyConfig, VmSchedProfile};
 
     fn create_context_for_test<'a>(
         config: &'a I::VirtualMachineRawConfig,
@@ -1192,7 +1194,10 @@ mod tests {
 
     #[test]
     fn test_add_cpu_arg_num_cpus() {
-        let sched = VmSchedProfile { cpu_topology: CpuTopology::NumCpus(2), use_virtfreq: false };
+        let sched = VmSchedProfile {
+            cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig { num_cpus: 2 }),
+            use_virtfreq: false,
+        };
         // This test doesn't use VirtualMachineRawConfig
         let config = Default::default();
         // This test doesn't use DebugConfig

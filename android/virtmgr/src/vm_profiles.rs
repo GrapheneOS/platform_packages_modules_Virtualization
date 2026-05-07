@@ -69,11 +69,19 @@ pub fn get_vm_profiles_paths() -> Vec<&'static Path> {
     ]
 }
 
+/// Explicit CPU topology configuration of a VM.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct VCpuTopologyConfig {
+    /// Number of vCPUs the VM should have.
+    pub num_cpus: usize,
+    // TODO(ioffe): add vcpu affinity configuration
+}
+
 /// Represent a CPU topology of a scheduling part of a VM profile.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum CpuTopology {
     /// Number of vCPUs the VM will have.
-    NumCpus(usize),
+    VCpuTopology(VCpuTopologyConfig),
     /// VM vCPU topology should match the CPU topology of the host. If set to true then `num_cpus`
     /// must not be set.
     MatchHost,
@@ -106,25 +114,25 @@ impl VmSchedProfile {
                 if check_if_all_cpus_allowed()? {
                     Ok(self.clone())
                 } else {
-                    warn!("not all CPUs are allowed, falling back to NumCpus(`nr_cpus`) topology");
+                    warn!("not all CPUs are allowed, falling back to VCpuTopology with num_cpus: `nr_cpus`");
                     Ok(VmSchedProfile {
-                        cpu_topology: CpuTopology::NumCpus(
-                            get_num_cpus().context("failed to get CPU count")?,
-                        ),
+                        cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
+                            num_cpus: get_num_cpus().context("failed to get CPU count")?,
+                        }),
                         use_virtfreq: false,
                     })
                 }
             }
-            CpuTopology::NumCpus(_) => Ok(self.clone()),
+            CpuTopology::VCpuTopology(_) => Ok(self.clone()),
         }
     }
 
     /// Returns number of vCPUs a VM with given scheduling profile will have.
     #[allow(dead_code)]
     pub fn get_num_vcpus(&self) -> Result<usize> {
-        match self.cpu_topology {
+        match &self.cpu_topology {
             CpuTopology::MatchHost => get_num_cpus(),
-            CpuTopology::NumCpus(num_cpus) => Ok(num_cpus),
+            CpuTopology::VCpuTopology(vcpu_topology) => Ok(vcpu_topology.num_cpus),
         }
     }
 }
@@ -139,7 +147,9 @@ impl From<&I::CpuOptions> for VmSchedProfile {
                 use_virtfreq: true,
             },
             I::CpuTopology::CpuCount(count) => VmSchedProfile {
-                cpu_topology: CpuTopology::NumCpus(count.try_into().unwrap()),
+                cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
+                    num_cpus: count.try_into().unwrap(),
+                }),
                 use_virtfreq: false,
             },
         }
@@ -226,10 +236,16 @@ mod tests {
         let valid = VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true };
         valid.validate()?;
 
-        let valid = VmSchedProfile { cpu_topology: CpuTopology::NumCpus(3), use_virtfreq: false };
+        let valid = VmSchedProfile {
+            cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig { num_cpus: 3 }),
+            use_virtfreq: false,
+        };
         valid.validate()?;
 
-        let invalid = VmSchedProfile { cpu_topology: CpuTopology::NumCpus(3), use_virtfreq: true };
+        let invalid = VmSchedProfile {
+            cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig { num_cpus: 3 }),
+            use_virtfreq: true,
+        };
         assert!(invalid.validate().is_err());
         Ok(())
     }
@@ -246,7 +262,7 @@ mod tests {
             VmProfile {
                 name: "first".to_string(),
                 sched: VmSchedProfile {
-                    cpu_topology: CpuTopology::NumCpus(5),
+                    cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig { num_cpus: 3 }),
                     use_virtfreq: false,
                 },
             },
@@ -278,7 +294,7 @@ mod tests {
                 VmProfile {
                     name: "first".to_string(),
                     sched: VmSchedProfile {
-                        cpu_topology: CpuTopology::NumCpus(5),
+                        cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig { num_cpus: 3 }),
                         use_virtfreq: false,
                     },
                 },
@@ -311,7 +327,7 @@ mod tests {
             VmProfile {
                 name: "bar".to_string(),
                 sched: VmSchedProfile {
-                    cpu_topology: CpuTopology::NumCpus(5),
+                    cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig { num_cpus: 5 }),
                     use_virtfreq: false,
                 },
             },
@@ -322,7 +338,7 @@ mod tests {
             VmProfile {
                 name: "bar".to_string(),
                 sched: VmSchedProfile {
-                    cpu_topology: CpuTopology::NumCpus(5),
+                    cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig { num_cpus: 5 }),
                     use_virtfreq: false,
                 },
             }
@@ -348,14 +364,19 @@ mod tests {
         let cpu_options = I::CpuOptions { cpuTopology: I::CpuTopology::CpuCount(7) };
         assert_eq!(
             VmSchedProfile::from(&cpu_options),
-            VmSchedProfile { cpu_topology: CpuTopology::NumCpus(7), use_virtfreq: false }
+            VmSchedProfile {
+                cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig { num_cpus: 7 }),
+                use_virtfreq: false
+            }
         );
     }
 
     #[test]
     fn test_compute_actual_shed_profile_num_cpus() -> Result<()> {
-        let sched_config =
-            VmSchedProfile { cpu_topology: CpuTopology::NumCpus(7), use_virtfreq: false };
+        let sched_config = VmSchedProfile {
+            cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig { num_cpus: 7 }),
+            use_virtfreq: false,
+        };
         assert_eq!(sched_config.compute_actual_sched_profile()?, sched_config);
         Ok(())
     }
@@ -392,15 +413,20 @@ mod tests {
             VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true };
         assert_eq!(
             sched_config.compute_actual_sched_profile()?,
-            VmSchedProfile { cpu_topology: CpuTopology::NumCpus(cpu_count), use_virtfreq: false }
+            VmSchedProfile {
+                cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig { num_cpus: cpu_count }),
+                use_virtfreq: false
+            }
         );
         Ok(())
     }
 
     #[test]
     fn test_get_num_vcpus_cpu_topology_num_cpus() -> Result<()> {
-        let sched_config =
-            VmSchedProfile { cpu_topology: CpuTopology::NumCpus(5), use_virtfreq: false };
+        let sched_config = VmSchedProfile {
+            cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig { num_cpus: 5 }),
+            use_virtfreq: false,
+        };
         assert_eq!(5, sched_config.get_num_vcpus()?);
         Ok(())
     }
