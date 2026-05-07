@@ -3,5 +3,8 @@
 
   // Placeholder module version to be replaced during build.
   // Do not change!
-  "version": 0
+  "version": 0,
+  "provideNativeLibs": [
+    "libcom_android_compos_ffi_c.so"
+  ]
 }
