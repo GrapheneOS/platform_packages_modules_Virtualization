@@ -17,6 +17,9 @@ package com.android.virtualization.terminal.new2.core
 
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.IBinder
@@ -65,6 +68,7 @@ object VmController {
     private val TAG = "VmController"
 
     private lateinit var context: Context
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _vmState = LoggingMutableStateFlow<VmState>(MutableStateFlow(VmState.Ready), TAG)
     val vmState: StateFlow<VmState> = _vmState.asStateFlow()
@@ -96,6 +100,46 @@ object VmController {
         this.context = context.applicationContext
         val key = CertificateUtils.createOrGetKey()
         CertificateUtils.writeCertificateToFile(this.context, key.certificate)
+    }
+
+    @Synchronized
+    fun registerNetworkCallback() {
+        if (networkCallback != null) return
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return
+        networkCallback =
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onLinkPropertiesChanged(network: Network, lp: LinkProperties) {
+                    val dnsServers =
+                        lp.dnsServers.filterIsInstance<java.net.Inet4Address>().map {
+                            it.hostAddress
+                        }
+                    if (dnsServers.isNotEmpty()) {
+                        updateGuestDns(dnsServers)
+                    } else {
+                        Log.w(
+                            TAG,
+                            "No IPv4 DNS available, skipping sync to preserve guest networking",
+                        )
+                    }
+                }
+            }
+        cm.registerDefaultNetworkCallback(networkCallback!!)
+    }
+
+    @Synchronized
+    fun unregisterNetworkCallback() {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return
+        networkCallback?.let {
+            cm.unregisterNetworkCallback(it)
+            networkCallback = null
+        }
+    }
+
+    fun updateGuestDns(dnsServers: List<String>) {
+        _guestAgentController.value?.let { controller ->
+            Log.i(TAG, "Syncing DNS to guest: $dnsServers")
+            controller.updateDns(dnsServers)
+        }
     }
 
     fun reset() {
@@ -176,6 +220,7 @@ object VmController {
         context.startForegroundService(intent)
         repositoryScope.launch {
             _vmState.value = VmState.Starting
+            registerNetworkCallback()
             try {
                 val image = InstalledImage.getDefault(context)
                 val json = ConfigJson.from(context, image.configPath)
@@ -401,6 +446,7 @@ object VmController {
 
         repositoryScope.launch {
             _vmState.value = VmState.Stopping
+            unregisterNetworkCallback()
             try {
                 virtualMachine?.stop()
             } catch (e: VirtualMachineException) {
@@ -446,6 +492,14 @@ object VmController {
 
             cuttlefish || goldfish
         }()
+
+    fun getCurrentDnsServers(): List<String> {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return emptyList()
+        val activeNetwork = cm.activeNetwork
+        val lp = cm.getLinkProperties(activeNetwork)
+        return lp?.dnsServers?.filterIsInstance<java.net.Inet4Address>()?.map { it.hostAddress }
+            ?: emptyList()
+    }
 }
 
 private class VmCallback(
@@ -493,6 +547,7 @@ private class VmCallback(
             }
         }
         guestAgentController.value?.stop()
+        VmController.unregisterNetworkCallback()
     }
 
     override fun onGuestAgentRegistered(vm: VirtualMachine, port: Int) {
@@ -524,5 +579,11 @@ private class VmCallback(
         guestAgentController.value?.start(cid, guestAgent, debian_service)
 
         Log.d(TAG, "Guest agent ready")
+        val dnsServers = VmController.getCurrentDnsServers()
+        if (dnsServers.isNotEmpty()) {
+            VmController.updateGuestDns(dnsServers)
+        } else {
+            Log.w(TAG, "No IPv4 DNS available at boot, skipping initial sync")
+        }
     }
 }
