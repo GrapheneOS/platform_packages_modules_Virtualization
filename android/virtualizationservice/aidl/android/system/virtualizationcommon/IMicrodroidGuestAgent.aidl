@@ -46,4 +46,7 @@ interface IMicrodroidGuestAgent {
 
     /** Called when given {@code userId} is locked */
     void userLocked(int userId) = 6;
+
+    /** Called with list of active users to tell guest to prune any other users */
+    void pruneUsers(in int[] users) = 7;
 }

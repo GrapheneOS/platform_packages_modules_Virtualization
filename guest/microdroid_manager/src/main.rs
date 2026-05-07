@@ -1493,6 +1493,26 @@ impl IMicrodroidGuestAgent for MicrodroidGuestAgent {
         Ok(())
     }
 
+    fn pruneUsers(&self, users: &[i32]) -> binder::Result<()> {
+        // This function is 'best effort' - it will not fail if it encounters errors
+        let dir = fs::read_dir(ENCRYPTEDSTORE_PER_USER_FOLDERS)
+            .context("Failed to read {ENCRYPTEDSTORE_PER_USER_FOLDERS}")
+            .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)?;
+
+        for entry in dir.flatten() {
+            if let Ok(id) = entry.file_name().to_string_lossy().parse::<i32>() {
+                if !users.contains(&id) {
+                    if self.user_key_descriptors.lock().unwrap().contains_key(&id) {
+                        warn!("Skipping prune for unlocked user {id}");
+                    } else if let Err(e) = force_remove_all(&entry.path()) {
+                        error!("Failed to remove {}: {:?}", entry.path().display(), e);
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn startOrStopAdbd(&self, start: bool) -> binder::Result<()> {
         if !system_properties::read_bool("init_debug_policy.adbd.enabled", false).unwrap_or(false) {
             return Err(anyhow!("adbd is not enabled"))
