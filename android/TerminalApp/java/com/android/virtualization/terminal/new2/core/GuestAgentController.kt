@@ -40,7 +40,6 @@ class GuestAgentController(
 ) {
     private var debianService: DebianServiceBase? = null
     private var clipboardController: ClipboardController? = null
-    private var debianServiceBinder: IDebianService? = null
     private val portsStateManager = PortsStateManager.getInstance(context)
 
     private val _ports = MutableStateFlow<List<OpenPort>>(emptyList())
@@ -56,7 +55,6 @@ class GuestAgentController(
     @Synchronized
     fun start(cid: Int, guestAgent: IGuestAgent, service: IDebianService) {
         Log.d(TAG, "Starting guest agent controller with AIDL")
-        this.debianServiceBinder = service
 
         if (!aidlGuestAgent) {
             Log.w(TAG, "Ignoring AIDL setup. soong generated CIDATA is required")
@@ -81,7 +79,6 @@ class GuestAgentController(
         portsStateManager.unregisterListener(portsListener)
         clipboardController?.onDestroy()
         clipboardController = null
-        debianServiceBinder = null
         stopDebianServer()
     }
 
@@ -102,15 +99,6 @@ class GuestAgentController(
 
     fun enablePortForwarding(port: Int, enable: Boolean) {
         portsStateManager.updateEnabledPort(port, enable)
-    }
-
-    fun updateDns(dnsServers: List<String>) {
-        try {
-            Log.d(TAG, "Calling updateDns RPC with $dnsServers")
-            debianServiceBinder?.updateDns(dnsServers.toTypedArray())
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to call updateDns RPC", e)
-        }
     }
 
     private fun updatePortsState() {
