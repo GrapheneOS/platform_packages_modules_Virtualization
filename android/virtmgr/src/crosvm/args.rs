@@ -32,7 +32,7 @@ use super::{
     AudioConfig, Cleaner, CleanerContext, RunContext, SharedPathConfig, CONSOLE_RX_QUEUE_SIZE,
     CONSOLE_TX_QUEUE_SIZE,
 };
-use crate::aidl;
+use crate::aidl as I;
 use crate::composite;
 use crate::virtualization_service;
 use crate::virtualmachine;
@@ -497,7 +497,7 @@ impl CrosvmCommand {
             _ => bail!("Unsupported serial device {in_device}"),
         };
 
-        if context.debug_config.debug_level == aidl::DebugLevel::NONE
+        if context.debug_config.debug_level == I::DebugLevel::NONE
             && context.debug_config.should_prepare_console_output()
         {
             // bootconfig.normal will be used, but we need log.
@@ -783,7 +783,7 @@ impl CrosvmCommand {
         for dev in &config.inputDevices {
             self.arg("--input");
             match dev {
-                aidl::InputDevice::SingleTouch(dev) => {
+                I::InputDevice::SingleTouch(dev) => {
                     let mut params = Vec::new();
                     let pfd = dev.pfd.as_ref().ok_or(anyhow!("pfd should have value"))?;
                     let file = self.add_preserved_fd(pfd.as_ref().try_clone()?);
@@ -795,7 +795,7 @@ impl CrosvmCommand {
                     }
                     self.arg(format!("single-touch[{}]", params.join(",")));
                 }
-                aidl::InputDevice::MultiTouch(dev) => {
+                I::InputDevice::MultiTouch(dev) => {
                     let mut params = Vec::new();
                     let pfd = dev.pfd.as_ref().ok_or(anyhow!("pfd should have value"))?;
                     let file = self.add_preserved_fd(pfd.as_ref().try_clone()?);
@@ -807,7 +807,7 @@ impl CrosvmCommand {
                     }
                     self.arg(format!("multi-touch[{}]", params.join(",")));
                 }
-                aidl::InputDevice::Trackpad(dev) => {
+                I::InputDevice::Trackpad(dev) => {
                     let mut params = Vec::new();
                     let pfd = dev.pfd.as_ref().ok_or(anyhow!("pfd should have value"))?;
                     let file = self.add_preserved_fd(pfd.as_ref().try_clone()?);
@@ -819,22 +819,22 @@ impl CrosvmCommand {
                     }
                     self.arg(format!("multi-touch-trackpad[{}]", params.join(",")));
                 }
-                aidl::InputDevice::EvDev(dev) => {
+                I::InputDevice::EvDev(dev) => {
                     let pfd = dev.pfd.as_ref().ok_or(anyhow!("pfd should have value"))?;
                     let file = self.add_preserved_fd(pfd.as_ref().try_clone()?);
                     self.arg(format!("evdev[path={file}]"));
                 }
-                aidl::InputDevice::Keyboard(dev) => {
+                I::InputDevice::Keyboard(dev) => {
                     let pfd = dev.pfd.as_ref().ok_or(anyhow!("pfd should have value"))?;
                     let file = self.add_preserved_fd(pfd.as_ref().try_clone()?);
                     self.arg(format!("keyboard[path={file}]"));
                 }
-                aidl::InputDevice::Mouse(dev) => {
+                I::InputDevice::Mouse(dev) => {
                     let pfd = dev.pfd.as_ref().ok_or(anyhow!("pfd should have value"))?;
                     let file = self.add_preserved_fd(pfd.as_ref().try_clone()?);
                     self.arg(format!("mouse[path={file}]"));
                 }
-                aidl::InputDevice::Switches(dev) => {
+                I::InputDevice::Switches(dev) => {
                     let pfd = dev.pfd.as_ref().ok_or(anyhow!("pfd should have value"))?;
                     let file = self.add_preserved_fd(pfd.as_ref().try_clone()?);
                     self.arg(format!("switches[path={file}]"));
@@ -915,13 +915,13 @@ impl CrosvmCommand {
     fn add_assigned_devices_arg(&mut self, context: &RunContext) -> Result<()> {
         match &context.config.devices {
             // Non-VFIO case.
-            aidl::AssignedDevices::Dtbo(Some(dtbo)) => {
+            I::AssignedDevices::Dtbo(Some(dtbo)) => {
                 let fd = dtbo.as_ref().try_clone()?;
                 let path = self.add_preserved_fd(fd);
                 self.args(["--device-tree-overlay", &path.to_string()]);
             }
             // VFIO case.
-            aidl::AssignedDevices::Devices(devices) if !devices.is_empty() => {
+            I::AssignedDevices::Devices(devices) if !devices.is_empty() => {
                 if cfg!(early) {
                     bail!("VFIO devices not supported for early VMs yet");
                 }
@@ -1013,7 +1013,7 @@ impl CrosvmCommand {
             if context.config.protectedVm {
                 bail!("Can't use gdb with protected VMs");
             }
-            if context.debug_config.debug_level == aidl::DebugLevel::NONE {
+            if context.debug_config.debug_level == I::DebugLevel::NONE {
                 bail!("Can't use gdb with non-deguggable VMs");
             }
 
@@ -1085,7 +1085,7 @@ mod tests {
     use crate::vm_profiles::VmSchedProfile;
 
     fn create_context_for_test<'a>(
-        config: &'a aidl::VirtualMachineRawConfig,
+        config: &'a I::VirtualMachineRawConfig,
         debug_config: &'a DebugConfig,
         sched_profile: &'a VmSchedProfile,
     ) -> RunContext<'a> {

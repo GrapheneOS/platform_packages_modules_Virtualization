@@ -14,7 +14,8 @@
 
 //! Proxy to Secretkeeper
 
-use crate::aidl::{self, Arc as AuthgraphArc};
+use crate::aidl as I;
+use crate::aidl::Arc as AuthgraphArc;
 use anyhow::Context;
 use anyhow::Result;
 use binder::IntoBinderResult;
@@ -42,10 +43,10 @@ pub(crate) fn is_declared() -> bool {
 
 /// Return whether the given VirtualMachineConfig expects to connect to
 /// Secretkeeper.
-pub(crate) fn status(config: &aidl::VirtualMachineConfig) -> SecretkeeperStatus {
+pub(crate) fn status(config: &I::VirtualMachineConfig) -> SecretkeeperStatus {
     let enabled = match config {
-        aidl::VirtualMachineConfig::RawConfig(config) => config.enableSecretkeeper,
-        aidl::VirtualMachineConfig::AppConfig(config) => {
+        I::VirtualMachineConfig::RawConfig(config) => config.enableSecretkeeper,
+        I::VirtualMachineConfig::AppConfig(config) => {
             config.customConfig.as_ref().is_none_or(|c| c.wantUpdatable)
         }
     };
@@ -73,26 +74,26 @@ fn watch_for_boot_completed() -> Result<()> {
     Ok(())
 }
 
-pub(crate) struct SecretkeeperProxy(pub Strong<dyn aidl::ISecretkeeper>);
+pub(crate) struct SecretkeeperProxy(pub Strong<dyn I::ISecretkeeper>);
 
 impl Interface for SecretkeeperProxy {}
 
-impl aidl::ISecretkeeper for SecretkeeperProxy {
+impl I::ISecretkeeper for SecretkeeperProxy {
     fn processSecretManagementRequest(&self, req: &[u8]) -> binder::Result<Vec<u8>> {
         wait_till_is_safe_to_call().or_binder_exception(ExceptionCode::ILLEGAL_STATE)?;
         // Pass the request to the channel, and read the response.
         self.0.processSecretManagementRequest(req)
     }
 
-    fn getAuthGraphKe(&self) -> binder::Result<Strong<dyn aidl::IAuthGraphKeyExchange>> {
+    fn getAuthGraphKe(&self) -> binder::Result<Strong<dyn I::IAuthGraphKeyExchange>> {
         wait_till_is_safe_to_call().or_binder_exception(ExceptionCode::ILLEGAL_STATE)?;
         let ag = AuthGraphKeyExchangeProxy(self.0.getAuthGraphKe()?);
-        Ok(aidl::BnAuthGraphKeyExchange::new_binder(ag, BinderFeatures::default()))
+        Ok(I::BnAuthGraphKeyExchange::new_binder(ag, BinderFeatures::default()))
     }
 
     // SecretkeeperProxy is really a RPC binder service for PVM (It is called by
     // MicrodroidManager). PVMs should not be allowed to trigger secrets' deletion.
-    fn deleteIds(&self, _ids: &[aidl::SecretId]) -> binder::Result<()> {
+    fn deleteIds(&self, _ids: &[I::SecretId]) -> binder::Result<()> {
         Err(ExceptionCode::UNSUPPORTED_OPERATION.into())
     }
 
@@ -100,7 +101,7 @@ impl aidl::ISecretkeeper for SecretkeeperProxy {
         Err(ExceptionCode::UNSUPPORTED_OPERATION.into())
     }
 
-    fn getSecretkeeperIdentity(&self) -> binder::Result<aidl::PublicKey> {
+    fn getSecretkeeperIdentity(&self) -> binder::Result<I::PublicKey> {
         // SecretkeeperProxy is really a RPC binder service for PVM (It is called by
         // MicrodroidManager). PVMs do not & must not (for security reason) rely on
         // getSecretKeeperIdentity, so we throw an exception if someone attempts to
@@ -109,40 +110,40 @@ impl aidl::ISecretkeeper for SecretkeeperProxy {
     }
 }
 
-struct AuthGraphKeyExchangeProxy(Strong<dyn aidl::IAuthGraphKeyExchange>);
+struct AuthGraphKeyExchangeProxy(Strong<dyn I::IAuthGraphKeyExchange>);
 
 impl Interface for AuthGraphKeyExchangeProxy {}
 
-impl aidl::IAuthGraphKeyExchange for AuthGraphKeyExchangeProxy {
-    fn create(&self) -> binder::Result<aidl::SessionInitiationInfo> {
+impl I::IAuthGraphKeyExchange for AuthGraphKeyExchangeProxy {
+    fn create(&self) -> binder::Result<I::SessionInitiationInfo> {
         self.0.create()
     }
 
     fn init(
         &self,
-        peer_pub_key: &aidl::PubKey,
-        peer_id: &aidl::Identity,
+        peer_pub_key: &I::PubKey,
+        peer_id: &I::Identity,
         peer_nonce: &[u8],
         peer_version: i32,
-    ) -> binder::Result<aidl::KeInitResult> {
+    ) -> binder::Result<I::KeInitResult> {
         self.0.init(peer_pub_key, peer_id, peer_nonce, peer_version)
     }
 
     fn finish(
         &self,
-        peer_pub_key: &aidl::PubKey,
-        peer_id: &aidl::Identity,
-        peer_signature: &aidl::SessionIdSignature,
+        peer_pub_key: &I::PubKey,
+        peer_id: &I::Identity,
+        peer_signature: &I::SessionIdSignature,
         peer_nonce: &[u8],
         peer_version: i32,
-        own_key: &aidl::Key,
-    ) -> binder::Result<aidl::SessionInfo> {
+        own_key: &I::Key,
+    ) -> binder::Result<I::SessionInfo> {
         self.0.finish(peer_pub_key, peer_id, peer_signature, peer_nonce, peer_version, own_key)
     }
 
     fn authenticationComplete(
         &self,
-        peer_signature: &aidl::SessionIdSignature,
+        peer_signature: &I::SessionIdSignature,
         shared_keys: &[AuthgraphArc; 2],
     ) -> binder::Result<[AuthgraphArc; 2]> {
         self.0.authenticationComplete(peer_signature, shared_keys)

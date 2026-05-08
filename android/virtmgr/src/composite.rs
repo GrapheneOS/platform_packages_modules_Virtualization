@@ -14,7 +14,7 @@
 
 //! Functions for creating a composite disk image.
 
-use crate::aidl;
+use crate::aidl as I;
 use anyhow::{bail, Context, Error};
 use disk::{create_composite_disk, ImagePartitionType, PartitionInfo};
 use dm::util::blkgetsize64_from_file;
@@ -35,7 +35,7 @@ use uuid::Uuid;
 /// to any process which wants to use it. This is necessary because the composite image contains
 /// paths of the form `/proc/self/fd/N` for the partition images.
 pub fn make_composite_image(
-    partitions: &[aidl::Partition],
+    partitions: &[I::Partition],
     zero_filler_path: &Path,
     output_path: &Path,
     header_path: &Path,
@@ -90,7 +90,7 @@ pub fn make_composite_image(
 /// partition, returns the corresponding list of PartitionInfo and the list of files whose file
 /// descriptors must be passed to any process using the composite image.
 fn convert_partitions(
-    partitions: &[aidl::Partition],
+    partitions: &[I::Partition],
 ) -> Result<(Vec<PartitionInfo>, Vec<File>), Error> {
     // File descriptors to pass to child process.
     let mut files = vec![];
