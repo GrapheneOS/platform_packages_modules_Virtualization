@@ -258,51 +258,6 @@ impl IDebianService for DebianService {
 
         Ok(())
     }
-
-    fn updateDns(&self, dns_servers: &[String]) -> BinderResult<()> {
-        debug!("updateDns RPC received with: {:?}", dns_servers);
-
-        let iface = match find_ethernet_interface() {
-            Ok(name) => name,
-            Err(e) => {
-                error!("Failed to find network interface: {:?}", e);
-                return Err(Status::new_service_specific_error(-1, None));
-            }
-        };
-
-        let mut cmd = std::process::Command::new("/usr/local/bin/update_dns.sh");
-        cmd.arg(&iface);
-        for dns in dns_servers {
-            cmd.arg(dns);
-        }
-
-        match cmd.status() {
-            Ok(status) if status.success() => {
-                debug!("Successfully executed /usr/local/bin/update_dns.sh for {iface}");
-                Ok(())
-            }
-            Ok(status) => {
-                error!("update_dns.sh failed with status: {:?}", status);
-                Err(Status::new_service_specific_error(-1, None))
-            }
-            Err(e) => {
-                error!("Failed to spawn sh for update_dns.sh: {:?}", e);
-                Err(Status::new_service_specific_error(-1, None))
-            }
-        }
-    }
-}
-
-fn find_ethernet_interface() -> anyhow::Result<String> {
-    for entry in std::fs::read_dir("/sys/class/net")? {
-        let entry = entry?;
-        let name =
-            entry.file_name().into_string().map_err(|_| anyhow!("Invalid interface name"))?;
-        if name.starts_with("en") {
-            return Ok(name);
-        }
-    }
-    Err(anyhow!("No ethernet interface found starting with en"))
 }
 
 #[cfg(test)]

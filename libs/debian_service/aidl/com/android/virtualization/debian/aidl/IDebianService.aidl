@@ -46,9 +46,4 @@ interface IDebianService {
      * @param callback The callback to receive log lines.
      */
     oneway void startStreamingLogs(String source, IVmLogCallback callback);
-
-    /**
-     * Updates DNS servers in the guest.
-     */
-    oneway void updateDns(in String[] dnsServers);
 }
