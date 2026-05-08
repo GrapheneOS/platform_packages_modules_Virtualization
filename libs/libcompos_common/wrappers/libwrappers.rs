@@ -184,6 +184,9 @@ pub mod minijail {
     pub struct Minijail {
         real_mini_jail: minijail::Minijail,
     }
+    // SAFETY: Minijail holds a process handle and pid. Sending signals to a child process pid
+    // across threads is thread-safe in Linux.
+    unsafe impl Send for Minijail {}
     #[cfg_attr(enable_mock, automock, allow(dead_code))]
     impl Minijail {
         /// Wraps minijail::Minijail::new.

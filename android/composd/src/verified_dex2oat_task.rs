@@ -101,13 +101,25 @@ struct WaitStateData {
     manifest_fd: RawFd,
 }
 
-struct RunStateData {
-    compos_instance: CompOsInstance,
+struct RunStateRAII {
+    fd_server: Option<FdServer>,
+    compos_instance: Option<CompOsInstance>,
+}
+
+impl Drop for RunStateRAII {
+    fn drop(&mut self) {
+        if let Some(fd_server) = self.fd_server.take() {
+            drop(fd_server);
+        }
+        if let Some(compos_instance) = self.compos_instance.take() {
+            let _guard = compos_instance.shutdown();
+        }
+    }
 }
 
 enum State {
     WAITING(WaitStateData),
-    RUNNING(RunStateData),
+    RUNNING(RunStateRAII),
     // Completed indicates that a compilation job finishes, either with
     // success or failure.
     COMPLETED,
@@ -191,11 +203,12 @@ impl Dex2OatJobState {
             &mut state_guard,
             |state| {
                 let state_ref = state.as_ref().unwrap();
-                *state_ref != State::CANCELED && *state_ref != State::COMPLETED
+                !matches!(state_ref, State::CANCELED | State::COMPLETED)
             },
             timeout,
         )
     }
+
     fn set_state_if<F>(&self, new_state: State, condition: F) -> Result<()>
     where
         F: Fn(&State) -> bool,
@@ -205,6 +218,7 @@ impl Dex2OatJobState {
         if let Some(current_state) = guard.as_ref() {
             if condition(current_state) {
                 *guard = Some(new_state);
+                self.cond.notify_all();
                 return Ok(());
             }
         }
@@ -220,7 +234,8 @@ impl Dex2OatJobState {
                 let old_state = state_guard.replace(State::CANCELED).unwrap();
                 self.cond.notify_all();
                 if let State::RUNNING(state_data) = old_state {
-                    let _ = state_data.compos_instance.shutdown();
+                    info!("Compilation job canceled while running");
+                    drop(state_data);
                 }
             }
         }
@@ -256,13 +271,6 @@ impl IVerifiedDex2OatTaskCallback for VerifiedDex2OatCompletionCallback {
     fn onFailure(&self, failure_details: &GuestFailureDetails) -> BinderResult<()> {
         error!("Compilation failed");
         if let Some(job_state) = self.weak_job_state.upgrade() {
-            if let Err(e) =
-                job_state.set_state_if(State::COMPLETED, |state| matches!(state, State::RUNNING(_)))
-            {
-                error!("Unexpected call to onFailure: {:?}", e);
-                return Ok(());
-            }
-
             let out_failure_details = match failure_details {
                 GuestFailureDetails::Exit_code(f) => {
                     error!(
@@ -281,8 +289,12 @@ impl IVerifiedDex2OatTaskCallback for VerifiedDex2OatCompletionCallback {
                     }
                 }
                 GuestFailureDetails::Signal(f) => {
-                    error!("dex2oat failed due to signal, signal:{}, wallclock_time_ms: {}, cpu_time_ms: {}",
-                    f.signal, f.metrics.wallclock_time_milliseconds, f.metrics.cpu_time_milliseconds);
+                    error!(
+                        "dex2oat failed due to signal, signal:{}, wallclock_time_ms: {}, cpu_time_ms: {}",
+                        f.signal,
+                        f.metrics.wallclock_time_milliseconds,
+                        f.metrics.cpu_time_milliseconds
+                    );
                     FailureDetails {
                         reason: FailureReason::Dex2OatFailed,
                         exit_code: -1,
@@ -310,6 +322,16 @@ impl IVerifiedDex2OatTaskCallback for VerifiedDex2OatCompletionCallback {
                     }
                 }
             };
+            // Transition to COMPLETED only after resolving out_failure_details.
+            // Transitioning the state drops the RunStateRAII (which closes the file
+            // descriptors owned by fd_server). We must resolve the FD paths via
+            // /proc/self/fd/ (done above) before the FDs are closed.
+            if let Err(e) =
+                job_state.set_state_if(State::COMPLETED, |state| matches!(state, State::RUNNING(_)))
+            {
+                error!("Unexpected call to onFailure: {:?}", e);
+                return Ok(());
+            }
             return self.composd_completion_callback.onFailure(&out_failure_details);
         }
         warn!(
@@ -412,11 +434,14 @@ impl Dex2OatJob {
         }
         let state = state_guard.take().unwrap();
         if let State::WAITING(state_data) = state {
-            *state_guard = Some(State::RUNNING(RunStateData { compos_instance }));
+            let fd_server = FdServer::build_from_config(state_data.fd_server_config)
+                .context("FdServer creation failed")?;
+            *state_guard = Some(State::RUNNING(RunStateRAII {
+                fd_server: Some(fd_server),
+                compos_instance: Some(compos_instance),
+            }));
             // Release the lock before calling any binder calls or waiting for the state.
             drop(state_guard);
-            let _fd_server = FdServer::build_from_config(state_data.fd_server_config)
-                .context("FdServer creation failed")?;
 
             info!("Reading system properties of host and setting system properties of CompOS");
             util::set_system_properties(|names, values| {
@@ -436,7 +461,11 @@ impl Dex2OatJob {
             info!("dex2oat started, waiting for finish");
             // Wait for the job to finish, either by succeeding, failing or getting canceled.
             let result = self.job_state.wait_for_finished_until(self.timeout_at);
+
             if result.timed_out() {
+                if let Some(State::RUNNING(run_state_raii)) = self.job_state.state.lock().take() {
+                    drop(run_state_raii);
+                }
                 self.notify_job_timed_out(format!(
                     "compilation job enqueued at {:?} for {:?} ,
                     ran for {:?} before timing out at {:?}",
@@ -445,7 +474,9 @@ impl Dex2OatJob {
                     start_time.elapsed(),
                     self.timeout_at
                 ));
+                return Ok(());
             }
+
             info!("Compilation finished");
             return Ok(());
         }
@@ -590,7 +621,9 @@ impl VerifiedDex2OatTaskQueue {
                             ),
                             Err(e) => {
                                 let file_path = util::get_path_from_fd(borrowed_fd.as_raw_fd());
-                                debug!("No verity digest for {file_path:?} available: fallback to read from fsv_meta failed ({e})");
+                                debug!(
+                                    "No verity digest for {file_path:?} available: fallback to read from fsv_meta failed ({e})"
+                                );
                                 ("".to_string(), None)
                             }
                         },
@@ -966,7 +999,8 @@ mod tests {
         let service_enum = CompOsService::Dex2Oat(service_binder);
 
         mock_instance_manager.expect_start_current_instance().return_once(move |_, _| {
-            let vm_instance = MockComposClient::default();
+            let mut vm_instance = MockComposClient::default();
+            vm_instance.expect_shutdown().once().return_const(());
             let mut lazy_service_guard = MockLazyServiceGuard::default();
             lazy_service_guard.expect_drop().return_const(());
 
