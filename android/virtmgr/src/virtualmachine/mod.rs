@@ -199,8 +199,8 @@ pub(crate) fn to_death_reason(
     mut failure_reason: &str,
 ) -> aidl_iface::DeathReason {
     use crate::crosvm::{
-        CROSVM_CRASH_STATUS, CROSVM_REBOOT_STATUS, CROSVM_START_ERROR_STATUS,
-        CROSVM_WATCHDOG_REBOOT_STATUS,
+        CROSVM_CRASH_STATUS, CROSVM_GUEST_PANIC_STATUS, CROSVM_REBOOT_STATUS,
+        CROSVM_START_ERROR_STATUS, CROSVM_WATCHDOG_REBOOT_STATUS,
     };
     use aidl_iface::DeathReason;
 
@@ -238,7 +238,7 @@ pub(crate) fn to_death_reason(
             Some(0) => DeathReason::SHUTDOWN,
             Some(CROSVM_START_ERROR_STATUS) => DeathReason::START_FAILED,
             Some(CROSVM_REBOOT_STATUS) => DeathReason::REBOOT,
-            Some(CROSVM_CRASH_STATUS) => DeathReason::CRASH,
+            Some(CROSVM_CRASH_STATUS | CROSVM_GUEST_PANIC_STATUS) => DeathReason::CRASH,
             Some(CROSVM_WATCHDOG_REBOOT_STATUS) => DeathReason::WATCHDOG_REBOOT,
             Some(_) => DeathReason::UNKNOWN,
         }
