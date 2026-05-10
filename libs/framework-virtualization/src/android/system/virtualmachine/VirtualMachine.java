@@ -143,8 +143,6 @@ import java.util.zip.ZipFile;
  * VM configuration, and a random per-instance salt. The secret can be accessed by the payload code
  * running inside the VM (using {@code AVmPayload_getVmInstanceSecret}) but is not made available
  * outside it.
- *
- * @hide
  */
 @SystemApi
 public class VirtualMachine implements AutoCloseable {
@@ -815,8 +813,6 @@ public class VirtualMachine implements AutoCloseable {
     /**
      * Returns the name of this virtual machine. The name is unique in the package and can't be
      * changed.
-     *
-     * @hide
      */
     @SystemApi
     @NonNull
@@ -831,8 +827,6 @@ public class VirtualMachine implements AutoCloseable {
      * machine can change its config, which can be done by calling {@link #setConfig}.
      *
      * <p>NOTE: This method may block and should not be called on the main thread.
-     *
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -847,8 +841,6 @@ public class VirtualMachine implements AutoCloseable {
      * Returns the current status of this virtual machine.
      *
      * <p>NOTE: This method may block and should not be called on the main thread.
-     *
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -1018,8 +1010,6 @@ public class VirtualMachine implements AutoCloseable {
     /**
      * Registers the callback object to get events from the virtual machine. If a callback was
      * already registered, it is replaced with the new one.
-     *
-     * @hide
      */
     @SystemApi
     public void setCallback(
@@ -1039,8 +1029,6 @@ public class VirtualMachine implements AutoCloseable {
 
     /**
      * Clears the currently registered callback.
-     *
-     * @hide
      */
     @SystemApi
     public void clearCallback() {
@@ -1718,7 +1706,6 @@ public class VirtualMachine implements AutoCloseable {
      *
      * @throws VirtualMachineException if the virtual machine is not stopped or could not be
      *     started.
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -2044,7 +2031,6 @@ public class VirtualMachine implements AutoCloseable {
      *
      * @throws VirtualMachineException if the stream could not be created, or capturing is turned
      *     off.
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -2070,7 +2056,6 @@ public class VirtualMachine implements AutoCloseable {
      *
      * @throws VirtualMachineException if the stream could not be created, or console input is not
      *     supported.
-     * @hide
      */
     @TestApi
     @WorkerThread
@@ -2099,7 +2084,6 @@ public class VirtualMachine implements AutoCloseable {
      *
      * @throws VirtualMachineException if the stream could not be created, or capturing is turned
      *     off.
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -2131,7 +2115,6 @@ public class VirtualMachine implements AutoCloseable {
      *
      * @throws VirtualMachineException if the virtual machine is not running or could not be
      *     stopped.
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -2193,7 +2176,6 @@ public class VirtualMachine implements AutoCloseable {
      * <p>NOTE: This method may block and should not be called on the main thread.
      *
      * @see #stop()
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -2309,7 +2291,6 @@ public class VirtualMachine implements AutoCloseable {
      * @return the old config
      * @throws VirtualMachineException if the virtual machine is not stopped, or the new config is
      *     incompatible.
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -2351,8 +2332,6 @@ public class VirtualMachine implements AutoCloseable {
      * <p>It is recommended to convert other types of exceptions (e.g. remote exceptions) to
      * VirtualMachineException, so that all connection failures will be visible under the same type
      * of exception.
-     *
-     * @hide
      */
     @SystemApi
     @SuppressLint("UnflaggedApi") // already existing functionality exposed, users should flag
@@ -2399,7 +2378,6 @@ public class VirtualMachine implements AutoCloseable {
      *
      * @throws VirtualMachineException if the virtual machine is not running or the connection
      *     failed.
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -2438,8 +2416,6 @@ public class VirtualMachine implements AutoCloseable {
      *     provider: a provider that provides the vsock connection. This
      *              provider should return connections from
      *              {@link #connectVsock}, from the VM owner.
-     *
-     * @hide
      */
     @SystemApi
     @SuppressLint("UnflaggedApi") // already existing functionality exposed, users should flag
@@ -2469,7 +2445,6 @@ public class VirtualMachine implements AutoCloseable {
      * <p>NOTE: This method may block and should not be called on the main thread.
      *
      * @throws VirtualMachineException if connecting fails.
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -2501,8 +2476,6 @@ public class VirtualMachine implements AutoCloseable {
     /**
      * Returns the root directory where all files related to this {@link VirtualMachine} (e.g.
      * {@code instance.img}, {@code apk.idsig}, etc) are stored.
-     *
-     * @hide
      */
     @TestApi
     @NonNull
@@ -2518,8 +2491,6 @@ public class VirtualMachine implements AutoCloseable {
      *
      * <p>The provisioned key pair can only be used in subsequent calls to {@link
      * AVmPayload_requestAttestationForTesting} within a running VM.
-     *
-     * @hide
      */
     // TODO: Make this static API.
     @TestApi
@@ -2547,7 +2518,6 @@ public class VirtualMachine implements AutoCloseable {
      * @return a {@link VirtualMachineDescriptor} instance that represents the VM's state.
      * @throws VirtualMachineException if the virtual machine is not stopped, or the state could not
      *     be captured.
-     * @hide
      */
     @SystemApi
     @WorkerThread

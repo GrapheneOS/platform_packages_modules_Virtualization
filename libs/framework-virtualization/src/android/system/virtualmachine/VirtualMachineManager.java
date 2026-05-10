@@ -60,8 +60,6 @@ import java.util.Map;
  *
  * <p>An instance of {@link VirtualMachineManager} can be obtained by calling {@link
  * Context#getSystemService(Class)}.
- *
- * @hide
  */
 @SystemApi
 @RequiresFeature(PackageManager.FEATURE_VIRTUALIZATION_FRAMEWORK)
@@ -84,13 +82,12 @@ public class VirtualMachineManager {
     private final Map<String, WeakReference<VirtualMachine>> mVmsByName = new ArrayMap<>();
 
     // TODO(b/442597104): Remove this API once the cache is gone.
+
     /**
      * Clear internal cache of `VirtualMachine`s.
      *
      * <p>The cache makes it difficult to test some cases without a device restart or careful GC
      * manipulation.
-     *
-     * @hide
      */
     @TestApi
     public void testOnlyClearCache() {
@@ -101,8 +98,6 @@ public class VirtualMachineManager {
 
     /**
      * Deregister the virtualization service and close its connection.
-     *
-     * @hide
      */
     @TestApi
     public void testOnlyDeregisterService() {
@@ -155,23 +150,17 @@ public class VirtualMachineManager {
 
     /**
      * Feature to include new data in the VM DICE chain.
-     *
-     * @hide
      */
     @TestApi
     public static final String FEATURE_DICE_CHANGES = IVirtualizationService.FEATURE_DICE_CHANGES;
 
     /**
      * Feature to allow network features in VM.
-     *
-     * @hide
      */
     @TestApi public static final String FEATURE_NETWORK = IVirtualizationService.FEATURE_NETWORK;
 
     /**
      * Feature to allow vendor modules in Microdroid.
-     *
-     * @hide
      */
     @TestApi
     public static final String FEATURE_VENDOR_MODULES =
@@ -179,8 +168,6 @@ public class VirtualMachineManager {
 
     /**
      * Feature to enable Secretkeeper protected secrets in Microdroid based pVMs.
-     *
-     * @hide
      */
     @TestApi
     public static final String FEATURE_LLPVM_CHANGES = IVirtualizationService.FEATURE_LLPVM_CHANGES;
@@ -190,7 +177,6 @@ public class VirtualMachineManager {
      *
      * @see #CAPABILITY_PROTECTED_VM
      * @see #CAPABILITY_NON_PROTECTED_VM
-     * @hide
      */
     @SystemApi
     @Capability
@@ -218,7 +204,6 @@ public class VirtualMachineManager {
      *
      * @throws VirtualMachineException if the VM cannot be created, or there is an existing VM with
      *     the given name.
-     * @hide
      */
     @SystemApi
     @NonNull
@@ -259,7 +244,6 @@ public class VirtualMachineManager {
      * @see #getOrCreate
      * @throws VirtualMachineException if the virtual machine exists but could not be successfully
      *     retrieved. This can be resolved by calling {@link #delete} on the VM.
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -294,7 +278,6 @@ public class VirtualMachineManager {
      *
      * @throws VirtualMachineException if the VM cannot be imported or the {@code
      *     VirtualMachineDescriptor} has already been closed.
-     * @hide
      */
     @NonNull
     @SystemApi
@@ -323,7 +306,6 @@ public class VirtualMachineManager {
      * <p>NOTE: This method may block and should not be called on the main thread.
      *
      * @throws VirtualMachineException if the virtual machine could not be created or retrieved.
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -351,7 +333,6 @@ public class VirtualMachineManager {
      *
      * @throws VirtualMachineException if the virtual machine does not exist, is not stopped, or
      *     cannot be deleted.
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -403,8 +384,6 @@ public class VirtualMachineManager {
 
     /**
      * Returns a list of supported OS names.
-     *
-     * @hide
      */
     @TestApi
     @NonNull
@@ -418,8 +397,6 @@ public class VirtualMachineManager {
 
     /**
      * Returns {@code true} if given {@code featureName} is enabled.
-     *
-     * @hide
      */
     @TestApi
     @RequiresPermission(VirtualMachine.MANAGE_VIRTUAL_MACHINE_PERMISSION)
@@ -437,8 +414,6 @@ public class VirtualMachineManager {
     /**
      * Returns {@code true} if the pVM remote attestation feature is supported. Remote attestation
      * allows a protected VM to attest its authenticity to a remote server.
-     *
-     * @hide
      */
     @SystemApi
     @RequiresPermission(VirtualMachine.MANAGE_VIRTUAL_MACHINE_PERMISSION)
@@ -458,8 +433,6 @@ public class VirtualMachineManager {
      * Returns {@code true} if Updatable VM feature is supported by AVF. Updatable VM allow secrets
      * and data to be accessible even after updates of boot images and apks. For more info see
      * packages/modules/Virtualization/docs/updatable_vm.md
-     *
-     * @hide
      */
     @SystemApi
     @RequiresPermission(VirtualMachine.MANAGE_VIRTUAL_MACHINE_PERMISSION)

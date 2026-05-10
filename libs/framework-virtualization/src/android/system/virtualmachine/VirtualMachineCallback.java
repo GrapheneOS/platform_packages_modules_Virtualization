@@ -27,8 +27,6 @@ import java.lang.annotation.RetentionPolicy;
 /**
  * Callback interface to get notified with the events from the virtual machine. The methods are
  * executed on a binder thread. Implementations can make blocking calls in the methods.
- *
- * @hide
  */
 @SystemApi
 @SuppressLint("CallbackInterface") // Guidance has changed, lint is out of date (b/245552641)

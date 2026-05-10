@@ -28,8 +28,6 @@ import java.lang.annotation.RetentionPolicy;
 
 /**
  * Exception thrown when operations on virtual machines fail.
- *
- * @hide
  */
 @SystemApi
 public class VirtualMachineException extends Exception {
