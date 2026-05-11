@@ -19,4 +19,10 @@ package android.system.virtualizationservice;
 parcelable UsbConfig {
     /** Enable the USB controller */
     boolean controller;
+    /**
+     * USB devices to passthrough into the VM, specified as "vendorId:productId" hex strings
+     * (e.g. "18d1:4ee7" for an Android device in ADB mode). The host device is looked up via
+     * /sys/bus/usb/devices and attached via the crosvm control socket at VM startup.
+     */
+    @nullable String[] devices;
 }

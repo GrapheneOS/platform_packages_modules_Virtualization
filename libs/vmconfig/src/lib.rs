@@ -257,11 +257,19 @@ impl Partition {
 pub struct UsbConfig {
     /// Enable USB controller
     pub controller: bool,
+    /// USB devices to passthrough, as "vendorId:productId" hex strings (e.g. "18d1:4ee7")
+    #[serde(default)]
+    pub devices: Vec<String>,
 }
 
 impl UsbConfig {
     fn to_parcelable(&self) -> Result<AidlUsbConfig> {
-        Ok(AidlUsbConfig { controller: self.controller })
+        let devices = if self.devices.is_empty() {
+            None
+        } else {
+            Some(self.devices.iter().map(|s| Some(s.clone())).collect())
+        };
+        Ok(AidlUsbConfig { controller: self.controller, devices })
     }
 }
 
