@@ -55,6 +55,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val _keepAwakeMinutes = MutableStateFlow(sharedPref.getInt(KEY_KEEP_AWAKE, 0))
     val keepAwakeMinutes: StateFlow<Int> = _keepAwakeMinutes.asStateFlow()
 
+    private val _consoleType =
+        MutableStateFlow(sharedPref.getString(KEY_CONSOLE_TYPE, DEFAULT_CONSOLE_TYPE)!!)
+    val consoleType: StateFlow<String> = _consoleType.asStateFlow()
+
     private val sharedPrefListener =
         SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             when (key) {
@@ -67,6 +71,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 }
                 KEY_KEEP_AWAKE -> {
                     _keepAwakeMinutes.value = sharedPref.getInt(KEY_KEEP_AWAKE, 0)
+                }
+                KEY_CONSOLE_TYPE -> {
+                    _consoleType.value =
+                        sharedPref.getString(KEY_CONSOLE_TYPE, DEFAULT_CONSOLE_TYPE)!!
                 }
             }
         }
@@ -85,6 +93,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     private val _showMemoryDialog = MutableStateFlow(false)
     val showMemoryDialog: StateFlow<Boolean> = _showMemoryDialog.asStateFlow()
+
+    private val _showConsoleTypeDialog = MutableStateFlow(false)
+    val showConsoleTypeDialog: StateFlow<Boolean> = _showConsoleTypeDialog.asStateFlow()
 
     fun setMemoryMb(mb: Int) {
         if (mb != _currentMemoryMb.value) {
@@ -108,12 +119,23 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setConsoleType(type: String) {
+        if (type != _consoleType.value) {
+            sharedPref.edit().putString(KEY_CONSOLE_TYPE, type).apply()
+            _consoleType.value = type
+        }
+    }
+
     fun setShowKeepAwakeDialog(show: Boolean) {
         _showKeepAwakeDialog.value = show
     }
 
     fun setShowMemoryDialog(show: Boolean) {
         _showMemoryDialog.value = show
+    }
+
+    fun setShowConsoleTypeDialog(show: Boolean) {
+        _showConsoleTypeDialog.value = show
     }
 
     fun dismissRebootDialog() {
@@ -152,7 +174,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         internal const val KEY_MEMORY_MIB = "memory_mib"
         internal const val KEY_DISPLAY_RESOLUTION = "display_resolution"
         internal const val KEY_KEEP_AWAKE = "keep_awake"
+        internal const val KEY_CONSOLE_TYPE = "console_type"
         const val DEFAULT_MEMORY_MIB = 1024
         const val MIN_MEMORY_MIB = 200
+        const val DEFAULT_CONSOLE_TYPE = "ttyd"
+        const val CONSOLE_TYPE_VIRTIO_CONSOLE = "virtio_console"
     }
 }

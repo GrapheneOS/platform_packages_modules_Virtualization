@@ -24,6 +24,7 @@ import android.view.WindowManager.LayoutParams.TYPE_APPLICATION
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.virtualization.terminal.R
+import com.android.virtualization.terminal.new2.core.ConsoleView
 import com.android.virtualization.terminal.new2.core.TerminalAddress
 import com.android.virtualization.terminal.new2.core.TtydView
 import com.android.virtualization.terminal.new2.core.VmController
@@ -61,6 +62,31 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
         application.createDisplayContext(disp).createWindowContext(TYPE_APPLICATION, null)
     }
     private var ttydView: TtydView? = null
+    private var consoleView: ConsoleView? = null
+
+    fun getOrCreateConsoleView(): ConsoleView {
+        if (consoleView == null) {
+            Log.d("TerminalViewModel", "Creating new ConsoleView")
+            _uiState.value = TerminalUiState.Connecting
+            consoleView =
+                ConsoleView(context).apply {
+                    onTerminalReady = { _uiState.value = TerminalUiState.Ready }
+                    onTerminalDisconnected = { _uiState.value = TerminalUiState.Disconnected }
+                    val vm = VmController.virtualMachine
+                    if (vm != null) {
+                        try {
+                            startPiping(vm.consoleOutput, vm.consoleInput, vm.name)
+                        } catch (e: Exception) {
+                            Log.e("TerminalViewModel", "Failed to start console piping", e)
+                            _uiState.value = TerminalUiState.Disconnected
+                        }
+                    } else {
+                        _uiState.value = TerminalUiState.Disconnected
+                    }
+                }
+        }
+        return consoleView!!
+    }
 
     fun getOrCreateTtydView(sessionId: String, terminalAddress: TerminalAddress): TtydView {
         if (ttydView == null) {
@@ -92,13 +118,17 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
     fun terminalClose() {
         ttydView?.terminalClose()
         ttydView = null
+        consoleView?.stopPiping()
+        consoleView = null
     }
 
     override fun onCleared() {
         super.onCleared()
-        Log.d("TerminalViewModel", "Clearing TtydView")
+        Log.d("TerminalViewModel", "Clearing views")
         ttydView?.terminalClose()
         ttydView = null
+        consoleView?.stopPiping()
+        consoleView = null
     }
 
     private val sharedThemeViewModel: ThemeViewModel

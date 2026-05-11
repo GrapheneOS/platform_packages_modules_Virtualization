@@ -67,6 +67,7 @@ internal data class ConfigJson(
     private val auto_memory_balloon: Boolean = false,
     private val boot_timeout_secs: Int?,
     private val smbios: SmbiosJson?,
+    val use_virtio_console: Boolean? = null,
 ) {
     private fun getCpuTopology(): Int {
         return when (cpu_topology) {

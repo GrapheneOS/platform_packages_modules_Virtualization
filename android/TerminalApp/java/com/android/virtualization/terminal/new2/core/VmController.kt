@@ -80,6 +80,8 @@ object VmController {
     val sessionDiscarded: SharedFlow<String> = _sessionDiscarded.asSharedFlow()
 
     private val _guestAgentController = MutableStateFlow<GuestAgentController?>(null)
+    private val _useVirtioConsole = MutableStateFlow(false)
+    val useVirtioConsole: StateFlow<Boolean> = _useVirtioConsole.asStateFlow()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val ports: StateFlow<List<OpenPort>> =
@@ -177,6 +179,14 @@ object VmController {
     fun start(customConfigPath: String? = null) {
         if (_vmState.value is VmState.Running || _vmState.value is VmState.Starting) return
 
+        val sharedPref =
+            context.getSharedPreferences(SettingsViewModel.PREFS_NAME, Context.MODE_PRIVATE)
+        val consoleType =
+            sharedPref.getString(
+                SettingsViewModel.KEY_CONSOLE_TYPE,
+                SettingsViewModel.DEFAULT_CONSOLE_TYPE,
+            )
+
         val intent = Intent(context, VmService::class.java)
         context.startForegroundService(intent)
         repositoryScope.launch {
@@ -191,7 +201,14 @@ object VmController {
                         if (customConfigPath != null) java.nio.file.Paths.get(customConfigPath)
                         else image.configPath
                     val json = ConfigJson.from(context, configPath)
+                    val effectiveUseVirtioConsole =
+                        json.use_virtio_console
+                            ?: (consoleType == SettingsViewModel.CONSOLE_TYPE_VIRTIO_CONSOLE)
+                    _useVirtioConsole.value = effectiveUseVirtioConsole
                     val configBuilder = json.toConfigBuilder(context)
+                    if (effectiveUseVirtioConsole) {
+                        configBuilder.setVmConsoleInputSupported(true)
+                    }
                     val customImageConfigBuilder = json.toCustomImageConfigBuilder(context)
 
                     _guestAgentController.value =

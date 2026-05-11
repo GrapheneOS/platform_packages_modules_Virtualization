@@ -27,7 +27,6 @@ import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
-import android.view.inputmethod.InputMethodManager
 import android.webkit.ClientCertRequest
 import android.webkit.ConsoleMessage
 import android.webkit.SslErrorHandler
@@ -50,7 +49,7 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
     var onTerminalDisconnected: (() -> Unit)? = null
     var onSessionDiscard: (() -> Unit)? = null
     var onTitleChanged: ((String) -> Unit)? = null
-    var onKeyProcessed: (() -> Unit)? = null
+    override var onKeyProcessed: (() -> Unit)? = null
     private var fontSize = (context.resources.configuration.fontScale * DEFAULT_FONT_SIZE).toInt()
 
     private val scaleGestureDetector =
@@ -196,18 +195,6 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
         }
 
         loadUrl(url.toString())
-    }
-
-    fun showSoftInput() {
-        if (requestFocus()) {
-            val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-            imm.showSoftInput(this, 0)
-        }
-    }
-
-    fun hideSoftInput() {
-        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-        imm.hideSoftInputFromWindow(windowToken, 0)
     }
 
     private fun getTerminalServiceUrl(terminalAddress: TerminalAddress, ssl: Boolean): URL? {

@@ -203,6 +203,17 @@
     <!-- Settings menu memory size valid range error message [CHAR LIMIT=none] -->
     <string name="settings_advanced_memory_valid_range">Valid range: <xliff:g id="memory_range" example="100MB - 200MB">%1$s</xliff:g></string>
 
+    <!-- Settings menu title for console type [CHAR LIMIT=none] -->
+    <string name="settings_console_type_title">Console type</string>
+    <!-- Option for ttyd console [CHAR LIMIT=none] -->
+    <string name="settings_console_type_ttyd">ttyd (Default)</string>
+    <!-- Option for virtio-console [CHAR LIMIT=none] -->
+    <string name="settings_console_type_virtio">virtio-console</string>
+    <!-- Disclaimer title for enabling virtio-console [CHAR LIMIT=none] -->
+    <string name="settings_console_type_disclaimer_title">Enable virtio-console?</string>
+    <!-- Disclaimer message for enabling virtio-console [CHAR LIMIT=none] -->
+    <string name="settings_console_type_disclaimer_message">Enabling virtio-console connects directly to the VM console. Multiple tabs and automatic login will be disabled. You will need to log in manually (default username/password: droid / droid). Changes will take effect the next time you start the Terminal app.</string>
+
     <!-- Settings menu title for display resolution [CHAR LIMIT=none] -->
     <string name="settings_display_resolution_title">Display resolution</string>
     <!-- Option for full resolution [CHAR LIMIT=none] -->

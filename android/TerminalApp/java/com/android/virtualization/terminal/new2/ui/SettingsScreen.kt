@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Power
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -311,6 +312,10 @@ fun AdvancedPage(
     val keepAwakeMinutes by settingsViewModel.keepAwakeMinutes.collectAsStateWithLifecycle()
     val showKeepAwakeDialog by settingsViewModel.showKeepAwakeDialog.collectAsStateWithLifecycle()
 
+    val consoleType by settingsViewModel.consoleType.collectAsStateWithLifecycle()
+    val showConsoleTypeDialog by
+        settingsViewModel.showConsoleTypeDialog.collectAsStateWithLifecycle()
+
     val typeToName =
         mapOf(
             GraphicsManager.AccelerationType.Lavapipe to
@@ -404,6 +409,20 @@ fun AdvancedPage(
         )
     }
 
+    if (showConsoleTypeDialog) {
+        ConsoleTypeDialog(
+            currentType = consoleType,
+            onDismissRequest = { settingsViewModel.setShowConsoleTypeDialog(false) },
+            onConfirm = {
+                if (it != consoleType) {
+                    settingsViewModel.setConsoleType(it)
+                    showRebootDialog = true
+                }
+                settingsViewModel.setShowConsoleTypeDialog(false)
+            },
+        )
+    }
+
     if (showRebootDialog) {
         AlertDialog(
             onDismissRequest = { showRebootDialog = false },
@@ -478,6 +497,17 @@ fun AdvancedPage(
                     Icon(imageVector = Icons.Default.Power, contentDescription = null)
                 },
                 modifier = Modifier.clickable { settingsViewModel.setShowKeepAwakeDialog(true) },
+            )
+            HorizontalDivider()
+        }
+        item {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_console_type_title)) },
+                supportingContent = { Text(formatConsoleType(consoleType)) },
+                leadingContent = {
+                    Icon(imageVector = Icons.Default.Terminal, contentDescription = null)
+                },
+                modifier = Modifier.clickable { settingsViewModel.setShowConsoleTypeDialog(true) },
             )
             HorizontalDivider()
         }
@@ -888,4 +918,109 @@ fun AddPortDialog(onDismissRequest: () -> Unit, onConfirm: (Int) -> Unit, ports:
             }
         },
     )
+}
+
+@Composable
+fun ConsoleTypeDialog(
+    currentType: String,
+    onDismissRequest: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    val options =
+        listOf(
+            SettingsViewModel.DEFAULT_CONSOLE_TYPE,
+            SettingsViewModel.CONSOLE_TYPE_VIRTIO_CONSOLE,
+        )
+    var selectedOption by remember { mutableStateOf(currentType) }
+    var showDisclaimer by remember { mutableStateOf(false) }
+
+    val consoleTypeToName =
+        mapOf(
+            SettingsViewModel.DEFAULT_CONSOLE_TYPE to
+                stringResource(R.string.settings_console_type_ttyd),
+            SettingsViewModel.CONSOLE_TYPE_VIRTIO_CONSOLE to
+                stringResource(R.string.settings_console_type_virtio),
+        )
+
+    if (showDisclaimer) {
+        AlertDialog(
+            onDismissRequest = { showDisclaimer = false },
+            title = { Text(stringResource(R.string.settings_console_type_disclaimer_title)) },
+            text = { Text(stringResource(R.string.settings_console_type_disclaimer_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDisclaimer = false
+                        onConfirm(SettingsViewModel.CONSOLE_TYPE_VIRTIO_CONSOLE)
+                    }
+                ) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDisclaimer = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
+    } else {
+        AlertDialog(
+            onDismissRequest = onDismissRequest,
+            title = { Text(stringResource(R.string.settings_console_type_title)) },
+            text = {
+                Column(Modifier.selectableGroup()) {
+                    options.forEach { option ->
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .height(56.dp)
+                                .selectable(
+                                    selected = (option == selectedOption),
+                                    onClick = { selectedOption = option },
+                                    role = Role.RadioButton,
+                                )
+                                .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = (option == selectedOption), onClick = null)
+                            Text(
+                                text = consoleTypeToName[option] ?: "",
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.padding(start = 16.dp),
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (
+                            selectedOption == SettingsViewModel.CONSOLE_TYPE_VIRTIO_CONSOLE &&
+                                currentType != SettingsViewModel.CONSOLE_TYPE_VIRTIO_CONSOLE
+                        ) {
+                            showDisclaimer = true
+                        } else {
+                            onConfirm(selectedOption)
+                        }
+                    }
+                ) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissRequest) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun formatConsoleType(type: String): String {
+    return when (type) {
+        SettingsViewModel.CONSOLE_TYPE_VIRTIO_CONSOLE ->
+            stringResource(R.string.settings_console_type_virtio)
+        else -> stringResource(R.string.settings_console_type_ttyd)
+    }
 }
