@@ -68,6 +68,7 @@ internal data class ConfigJson(
     private val boot_timeout_secs: Int?,
     private val smbios: SmbiosJson?,
     val use_virtio_console: Boolean? = null,
+    private val usb_config: UsbConfigJson?,
 ) {
     private fun getCpuTopology(): Int {
         return when (cpu_topology) {
@@ -137,6 +138,10 @@ internal data class ConfigJson(
 
         if (gpu != null) {
             builder.setGpuConfig(gpu.toConfig())
+        }
+
+        if (usb_config != null) {
+            builder.setUsbConfig(usb_config.toConfig())
         }
 
         if (hugepages) {
@@ -311,6 +316,18 @@ internal data class ConfigJson(
     }
 
     internal data class SmbiosJson(val oem_strings: Array<String>?)
+
+    internal data class UsbConfigJson(
+        private val controller: Boolean = false,
+        private val devices: Array<String>?,
+    ) {
+        fun toConfig(): VirtualMachineCustomImageConfig.UsbConfig {
+            return VirtualMachineCustomImageConfig.UsbConfig.Builder()
+                .setController(controller)
+                .setDevices(devices)
+                .build()
+        }
+    }
 
     companion object {
         private const val DEBUG = true
