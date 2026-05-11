@@ -754,6 +754,68 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
         Ok(tap_fd)
     }
 
+    fn openUsbDevice(&self, vendor_product: &str) -> binder::Result<ParcelFileDescriptor> {
+        check_manage_virtual_machine_usb()?;
+        let parts: Vec<&str> = vendor_product.splitn(2, ':').collect();
+        if parts.len() != 2 {
+            return Err(Status::new_exception_str(
+                ExceptionCode::ILLEGAL_ARGUMENT,
+                Some("Expected vendor:product hex string (e.g. 18d1:27a7)"),
+            ))
+            .with_log();
+        }
+        let vid = u16::from_str_radix(parts[0], 16).map_err(|_| {
+            Status::new_exception_str(ExceptionCode::ILLEGAL_ARGUMENT, Some("Invalid vendor ID"))
+        })?;
+        let pid = u16::from_str_radix(parts[1], 16).map_err(|_| {
+            Status::new_exception_str(ExceptionCode::ILLEGAL_ARGUMENT, Some("Invalid product ID"))
+        })?;
+
+        // Scan sysfs to find the USB device path.
+        let sysfs = std::path::Path::new("/sys/bus/usb/devices");
+        let entries = std::fs::read_dir(sysfs).map_err(|e| {
+            Status::new_exception_str(
+                ExceptionCode::SERVICE_SPECIFIC,
+                Some(&format!("Failed to read sysfs: {e}")),
+            )
+        })?;
+        for entry in entries.flatten() {
+            let ep = entry.path();
+            let name = entry.file_name();
+            let ns = name.to_string_lossy();
+            if ns.contains(':') || ns.starts_with("usb") {
+                continue;
+            }
+            let Ok(rv) = std::fs::read_to_string(ep.join("idVendor")) else { continue };
+            let Ok(rp) = std::fs::read_to_string(ep.join("idProduct")) else { continue };
+            let Ok(v) = u16::from_str_radix(rv.trim(), 16) else { continue };
+            let Ok(p) = u16::from_str_radix(rp.trim(), 16) else { continue };
+            if v == vid && p == pid {
+                let Ok(bus_s) = std::fs::read_to_string(ep.join("busnum")) else { continue };
+                let Ok(dev_s) = std::fs::read_to_string(ep.join("devnum")) else { continue };
+                let Ok(bus) = bus_s.trim().parse::<u32>() else { continue };
+                let Ok(dev) = dev_s.trim().parse::<u32>() else { continue };
+                let dev_path = format!("/dev/bus/usb/{bus:03}/{dev:03}");
+                let file =
+                    std::fs::OpenOptions::new().read(true).write(true).open(&dev_path).map_err(
+                        |e| {
+                            Status::new_exception_str(
+                                ExceptionCode::SERVICE_SPECIFIC,
+                                Some(&format!("Failed to open USB device {dev_path}: {e}")),
+                            )
+                        },
+                    )?;
+                info!("Opened USB device {} at {}", vendor_product, dev_path);
+                return Ok(ParcelFileDescriptor::new(file));
+            }
+        }
+        Err(Status::new_exception_str(
+            ExceptionCode::SERVICE_SPECIFIC,
+            Some(&format!("USB device {} not found", vendor_product)),
+        ))
+        .with_log()
+    }
+
     fn deleteTapInterface(&self, tap_fd: &ParcelFileDescriptor) -> binder::Result<()> {
         check_internet_permission()?;
         check_use_custom_virtual_machine()?;
@@ -1186,6 +1248,12 @@ fn check_manage_access() -> binder::Result<()> {
 /// Check whether the caller of the current Binder method is allowed to use custom VMs
 fn check_use_custom_virtual_machine() -> binder::Result<()> {
     check_permission("android.permission.USE_CUSTOM_VIRTUAL_MACHINE")
+}
+
+/// Check whether the caller of the current Binder method is allowed to pass a host
+/// USB device into a VM.
+fn check_manage_virtual_machine_usb() -> binder::Result<()> {
+    check_permission("android.permission.MANAGE_VIRTUAL_MACHINE_USB")
 }
 
 /// Check whether the caller of the current Binder method is allowed to create socket and

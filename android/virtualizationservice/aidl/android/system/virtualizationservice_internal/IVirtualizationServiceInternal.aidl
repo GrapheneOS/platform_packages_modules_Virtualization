@@ -142,6 +142,13 @@ interface IVirtualizationServiceInternal {
     void deleteTapInterface(in ParcelFileDescriptor tapFd);
 
     /**
+     * Open a USB device for VM passthrough.
+     * @param vendorProduct vendor:product hex string (e.g. "18d1:27a7").
+     * @return read/write file descriptor of the USB device.
+     */
+    ParcelFileDescriptor openUsbDevice(String vendorProduct);
+
+    /**
      * Account the caller for the corresponding Secretkeeper entry.
      * @param id Identifier for the secret held in Secretkeeper for the caller
      */
