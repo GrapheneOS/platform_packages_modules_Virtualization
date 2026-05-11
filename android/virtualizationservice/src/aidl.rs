@@ -67,8 +67,9 @@ use virtualizationmaintenance::{
     IVirtualizationMaintenance::IVirtualizationMaintenance,
     IVirtualizationReconciliationCallback::IVirtualizationReconciliationCallback,
 };
+pub use virtualizationservice::AssignableDevice::AssignableDevice;
 use virtualizationservice::{
-    AssignableDevice::AssignableDevice, IVirtualMachine::IVirtualMachine,
+    IVirtualMachine::IVirtualMachine,
     VirtualMachineDebugInfo::VirtualMachineDebugInfo,
 };
 use virtualizationservice_internal::{
@@ -636,7 +637,9 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
     fn getAssignableDevices(&self) -> binder::Result<Vec<AssignableDevice>> {
         check_use_custom_virtual_machine()?;
 
-        Ok(get_assignable_devices()?
+        Ok(get_assignable_devices()
+            .with_log()
+            .or_service_specific_exception(-1)?
             .device
             .into_iter()
             .map(|x| AssignableDevice { node: x.sysfs_path, dtbo_label: x.dtbo_label })
@@ -649,7 +652,8 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
     ) -> binder::Result<Vec<Strong<dyn IBoundDevice>>> {
         check_use_custom_virtual_machine()?;
 
-        let assignable_devices = get_assignable_devices()?.device;
+        let assignable_devices =
+            get_assignable_devices().with_log().or_service_specific_exception(-1)?.device;
         let mut devices_to_bind = Vec::new();
         for p in device_paths {
             let device = assignable_devices
