@@ -98,7 +98,7 @@ pub fn fake_client_vm_dice_artifacts() -> Result<OwnedDiceArtifacts> {
         component_name: Some(c"vm_entry"),
         component_version: Some(12),
         resettable: true,
-        security_version: Some(13),
+        security_version: Some(platform_security_patch_timestamp::TIMESTAMP),
         ..Default::default()
     };
     let config_descriptor = retry_bcc_format_config_descriptor(&config_values)?;
