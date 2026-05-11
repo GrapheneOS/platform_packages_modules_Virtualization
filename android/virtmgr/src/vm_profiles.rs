@@ -48,6 +48,7 @@ use anyhow::{ensure, Context, Result};
 use indexmap::IndexMap;
 use log::{info, warn};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::fs::File;
 use std::ops::Deref;
 use std::path::Path;
@@ -69,12 +70,85 @@ pub fn get_vm_profiles_paths() -> Vec<&'static Path> {
     ]
 }
 
+/// Represents a set of physical CPUs.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct CpuSet(Vec<usize>);
+
+impl CpuSet {
+    fn validate(&self, num_phys_cpus: usize) -> Result<()> {
+        let n = self.0.len();
+        for i in 0..n {
+            let cpu = self.0[i];
+            ensure!(cpu < num_phys_cpus, "invalid CPU {cpu} at position {i}");
+            for j in 0..i {
+                ensure!(cpu != self.0[j], "duplicate CPU {cpu} at positions {i} and {j}");
+            }
+        }
+        Ok(())
+    }
+}
+
+impl<const N: usize> From<[usize; N]> for CpuSet {
+    fn from(arr: [usize; N]) -> Self {
+        Self(Vec::from(arr))
+    }
+}
+
+impl CpuSet {
+    /// Converts the cpu set into comma separate string that can be parsed by crosvm CLI.
+    pub fn to_crosvm_arg_string(&self) -> String {
+        self.0.iter().map(|c| c.to_string()).collect::<Vec<String>>().join(",")
+    }
+}
+
+/// Configures physical CPUs each vCPU can run on.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct VCpuAffinityConfig {
+    /// Configures cpu set for each of the vCPU. Keys of the map are numbers of vCPUs.
+    /// If vCPU is omitted, then it will be scheduled on any available physical CPU.
+    pub vcpus: BTreeMap<usize, CpuSet>,
+}
+
+impl<const N: usize> From<[(usize, CpuSet); N]> for VCpuAffinityConfig {
+    fn from(arr: [(usize, CpuSet); N]) -> Self {
+        Self { vcpus: BTreeMap::from(arr) }
+    }
+}
+
+impl VCpuAffinityConfig {
+    /// Converts the vcpu affinity config into a string that can be used in --cpu-affinity arg of
+    /// crosvm CLI.
+    pub fn to_crosvm_arg_string(&self) -> String {
+        self.vcpus
+            .iter()
+            .map(|(cpu, cpu_set)| format!("{cpu}={}", cpu_set.to_crosvm_arg_string()))
+            .collect::<Vec<String>>()
+            .join(":")
+    }
+}
+
 /// Explicit CPU topology configuration of a VM.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct VCpuTopologyConfig {
     /// Number of vCPUs the VM should have.
     pub num_cpus: usize,
-    // TODO(ioffe): add vcpu affinity configuration
+    /// Configures physical CPUs each vCPU can run on.
+    pub vcpu_affinity: Option<VCpuAffinityConfig>,
+}
+
+impl VCpuTopologyConfig {
+    fn validate(&self) -> Result<()> {
+        let Some(vcpu_affinity) = &self.vcpu_affinity else {
+            return Ok(());
+        };
+        let num_phys_cpus = get_num_cpus().context("failed to get number of physical CPUs")?;
+        for (vcpu, cpu_set) in &vcpu_affinity.vcpus {
+            cpu_set
+                .validate(num_phys_cpus)
+                .with_context(|| format!("invalid cpu set for vCPU {vcpu}"))?;
+        }
+        Ok(())
+    }
 }
 
 /// Represent a CPU topology of a scheduling part of a VM profile.
@@ -104,7 +178,10 @@ impl VmSchedProfile {
                 "use_virtfreq requires cpu_topology.match_host"
             );
         }
-        Ok(())
+        match &self.cpu_topology {
+            CpuTopology::VCpuTopology(config) => config.validate(),
+            CpuTopology::MatchHost => Ok(()),
+        }
     }
 
     /// Computes the actual scheduling profile based on the CPU affinity of the calling process.
@@ -118,6 +195,7 @@ impl VmSchedProfile {
                     Ok(VmSchedProfile {
                         cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
                             num_cpus: get_num_cpus().context("failed to get CPU count")?,
+                            vcpu_affinity: None,
                         }),
                         use_virtfreq: false,
                     })
@@ -149,6 +227,7 @@ impl From<&I::CpuOptions> for VmSchedProfile {
             I::CpuTopology::CpuCount(count) => VmSchedProfile {
                 cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
                     num_cpus: count.try_into().unwrap(),
+                    vcpu_affinity: None,
                 }),
                 use_virtfreq: false,
             },
@@ -227,26 +306,127 @@ impl VmProfiles {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nix::sched::{sched_setaffinity, CpuSet};
+    use nix::sched::{sched_setaffinity, CpuSet as NixCpuSet};
     use nix::unistd::getpid;
     use tempfile::NamedTempFile;
 
     #[test]
-    fn test_vm_sched_profile_validate() -> Result<()> {
-        let valid = VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true };
-        valid.validate()?;
+    fn test_cpu_set_from() {
+        assert_eq!(CpuSet::from([3, 5, 7]), CpuSet(vec![3, 5, 7]));
+    }
 
+    #[test]
+    fn test_vcpu_affinity_config_from() {
+        assert_eq!(
+            VCpuAffinityConfig::from([(0, CpuSet::from([3, 5])), (1, CpuSet::from([0, 1]))]),
+            VCpuAffinityConfig {
+                vcpus: BTreeMap::from([(0, CpuSet(vec![3, 5])), (1, CpuSet(vec![0, 1]))])
+            }
+        );
+    }
+
+    #[test]
+    fn test_to_crosvm_arg_cpu_set() {
+        let cpu_set = CpuSet(vec![1, 2, 5]);
+        assert_eq!("1,2,5", cpu_set.to_crosvm_arg_string());
+    }
+
+    #[test]
+    fn test_to_crosvm_arg_string_per_vcpu_affinity() {
+        let vcpu_affinity = VCpuAffinityConfig {
+            vcpus: BTreeMap::from([
+                (0, CpuSet(vec![1, 2])),
+                (1, CpuSet(vec![3, 4])),
+                (2, CpuSet(vec![2, 3, 5])),
+            ]),
+        };
+        assert_eq!("0=1,2:1=3,4:2=2,3,5", vcpu_affinity.to_crosvm_arg_string());
+    }
+
+    #[test]
+    fn test_cpu_set_validate_valid() -> Result<()> {
+        let cpu_set = CpuSet(vec![0, 3, 5]);
+        cpu_set.validate(7)
+    }
+
+    #[test]
+    fn test_cpu_set_validate_invalid_cpu() -> Result<()> {
+        let cpu_set = CpuSet(vec![0, 5, 8]);
+        assert!(cpu_set.validate(6).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn test_cpu_set_validate_duplicate_cpu() -> Result<()> {
+        let cpu_set = CpuSet(vec![0, 5, 3, 2, 5]);
+        assert!(cpu_set.validate(6).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn test_vm_sched_profile_validate_valid_match_host() -> Result<()> {
+        let valid = VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true };
+        valid.validate()
+    }
+
+    #[test]
+    fn test_vm_sched_profile_validate_valid_num_cpus_no_affinity() -> Result<()> {
         let valid = VmSchedProfile {
-            cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig { num_cpus: 3 }),
+            cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
+                num_cpus: 3,
+                vcpu_affinity: None,
+            }),
             use_virtfreq: false,
         };
-        valid.validate()?;
+        valid.validate()
+    }
 
+    #[test]
+    fn test_vm_sched_profile_validate_invalid_num_cpus_with_virtfreq() -> Result<()> {
         let invalid = VmSchedProfile {
-            cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig { num_cpus: 3 }),
+            cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
+                num_cpus: 3,
+                vcpu_affinity: None,
+            }),
             use_virtfreq: true,
         };
         assert!(invalid.validate().is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn test_vm_sched_profile_validate_valid_num_cpus_per_vcpu_affinity() -> Result<()> {
+        let vcpu_affinity = VCpuAffinityConfig {
+            vcpus: BTreeMap::from([(0, CpuSet(vec![0])), (2, CpuSet(vec![0]))]),
+        };
+        let valid = VmSchedProfile {
+            cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
+                num_cpus: 3,
+                vcpu_affinity: Some(vcpu_affinity),
+            }),
+            use_virtfreq: false,
+        };
+        valid.validate()
+    }
+
+    #[test]
+    fn test_vm_sched_profile_validate_invalid_per_vcpu_affinity_invalid_cpuset() -> Result<()> {
+        // Should be safe to assume that we won't have devices with 17240 CPUs for a while.
+        let vcpu_affinity = VCpuAffinityConfig {
+            vcpus: BTreeMap::from([
+                (0, CpuSet(vec![0])),
+                (1, CpuSet(vec![1])),
+                (2, CpuSet(vec![0, 5, 17239])),
+            ]),
+        };
+        let valid = VmSchedProfile {
+            cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
+                num_cpus: 3,
+                vcpu_affinity: Some(vcpu_affinity),
+            }),
+            use_virtfreq: false,
+        };
+        assert!(valid.validate().is_err());
         Ok(())
     }
 
@@ -262,7 +442,10 @@ mod tests {
             VmProfile {
                 name: "first".to_string(),
                 sched: VmSchedProfile {
-                    cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig { num_cpus: 3 }),
+                    cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
+                        num_cpus: 3,
+                        vcpu_affinity: None,
+                    }),
                     use_virtfreq: false,
                 },
             },
@@ -282,10 +465,25 @@ mod tests {
             },
         ])?;
 
+        let vm_profiles3 = write_vm_profiles(vec![VmProfile {
+            name: "per_vcpu_affinity".to_string(),
+            sched: VmSchedProfile {
+                cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
+                    num_cpus: 2,
+                    vcpu_affinity: Some(VCpuAffinityConfig::from([
+                        (0, CpuSet(vec![0])),
+                        (1, CpuSet(vec![1])),
+                    ])),
+                }),
+                use_virtfreq: false,
+            },
+        }])?;
+
         let paths = vec![
             vm_profiles1.path(),
             Path::new("/data/local/tmp/does/not/exist"),
             vm_profiles2.path(),
+            vm_profiles3.path(),
         ];
         let vm_profiles = VmProfiles::build_profiles(paths)?;
         assert_eq!(
@@ -294,7 +492,10 @@ mod tests {
                 VmProfile {
                     name: "first".to_string(),
                     sched: VmSchedProfile {
-                        cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig { num_cpus: 3 }),
+                        cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
+                            num_cpus: 3,
+                            vcpu_affinity: None
+                        }),
                         use_virtfreq: false,
                     },
                 },
@@ -312,6 +513,19 @@ mod tests {
                         use_virtfreq: true,
                     },
                 },
+                VmProfile {
+                    name: "per_vcpu_affinity".to_string(),
+                    sched: VmSchedProfile {
+                        cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
+                            num_cpus: 2,
+                            vcpu_affinity: Some(VCpuAffinityConfig::from([
+                                (0, CpuSet(vec![0])),
+                                (1, CpuSet(vec![1])),
+                            ]))
+                        }),
+                        use_virtfreq: false,
+                    },
+                },
             ])
         );
         Ok(())
@@ -327,7 +541,10 @@ mod tests {
             VmProfile {
                 name: "bar".to_string(),
                 sched: VmSchedProfile {
-                    cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig { num_cpus: 5 }),
+                    cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
+                        num_cpus: 5,
+                        vcpu_affinity: None,
+                    }),
                     use_virtfreq: false,
                 },
             },
@@ -338,7 +555,10 @@ mod tests {
             VmProfile {
                 name: "bar".to_string(),
                 sched: VmSchedProfile {
-                    cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig { num_cpus: 5 }),
+                    cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
+                        num_cpus: 5,
+                        vcpu_affinity: None
+                    }),
                     use_virtfreq: false,
                 },
             }
@@ -365,7 +585,10 @@ mod tests {
         assert_eq!(
             VmSchedProfile::from(&cpu_options),
             VmSchedProfile {
-                cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig { num_cpus: 7 }),
+                cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
+                    num_cpus: 7,
+                    vcpu_affinity: None
+                }),
                 use_virtfreq: false
             }
         );
@@ -374,7 +597,10 @@ mod tests {
     #[test]
     fn test_compute_actual_shed_profile_num_cpus() -> Result<()> {
         let sched_config = VmSchedProfile {
-            cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig { num_cpus: 7 }),
+            cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
+                num_cpus: 7,
+                vcpu_affinity: None,
+            }),
             use_virtfreq: false,
         };
         assert_eq!(sched_config.compute_actual_sched_profile()?, sched_config);
@@ -384,7 +610,7 @@ mod tests {
     #[test]
     fn test_compute_actual_shed_profile_match_host_all_cpus_allowed() -> Result<()> {
         let cpu_count = get_num_cpus().unwrap();
-        let mut cpu_set = CpuSet::new();
+        let mut cpu_set = NixCpuSet::new();
         for i in 0..cpu_count {
             cpu_set.set(i)?;
         }
@@ -403,7 +629,7 @@ mod tests {
             return Ok(());
         }
 
-        let mut cpu_set = CpuSet::new();
+        let mut cpu_set = NixCpuSet::new();
         cpu_set.set(0)?;
         for i in 1..cpu_count {
             cpu_set.unset(i)?;
@@ -414,7 +640,10 @@ mod tests {
         assert_eq!(
             sched_config.compute_actual_sched_profile()?,
             VmSchedProfile {
-                cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig { num_cpus: cpu_count }),
+                cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
+                    num_cpus: cpu_count,
+                    vcpu_affinity: None
+                }),
                 use_virtfreq: false
             }
         );
@@ -424,7 +653,10 @@ mod tests {
     #[test]
     fn test_get_num_vcpus_cpu_topology_num_cpus() -> Result<()> {
         let sched_config = VmSchedProfile {
-            cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig { num_cpus: 5 }),
+            cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
+                num_cpus: 5,
+                vcpu_affinity: None,
+            }),
             use_virtfreq: false,
         };
         assert_eq!(5, sched_config.get_num_vcpus()?);
