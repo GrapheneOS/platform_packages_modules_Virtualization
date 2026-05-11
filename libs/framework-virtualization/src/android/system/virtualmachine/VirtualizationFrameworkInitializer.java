@@ -24,8 +24,6 @@ import android.content.Context;
 
 /**
  * Holds initialization code for virtualization module
- *
- * @hide
  */
 @SystemApi(client = SystemApi.Client.MODULE_LIBRARIES)
 public class VirtualizationFrameworkInitializer {

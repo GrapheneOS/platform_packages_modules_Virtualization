@@ -79,8 +79,6 @@ import java.util.zip.ZipFile;
  * Represents a configuration of a virtual machine. A configuration consists of hardware
  * configurations like the number of CPUs and the size of RAM, and software configurations like the
  * payload to run on the virtual machine.
- *
- * @hide
  */
 @SystemApi
 public final class VirtualMachineConfig {
@@ -126,16 +124,12 @@ public final class VirtualMachineConfig {
     /**
      * Not debuggable at all. No log is exported from the VM. Debugger can't be attached to the app
      * process running in the VM. This is the default level.
-     *
-     * @hide
      */
     @SystemApi public static final int DEBUG_LEVEL_NONE = 0;
 
     /**
      * Fully debuggable. All logs (both logcat and kernel message) are exported. All processes
      * running in the VM can be attached to the debugger. Rooting is possible.
-     *
-     * @hide
      */
     @SystemApi public static final int DEBUG_LEVEL_FULL = 1;
 
@@ -152,8 +146,6 @@ public final class VirtualMachineConfig {
     /**
      * Run VM with 1 vCPU. This is the default option, usually the fastest to boot and consuming the
      * least amount of resources. Typically the best option for small or ephemeral workloads.
-     *
-     * @hide
      */
     @SystemApi public static final int CPU_TOPOLOGY_ONE_CPU = 0;
 
@@ -161,8 +153,6 @@ public final class VirtualMachineConfig {
      * Run VM with vCPU topology matching the physical CPU topology of the host. Usually takes
      * longer to boot and consumes more resources compared to a single vCPU. Typically a good option
      * for long-running workloads that benefit from parallel execution.
-     *
-     * @hide
      */
     @SystemApi public static final int CPU_TOPOLOGY_MATCH_HOST = 1;
 
@@ -276,7 +266,6 @@ public final class VirtualMachineConfig {
      * OS name of microdroid using microdroid kernel.
      *
      * @see Builder#setOs
-     * @hide
      */
     @TestApi
     @OsName
@@ -524,8 +513,6 @@ public final class VirtualMachineConfig {
     /**
      * Returns the absolute path of the APK which should contain the binary payload that will
      * execute within the VM. Returns null if no specific path has been set.
-     *
-     * @hide
      */
     @SystemApi
     @Nullable
@@ -536,8 +523,6 @@ public final class VirtualMachineConfig {
     /**
      * Returns the package names of any extra APKs that have been requested for the VM. They are
      * returned in the order in which they were added via {@link Builder#addExtraApk}.
-     *
-     * @hide
      */
     @TestApi
     @NonNull
@@ -548,8 +533,6 @@ public final class VirtualMachineConfig {
     /**
      * Returns the path within the APK to the payload config file that defines software aspects of
      * the VM.
-     *
-     * @hide
      */
     @TestApi
     @Nullable
@@ -570,8 +553,6 @@ public final class VirtualMachineConfig {
     /**
      * Returns the name of the payload binary file, in the {@code lib/<ABI>} directory of the APK,
      * that will be executed within the VM.
-     *
-     * @hide
      */
     @SystemApi
     @Nullable
@@ -581,8 +562,6 @@ public final class VirtualMachineConfig {
 
     /**
      * Returns the debug level for the VM.
-     *
-     * @hide
      */
     @SystemApi
     @DebugLevel
@@ -592,8 +571,6 @@ public final class VirtualMachineConfig {
 
     /**
      * Returns whether the VM's memory will be protected from the host.
-     *
-     * @hide
      */
     @SystemApi
     public boolean isProtectedVm() {
@@ -603,8 +580,6 @@ public final class VirtualMachineConfig {
     /**
      * Returns the amount of RAM that will be made available to the VM, or 0 if the default size
      * will be used.
-     *
-     * @hide
      */
     @SystemApi
     @IntRange(from = 0)
@@ -614,8 +589,6 @@ public final class VirtualMachineConfig {
 
     /**
      * Returns the CPU topology configuration of the VM.
-     *
-     * @hide
      */
     @SystemApi
     @CpuTopology
@@ -625,8 +598,6 @@ public final class VirtualMachineConfig {
 
     /**
      * Returns whether encrypted storage is enabled or not.
-     *
-     * @hide
      */
     @SystemApi
     public boolean isEncryptedStorageEnabled() {
@@ -646,8 +617,6 @@ public final class VirtualMachineConfig {
     /**
      * Returns the size of encrypted storage (in bytes) available in the VM, or 0 if encrypted
      * storage is not enabled
-     *
-     * @hide
      */
     @SystemApi
     @IntRange(from = 0)
@@ -660,7 +629,6 @@ public final class VirtualMachineConfig {
      * automatically forwarded to the host logcat.
      *
      * @see Builder#setVmOutputCaptured
-     * @hide
      */
     @SystemApi
     public boolean isVmOutputCaptured() {
@@ -671,7 +639,6 @@ public final class VirtualMachineConfig {
      * Returns whether the app can write to the VM console.
      *
      * @see Builder#setVmConsoleInputSupported
-     * @hide
      */
     @TestApi
     public boolean isVmConsoleInputSupported() {
@@ -692,7 +659,6 @@ public final class VirtualMachineConfig {
      * Returns the OS of the VM.
      *
      * @see Builder#setOs
-     * @hide
      */
     @TestApi
     @NonNull
@@ -705,7 +671,6 @@ public final class VirtualMachineConfig {
      * Returns whether this VM enabled the hint to use transparent huge pages.
      *
      * @see Builder#setShouldUseHugepages
-     * @hide
      */
     @SystemApi
     @FlaggedApi(Flags.FLAG_PROMOTE_SET_SHOULD_USE_HUGEPAGES_TO_SYSTEM_API)
@@ -721,7 +686,6 @@ public final class VirtualMachineConfig {
      * mode) are considered incompatible.
      *
      * @see VirtualMachine#setConfig
-     * @hide
      */
     @SystemApi
     public boolean isCompatibleWith(@NonNull VirtualMachineConfig other) {
@@ -1069,8 +1033,6 @@ public final class VirtualMachineConfig {
 
     /**
      * A builder used to create a {@link VirtualMachineConfig}.
-     *
-     * @hide
      */
     @SystemApi
     public static final class Builder {
@@ -1102,8 +1064,6 @@ public final class VirtualMachineConfig {
 
         /**
          * Creates a builder for the given context.
-         *
-         * @hide
          */
         @SystemApi
         public Builder(@NonNull Context context) {
@@ -1123,8 +1083,6 @@ public final class VirtualMachineConfig {
 
         /**
          * Builds an immutable {@link VirtualMachineConfig}
-         *
-         * @hide
          */
         @SystemApi
         @NonNull
@@ -1207,8 +1165,6 @@ public final class VirtualMachineConfig {
          * Sets the absolute path of the APK containing the binary payload that will execute within
          * the VM. If not set explicitly, defaults to the split APK containing the payload, if there
          * is one, and otherwise the primary APK of the context.
-         *
-         * @hide
          */
         @SystemApi
         @NonNull
@@ -1225,8 +1181,6 @@ public final class VirtualMachineConfig {
          * Specify the package name of an extra APK to be included in the VM. Each extra APK is
          * mounted, in unzipped form, inside the VM, allowing access to the code and/or data within
          * it. The VM entry point must be in the main APK.
-         *
-         * @hide
          */
         @TestApi
         @NonNull
@@ -1240,8 +1194,6 @@ public final class VirtualMachineConfig {
          * the VM. The file is a JSON file; see
          * packages/modules/Virtualization/libs/libmicrodroid_payload_metadata/config/src/lib.rs for
          * the format.
-         *
-         * @hide
          */
         @RequiresPermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION)
         @TestApi
@@ -1271,8 +1223,6 @@ public final class VirtualMachineConfig {
          *
          * <p>Note that VMs only support 64-bit code, even if the owning app is running as a 32-bit
          * process.
-         *
-         * @hide
          */
         @SystemApi
         @NonNull
@@ -1296,8 +1246,6 @@ public final class VirtualMachineConfig {
          *
          * <p>Note that it isn't possible to {@linkplain #isCompatibleWith change} the debug level
          * of a VM instance; debug and non-debug VMs always have different secrets.
-         *
-         * @hide
          */
         @SystemApi
         @NonNull
@@ -1321,7 +1269,6 @@ public final class VirtualMachineConfig {
          * VM instance; protected and non-protected VMs always have different secrets.
          *
          * @see VirtualMachineManager#getCapabilities
-         * @hide
          */
         @SystemApi
         @NonNull
@@ -1350,8 +1297,6 @@ public final class VirtualMachineConfig {
          * in order to save resources. You will pay ~1.4% of this cost or more
          * for the associated struct pages on a 4 KB Linux page size VM or
          * approximately 0.4% of this on a 16 KB page size VM.
-         *
-         * @hide
          */
         @SystemApi
         @NonNull
@@ -1369,8 +1314,6 @@ public final class VirtualMachineConfig {
          * <p>This determines how many virtual CPUs will be created, and their performance and
          * scheduling characteristics, such as affinity masks. Topology also has an effect on memory
          * usage as each vCPU requires additional memory to keep its state.
-         *
-         * @hide
          */
         @SystemApi
         @NonNull
@@ -1406,8 +1349,6 @@ public final class VirtualMachineConfig {
          * the encrypted data is modified.
          *
          * <p>Deleting the VM will delete the encrypted data - there is no way to recover that data.
-         *
-         * @hide
          */
         @SystemApi
         @NonNull
@@ -1435,8 +1376,6 @@ public final class VirtualMachineConfig {
          *
          * <p>The {@linkplain #setDebugLevel debug level} must be {@link #DEBUG_LEVEL_FULL} to be
          * set as true.
-         *
-         * @hide
          */
         @SystemApi
         @NonNull
@@ -1453,8 +1392,6 @@ public final class VirtualMachineConfig {
          *
          * <p>The {@linkplain #setDebugLevel debug level} must be {@link #DEBUG_LEVEL_FULL} to be
          * set as true.
-         *
-         * @hide
          */
         @TestApi
         @NonNull
@@ -1482,8 +1419,6 @@ public final class VirtualMachineConfig {
 
         /**
          * Sets the path to the disk image with vendor-specific modules.
-         *
-         * @hide
          */
         @TestApi
         @RequiresPermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION)
@@ -1498,8 +1433,6 @@ public final class VirtualMachineConfig {
          * Sets an OS for the VM. Defaults to {@code "microdroid"}.
          *
          * <p>See {@link VirtualMachineManager#getSupportedOSList} for available OS names.
-         *
-         * @hide
          */
         @TestApi
         @RequiresPermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION)
@@ -1514,8 +1447,6 @@ public final class VirtualMachineConfig {
          *
          * <p>Note that this Api is required for testing older devices or VMs which rely on legacy
          * rollback mechanism.
-         *
-         * @hide
          */
         @TestApi
         @RequiresPermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION)
@@ -1554,7 +1485,6 @@ public final class VirtualMachineConfig {
          * @see <a
          *     href="https://cs.android.com/android/platform/superproject/main/+/main:packages/modules/Virtualization/docs/hugepages.md">Huge
          *     Pages</a>
-         * @hide
          */
         @SystemApi
         @FlaggedApi(Flags.FLAG_PROMOTE_SET_SHOULD_USE_HUGEPAGES_TO_SYSTEM_API)

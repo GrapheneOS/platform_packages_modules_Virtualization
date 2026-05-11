@@ -33,8 +33,6 @@ import java.io.IOException;
  * <p>You can capture the current state of VM by creating an instance of this class with {@link
  * VirtualMachine#toDescriptor}, optionally pass it to another App, and then build an identical VM
  * with the descriptor received.
- *
- * @hide
  */
 @SystemApi
 public final class VirtualMachineDescriptor implements Parcelable, AutoCloseable {
