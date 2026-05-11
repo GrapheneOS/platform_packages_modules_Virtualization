@@ -69,7 +69,7 @@ public class MicrodroidCapabilitiesTest extends MicrodroidDeviceTestBase {
     public void avfIsRequired() {
         assumeVsrCompliant();
         assume().withMessage("Requirement doesn't apply due to vendor API level")
-                .that(getVendorApiLevel())
+                .that(getFirstVendorApiLevel())
                 .isAtLeast(202404);
         boolean avfSupported =
                 getContext().getPackageManager().hasSystemFeature(FEATURE_VIRTUALIZATION_FRAMEWORK);
