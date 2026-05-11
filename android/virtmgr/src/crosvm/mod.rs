@@ -26,7 +26,7 @@ pub use runner::{
     CROSVM_WATCHDOG_REBOOT_STATUS,
 };
 
-use crate::aidl;
+use crate::aidl as I;
 use crate::atom::write_vm_exited_stats_sync;
 use crate::debug_config::DebugConfig;
 use crate::virtualization_service::check_use_relaxed_microdroid_rollback_protection;
@@ -180,8 +180,8 @@ impl VmState {
                                 virtualmachine::global_service()
                                     .unwrap()
                                     .forwardAtom(
-                                        &aidl::Atom::PsiMonitorFailedReported(
-                                            aidl::PsiMonitorFailedReported {
+                                        &I::Atom::PsiMonitorFailedReported(
+                                            I::PsiMonitorFailedReported {
                                                 exponentialBackoffSeconds: expo_bo
                                                     .try_into()
                                                     .unwrap(),
@@ -245,12 +245,10 @@ fn trigger_trim(instance: &Arc<VmInstance>) {
     // Full contention detected, send a trim request
     if let Some(guest_agent) = &*instance.guest_agent.lock().unwrap() {
         match guest_agent.getAgentExtension(
-            <crate::aidl::BnMicrodroidGuestAgent as binder::binder_impl::Remotable>::get_descriptor(
-            ),
+            <I::BnMicrodroidGuestAgent as binder::binder_impl::Remotable>::get_descriptor(),
         ) {
             Ok(Some(binder)) => {
-                if let Ok(agent) = binder.into_interface::<dyn crate::aidl::IMicrodroidGuestAgent>()
-                {
+                if let Ok(agent) = binder.into_interface::<dyn I::IMicrodroidGuestAgent>() {
                     if let Err(e) = agent.trimAsync() {
                         error!("IMicrodroidGuestAgent::trimAsync failed: {e:#}");
                     }
@@ -433,7 +431,7 @@ pub struct VmInstance {
     /// Callbacks to clients of the VM.
     pub callbacks: VirtualMachineCallbacks,
     /// Guest agent running on the VM
-    pub guest_agent: Mutex<Option<Strong<dyn aidl::IGuestAgent>>>,
+    pub guest_agent: Mutex<Option<Strong<dyn I::IGuestAgent>>>,
     /// Port number where the guest agent is listening
     pub guest_agent_port: Mutex<Option<i32>>,
     /// Recorded metrics of VM such as timestamp or cpu / memory usage.
@@ -446,7 +444,7 @@ pub struct VmInstance {
     pub host_services: Vec<String>,
     /// Represents a Key Encryption Key (KEK) stored on app's private data directory. This KEK is
     /// used to set up the encrypted store of guest.
-    pub encrypted_store_kek: Option<Strong<dyn aidl::IEncryptedStoreKEK>>,
+    pub encrypted_store_kek: Option<Strong<dyn I::IEncryptedStoreKEK>>,
     /// The latest lifecycle state which the payload reported itself to be in.
     payload_state: Mutex<PayloadState>,
     /// Represents the condition that payload_state was updated
@@ -484,7 +482,7 @@ impl VmInstance {
         instance_id: [u8; 64],
         vendor_tee_services: Vec<String>,
         host_services: Vec<String>,
-        encrypted_store_kek: Option<Strong<dyn aidl::IEncryptedStoreKEK>>,
+        encrypted_store_kek: Option<Strong<dyn I::IEncryptedStoreKEK>>,
     ) -> Result<VmInstance, Error> {
         let cid = config.cid;
         let name = config.name.clone();
@@ -967,7 +965,7 @@ impl VmInstance {
     }
 
     /// Sets the guest agent for this VM.
-    pub fn set_guest_agent(&self, port: i32, guest_agent: &Strong<dyn aidl::IGuestAgent>) {
+    pub fn set_guest_agent(&self, port: i32, guest_agent: &Strong<dyn I::IGuestAgent>) {
         *self.guest_agent.lock().unwrap() = Some(guest_agent.clone());
         *self.guest_agent_port.lock().unwrap() = Some(port);
         self.vm_state_changed_condvar.notify_all();
@@ -1043,7 +1041,7 @@ impl VmInstance {
         unsafe { Ok(OwnedFd::from_raw_fd(vm_desc.descriptor.vm_fd)) }
     }
 
-    pub fn add_display(&self, config: &aidl::DisplayConfig) -> Result<()> {
+    pub fn add_display(&self, config: &I::DisplayConfig) -> Result<()> {
         let socket_path_cstring = path_to_cstring(&self.crosvm_control_socket_path);
 
         // SAFETY: The provided pointer points to a valid C string containing the socket path.
@@ -1077,7 +1075,7 @@ impl VmInstance {
         Ok(())
     }
 
-    pub fn list_displays(&self) -> Result<Vec<aidl::VirtualMachineDisplay>> {
+    pub fn list_displays(&self) -> Result<Vec<I::VirtualMachineDisplay>> {
         let socket_path_cstring = path_to_cstring(&self.crosvm_control_socket_path);
         let max_displays = crosvm_control::crosvm_client_max_gpu_displays();
         let mut entries = vec![zerocopy::FromZeros::new_zeroed(); max_displays];
@@ -1098,9 +1096,9 @@ impl VmInstance {
 
         Ok(entries[0..num_displays as usize]
             .iter()
-            .map(|d| aidl::VirtualMachineDisplay {
+            .map(|d| I::VirtualMachineDisplay {
                 id: d.id as i32,
-                config: aidl::DisplayConfig {
+                config: I::DisplayConfig {
                     width: d.width as i32,
                     height: d.height as i32,
                     horizontalDpi: d.horizontal_dpi as i32,
@@ -1146,7 +1144,7 @@ pub struct AudioConfig {
 
 /// All information needed for running crosvm
 pub struct RunContext<'a> {
-    pub config: &'a aidl::VirtualMachineRawConfig,
+    pub config: &'a I::VirtualMachineRawConfig,
     pub debug_config: &'a DebugConfig,
     pub cid: Cid,
     pub temp_dir: &'a Path,
@@ -1255,7 +1253,7 @@ pub fn estimate_swiotlb_usage_mib(inputs: SwiotlbEstimateInputs) -> u32 {
     total.div_ceil(1024 * 1024)
 }
 
-pub fn get_swiotlb_mib(config: &aidl::VirtualMachineRawConfig) -> u32 {
+pub fn get_swiotlb_mib(config: &I::VirtualMachineRawConfig) -> u32 {
     if !config.protectedVm {
         0
     } else if config.swiotlbMib > 0 {
@@ -1270,7 +1268,7 @@ pub fn get_swiotlb_mib(config: &aidl::VirtualMachineRawConfig) -> u32 {
     }
 }
 
-pub fn get_ramdump_mib(config: &aidl::VirtualMachineRawConfig, debug_config: &DebugConfig) -> u32 {
+pub fn get_ramdump_mib(config: &I::VirtualMachineRawConfig, debug_config: &DebugConfig) -> u32 {
     let using_gki =
         if !cfg!(vendor_module) { false } else { config.osName.starts_with("microdroid_gki-") };
     if debug_config.is_ramdump_needed() && !using_gki {

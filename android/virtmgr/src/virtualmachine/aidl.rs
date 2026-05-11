@@ -16,7 +16,7 @@
 
 use avflog::LogResult;
 use android_hardware_virtualization_capabilities_capabilities_service::aidl::android::hardware::virtualization::capabilities::IVmCapabilitiesService::IVmCapabilitiesService;
-use crate::aidl as aidl_iface;
+use crate::aidl as I;
 use crate::atom::write_vm_booted_stats;
 use crate::crosvm::{PayloadState, VmInstance, VmState};
 use crate::secretkeeper;
@@ -54,8 +54,8 @@ impl VirtualMachine {
     pub fn create(
         instance: Arc<VmInstance>,
         secretkeeper_status: secretkeeper::SecretkeeperStatus,
-    ) -> Strong<dyn aidl_iface::IVirtualMachine> {
-        aidl_iface::BnVirtualMachine::new_binder(
+    ) -> Strong<dyn I::IVirtualMachine> {
+        I::BnVirtualMachine::new_binder(
             VirtualMachine { instance, secretkeeper_status },
             BinderFeatures::default(),
         )
@@ -89,7 +89,7 @@ impl VirtualMachine {
 /// actually doesn't return the local object, but a holder object (VirtualMachineBinder) which is
 /// automatically dereferenced to the local object
 pub fn to_local_object(
-    binder: &Strong<dyn aidl_iface::IVirtualMachine>,
+    binder: &Strong<dyn I::IVirtualMachine>,
 ) -> Result<impl Deref<Target = VirtualMachine>> {
     let binder = binder.as_binder().try_into().context("Not a local reference")?;
     Ok(VirtualMachineBinder(binder))
@@ -112,13 +112,13 @@ fn validate_vsock_port(port: u32) -> binder::Result<()> {
         Ok(())
     } else {
         Err(Status::new_service_specific_error_str(
-            aidl_iface::ERROR_UNEXPECTED,
+            I::ERROR_UNEXPECTED,
             Some(format!("Can't connect to privileged port {port}")),
         ))
     }
 }
 
-struct VirtualMachineBinder(binder::binder_impl::Binder<aidl_iface::BnVirtualMachine>);
+struct VirtualMachineBinder(binder::binder_impl::Binder<I::BnVirtualMachine>);
 
 impl Deref for VirtualMachineBinder {
     type Target = VirtualMachine;
@@ -189,18 +189,18 @@ impl Interface for VirtualMachine {
     }
 }
 
-impl aidl_iface::IVirtualMachine for VirtualMachine {
+impl I::IVirtualMachine for VirtualMachine {
     fn getCid(&self) -> binder::Result<i32> {
         Ok(self.instance.cid as i32)
     }
 
-    fn getState(&self) -> binder::Result<aidl_iface::VirtualMachineState> {
+    fn getState(&self) -> binder::Result<I::VirtualMachineState> {
         Ok(get_state(&self.instance))
     }
 
     fn registerCallback(
         &self,
-        callback: &Strong<dyn aidl_iface::IVirtualMachineCallback>,
+        callback: &Strong<dyn I::IVirtualMachineCallback>,
     ) -> binder::Result<()> {
         // Don't check permission. The owner of the VM might have passed this binder object to
         // others.
@@ -219,7 +219,7 @@ impl aidl_iface::IVirtualMachine for VirtualMachine {
 
     fn unregisterCallback(
         &self,
-        callback: &Strong<dyn aidl_iface::IVirtualMachineCallback>,
+        callback: &Strong<dyn I::IVirtualMachineCallback>,
     ) -> binder::Result<()> {
         // Don't check permission. The owner of the VM might have passed this binder object to
         // others.
@@ -231,9 +231,9 @@ impl aidl_iface::IVirtualMachine for VirtualMachine {
         if crate::virtualization_service::is_shutting_down()? {
             self.instance
                 .callbacks
-                .callback_on_died(self.instance.cid, aidl_iface::DeathReason::HOST_SHUTDOWN);
+                .callback_on_died(self.instance.cid, I::DeathReason::HOST_SHUTDOWN);
             return Err(Status::new_service_specific_error_str(
-                aidl_iface::ERROR_UNEXPECTED,
+                I::ERROR_UNEXPECTED,
                 Some("Device is shutting down"),
             ));
         }
@@ -295,7 +295,7 @@ impl aidl_iface::IVirtualMachine for VirtualMachine {
     fn connectVsock(&self, port: i32) -> binder::Result<ParcelFileDescriptor> {
         if !matches!(&*self.instance.vm_state.lock().unwrap(), VmState::Running { .. }) {
             return Err(Status::new_service_specific_error_str(
-                aidl_iface::ERROR_UNEXPECTED,
+                I::ERROR_UNEXPECTED,
                 Some("Virtual Machine is not running"),
             ));
         }
@@ -303,14 +303,14 @@ impl aidl_iface::IVirtualMachine for VirtualMachine {
         validate_vsock_port(port)?;
         let stream = VsockStream::connect_with_cid_port(self.instance.cid, port)
             .context("Failed to connect")
-            .or_service_specific_exception(aidl_iface::ERROR_UNEXPECTED)?;
+            .or_service_specific_exception(I::ERROR_UNEXPECTED)?;
         Ok(vsock_stream_to_pfd(stream))
     }
 
     fn createAccessorBinder(&self, name: &str, port: i32) -> binder::Result<SpIBinder> {
         if !matches!(&*self.instance.vm_state.lock().unwrap(), VmState::Running { .. }) {
             return Err(Status::new_service_specific_error_str(
-                aidl_iface::ERROR_UNEXPECTED,
+                I::ERROR_UNEXPECTED,
                 Some("Virtual Machine is not running"),
             ));
         }
@@ -329,13 +329,13 @@ impl aidl_iface::IVirtualMachine for VirtualMachine {
         accessor
             .as_binder()
             .context("The newly created Accessor should always have a binder")
-            .or_service_specific_exception(aidl_iface::ERROR_UNEXPECTED)
+            .or_service_specific_exception(I::ERROR_UNEXPECTED)
     }
 
     fn setHostConsoleName(&self, ptsname: &str) -> binder::Result<()> {
         if !self.instance.is_vm_running() {
             return Err(Status::new_service_specific_error_str(
-                aidl_iface::ERROR_UNEXPECTED,
+                I::ERROR_UNEXPECTED,
                 Some("Virtual Machine is not running"),
             ));
         }
@@ -359,8 +359,8 @@ impl aidl_iface::IVirtualMachine for VirtualMachine {
             .or_service_specific_exception(-1)
     }
 
-    fn getDebugInfo(&self) -> binder::Result<aidl_iface::VirtualMachineDebugInfo> {
-        Ok(aidl_iface::VirtualMachineDebugInfo {
+    fn getDebugInfo(&self) -> binder::Result<I::VirtualMachineDebugInfo> {
+        Ok(I::VirtualMachineDebugInfo {
             name: self.instance.name.clone(),
             cid: self.instance.cid.try_into().unwrap(),
             temporaryDirectory: self.instance.temporary_directory.to_string_lossy().to_string(),
@@ -405,7 +405,7 @@ impl aidl_iface::IVirtualMachine for VirtualMachine {
         port.ok_or_else(|| binder::Status::new_service_specific_error(-1, None))
     }
 
-    fn addDisplay(&self, config: &aidl_iface::DisplayConfig) -> binder::Result<()> {
+    fn addDisplay(&self, config: &I::DisplayConfig) -> binder::Result<()> {
         check_manage_access()?;
         self.instance.add_display(config).or_service_specific_exception(-1)
     }
@@ -415,7 +415,7 @@ impl aidl_iface::IVirtualMachine for VirtualMachine {
         self.instance.remove_display(display_id).or_service_specific_exception(-1)
     }
 
-    fn getDisplays(&self) -> binder::Result<Vec<aidl_iface::VirtualMachineDisplay>> {
+    fn getDisplays(&self) -> binder::Result<Vec<I::VirtualMachineDisplay>> {
         self.instance.list_displays().or_service_specific_exception(-1)
     }
 }
@@ -430,7 +430,7 @@ impl Drop for VirtualMachine {
 }
 
 #[derive(Debug, Default)]
-pub struct VirtualMachineCallbacks(Mutex<Vec<Strong<dyn aidl_iface::IVirtualMachineCallback>>>);
+pub struct VirtualMachineCallbacks(Mutex<Vec<Strong<dyn I::IVirtualMachineCallback>>>);
 
 impl VirtualMachineCallbacks {
     pub fn notify_payload_started(&self, cid: u32) {
@@ -460,7 +460,7 @@ impl VirtualMachineCallbacks {
         }
     }
 
-    pub fn notify_error(&self, cid: u32, error_code: aidl_iface::ErrorCode, message: &str) {
+    pub fn notify_error(&self, cid: u32, error_code: I::ErrorCode, message: &str) {
         let callbacks = &*self.0.lock().unwrap();
         for callback in callbacks {
             if let Err(e) = callback.onError(cid as i32, error_code, message) {
@@ -478,7 +478,7 @@ impl VirtualMachineCallbacks {
         }
     }
 
-    pub fn callback_on_died(&self, cid: u32, reason: aidl_iface::DeathReason) {
+    pub fn callback_on_died(&self, cid: u32, reason: I::DeathReason) {
         let mut callbacks = self.0.lock().unwrap();
         for callback in &*callbacks {
             if let Err(e) = callback.onDied(cid as i32, reason) {
@@ -488,18 +488,18 @@ impl VirtualMachineCallbacks {
         (*callbacks).clear();
     }
 
-    pub fn add(&self, callback: Strong<dyn aidl_iface::IVirtualMachineCallback>) {
+    pub fn add(&self, callback: Strong<dyn I::IVirtualMachineCallback>) {
         self.0.lock().unwrap().push(callback);
     }
 
-    pub fn remove(&self, callback: &Strong<dyn aidl_iface::IVirtualMachineCallback>) {
+    pub fn remove(&self, callback: &Strong<dyn I::IVirtualMachineCallback>) {
         let mut callbacks = self.0.lock().unwrap();
         callbacks.retain(|c| c.as_binder() != callback.as_binder());
     }
 }
 
-pub fn get_state(instance: &VmInstance) -> aidl_iface::VirtualMachineState {
-    use aidl_iface::VirtualMachineState;
+pub fn get_state(instance: &VmInstance) -> I::VirtualMachineState {
+    use I::VirtualMachineState;
     match &*instance.vm_state.lock().unwrap() {
         VmState::NotStarted { .. } => VirtualMachineState::NOT_STARTED,
         VmState::Running { .. } => match instance.payload_state() {
@@ -567,7 +567,7 @@ pub struct VirtualMachineService {
 
 impl Interface for VirtualMachineService {}
 
-impl aidl_iface::IVirtualMachineService for VirtualMachineService {
+impl I::IVirtualMachineService for VirtualMachineService {
     fn notifyPayloadStarted(&self) -> binder::Result<()> {
         let vm = &self.vm_instance;
         let cid = vm.cid;
@@ -601,7 +601,7 @@ impl aidl_iface::IVirtualMachineService for VirtualMachineService {
         Ok(())
     }
 
-    fn notifyError(&self, error_code: aidl_iface::ErrorCode, message: &str) -> binder::Result<()> {
+    fn notifyError(&self, error_code: I::ErrorCode, message: &str) -> binder::Result<()> {
         let vm = &self.vm_instance;
         let cid = vm.cid;
         info!("VM with CID {cid} encountered an error: {error_code:?} message: {message}");
@@ -611,12 +611,12 @@ impl aidl_iface::IVirtualMachineService for VirtualMachineService {
         Ok(())
     }
 
-    fn getSecretkeeper(&self) -> binder::Result<Strong<dyn aidl_iface::ISecretkeeper>> {
+    fn getSecretkeeper(&self) -> binder::Result<Strong<dyn I::ISecretkeeper>> {
         if !(self.secretkeeper_status.is_enabled() && secretkeeper::is_declared()) {
             return Err(StatusCode::NAME_NOT_FOUND)?;
         }
         let sk = binder::wait_for_interface(SECRETKEEPER_IDENTIFIER)?;
-        Ok(aidl_iface::BnSecretkeeper::new_binder(
+        Ok(I::BnSecretkeeper::new_binder(
             secretkeeper::SecretkeeperProxy(sk),
             BinderFeatures::default(),
         ))
@@ -626,9 +626,9 @@ impl aidl_iface::IVirtualMachineService for VirtualMachineService {
         &self,
         csr: &[u8],
         test_mode: bool,
-    ) -> binder::Result<Vec<aidl_iface::Certificate>> {
+    ) -> binder::Result<Vec<I::Certificate>> {
         if let Some(service) = global_service() {
-            let service: Strong<dyn aidl_iface::IVirtualizationServiceInternal> = service;
+            let service: Strong<dyn I::IVirtualizationServiceInternal> = service;
             service.requestAttestation(csr, crate::get_calling_uid() as i32, test_mode)
         } else {
             Err(anyhow!("early VMs doesn't support requestAttestation"))
@@ -638,7 +638,7 @@ impl aidl_iface::IVirtualMachineService for VirtualMachineService {
 
     fn claimSecretkeeperEntry(&self, id: &[u8; 64]) -> binder::Result<()> {
         if let Some(service) = global_service() {
-            let service: Strong<dyn aidl_iface::IVirtualizationServiceInternal> = service;
+            let service: Strong<dyn I::IVirtualizationServiceInternal> = service;
             service.claimSecretkeeperEntry(id)
         } else {
             Err(anyhow!("early VMs doesn't support claimSecretkeeperEntry"))
@@ -659,7 +659,7 @@ impl aidl_iface::IVirtualMachineService for VirtualMachineService {
     fn registerGuestAgent(
         &self,
         port: i32,
-        guest_agent: &Strong<dyn aidl_iface::IGuestAgent>,
+        guest_agent: &Strong<dyn I::IGuestAgent>,
     ) -> binder::Result<()> {
         let vm = &self.vm_instance;
         let cid = vm.cid;
@@ -669,12 +669,10 @@ impl aidl_iface::IVirtualMachineService for VirtualMachineService {
         Ok(())
     }
 
-    fn getEncryptedStoreKEK(
-        &self,
-    ) -> binder::Result<Option<Strong<dyn aidl_iface::IEncryptedStoreKEK>>> {
+    fn getEncryptedStoreKEK(&self) -> binder::Result<Option<Strong<dyn I::IEncryptedStoreKEK>>> {
         let vm = &self.vm_instance;
         if let Some(encrypted_store_kek) = &vm.encrypted_store_kek {
-            let kek_wrapper = aidl_iface::BnEncryptedStoreKEK::new_binder(
+            let kek_wrapper = I::BnEncryptedStoreKEK::new_binder(
                 EncryptedStoreKEKWrapper::new(encrypted_store_kek),
                 BinderFeatures::default(),
             );
@@ -684,13 +682,13 @@ impl aidl_iface::IVirtualMachineService for VirtualMachineService {
         }
     }
 
-    fn forwardAtom(&self, atom: &aidl_iface::Atom) -> binder::Result<()> {
+    fn forwardAtom(&self, atom: &I::Atom) -> binder::Result<()> {
         let vm = &self.vm_instance;
         let Some(service) = global_service() else {
             return Err(anyhow!("early VMs don't support forwardAtom"))
                 .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION);
         };
-        let service: Strong<dyn aidl_iface::IVirtualizationServiceInternal> = service;
+        let service: Strong<dyn I::IVirtualizationServiceInternal> = service;
         service.forwardAtom(atom, vm.requester_uid.try_into().unwrap(), &vm.name)
     }
 }
@@ -700,18 +698,18 @@ impl aidl_iface::IVirtualMachineService for VirtualMachineService {
 // binder RPC session" error. Hence we create another IEncryptedStoreKEK that wraps the original
 // one, and pass the wrapper to the microdroid_manager.
 struct EncryptedStoreKEKWrapper {
-    wrapped_kek: Strong<dyn aidl_iface::IEncryptedStoreKEK>,
+    wrapped_kek: Strong<dyn I::IEncryptedStoreKEK>,
 }
 
 impl EncryptedStoreKEKWrapper {
-    fn new(kek: &Strong<dyn aidl_iface::IEncryptedStoreKEK>) -> Self {
+    fn new(kek: &Strong<dyn I::IEncryptedStoreKEK>) -> Self {
         Self { wrapped_kek: kek.clone() }
     }
 }
 
 impl Interface for EncryptedStoreKEKWrapper {}
 
-impl aidl_iface::IEncryptedStoreKEK for EncryptedStoreKEKWrapper {
+impl I::IEncryptedStoreKEK for EncryptedStoreKEKWrapper {
     fn getKEK(&self) -> binder::Result<Option<Vec<u8>>> {
         self.wrapped_kek.getKEK()
     }
@@ -725,8 +723,8 @@ impl VirtualMachineService {
     pub fn new_binder(
         vm_instance: Arc<VmInstance>,
         secretkeeper_status: secretkeeper::SecretkeeperStatus,
-    ) -> Strong<dyn aidl_iface::IVirtualMachineService> {
-        aidl_iface::BnVirtualMachineService::new_binder(
+    ) -> Strong<dyn I::IVirtualMachineService> {
+        I::BnVirtualMachineService::new_binder(
             VirtualMachineService { vm_instance, secretkeeper_status },
             BinderFeatures::default(),
         )

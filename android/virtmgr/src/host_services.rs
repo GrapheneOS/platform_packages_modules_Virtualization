@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::aidl;
+use crate::aidl as I;
 use anyhow::{anyhow, Context};
 use avflog::LogResult;
 use binder::{BinderFeatures, ExceptionCode, Interface, IntoBinderResult, SpIBinder, Strong};
@@ -25,7 +25,7 @@ pub fn get_service_connection_info(name: &str, cid: u32) -> binder::Result<Vsock
     // We currently only support the stats service. It can be used as an example
     // to support more host services with this proxy pattern.
     let stats_service_instance =
-        <aidl::BpStats as aidl::IStats>::get_descriptor().to_owned() + "/default";
+        <I::BpStats as I::IStats>::get_descriptor().to_owned() + "/default";
     if name != stats_service_instance {
         return Err(anyhow!("Unknown service"))
             .with_log()
@@ -33,30 +33,28 @@ pub fn get_service_connection_info(name: &str, cid: u32) -> binder::Result<Vsock
     }
 
     // don't block this service while attempting to get a service for the client in the VM.
-    let local_svc: Strong<dyn aidl::IStats> = binder::check_interface(name)
+    let local_svc: Strong<dyn I::IStats> = binder::check_interface(name)
         .context("Failed to get {name} from IVirtualMachineService")
         .or_service_specific_exception(-1)?;
 
     // Setup a delegator that wraps the service so we can proxy calls.
     // This is needed because we can't use a kernel binder from
     // another process for a new RpcServer.
-    let service = aidl::BnStats::new_binder(
-        StatsDelegator { delegate: local_svc },
-        BinderFeatures::default(),
-    );
+    let service =
+        I::BnStats::new_binder(StatsDelegator { delegate: local_svc }, BinderFeatures::default());
 
     start_delegator_vsock_service(service.as_binder(), name, cid)
 }
 
 // TODO(b/198785815) create a rust/ndk delegator and use that instead of writing our own.
 struct StatsDelegator {
-    delegate: Strong<dyn aidl::IStats>,
+    delegate: Strong<dyn I::IStats>,
 }
 
 impl Interface for StatsDelegator {}
 
-impl aidl::IStats for StatsDelegator {
-    fn reportVendorAtom(&self, atom: &aidl::VendorAtom) -> binder::Result<()> {
+impl I::IStats for StatsDelegator {
+    fn reportVendorAtom(&self, atom: &I::VendorAtom) -> binder::Result<()> {
         self.delegate.reportVendorAtom(atom)
     }
 }

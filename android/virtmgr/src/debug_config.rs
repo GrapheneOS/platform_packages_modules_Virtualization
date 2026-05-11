@@ -14,7 +14,7 @@
 
 //! Functions for AVF debug policy and debug level
 
-use crate::aidl;
+use crate::aidl as I;
 use crate::dt_overlay;
 use anyhow::{anyhow, Context, Error, Result};
 use libfdt::{Fdt, FdtError};
@@ -194,16 +194,16 @@ impl DebugPolicy {
 /// Debug configurations for both debug level and debug policy
 #[derive(Debug, Default)]
 pub struct DebugConfig {
-    pub debug_level: aidl::DebugLevel,
+    pub debug_level: I::DebugLevel,
     pub dump_device_tree: bool,
     debug_policy: DebugPolicy,
     ramdump: bool,
 }
 
 impl DebugConfig {
-    pub fn new(config: &aidl::VirtualMachineConfig) -> Self {
-        let debug_level = get_debug_level(config).unwrap_or(aidl::DebugLevel::NONE);
-        let debug_policy = if matches!(config, aidl::VirtualMachineConfig::RawConfig(_)) {
+    pub fn new(config: &I::VirtualMachineConfig) -> Self {
+        let debug_level = get_debug_level(config).unwrap_or(I::DebugLevel::NONE);
+        let debug_policy = if matches!(config, I::VirtualMachineConfig::RawConfig(_)) {
             info!("Debug policy ignored for non-Microdroid VM");
             Default::default()
         } else {
@@ -220,8 +220,8 @@ impl DebugConfig {
         });
 
         let ramdump = match config {
-            aidl::VirtualMachineConfig::AppConfig(config) => config.ramdump,
-            aidl::VirtualMachineConfig::RawConfig(config) => config.ramdump,
+            I::VirtualMachineConfig::AppConfig(config) => config.ramdump,
+            I::VirtualMachineConfig::RawConfig(config) => config.ramdump,
         };
         Self { debug_level, debug_policy, dump_device_tree, ramdump }
     }
@@ -258,24 +258,24 @@ impl DebugConfig {
 
     #[cfg(test)]
     /// Creates a new DebugConfig with debug level. Only use this for test purpose.
-    pub(crate) fn new_with_debug_level(debug_level: aidl::DebugLevel) -> Self {
+    pub(crate) fn new_with_debug_level(debug_level: I::DebugLevel) -> Self {
         Self { debug_level, ..Default::default() }
     }
 
     /// Get whether console output should be configred for VM to leave console and adb log.
     /// Caller should create pipe and prepare for receiving VM log with it.
     pub fn should_prepare_console_output(&self) -> bool {
-        self.debug_level != aidl::DebugLevel::NONE || self.debug_policy.log || self.debug_policy.adb
+        self.debug_level != I::DebugLevel::NONE || self.debug_policy.log || self.debug_policy.adb
     }
 
     /// Get whether debug apexes (MICRODROID_REQUIRED_APEXES_DEBUG) are required.
     pub fn should_include_debug_apexes(&self) -> bool {
-        self.debug_level != aidl::DebugLevel::NONE || self.debug_policy.adb
+        self.debug_level != I::DebugLevel::NONE || self.debug_policy.adb
     }
 
     /// Decision to support ramdump
     pub fn is_ramdump_needed(&self) -> bool {
-        (self.debug_level != aidl::DebugLevel::NONE || self.debug_policy.ramdump) && self.ramdump
+        (self.debug_level != I::DebugLevel::NONE || self.debug_policy.ramdump) && self.ramdump
     }
 }
 
@@ -341,12 +341,12 @@ mod tests {
     #[test]
     fn test_new_with_debug_level() -> Result<()> {
         assert_eq!(
-            DebugConfig::new_with_debug_level(aidl::DebugLevel::NONE).debug_level,
-            aidl::DebugLevel::NONE
+            DebugConfig::new_with_debug_level(I::DebugLevel::NONE).debug_level,
+            I::DebugLevel::NONE
         );
         assert_eq!(
-            DebugConfig::new_with_debug_level(aidl::DebugLevel::FULL).debug_level,
-            aidl::DebugLevel::FULL
+            DebugConfig::new_with_debug_level(I::DebugLevel::FULL).debug_level,
+            I::DebugLevel::FULL
         );
 
         Ok(())

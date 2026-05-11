@@ -14,7 +14,7 @@
 
 //! VM configurations and creation parsing logic.
 
-use crate::aidl as aidl_iface;
+use crate::aidl as I;
 use crate::crosvm::SharedPathConfig;
 use crate::debug_config::DebugConfig;
 use crate::payload::{
@@ -64,16 +64,16 @@ struct EarlyVms {
 
 /// Returns whether a VM config represents a "custom" virtual machine, which requires the
 /// USE_CUSTOM_VIRTUAL_MACHINE.
-pub fn is_custom_config(config: &aidl_iface::VirtualMachineConfig) -> bool {
+pub fn is_custom_config(config: &I::VirtualMachineConfig) -> bool {
     match config {
-        aidl_iface::VirtualMachineConfig::RawConfig(_) => true,
-        aidl_iface::VirtualMachineConfig::AppConfig(config) => {
+        I::VirtualMachineConfig::RawConfig(_) => true,
+        I::VirtualMachineConfig::AppConfig(config) => {
             if config.customConfig.is_some() {
                 true
             } else {
                 (match &config.payload {
-                    aidl_iface::Payload::ConfigPath(_) => true,
-                    aidl_iface::Payload::PayloadConfig(payload_config) => {
+                    I::Payload::ConfigPath(_) => true,
+                    I::Payload::PayloadConfig(payload_config) => {
                         !payload_config.extraApks.is_empty()
                     }
                 }) || config.osName != MICRODROID_OS_NAME
@@ -83,9 +83,9 @@ pub fn is_custom_config(config: &aidl_iface::VirtualMachineConfig) -> bool {
 }
 
 pub(crate) fn extract_vendor_hashtree_digest(
-    config: &aidl_iface::VirtualMachineConfig,
+    config: &I::VirtualMachineConfig,
 ) -> Result<Option<Vec<u8>>> {
-    let aidl_iface::VirtualMachineConfig::AppConfig(config) = config else {
+    let I::VirtualMachineConfig::AppConfig(config) = config else {
         return Ok(None);
     };
     let Some(custom_config) = &config.customConfig else {
@@ -111,7 +111,7 @@ pub(crate) fn extract_vendor_hashtree_digest(
 }
 
 pub(crate) fn assemble_shared_paths(
-    shared_paths: &[aidl_iface::SharedPath],
+    shared_paths: &[I::SharedPath],
     temporary_directory: &Path,
 ) -> Result<Vec<SharedPathConfig>, Status> {
     if shared_paths.is_empty() {
@@ -138,10 +138,7 @@ pub(crate) fn assemble_shared_paths(
         .collect()
 }
 
-pub(crate) fn append_kernel_param(
-    param: &str,
-    vm_config: &mut aidl_iface::VirtualMachineRawConfig,
-) {
+pub(crate) fn append_kernel_param(param: &str, vm_config: &mut I::VirtualMachineRawConfig) {
     if let Some(ref mut params) = vm_config.params {
         params.push(' ');
         params.push_str(param)
@@ -307,7 +304,7 @@ pub(crate) fn load_vm_payload_config_from_file(
 }
 
 pub(crate) fn create_vm_payload_config(
-    payload_config: &aidl_iface::VirtualMachinePayloadConfig,
+    payload_config: &I::VirtualMachinePayloadConfig,
 ) -> Result<VmPayloadConfig> {
     let payload_binary_name = &payload_config.payloadBinaryName;
     if payload_binary_name.contains('/') {
@@ -337,10 +334,10 @@ pub(crate) fn create_vm_payload_config(
 }
 
 pub fn load_app_config(
-    config: &aidl_iface::VirtualMachineAppConfig,
+    config: &I::VirtualMachineAppConfig,
     debug_config: &DebugConfig,
     temporary_directory: &Path,
-) -> Result<aidl_iface::VirtualMachineRawConfig> {
+) -> Result<I::VirtualMachineRawConfig> {
     let apk_file = clone_file(config.apk.as_ref().unwrap())?;
     let idsig_file = clone_file(config.idsig.as_ref().unwrap())?;
     let instance_file = clone_file(config.instanceImage.as_ref().unwrap())?;
@@ -354,7 +351,7 @@ pub fn load_app_config(
     let vm_payload_config;
     let extra_apk_files: Vec<_>;
     match &config.payload {
-        aidl_iface::Payload::ConfigPath(config_path) => {
+        I::Payload::ConfigPath(config_path) => {
             vm_payload_config =
                 load_vm_payload_config_from_file(&apk_file, config_path.as_str())
                     .with_context(|| format!("Couldn't read config from {config_path}"))?;
@@ -368,7 +365,7 @@ pub fn load_app_config(
                 })
                 .collect::<Result<_>>()?;
         }
-        aidl_iface::Payload::PayloadConfig(payload_config) => {
+        I::Payload::PayloadConfig(payload_config) => {
             vm_payload_config = create_vm_payload_config(payload_config)?;
             extra_apk_files =
                 payload_config.extraApks.iter().map(clone_file).collect::<binder::Result<_>>()?;
@@ -404,7 +401,7 @@ pub fn load_app_config(
             append_kernel_param("androidboot.microdroid.mount_vendor=1", &mut vm_config)
         }
 
-        vm_config.devices = aidl_iface::AssignedDevices::Devices(custom_config.devices.clone());
+        vm_config.devices = I::AssignedDevices::Devices(custom_config.devices.clone());
         vm_config.networkSupported = custom_config.networkSupported;
 
         for param in custom_config.extraKernelCmdlineParams.iter() {
@@ -416,7 +413,7 @@ pub fn load_app_config(
         vm_config.gdbPort = custom_config.gdbPort;
     }
 
-    if config.autoStartAdbd && debug_config.debug_level == aidl_iface::DebugLevel::FULL {
+    if config.autoStartAdbd && debug_config.debug_level == I::DebugLevel::FULL {
         append_kernel_param("androidboot.microdroid.adbd.start=1", &mut vm_config);
     }
 
@@ -458,7 +455,7 @@ pub fn load_app_config(
 }
 
 pub fn check_partitions_for_files(
-    config: &aidl_iface::VirtualMachineRawConfig,
+    config: &I::VirtualMachineRawConfig,
     calling_partition: CallingPartition,
 ) -> Result<()> {
     config

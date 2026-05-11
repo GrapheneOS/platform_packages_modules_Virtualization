@@ -14,7 +14,7 @@
 
 //! Implementation of the IVirtualizationService AIDL interface.
 
-use crate::aidl;
+use crate::aidl as I;
 use crate::atom::write_vm_creation_stats;
 use crate::crosvm::VmInstance;
 use crate::debug_config::DebugPolicy;
@@ -84,19 +84,19 @@ pub(crate) fn is_shutting_down() -> binder::Result<bool> {
     Ok(!shutdown_sysprop.unwrap().is_empty())
 }
 
-impl aidl::IVirtualizationService for VirtualizationService {
+impl I::IVirtualizationService for VirtualizationService {
     /// Creates (but does not start) a new VM with the given configuration, assigning it the next
     /// available CID.
     ///
     /// Returns a binder `IVirtualMachine` object referring to it, as a handle for the client.
     fn createVm(
         &self,
-        config: &aidl::VirtualMachineConfig,
+        config: &I::VirtualMachineConfig,
         console_out_fd: Option<&ParcelFileDescriptor>,
         console_in_fd: Option<&ParcelFileDescriptor>,
         log_fd: Option<&ParcelFileDescriptor>,
         dump_dt_fd: Option<&ParcelFileDescriptor>,
-    ) -> binder::Result<Strong<dyn aidl::IVirtualMachine>> {
+    ) -> binder::Result<Strong<dyn I::IVirtualMachine>> {
         let mut is_protected = false;
         let ret = self.create_vm_internal(
             config,
@@ -126,7 +126,7 @@ impl aidl::IVirtualizationService for VirtualizationService {
         &self,
         image_fd: &ParcelFileDescriptor,
         size_bytes: i64,
-        partition_type: aidl::PartitionType,
+        partition_type: I::PartitionType,
     ) -> binder::Result<()> {
         check_manage_access()?;
         let size_bytes = size_bytes
@@ -148,7 +148,7 @@ impl aidl::IVirtualizationService for VirtualizationService {
             .context("Failed to extend file")
             .or_service_specific_exception(-1)?;
 
-        use aidl::PartitionType;
+        use I::PartitionType;
         match partition_type {
             PartitionType::RAW => Ok(()),
             PartitionType::ANDROID_VM_INSTANCE => format_as_android_vm_instance(&mut image),
@@ -206,7 +206,7 @@ impl aidl::IVirtualizationService for VirtualizationService {
 
     /// Get a list of all currently running VMs. This method is only intended for debug purposes,
     /// and as such is only permitted from the shell user.
-    fn debugListVms(&self) -> binder::Result<Vec<aidl::VirtualMachineDebugInfo>> {
+    fn debugListVms(&self) -> binder::Result<Vec<I::VirtualMachineDebugInfo>> {
         // Delegate to the global service, including checking the debug permission.
         if let Some(service) = global_service() {
             service.debugListVms()
@@ -217,7 +217,7 @@ impl aidl::IVirtualizationService for VirtualizationService {
     }
 
     /// Get a list of assignable device types.
-    fn getAssignableDevices(&self) -> binder::Result<Vec<aidl::AssignableDevice>> {
+    fn getAssignableDevices(&self) -> binder::Result<Vec<I::AssignableDevice>> {
         // Delegate to the global service, including checking the permission.
         if let Some(service) = global_service() {
             service.getAssignableDevices()
@@ -416,13 +416,13 @@ impl VirtualizationService {
 
     fn create_vm_internal(
         &self,
-        config: &aidl::VirtualMachineConfig,
+        config: &I::VirtualMachineConfig,
         console_out_fd: Option<&ParcelFileDescriptor>,
         console_in_fd: Option<&ParcelFileDescriptor>,
         log_fd: Option<&ParcelFileDescriptor>,
         is_protected: &mut bool,
         dump_dt_fd: Option<&ParcelFileDescriptor>,
-    ) -> binder::Result<Strong<dyn aidl::IVirtualMachine>> {
+    ) -> binder::Result<Strong<dyn I::IVirtualMachine>> {
         create_vm_internal(
             self,
             config,
@@ -447,8 +447,7 @@ pub fn check_permission(perm: &str) -> binder::Result<()> {
     if calling_uid == 0 {
         return Ok(());
     }
-    let perm_svc: Strong<dyn aidl::IPermissionController> =
-        binder::wait_for_interface("permission")?;
+    let perm_svc: Strong<dyn I::IPermissionController> = binder::wait_for_interface("permission")?;
     if perm_svc.checkPermission(perm, calling_pid, calling_uid as i32)? {
         Ok(())
     } else {

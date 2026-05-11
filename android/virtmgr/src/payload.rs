@@ -14,7 +14,7 @@
 
 //! Payload disk image
 
-use crate::aidl;
+use crate::aidl as I;
 use crate::debug_config::DebugConfig;
 use anyhow::{anyhow, bail, Context, Result};
 use binder::{wait_for_interface, ParcelFileDescriptor};
@@ -205,20 +205,20 @@ impl PackageManager {
 }
 
 fn make_metadata_file(
-    app_config: &aidl::VirtualMachineAppConfig,
+    app_config: &I::VirtualMachineAppConfig,
     apex_infos: &[&ApexInfo],
     tenant_apex_infos: &[&ApexInfo],
     temporary_directory: &Path,
 ) -> Result<ParcelFileDescriptor> {
     let payload_metadata = match &app_config.payload {
-        aidl::Payload::PayloadConfig(payload_config) => PayloadMetadata::Config(PayloadConfig {
+        I::Payload::PayloadConfig(payload_config) => PayloadMetadata::Config(PayloadConfig {
             payload_binary_name: payload_config.payloadBinaryName.clone(),
             extra_apk_count: payload_config.extraApks.len().try_into()?,
             delay_encrypted_store_setup: app_config.shouldDelayEncryptedStoreSetup,
             dm_default_key: false,
             special_fields: Default::default(),
         }),
-        aidl::Payload::ConfigPath(config_path) => {
+        I::Payload::ConfigPath(config_path) => {
             PayloadMetadata::ConfigPath(format!("/mnt/apk/{config_path}"))
         }
     };
@@ -277,7 +277,7 @@ fn make_metadata_file(
 }
 
 fn add_apex_partitions_to_disk(
-    partitions: &mut Vec<aidl::Partition>,
+    partitions: &mut Vec<I::Partition>,
     apex_infos: &[&ApexInfo],
     label_prefix: &str,
 ) -> Result<()> {
@@ -292,7 +292,7 @@ fn add_apex_partitions_to_disk(
             &apex_info.path
         };
         let apex_file = open_parcel_file(path, false)?;
-        partitions.push(aidl::Partition {
+        partitions.push(I::Partition {
             label: format!("{label_prefix}-{i}"),
             image: Some(apex_file),
             writable: false,
@@ -320,14 +320,14 @@ fn add_apex_partitions_to_disk(
 ///   tenant-idsig-0: Tenant idsig 0
 ///   ..
 fn make_payload_disk(
-    app_config: &aidl::VirtualMachineAppConfig,
+    app_config: &I::VirtualMachineAppConfig,
     debug_config: &DebugConfig,
     apk_file: File,
     idsig_file: File,
     extra_apk_files: Vec<File>,
     vm_payload_config: &VmPayloadConfig,
     temporary_directory: &Path,
-) -> Result<aidl::DiskImage> {
+) -> Result<I::DiskImage> {
     if extra_apk_files.len() != app_config.extraIdsigs.len() {
         bail!(
             "payload config has {} apks, but app config has {} idsigs",
@@ -379,7 +379,7 @@ fn make_payload_disk(
     let metadata_file =
         make_metadata_file(app_config, &apex_infos, &tenant_apex_infos, temporary_directory)?;
     // put metadata at the first partition
-    let mut partitions = vec![aidl::Partition {
+    let mut partitions = vec![I::Partition {
         label: "payload-metadata".to_owned(),
         image: Some(metadata_file),
         writable: false,
@@ -389,13 +389,13 @@ fn make_payload_disk(
     add_apex_partitions_to_disk(&mut partitions, &apex_infos, "microdroid-apex")?;
     add_apex_partitions_to_disk(&mut partitions, &tenant_apex_infos, "microdroid-tenant-apex")?;
 
-    partitions.push(aidl::Partition {
+    partitions.push(I::Partition {
         label: "microdroid-apk".to_owned(),
         image: Some(ParcelFileDescriptor::new(apk_file)),
         writable: false,
         guid: None,
     });
-    partitions.push(aidl::Partition {
+    partitions.push(I::Partition {
         label: "microdroid-apk-idsig".to_owned(),
         image: Some(ParcelFileDescriptor::new(idsig_file)),
         writable: false,
@@ -407,14 +407,14 @@ fn make_payload_disk(
     for (i, (extra_apk_file, extra_idsig)) in
         extra_apk_files.into_iter().zip(extra_idsigs.iter()).enumerate()
     {
-        partitions.push(aidl::Partition {
+        partitions.push(I::Partition {
             label: format!("extra-apk-{i}"),
             image: Some(ParcelFileDescriptor::new(extra_apk_file)),
             writable: false,
             guid: None,
         });
 
-        partitions.push(aidl::Partition {
+        partitions.push(I::Partition {
             label: format!("extra-idsig-{i}"),
             image: Some(ParcelFileDescriptor::new(
                 extra_idsig
@@ -442,7 +442,7 @@ fn make_payload_disk(
     for (i, (apk, idsig)) in
         app_config.tenantApks.iter().zip(app_config.tenantIdsigs.iter()).enumerate()
     {
-        partitions.push(aidl::Partition {
+        partitions.push(I::Partition {
             label: format!("tenant-apk-{i}"),
             image: Some(ParcelFileDescriptor::new(
                 apk.as_ref()
@@ -452,7 +452,7 @@ fn make_payload_disk(
             writable: false,
             guid: None,
         });
-        partitions.push(aidl::Partition {
+        partitions.push(I::Partition {
             label: format!("tenant-idsig-{i}"),
             image: Some(ParcelFileDescriptor::new(
                 idsig
@@ -464,7 +464,7 @@ fn make_payload_disk(
             guid: None,
         });
     }
-    Ok(aidl::DiskImage { image: None, partitions, writable: false, id: None })
+    Ok(I::DiskImage { image: None, partitions, writable: false, id: None })
 }
 
 fn run_derive_classpath() -> Result<String> {
@@ -565,14 +565,11 @@ fn collect_apex_infos<'a>(
     Ok((apex_infos, tenant_apex_infos))
 }
 
-pub fn add_microdroid_vendor_image(
-    vendor_image: File,
-    vm_config: &mut aidl::VirtualMachineRawConfig,
-) {
-    vm_config.disks.push(aidl::DiskImage {
+pub fn add_microdroid_vendor_image(vendor_image: File, vm_config: &mut I::VirtualMachineRawConfig) {
+    vm_config.disks.push(I::DiskImage {
         image: None,
         writable: false,
-        partitions: vec![aidl::Partition {
+        partitions: vec![I::Partition {
             label: "microdroid-vendor".to_owned(),
             image: Some(ParcelFileDescriptor::new(vendor_image)),
             writable: false,
@@ -583,21 +580,21 @@ pub fn add_microdroid_vendor_image(
 }
 
 pub fn add_microdroid_system_images(
-    config: &aidl::VirtualMachineAppConfig,
+    config: &I::VirtualMachineAppConfig,
     instance_file: File,
     storage_image: Option<File>,
     os_name: &str,
-    vm_config: &mut aidl::VirtualMachineRawConfig,
+    vm_config: &mut I::VirtualMachineRawConfig,
 ) -> Result<()> {
     let debug_suffix = match config.debugLevel {
-        aidl::DebugLevel::NONE => "normal",
-        aidl::DebugLevel::FULL => "debuggable",
+        I::DebugLevel::NONE => "normal",
+        I::DebugLevel::FULL => "debuggable",
         _ => return Err(anyhow!("unsupported debug level: {:?}", config.debugLevel)),
     };
     let initrd = format!("/apex/com.android.virt/etc/{os_name}_initrd_{debug_suffix}.img");
     vm_config.initrd = Some(open_parcel_file(Path::new(&initrd), false)?);
 
-    let mut writable_partitions = vec![aidl::Partition {
+    let mut writable_partitions = vec![I::Partition {
         label: "vm-instance".to_owned(),
         image: Some(ParcelFileDescriptor::new(instance_file)),
         writable: true,
@@ -605,7 +602,7 @@ pub fn add_microdroid_system_images(
     }];
 
     if let Some(file) = storage_image {
-        writable_partitions.push(aidl::Partition {
+        writable_partitions.push(I::Partition {
             label: "encryptedstore".to_owned(),
             image: Some(ParcelFileDescriptor::new(file)),
             writable: true,
@@ -613,7 +610,7 @@ pub fn add_microdroid_system_images(
         });
     }
 
-    vm_config.disks.push(aidl::DiskImage {
+    vm_config.disks.push(I::DiskImage {
         image: None,
         partitions: writable_partitions,
         writable: true,
@@ -625,14 +622,14 @@ pub fn add_microdroid_system_images(
 
 #[allow(clippy::too_many_arguments)] // TODO: Fewer arguments
 pub fn add_microdroid_payload_images(
-    config: &aidl::VirtualMachineAppConfig,
+    config: &I::VirtualMachineAppConfig,
     debug_config: &DebugConfig,
     temporary_directory: &Path,
     apk_file: File,
     idsig_file: File,
     extra_apk_files: Vec<File>,
     vm_payload_config: &VmPayloadConfig,
-    vm_config: &mut aidl::VirtualMachineRawConfig,
+    vm_config: &mut I::VirtualMachineRawConfig,
 ) -> Result<()> {
     vm_config.disks.push(make_payload_disk(
         config,
@@ -797,7 +794,7 @@ export OTHER /foo/bar:/baz:/apex/second.valid.apex/:gibberish:"#;
                 &apex_info_list,
                 &apex_configs,
                 &[],
-                &DebugConfig::new_with_debug_level(aidl::DebugLevel::FULL)
+                &DebugConfig::new_with_debug_level(I::DebugLevel::FULL)
             )?,
             (
                 vec![
@@ -868,7 +865,7 @@ export OTHER /foo/bar:/baz:/apex/second.valid.apex/:gibberish:"#;
                 &apex_info_list,
                 &apex_configs,
                 &tenants_config,
-                &DebugConfig::new_with_debug_level(aidl::DebugLevel::NONE)
+                &DebugConfig::new_with_debug_level(I::DebugLevel::NONE)
             )?,
             (
                 vec![&apex_info_map["apex-foo-updated"], &apex_info_map["sharedlibs-updated"],],
@@ -896,7 +893,7 @@ export OTHER /foo/bar:/baz:/apex/second.valid.apex/:gibberish:"#;
             &apex_info_list,
             &apex_configs,
             &[],
-            &DebugConfig::new_with_debug_level(aidl::DebugLevel::NONE),
+            &DebugConfig::new_with_debug_level(I::DebugLevel::NONE),
         );
         assert!(ret
             .is_err_and(|ret| ret.to_string()
@@ -924,7 +921,7 @@ export OTHER /foo/bar:/baz:/apex/second.valid.apex/:gibberish:"#;
                 &apex_info_list,
                 &apex_configs,
                 &[],
-                &DebugConfig::new_with_debug_level(aidl::DebugLevel::NONE)
+                &DebugConfig::new_with_debug_level(I::DebugLevel::NONE)
             )?,
             (vec![&apex_info_list.list[0]], vec![])
         );
