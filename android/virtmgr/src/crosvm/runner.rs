@@ -37,6 +37,8 @@ pub const CROSVM_START_ERROR_STATUS: i32 = 1;
 pub const CROSVM_REBOOT_STATUS: i32 = 32;
 /// The exit status which crosvm returns when it crashes due to an error.
 pub const CROSVM_CRASH_STATUS: i32 = 33;
+/// The exit status which crosvm returns when the guest panics.
+pub const CROSVM_GUEST_PANIC_STATUS: i32 = 34;
 /// The exit status which crosvm returns when vcpu is stalled.
 pub const CROSVM_WATCHDOG_REBOOT_STATUS: i32 = 36;
 
