@@ -29,6 +29,7 @@ MODULE_LIBRARY_DEPS += \
 	$(call FIND_CRATE,der) \
 	$(call FIND_CRATE,log) \
 	$(call FIND_CRATE,serde) \
+	hardware/interfaces/security/rkp/aidl \
 	packages/modules/Virtualization/libs/cborutil \
 	packages/modules/Virtualization/libs/bssl/error \
 
