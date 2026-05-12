@@ -35,6 +35,7 @@
     <install-in-user-type package="com.android.virtualization.terminal">
         <install-in user-type="FULL" />
         <install-in user-type="android.os.usertype.profile.MANAGED" />
+        <install-in user-type="android.os.usertype.profile.PRIVATE" />
     </install-in-user-type>
 
     <!-- EmptyPayloadApp (EmptyPayloadApp) This is for compliance tests only. It's not shown in
