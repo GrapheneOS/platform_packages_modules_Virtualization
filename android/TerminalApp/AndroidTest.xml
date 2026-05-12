@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE configuration [
+  <!ENTITY PACKAGE_NAME "com.android.virtualization.terminal">
+  <!ENTITY SCREENSHOT_DIR "ferrochrome_screenshots">
+]>
+<!-- Copyright 2026 The Android Open Source Project
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+<configuration description="Runs Linux Terminal test">
+    <option name="config-descriptor:metadata" key="parameter" value="not_instant_app" />
+    <option name="config-descriptor:metadata" key="parameter" value="not_multi_abi" />
+    <option name="config-descriptor:metadata" key="parameter" value="secondary_user" />
+
+    <target_preparer class="com.android.tradefed.targetprep.RootTargetPreparer">
+        <option name="force-root" value="true"/>
+    </target_preparer>
+
+    <target_preparer class="com.android.tradefed.targetprep.DeviceSetup">
+        <option name="screen-always-on" value="on" />
+        <option name="screen-saver" value="off"/>
+
+        <!-- Prevent Play Protect dialog that prevents installation -->
+        <option name="set-global-setting" key="package_verifier_enable" value="1" />
+        <option name="set-global-setting" key="verifier_verify_adb_installs" value="0" />
+        <option name="set-global-setting" key="package_verifier_user_consent" value="1" />
+        <option name="restore-settings" value="true" />
+    </target_preparer>
+
+    <target_preparer class="com.android.tradefed.targetprep.TestAppInstallSetup">
+        <option name="test-file-name" value="TerminalAppTests.apk" />
+    </target_preparer>
+
+    <target_preparer class="com.android.tradefed.targetprep.RunHostScriptTargetPreparer">
+        <option name="script-file" value="TerminalAppTests-precondition-checker.sh" />
+    </target_preparer>
+
+    <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
+        <option name="test-user-token" value="%TEST_USER%"/>
+        <option name="run-command" value="ping -c 4 8.8.8.8" />
+        <option name="run-command" value="mkdir -p /sdcard/&SCREENSHOT_DIR;" />
+        <option name="run-command" value="pm enable --user %TEST_USER% &PACKAGE_NAME;" />
+        <option name="run-command" value="pm clear --user %TEST_USER% &PACKAGE_NAME;" />
+        <option name="run-command" value="pm grant --user %TEST_USER% --all-permissions &PACKAGE_NAME;" />
+        <option name="teardown-command" value="pm clear --user %TEST_USER% &PACKAGE_NAME;" />
+        <option name="teardown-command" value="pm disable --user %TEST_USER% &PACKAGE_NAME;" />
+    </target_preparer>
+
+    <test class="com.android.tradefed.testtype.AndroidJUnitTest">
+        <option name="package" value="&PACKAGE_NAME;"/>
+        <option name="runner" value="androidx.test.runner.AndroidJUnitRunner"/>
+
+        <!-- Set timeout to 30min for downloading, installing, and booting -->
+        <option name="test-timeout" value="1800000" />
+        <option name="shell-timeout" value="1800000" />
+    </test>
+
+    <metrics_collector class="com.android.tradefed.device.metric.FilePullerLogCollector">
+        <option name="directory-keys" value="/sdcard/&SCREENSHOT_DIR;" />
+        <option name="collect-on-run-ended-only" value="true" />
+        <option name="clean-up" value="true" />
+    </metrics_collector>
+</configuration>
