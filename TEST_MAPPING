@@ -93,7 +93,7 @@
       "keywords": ["internal"]
     },
     {
-      "name": "TerminalAppGoogleTests",
+      "name": "VmTerminalAppGoogleTests",
       "keywords": ["internal"]
     },
     {
