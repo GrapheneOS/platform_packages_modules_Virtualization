@@ -112,7 +112,7 @@ public final class VirtualMachineConfig {
     private static final String KEY_SHOULD_BOOST_UCLAMP = "shouldBoostUclamp";
     private static final String KEY_SHOULD_USE_HUGEPAGES = "shouldUseHugepages";
     private static final String KEY_ENCRYPTED_STORE_MODE = "encryptedStoreMode";
-    private static final String KEY_SHOULD_RAMDUMP = "shouldRamdump";
+    private static final String KEY_IS_RAMDUMP_ENABLED = "isRamdumpEnabled";
 
     /** @hide */
     @Retention(RetentionPolicy.SOURCE)
@@ -215,7 +215,7 @@ public final class VirtualMachineConfig {
 
     private boolean mDisableUpdatability;
 
-    private final boolean mShouldRamdump;
+    private final boolean mRamdumpEnabled;
 
     /**
      * Name of the {@code <property>} of the {@code AndroidManifest.xml} to specify which encrypted
@@ -320,7 +320,7 @@ public final class VirtualMachineConfig {
         mShouldUseHugepages = shouldUseHugepages;
         mEncryptedStoreMode = encryptedStoreMode;
         mDisableUpdatability = disableUpdatability;
-        mShouldRamdump = shouldRamdump;
+        mRamdumpEnabled = shouldRamdump;
     }
 
     /** Loads a config from a file. */
@@ -438,7 +438,7 @@ public final class VirtualMachineConfig {
         builder.setShouldUseHugepages(b.getBoolean(KEY_SHOULD_USE_HUGEPAGES));
         builder.setEncryptedStoreMode(
                 b.getInt(KEY_ENCRYPTED_STORE_MODE, ENCRYPTED_STORE_MODE_DEFAULT));
-        builder.setShouldRamdump(b.getBoolean(KEY_SHOULD_RAMDUMP, true));
+        builder.setEnableRamdump(b.getBoolean(KEY_IS_RAMDUMP_ENABLED, true));
 
         return builder.build();
     }
@@ -506,7 +506,7 @@ public final class VirtualMachineConfig {
         b.putBoolean(KEY_SHOULD_BOOST_UCLAMP, mShouldBoostUclamp);
         b.putBoolean(KEY_SHOULD_USE_HUGEPAGES, mShouldUseHugepages);
         b.putInt(KEY_ENCRYPTED_STORE_MODE, mEncryptedStoreMode);
-        b.putBoolean(KEY_SHOULD_RAMDUMP, mShouldRamdump);
+        b.putBoolean(KEY_IS_RAMDUMP_ENABLED, mRamdumpEnabled);
         b.writeToStream(output);
     }
 
@@ -676,6 +676,17 @@ public final class VirtualMachineConfig {
     @FlaggedApi(Flags.FLAG_PROMOTE_SET_SHOULD_USE_HUGEPAGES_TO_SYSTEM_API)
     public boolean shouldUseHugepages() {
         return mShouldUseHugepages;
+    }
+
+    /**
+     * Returns whether ramdump is enabled for the VM.
+     *
+     * <p>Note: The actual behavior depends on the debug level and debug policy.
+     *
+     * @hide
+     */
+    public boolean isRamdumpEnabled() {
+        return mRamdumpEnabled;
     }
 
     /**
@@ -942,7 +953,7 @@ public final class VirtualMachineConfig {
         vsConfig.boostUclamp = mShouldBoostUclamp;
         vsConfig.hugePages = mShouldUseHugepages;
         vsConfig.hostServices = EMPTY_STRING_ARRAY;
-        vsConfig.ramdump = mShouldRamdump;
+        vsConfig.ramdump = mRamdumpEnabled;
 
         if (mEncryptedStoreMode == ENCRYPTED_STORE_MODE_KEK_ON_CE) {
             // If non-default KEK_ON_CE mode for encrypted store is used, then we need to delay
@@ -1060,7 +1071,7 @@ public final class VirtualMachineConfig {
         private boolean mShouldUseHugepages = false;
         private int mEncryptedStoreMode = ENCRYPTED_STORE_MODE_DEFAULT;
         private boolean mDisableUpdatability = false;
-        private boolean mShouldRamdump = true;
+        private boolean mRamdumpEnabled = true;
 
         /**
          * Creates a builder for the given context.
@@ -1158,7 +1169,7 @@ public final class VirtualMachineConfig {
                     mShouldUseHugepages,
                     mEncryptedStoreMode,
                     mDisableUpdatability,
-                    mShouldRamdump);
+                    mRamdumpEnabled);
         }
 
         /**
@@ -1462,9 +1473,19 @@ public final class VirtualMachineConfig {
             return this;
         }
 
-        /** @hide */
-        public Builder setShouldRamdump(boolean shouldRamdump) {
-            mShouldRamdump = shouldRamdump;
+        /**
+         * Sets whether ramdump should be enabled for the VM.
+         *
+         * <p>Note: If disabled, this removes the crashkernel from the VM. This only affects
+         * debuggable VMs and does not affect VMs if their debug level is NONE.
+         *
+         * <p>By default, ramdump is enabled.
+         *
+         * @hide
+         */
+        @NonNull
+        public Builder setEnableRamdump(boolean enableRamdump) {
+            mRamdumpEnabled = enableRamdump;
             return this;
         }
 
