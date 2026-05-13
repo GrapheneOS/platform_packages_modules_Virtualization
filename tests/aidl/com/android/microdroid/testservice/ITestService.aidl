@@ -78,6 +78,9 @@ interface ITestService {
     /** Returns page size of the VM. */
     int getPageSize();
 
+    /** Returns the number of CPUs available. */
+    int getNumCpus();
+
     /**
      * Consumes memory to test cgroup memory reclaiming.
      *

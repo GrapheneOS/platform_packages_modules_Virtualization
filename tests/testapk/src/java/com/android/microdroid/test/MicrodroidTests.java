@@ -137,6 +137,11 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     private static final String ENCRYPTED_STORE_KEK_ON_CE_TEST_PACKAGE_NAME =
             "com.android.microdroid.test_enc_store_kek_on_ce";
 
+    private static final String TEST_FILE_PATH = "/mnt/encryptedstore/test.txt";
+    private static final String MICRODROID_APK_PATH = "/mnt/apk";
+    private static final String MICRODROID_APK_IDSIG_PATH =
+            "/dev/block/by-name/microdroid-apk-idsig";
+
     @Rule public Timeout globalTimeout = Timeout.seconds(300);
 
     @Parameterized.Parameters(name = "protectedVm={0},os={1}")
@@ -288,6 +293,97 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
 
         assertThat(payloadReady.getNow(false)).isTrue();
         assertThat(listener.getConsoleOutput()).contains("Hello Microdroid");
+    }
+
+    @Test
+    @CddTest(requirements = {"3.1/C-0-1"})
+    @GmsTest(requirements = {"GMS-3-7.1-001.002"})
+    public void testMicrodroidBoots() throws Exception {
+        assumeSupportedDevice();
+        grantPermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION);
+
+        VirtualMachineConfig.Builder builder =
+                newVmConfigBuilderWithPayloadConfig("assets/vm_config.json")
+                        .setDebugLevel(DEBUG_LEVEL_FULL)
+                        .setMemoryBytes(minMemoryRequired())
+                        .setCpuTopology(CPU_TOPOLOGY_MATCH_HOST)
+                        .setVmOutputCaptured(true);
+
+        testMicrodroidBootsWithBuilder("test_microdroid_boots", builder);
+    }
+
+    private void testMicrodroidBootsWithBuilder(String name, VirtualMachineConfig.Builder builder)
+            throws Exception {
+        VirtualMachineConfig config = builder.build();
+        VirtualMachine vm = forceCreateNewVirtualMachine(name, config);
+
+        CompletableFuture<Boolean> testCompleted = new CompletableFuture<>();
+
+        VmEventListener listener =
+                new VmEventListener() {
+                    @Override
+                    public void onPayloadReady(VirtualMachine vm) {
+                        try {
+                            ITestService testService =
+                                    ITestService.Stub.asInterface(
+                                            vm.connectToVsockServer(ITestService.PORT));
+
+                            // Check if the APK & its idsig partitions exist
+                            int apkMode = testService.getFilePermissions(MICRODROID_APK_PATH);
+                            assertThat(apkMode & OsConstants.S_IFMT).isEqualTo(OsConstants.S_IFDIR);
+                            assertThat(apkMode & 0777).isEqualTo(getExpectedApkPermissions());
+
+                            int idsigMode =
+                                    testService.getFilePermissions(MICRODROID_APK_IDSIG_PATH);
+                            assertThat(idsigMode & OsConstants.S_IFMT)
+                                    .isEqualTo(OsConstants.S_IFBLK);
+                            assertThat(idsigMode & 0777).isAnyOf(0660, 0600);
+
+                            // Check if the native library in the APK has correct filesystem info
+                            String abilist = testService.readProperty("ro.product.cpu.abilist");
+                            String[] abis = abilist.split(",");
+                            assertWithMessage("Incorrect ABI list").that(abis).hasLength(1);
+
+                            // Check cpu topology
+                            int numCpus = testService.getNumCpus();
+                            int hostCpus = Runtime.getRuntime().availableProcessors();
+                            assertThat(numCpus).isEqualTo(hostCpus);
+
+                            // Verify SELinux Domain (extracted helper)
+                            verifyPayloadSelinuxDomain(testService);
+
+                            UiAutomation uiAutomation =
+                                    InstrumentationRegistry.getInstrumentation().getUiAutomation();
+                            String vmList =
+                                    runInShell(
+                                            TAG,
+                                            uiAutomation,
+                                            "/apex/com.android.virt/bin/vm list");
+                            assertThat(vmList)
+                                    .contains("requesterUid: " + android.os.Process.myUid());
+
+                            testCompleted.complete(true);
+                        } catch (Throwable e) {
+                            testCompleted.completeExceptionally(e);
+                        } finally {
+                            forceStop(vm);
+                        }
+                    }
+                };
+
+        listener.runToFinish(TAG, vm);
+
+        if (!testCompleted.getNow(false)) {
+            try {
+                testCompleted.get();
+            } catch (Exception e) {
+                throw new RuntimeException(
+                        "Test failed with exception. Log output: " + listener.getLogOutput(), e);
+            }
+        }
+
+        // Verify logs for unexpected denials (extracted helper)
+        verifyNoUnexpectedSelinuxDenials(listener.getConsoleOutput(), listener.getLogOutput());
     }
 
     @Test
@@ -4079,5 +4175,59 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                 return line == null ? "" : line.trim();
             }
         }
+    }
+
+    private void verifyPayloadSelinuxDomain(ITestService testService) throws Exception {
+        String selinuxDomain = testService.getselinuxdomain();
+        assertWithMessage("SELinux should be active and sandboxing the payload")
+                .that(selinuxDomain.trim())
+                .contains("u:r:microdroid_app:s0");
+    }
+
+    private void verifyNoUnexpectedSelinuxDenials(String consoleLog, String systemLog) {
+        assertWithMessage("Console output shouldn't be empty").that(consoleLog).isNotEmpty();
+        assertWithMessage("Log output shouldn't be empty").that(systemLog).isNotEmpty();
+
+        String combinedLogs = consoleLog + systemLog;
+
+        // Log raw denials for review
+        List<String> rawDenials = findSelinuxDenials(combinedLogs);
+        if (!rawDenials.isEmpty()) {
+            Log.i(TAG, "Raw SELinux denials detected during VM lifecycle: ");
+            for (String denial : rawDenials) {
+                Log.i(TAG, "  " + denial);
+            }
+        }
+
+        // Check that the only denials are the expected zram0 ones
+        // TODO(b/515048259): Address pre-existing zram0 guest denial during VM shutdown
+        List<String> unexpectedDenials = new ArrayList<>();
+        for (String denial : rawDenials) {
+            if (!denial.matches(".*avc:\\s+denied.*comm=\"init\".*name=\"zram0\".*")) {
+                unexpectedDenials.add(denial);
+            }
+        }
+
+        assertWithMessage("Unexpected SELinux denials during VM boot")
+                .that(unexpectedDenials)
+                .isEmpty();
+    }
+
+    private List<String> findSelinuxDenials(String logs) {
+        List<String> denials = new ArrayList<>();
+        for (String line : logs.split("\n")) {
+            if (line.contains("avc: denied") || line.contains("avc:  denied")) {
+                denials.add(line.trim());
+            }
+        }
+        return denials;
+    }
+
+    private int getExpectedApkPermissions() throws VirtualMachineException {
+        int expectedPermissions = OsConstants.S_IRUSR | OsConstants.S_IXUSR;
+        if (isFeatureMultiTenantSupported()) {
+            expectedPermissions = expectedPermissions | OsConstants.S_IRGRP | OsConstants.S_IXGRP;
+        }
+        return expectedPermissions;
     }
 }
