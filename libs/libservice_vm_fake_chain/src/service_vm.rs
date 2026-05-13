@@ -159,7 +159,7 @@ pub fn fake_service_vm_dice_artifacts() -> Result<OwnedDiceArtifacts> {
         component_version: Some(12),
         resettable: true,
         rkp_vm_marker: true,
-        security_version: Some(10),
+        security_version: Some(platform_security_patch_timestamp::TIMESTAMP),
     };
     let config_descriptor = retry_bcc_format_config_descriptor(&config_values)?;
     let input_values = InputValues::new(
