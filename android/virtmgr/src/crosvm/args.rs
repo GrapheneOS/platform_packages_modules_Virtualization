@@ -77,32 +77,9 @@ pub struct CrosvmCommand {
     // requirement of Vec.
     pub(crate) cleaners: Option<HashMap<String, Box<Cleaner>>>,
     pub(crate) balloon_enabled: bool,
-    pub(crate) use_crosvm_minimal: bool,
 }
 
 impl CrosvmCommand {
-    fn should_use_crosvm_minimal(context: &RunContext) -> bool {
-        if !context.config.sharedPaths.is_empty() {
-            return false;
-        }
-        if let Some(audio) = &context.config.audioConfig {
-            if audio.useMicrophone || audio.useSpeaker {
-                return false;
-            }
-        }
-        if let Some(gpu) = &context.config.gpuConfig {
-            if gpu.backend.is_some() {
-                return false;
-            }
-            if let Some(types) = &gpu.contextTypes {
-                if !types.is_empty() {
-                    return false;
-                }
-            }
-        }
-        true
-    }
-
     pub fn build_from(context: RunContext) -> Result<Self> {
         Self::check_platform_version(&context)?;
 
@@ -112,7 +89,6 @@ impl CrosvmCommand {
             preserved_fds: Vec::new(),
             cleaners: Some(HashMap::new()),
             balloon_enabled: false,
-            use_crosvm_minimal: Self::should_use_crosvm_minimal(&context),
         };
         command
             .arg("--extended-status")
@@ -1139,7 +1115,6 @@ mod tests {
             preserved_fds: Vec::new(),
             cleaners: Some(HashMap::new()),
             balloon_enabled: false,
-            use_crosvm_minimal: false,
         }
     }
 
