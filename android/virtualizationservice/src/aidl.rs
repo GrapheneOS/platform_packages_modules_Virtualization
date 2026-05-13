@@ -706,7 +706,7 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
         Ok(())
     }
 
-    fn createTapInterface(&self, _iface_name_suffix: &str) -> binder::Result<ParcelFileDescriptor> {
+    fn createTapInterface(&self, iface_name_suffix: &str) -> binder::Result<ParcelFileDescriptor> {
         check_internet_permission()?;
         check_use_custom_virtual_machine()?;
         if !cfg!(network) {
@@ -716,14 +716,12 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
             ))
             .with_log();
         }
-        // TODO(340377643): Use iface_name_suffix after introducing bridge interface, not fixed
-        // value.
-        let tap_fd = get_network_service()?.createTapInterface("fixed")?;
+        let tap_fd = get_network_service()?.createTapInterface(iface_name_suffix)?;
 
         // TODO(340377643): Due to lack of implementation of creating bridge interface, tethering is
         // enabled for TAP interface instead of bridge interface. After introducing creation of
         // bridge interface in AVF, we should modify it.
-        get_tethering_service()?.enableVmTethering()?;
+        get_tethering_service()?.enableVmTethering(iface_name_suffix)?;
 
         Ok(tap_fd)
     }

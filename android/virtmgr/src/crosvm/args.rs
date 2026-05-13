@@ -869,7 +869,9 @@ impl CrosvmCommand {
             }
 
             let tap_fd = {
-                let iface_suffix = std::process::id().to_string();
+                // Context CID is unique to the VM session, ensure the TAP interface has a unique
+                // name to prevent name conflicts when VMs are restarted.
+                let iface_suffix = context.cid.to_string();
                 let pfd = virtualmachine::global_service()
                     .unwrap()
                     .createTapInterface(&iface_suffix)
