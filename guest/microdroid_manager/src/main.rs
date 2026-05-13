@@ -673,7 +673,7 @@ fn try_run_payload(
         RpcServer::new_vsock(guest_agent.as_binder(), vsock::VMADDR_CID_ANY, GUEST_AGENT_PORT)
             .context("Failed to start GuestAgent RPC server")?;
     run_rpc_server(server, "GuestAgent", false);
-    service.registerGuestAgent(assigned_port as i32, &guest_agent)?;
+    service.registerGuestAgent(assigned_port as i32)?;
 
     // Wait until apex config is done. (e.g. linker configuration for apexes)
     wait_for_property_true(APEX_CONFIG_DONE_PROP).context("Failed waiting for apex config done")?;

@@ -43,7 +43,7 @@ use nix::{
     unistd::{Pid, Uid, User},
 };
 use psi_rs::{init_psi_monitor, parse_psi_line, register_psi_monitor, PsiResource, PsiStallType};
-use rpcbinder::RpcServer;
+use rpcbinder::{RpcServer, RpcSession};
 use shared_child::SharedChild;
 use std::borrow::Cow;
 use std::cmp::min;
@@ -965,7 +965,16 @@ impl VmInstance {
     }
 
     /// Sets the guest agent for this VM.
-    pub fn set_guest_agent(&self, port: i32, guest_agent: &Strong<dyn I::IGuestAgent>) {
+    pub fn set_guest_agent(&self, port: i32) {
+        let session = RpcSession::new();
+
+        let Ok(guest_agent) = session
+            .setup_vsock_client::<dyn I::IGuestAgent>(self.cid, port as u32)
+            .map_err(|e| error!("Failed to connect to guest agent port {e:#}"))
+        else {
+            return;
+        };
+
         *self.guest_agent.lock().unwrap() = Some(guest_agent.clone());
         *self.guest_agent_port.lock().unwrap() = Some(port);
         self.vm_state_changed_condvar.notify_all();
