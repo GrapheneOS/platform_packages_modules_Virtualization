@@ -51,9 +51,9 @@ impl From<aarch64_paging::MapError> for MmuError {
             MapError::RegionBackwards(r) => Self::BadRegion(r.start().0..r.end().0),
             MapError::PteUpdateFault(d) => Self::UpdateFailed {
                 addr: 0, // TODO(libsmccc updated): d.output_address().0,
-                flags: d.flags().map(|f| f.bits()),
+                flags: Some(d),
             },
-            MapError::InvalidFlags(f) => Self::BadFlags(f.bits()),
+            MapError::InvalidFlags(f) => Self::BadFlags(f),
             MapError::BreakBeforeMakeViolation(r) => Self::RegionLocked(r.start().0..r.end().0),
         }
     }
