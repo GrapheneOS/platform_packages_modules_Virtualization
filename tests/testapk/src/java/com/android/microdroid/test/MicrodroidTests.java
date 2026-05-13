@@ -60,6 +60,7 @@ import android.system.virtualmachine.VirtualMachineConfig;
 import android.system.virtualmachine.VirtualMachineDescriptor;
 import android.system.virtualmachine.VirtualMachineException;
 import android.system.virtualmachine.VirtualMachineManager;
+import android.util.Log;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -182,7 +183,11 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         mCreatedVms.clear();
         VirtualMachineManager vmm = getVirtualMachineManager();
         if (vmm != null) {
-            vmm.testOnlyDeregisterService();
+            try {
+                vmm.testOnlyDeregisterService();
+            } catch (NoSuchMethodError e) {
+                Log.w(TAG, "testOnlyDeregisterService is not available on this APEX module", e);
+            }
         }
         deleteAllExistingVMsByApp();
         revokePermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION);
