@@ -87,6 +87,7 @@ apex_defaults {
         arm64: {
             binaries: [
                 "crosvm",
+                "crosvm_minimal",
                 "crosvm_vu_fs",
                 "crosvm_vu_snd",
                 "virtmgr",
@@ -108,6 +109,7 @@ apex_defaults {
         x86_64: {
             binaries: [
                 "crosvm",
+                "crosvm_minimal",
                 "crosvm_vu_fs",
                 "crosvm_vu_snd",
                 "virtmgr",

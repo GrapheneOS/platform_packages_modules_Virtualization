@@ -28,6 +28,7 @@ use std::process::{Command, ExitStatus};
 use std::time::Instant;
 
 const CROSVM_PATH: &str = "/apex/com.android.virt/bin/crosvm";
+const CROSVM_MINIMAL_PATH: &str = "/apex/com.android.virt/bin/crosvm_minimal";
 const CROSVM_VU_FS_PATH: &str = "/apex/com.android.virt/bin/crosvm_vu_fs";
 const CROSVM_VU_SND_PATH: &str = "/apex/com.android.virt/bin/crosvm_vu_snd";
 
@@ -200,7 +201,8 @@ pub(crate) fn maybe_run_virtiosnd(config: &CrosvmConfig) -> io::Result<Option<Sh
 
 /// Starts an instance of `crosvm` to manage a new VM.
 pub(crate) fn run_vm(command: CrosvmCommand) -> Result<SharedChild, Error> {
-    let mut cmd = Command::new(CROSVM_PATH);
+    let binary_path = if command.use_crosvm_minimal { CROSVM_MINIMAL_PATH } else { CROSVM_PATH };
+    let mut cmd = Command::new(binary_path);
 
     cmd.arg0(command.arg0);
     cmd.args(command.args);
