@@ -20,7 +20,7 @@ interface IVmTethering {
     /**
      * Start VM tethering to provide external network to VM.
      */
-    void enableVmTethering();
+    void enableVmTethering(String ifaceNameSuffix);
 
     /**
      * Terminate VM tethering that providing external network to VM.

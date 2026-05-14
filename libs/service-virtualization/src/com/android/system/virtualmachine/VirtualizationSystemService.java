@@ -21,7 +21,6 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.net.LinkAddress;
 import android.net.TetheringManager;
 import android.net.TetheringManager.StartTetheringCallback;
 import android.net.TetheringManager.TetheringRequest;
@@ -162,9 +161,16 @@ public class VirtualizationSystemService extends SystemService {
         private final TetheringManager tm = getContext().getSystemService(TetheringManager.class);
 
         @Override
-        public void enableVmTethering() {
+        public void enableVmTethering(String ifaceNameSuffix) {
+            String sessionTapIface = "avf_tap_" + ifaceNameSuffix;
+            if (sessionTapIface.length() > 15) {
+                Log.e(TAG, "Requested interface name too long: " + sessionTapIface);
+                throw new IllegalArgumentException(
+                        "Interface name exceeds 15 characters: " + sessionTapIface);
+            }
             final TetheringRequest tr =
                     new TetheringRequest.Builder(TetheringManager.TETHERING_VIRTUAL)
+                            .setInterfaceName(sessionTapIface)
                             .setConnectivityScope(TetheringManager.CONNECTIVITY_SCOPE_GLOBAL)
                             .build();
 
