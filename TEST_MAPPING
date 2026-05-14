@@ -142,9 +142,6 @@
       "path": "packages/modules/Virtualization/libs/apkverify"
     },
     {
-      "path": "packages/modules/Virtualization/libs/capabilities"
-    },
-    {
       "path": "packages/modules/Virtualization/libs/devicemapper"
     },
     {
@@ -168,7 +165,7 @@
     {
       "path": "packages/modules/Virtualization/guest/service_vm"
     },
-        {
+    {
       "path": "packages/modules/Virtualization/libs/libavf_attestation"
     },
     {
