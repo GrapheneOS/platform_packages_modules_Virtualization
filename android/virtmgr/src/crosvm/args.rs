@@ -428,7 +428,7 @@ impl CrosvmCommand {
         // that has all of memory in ZONE_DMA and is under investigation as well in b/432329937.
         //
         // TODO: This should really be the guest's page size.
-        self.args(["--params", "coherent_pool=4096"]);
+        self.args(["--params", "coherent_pool=16384"]);
 
         // b/437196556. The kernel maintains a linear mapping of all of RAM (i.e. virtually and
         // physically contiguous mapping). Any pages that aren't kernel code are mapped as
