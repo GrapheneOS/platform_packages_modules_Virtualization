@@ -3976,7 +3976,10 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                 getContext().createPackageContext(getContext().getPackageName(), 0);
         VirtualMachineManager vmm = shortLivedContext.getSystemService(VirtualMachineManager.class);
         vmm.isFeatureEnabled(VirtualMachineManager.FEATURE_NETWORK);
-        return getVirtmgrPid();
+        String pid = getVirtmgrPid();
+        // Keep vmm alive until after getVirtmgrPid finishes.
+        java.lang.ref.Reference.reachabilityFence(vmm);
+        return pid;
     }
 
     @Test
