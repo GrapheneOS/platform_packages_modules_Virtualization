@@ -317,8 +317,13 @@ impl CrosvmCommand {
 
     fn add_cpu_arg(&mut self, context: &RunContext) -> Result<()> {
         let mut cpu_args = Vec::new();
-        match context.sched_profile.cpu_topology {
-            CpuTopology::NumCpus(num_cores) => cpu_args.push(format!("num-cores={num_cores}")),
+        match &context.sched_profile.cpu_topology {
+            CpuTopology::VCpuTopology(vcpu_topology) => {
+                cpu_args.push(format!("num-cores={}", vcpu_topology.num_cpus));
+                if let Some(vcpu_affinity) = &vcpu_topology.vcpu_affinity {
+                    self.arg(format!("--cpu-affinity={}", vcpu_affinity.to_crosvm_arg_string()));
+                }
+            }
             CpuTopology::MatchHost => {
                 self.arg("--host-cpu-topology");
                 #[cfg(target_arch = "aarch64")]
@@ -1082,7 +1087,7 @@ mod tests {
     use super::*;
     use crate::debug_config::DebugConfig;
     use crate::virtualmachine::Cid;
-    use crate::vm_profiles::VmSchedProfile;
+    use crate::vm_profiles::{CpuSet, VCpuAffinityConfig, VCpuTopologyConfig, VmSchedProfile};
 
     fn create_context_for_test<'a>(
         config: &'a I::VirtualMachineRawConfig,
@@ -1166,8 +1171,14 @@ mod tests {
     }
 
     #[test]
-    fn test_add_cpu_arg_num_cpus() {
-        let sched = VmSchedProfile { cpu_topology: CpuTopology::NumCpus(2), use_virtfreq: false };
+    fn test_add_cpu_arg_num_cpus_no_vcpu_affinity() {
+        let sched = VmSchedProfile {
+            cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
+                num_cpus: 2,
+                vcpu_affinity: None,
+            }),
+            use_virtfreq: false,
+        };
         // This test doesn't use VirtualMachineRawConfig
         let config = Default::default();
         // This test doesn't use DebugConfig
@@ -1183,6 +1194,38 @@ mod tests {
             expected_args.push(OsString::from("num-cores=2,sve=[auto=true]".to_string()));
         } else {
             expected_args.push(OsString::from("num-cores=2".to_string()));
+        }
+        assert_eq!(command.args, expected_args);
+    }
+
+    #[test]
+    fn test_add_cpu_arg_num_cpus_per_vcpu_affinity() {
+        let sched = VmSchedProfile {
+            cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
+                num_cpus: 5,
+                vcpu_affinity: Some(VCpuAffinityConfig::from([
+                    (0, CpuSet::from([1, 2])),
+                    (3, CpuSet::from([0, 2, 3])),
+                ])),
+            }),
+            use_virtfreq: false,
+        };
+        // This test doesn't use VirtualMachineRawConfig
+        let config = Default::default();
+        // This test doesn't use DebugConfig
+        let debug_config = Default::default();
+        let context = create_context_for_test(&config, &debug_config, &sched);
+
+        let mut command = crosvm_command_for_test();
+        command.add_cpu_arg(&context).unwrap();
+
+        let mut expected_args = Vec::new();
+        expected_args.push(OsString::from("--cpu-affinity=0=1,2:3=0,2,3".to_string()));
+        expected_args.push(OsString::from("--cpus".to_string()));
+        if cfg!(target_arch = "aarch64") {
+            expected_args.push(OsString::from("num-cores=5,sve=[auto=true]".to_string()));
+        } else {
+            expected_args.push(OsString::from("num-cores=5".to_string()));
         }
         assert_eq!(command.args, expected_args);
     }

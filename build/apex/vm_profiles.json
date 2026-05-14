@@ -4,7 +4,9 @@
   "sched": {
     "use_virtfreq": false,
     "cpu_topology": {
-      "NumCpus": 2
+        "VCpuTopology": {
+            "num_cpus": 2
+        }
     }
   }
 }
