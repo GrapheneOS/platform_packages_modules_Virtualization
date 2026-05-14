@@ -41,6 +41,9 @@ import java.util.Map;
 public class TrustyVmBenchmarks {
     private static final String TAG = "TrustyVmBenchmarks";
     private static final String GUEST_MEMFD_NAME = "/memfd:crosvm_guest (deleted)";
+    private static final String VMM_HEAP_NAME = "[anon:scudo:secondary]";
+    private static final String VMM_HEAP_PRIMARY_NAME = "[anon:scudo:primary]";
+    private static final String VMM_EXECUTABLE_NAME = "/apex/com.android.virt/bin/crosvm";
     private static final int ITERATIONS = 5;
     private static final long PVMFW_OFFSET = 0x0L;
     private static final long GUEST_VM_OFFSET = 0x400000L;
@@ -62,6 +65,7 @@ public class TrustyVmBenchmarks {
         List<Double> dirtyValues = new ArrayList<>();
         List<Double> dirtyGuestVmValues = new ArrayList<>();
         List<Double> dirtyPvmfwValues = new ArrayList<>();
+        List<Double> dirtyVmmValues = new ArrayList<>();
 
         for (int iter = 0; iter < ITERATIONS; iter++) {
             boolean booted = TrustyJni.bootVm(config.kernelPath, vmName);
@@ -77,18 +81,21 @@ public class TrustyVmBenchmarks {
             dirtyValues.add(stats[1]);
             dirtyPvmfwValues.add(stats[2]);
             dirtyGuestVmValues.add(stats[3]);
+            dirtyVmmValues.add(stats[4]);
         }
 
         double medianRss = calculateMedian(rssValues);
         double medianDirty = calculateMedian(dirtyValues);
         double medianDirtyPvmfw = calculateMedian(dirtyPvmfwValues);
         double medianDirtyGuestVm = calculateMedian(dirtyGuestVmValues);
+        double medianDirtyVmm = calculateMedian(dirtyVmmValues);
 
         Bundle status = new Bundle();
         status.putDouble(config.vmName + "/memory/rss_mb", medianRss);
         status.putDouble(config.vmName + "/memory/dirty_mb", medianDirty);
         status.putDouble(config.vmName + "/memory/pvmfw_dirty_mb", medianDirtyPvmfw);
         status.putDouble(config.vmName + "/memory/guest_vm_dirty_mb", medianDirtyGuestVm);
+        status.putDouble(config.vmName + "/memory/vmm_dirty_mb", medianDirtyVmm);
 
         getInstrumentation().sendStatus(0, status);
     }
@@ -114,6 +121,7 @@ public class TrustyVmBenchmarks {
 
         long dirtyPvmfwKb = 0;
         long dirtyGuestVmKb = 0;
+        long dirtyVmmKb = 0;
 
         for (ProcessUtil.SMapEntry entry : memoryEntries) {
             if (GUEST_MEMFD_NAME.equals(entry.name)) {
@@ -123,13 +131,19 @@ public class TrustyVmBenchmarks {
                 } else if (entry.offset == GUEST_VM_OFFSET) {
                     dirtyGuestVmKb += privateDirty;
                 }
+            } else if (VMM_HEAP_NAME.equals(entry.name)
+                    || VMM_HEAP_PRIMARY_NAME.equals(entry.name)
+                    || VMM_EXECUTABLE_NAME.equals(entry.name)) {
+                long privateDirty = entry.metrics.getOrDefault("Private_Dirty", 0L);
+                dirtyVmmKb += privateDirty;
             }
         }
 
         double dirtyPvmfwMb = dirtyPvmfwKb / 1024.0;
         double dirtyGuestVmMb = dirtyGuestVmKb / 1024.0;
+        double dirtyVmmMb = dirtyVmmKb / 1024.0;
 
-        return new double[] {rssMb, dirtyMb, dirtyPvmfwMb, dirtyGuestVmMb};
+        return new double[] {rssMb, dirtyMb, dirtyPvmfwMb, dirtyGuestVmMb, dirtyVmmMb};
     }
 
     private double calculateMedian(List<Double> values) {
