@@ -239,7 +239,7 @@ impl InnerState {
             return Err(anyhow!("unexpected number of results from callback"));
         }
 
-        for (user_id, present) in users.into_iter().zip(users_exist.into_iter()) {
+        for (user_id, present) in users.into_iter().zip(users_exist) {
             if present {
                 // User is still present, but are all of the associated apps?
                 let mut apps: Vec<i32> = owners
@@ -263,7 +263,7 @@ impl InnerState {
 
                 let missing_apps: Vec<i32> = apps
                     .iter()
-                    .zip(apps_exist.into_iter())
+                    .zip(apps_exist)
                     .filter_map(|(app_id, present)| if present { None } else { Some(*app_id) })
                     .collect();
 
