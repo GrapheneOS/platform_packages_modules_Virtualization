@@ -303,9 +303,18 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
         assertWithMessage("Failed to mkdir " + virtApexEtcDir)
                 .that(virtApexEtcDir.mkdirs())
                 .isTrue();
+
+        // SELinux denies adbd access to some files in VIRT_APEX + "etc", but shell can read them.
+        // So we copy them to a temporary location as shell, then pull them.
+        String remoteEtcCopy = TEST_ROOT + "etc_copy";
+        android.run("rm", "-rf", remoteEtcCopy);
+        android.run("mkdir", "-p", remoteEtcCopy);
+        android.run("cp", "-r", VIRT_APEX + "etc/*", remoteEtcCopy);
+
         assertWithMessage("Failed to pull " + VIRT_APEX + "etc")
-                .that(getDevice().pullDir(VIRT_APEX + "etc", virtApexEtcDir))
+                .that(getDevice().pullDir(remoteEtcCopy, virtApexEtcDir))
                 .isTrue();
+        android.run("rm", "-rf", remoteEtcCopy);
 
         resignVirtApex(virtApexDir, key, keyOverrides, updateBootconfigs);
 
