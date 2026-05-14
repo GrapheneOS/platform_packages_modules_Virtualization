@@ -102,6 +102,7 @@ aidl_interface {
 android_test {
     name: "VmTerminalAppTests",
     defaults: ["VmTerminalAppDefaults"],
+    test_suites: ["general-tests"],
     srcs: [
         "tests/**/*.java",
         "tests/**/*.kt",
