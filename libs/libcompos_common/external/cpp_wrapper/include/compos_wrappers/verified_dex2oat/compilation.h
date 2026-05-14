@@ -90,5 +90,8 @@ public:
 private:
     explicit SecureCompilationContext(AVerifiedDex2Oat_CompilationContext* compilation_context);
     AVerifiedDex2Oat_CompilationContext* compilation_context_;
+
+    static void OnSuccess(const AVerifiedDex2Oat_SuccessData* result_ctx, void* user_callback);
+    static void OnFailure(const AVerifiedDex2Oat_FailureData* result_ctx, void* user_callback);
 };
 } // namespace compos

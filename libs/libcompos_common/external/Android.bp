@@ -132,7 +132,10 @@ rust_bindgen {
 cc_library_static {
     name: "libcom_android_compos_ffi_cpp_wrapper",
     host_supported: true,
-    srcs: ["cpp_wrapper/src/verified_dex2oat_compilation_wrapper.cc"],
+    srcs: [
+        "cpp_wrapper/src/verified_dex2oat_api.cc",
+        "cpp_wrapper/src/verified_dex2oat_compilation_wrapper.cc",
+    ],
     local_include_dirs: [
         "cpp_wrapper/include",
         "include",
