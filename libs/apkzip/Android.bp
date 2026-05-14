@@ -12,7 +12,6 @@ rust_defaults {
         "libanyhow",
         "libbytes",
         "liblog_rust",
-        "libanyhow",
         "libzip",
     ],
 }
