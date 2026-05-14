@@ -16,13 +16,13 @@ prebuilt_etc {
     arch: {
         arm64: {
             src: select(release_flag("RELEASE_AVF_MICRODROID_KERNEL_VERSION"), {
-                "android16_618": "arm64/kernel-6.18",
+                "android17_618": "arm64/kernel-6.18",
                 default: "arm64/kernel-6.12",
             }),
         },
         x86_64: {
             src: select(release_flag("RELEASE_AVF_MICRODROID_KERNEL_VERSION"), {
-                "android16_618": "x86_64/kernel-6.18",
+                "android17_618": "x86_64/kernel-6.18",
                 default: "x86_64/kernel-6.12",
             }),
         },
