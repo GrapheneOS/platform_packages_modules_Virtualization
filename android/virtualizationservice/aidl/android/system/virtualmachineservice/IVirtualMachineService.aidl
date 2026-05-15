@@ -21,7 +21,6 @@ import android.system.virtualizationcommon.Atom;
 import android.system.virtualizationcommon.Certificate;
 import android.system.virtualizationcommon.ErrorCode;
 import android.system.virtualizationcommon.IEncryptedStoreKEK;
-import android.system.virtualizationcommon.IGuestAgent;
 
 /** @hide */
 interface IVirtualMachineService {
@@ -32,9 +31,13 @@ interface IVirtualMachineService {
     const int VM_TOMBSTONES_SERVICE_PORT = 2000;
 
     /**
-     * Registers IGuestAgent
+     * Registers IGuestAgent. The service will connect back to the guest agent
+     * on the provided port. We don't pass the IGuestAgent interface directly
+     * to allow the guest agent to be served from a different process.
+     *
+     * @param port The vsock port number used by guest to serve agent service.
      */
-    void registerGuestAgent(int port, in IGuestAgent guestAgent) = 1;
+    void registerGuestAgent(int port) = 1;
 
     /**
      * Notifies that the payload has started.

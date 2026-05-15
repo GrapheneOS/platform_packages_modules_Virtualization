@@ -15,17 +15,20 @@
  */
 package android.system.virtualmachineservice;
 
-import android.system.virtualizationcommon.IGuestAgent;
-
 /**
  * Reduced version of virtualmachineservice/IVirtualMachineService.aidl for non-microdroid target
  * @hide
  */
 interface IVirtualMachineService {
     /**
-     * Registers IGuestAgent
+     * Registers IGuestAgent. The service will connect back to the guest agent
+     * on the provided port. We don't pass the IGuestAgent interface directly
+     * to allow the guest agent to be served from a different process.
+     *
+     * @param port The vsock port number used by guest to serve agent service.
+     *
      * The transaction ID should be matched with the one in
      * virtualmachineservice/IVirtualMachineService.aidl
      */
-    void registerGuestAgent(int port, in IGuestAgent guestAgent) = 1;
+    void registerGuestAgent(int port) = 1;
 }

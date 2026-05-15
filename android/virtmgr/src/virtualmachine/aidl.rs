@@ -656,15 +656,11 @@ impl I::IVirtualMachineService for VirtualMachineService {
         ))
     }
 
-    fn registerGuestAgent(
-        &self,
-        port: i32,
-        guest_agent: &Strong<dyn I::IGuestAgent>,
-    ) -> binder::Result<()> {
+    fn registerGuestAgent(&self, port: i32) -> binder::Result<()> {
         let vm = &self.vm_instance;
         let cid = vm.cid;
         info!("VM with CID {cid} has registered guest agent on port {port}");
-        vm.set_guest_agent(port, guest_agent);
+        vm.set_guest_agent(port);
         vm.callbacks.notify_guest_agent_registered(cid, port);
         Ok(())
     }

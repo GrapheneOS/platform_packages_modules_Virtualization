@@ -69,9 +69,7 @@ fn main() -> Result<()> {
         server.join();
     });
 
-    service
-        .registerGuestAgent(assigned_port as i32, &guest_agent)
-        .context("Failed to register GuestAgent")?;
+    service.registerGuestAgent(assigned_port as i32).context("Failed to register GuestAgent")?;
     info!("linux_vm_manager started and registered with port {assigned_port}");
 
     // Block forever to keep the process running.
