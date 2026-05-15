@@ -38,7 +38,7 @@
     </target_preparer>
 
     <target_preparer class="com.android.tradefed.targetprep.TestAppInstallSetup">
-        <option name="test-file-name" value="TerminalAppTests.apk" />
+        <option name="test-file-name" value="VmTerminalAppTests.apk" />
     </target_preparer>
 
     <target_preparer class="com.android.tradefed.targetprep.RunHostScriptTargetPreparer">

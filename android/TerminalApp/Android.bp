@@ -102,6 +102,7 @@ aidl_interface {
 android_test {
     name: "VmTerminalAppTests",
     defaults: ["VmTerminalAppDefaults"],
+    test_suites: ["general-tests"],
     srcs: [
         "tests/**/*.java",
         "tests/**/*.kt",
@@ -139,4 +140,7 @@ android_test {
     use_embedded_native_libs: true,
     platform_apis: true,
     privileged: true,
+    data: [
+        "TerminalAppTests-precondition-checker.sh",
+    ],
 }
