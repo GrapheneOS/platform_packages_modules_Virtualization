@@ -1479,7 +1479,10 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
 
         CommandRunner microdroid = new CommandRunner(mMicrodroidDevice);
         String result =
-                microdroid.run("start tombstoned && debuggerd -b $(pidof microdroid_launcher)");
+                microdroid.run(
+                        "start tombstoned && for i in $(seq 100); do if netstat -xl | grep -q"
+                            + " /dev/socket/tombstoned_crash; then break; fi; sleep 0.1; done &&"
+                            + " debuggerd -b $(pidof microdroid_launcher)");
 
         /*
          * Checks if the result contains expected lines from "debuggerd -b".
