@@ -60,12 +60,15 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 object VmController {
     private val TAG = "VmController"
 
     private lateinit var context: Context
     private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val mutex = Mutex()
     private val _vmState = LoggingMutableStateFlow<VmState>(MutableStateFlow(VmState.Ready), TAG)
     val vmState: StateFlow<VmState> = _vmState.asStateFlow()
 
@@ -175,114 +178,127 @@ object VmController {
         val intent = Intent(context, VmService::class.java)
         context.startForegroundService(intent)
         repositoryScope.launch {
-            _vmState.value = VmState.Starting
-            try {
-                val image = InstalledImage.getDefault(context)
-                val json = ConfigJson.from(context, image.configPath)
-                val configBuilder = json.toConfigBuilder(context)
-                _guestAgentController.value =
-                    GuestAgentController(context, image.isAidlGuestAgent(), repositoryScope)
+            mutex.withLock {
+                if (_vmState.value is VmState.Running || _vmState.value is VmState.Starting)
+                    return@launch
 
-                val sharedPref =
-                    context.getSharedPreferences(SettingsViewModel.PREFS_NAME, Context.MODE_PRIVATE)
-                val memoryMib =
-                    sharedPref.getInt(
-                        SettingsViewModel.KEY_MEMORY_MIB,
-                        SettingsViewModel.DEFAULT_MEMORY_MIB,
-                    )
-                configBuilder.setMemoryBytes(memoryMib.toLong() * 1024 * 1024)
-
-                val customImageConfigBuilder = json.toCustomImageConfigBuilder(context)
-
-                // Convert rootfs disk into a sparse file for storage ballooning.
-                truncateDiskIfNecessary(image)
-
-                if (image.hasBackup()) {
-                    customImageConfigBuilder.addDisk(
-                        VirtualMachineCustomImageConfig.Disk.RWDisk(image.backupFile.toString())
-                    )
-                }
-
-                // Override config for Display
-                setDisplayConfig(customImageConfigBuilder)
-                setGpuConfig(context, customImageConfigBuilder)
-                customImageConfigBuilder.setAudioConfig(
-                    VirtualMachineCustomImageConfig.AudioConfig.Builder()
-                        .setUseSpeaker(true)
-                        .setUseMicrophone(true)
-                        .build()
-                )
-                configBuilder.setCustomImageConfig(customImageConfigBuilder.build())
-
-                val config = configBuilder.build()
-
-                val vmm = context.getSystemService(VirtualMachineManager::class.java)!!
-                val vmName = config.customImageConfig!!.name!!
-
-                // We must unconditionally delete the VM directory before calling create().
-                // vmm.get() can fail (throwing VirtualMachineException) if the VM directory
-                // exists but its contents are corrupted or incomplete (e.g., missing instance_id
-                // due to an interrupted creation in a previous run). If we only rely on get()
-                // to trigger deletion, these orphaned directories will be left behind, causing
-                // vmm.create() to fail with a "VirtualMachineException: virtual machine already
-                // exists".
-                // Thus, we stop it if running, ignore any get() errors, and always call delete().
+                _vmState.value = VmState.Starting
                 try {
-                    vmm.get(vmName)?.let {
-                        if (it.status != VirtualMachine.STATUS_STOPPED) {
-                            Log.e(TAG, "stopping vm because it is not stopped")
-                            it.stop()
+                    val image = InstalledImage.getDefault(context)
+                    val json = ConfigJson.from(context, image.configPath)
+                    val configBuilder = json.toConfigBuilder(context)
+                    _guestAgentController.value =
+                        GuestAgentController(context, image.isAidlGuestAgent(), repositoryScope)
+
+                    val sharedPref =
+                        context.getSharedPreferences(
+                            SettingsViewModel.PREFS_NAME,
+                            Context.MODE_PRIVATE,
+                        )
+                    val memoryMib =
+                        sharedPref.getInt(
+                            SettingsViewModel.KEY_MEMORY_MIB,
+                            SettingsViewModel.DEFAULT_MEMORY_MIB,
+                        )
+                    configBuilder.setMemoryBytes(memoryMib.toLong() * 1024 * 1024)
+
+                    val customImageConfigBuilder = json.toCustomImageConfigBuilder(context)
+
+                    // Convert rootfs disk into a sparse file for storage ballooning.
+                    truncateDiskIfNecessary(image)
+
+                    if (image.hasBackup()) {
+                        customImageConfigBuilder.addDisk(
+                            VirtualMachineCustomImageConfig.Disk.RWDisk(image.backupFile.toString())
+                        )
+                    }
+
+                    // Override config for Display
+                    setDisplayConfig(customImageConfigBuilder)
+                    setGpuConfig(context, customImageConfigBuilder)
+                    customImageConfigBuilder.setAudioConfig(
+                        VirtualMachineCustomImageConfig.AudioConfig.Builder()
+                            .setUseSpeaker(true)
+                            .setUseMicrophone(true)
+                            .build()
+                    )
+                    configBuilder.setCustomImageConfig(customImageConfigBuilder.build())
+
+                    val config = configBuilder.build()
+
+                    val vmm = context.getSystemService(VirtualMachineManager::class.java)!!
+                    val vmName = config.customImageConfig!!.name!!
+
+                    // We must unconditionally delete the VM directory before calling create().
+                    // vmm.get() can fail (throwing VirtualMachineException) if the VM directory
+                    // exists but its contents are corrupted or incomplete (e.g., missing
+                    // instance_id
+                    // due to an interrupted creation in a previous run). If we only rely on get()
+                    // to trigger deletion, these orphaned directories will be left behind, causing
+                    // vmm.create() to fail with a "VirtualMachineException: virtual machine already
+                    // exists".
+                    // Thus, we stop it if running, ignore any get() errors, and always call
+                    // delete().
+                    try {
+                        vmm.get(vmName)?.let {
+                            if (it.status != VirtualMachine.STATUS_STOPPED) {
+                                Log.e(TAG, "stopping vm because it is not stopped")
+                                it.stop()
+                            }
+                        }
+                    } catch (e: VirtualMachineException) {
+                        /* ignore */
+                    }
+                    try {
+                        vmm.delete(vmName)
+                    } catch (e: VirtualMachineException) {
+                        /* ignore */
+                    }
+
+                    val vm = vmm.create(vmName, config)
+                    virtualMachine = vm
+                    Logger.setup(context, vm, Executors.newFixedThreadPool(2))
+
+                    val callback = VmCallback(context, vmName, _vmState, _guestAgentController)
+
+                    vm.setCallback(Executors.newSingleThreadExecutor(), callback)
+                    vm.run()
+
+                    if (canUseTtydOverVsock()) {
+                        Log.i(TAG, "Connect to ttyd using vsock")
+                        val bridge = AndroidToVmBridge(virtualMachine!!.cid)
+                        val port = bridge.start()
+                        if (port == null) {
+                            Log.e(TAG, "Failed to start bridge")
+                            _vmState.value = VmState.Error("Failed to start bridge")
+                        } else {
+                            Log.d(TAG, "localhost is running with port=" + port)
+                            _vmState.value =
+                                VmState.Running(
+                                    TerminalAddress("localhost", port, bridge.secretKey)
+                                )
                         }
                     }
-                } catch (e: VirtualMachineException) {
-                    /* ignore */
-                }
-                try {
-                    vmm.delete(vmName)
-                } catch (e: VirtualMachineException) {
-                    /* ignore */
-                }
 
-                val vm = vmm.create(vmName, config)
-                virtualMachine = vm
-                Logger.setup(context, vm, Executors.newFixedThreadPool(2))
+                    val timeout = json.getBootTimeoutSecs() ?: 60
+                    val effectiveTimeout = if (IS_EMULATOR) (timeout * 10) else timeout
 
-                val callback = VmCallback(context, vmName, _vmState, _guestAgentController)
-
-                vm.setCallback(Executors.newSingleThreadExecutor(), callback)
-                vm.run()
-
-                if (canUseTtydOverVsock()) {
-                    Log.i(TAG, "Connect to ttyd using vsock")
-                    val bridge = AndroidToVmBridge(virtualMachine!!.cid)
-                    val port = bridge.start()
-                    if (port == null) {
-                        Log.e(TAG, "Failed to start bridge")
-                        _vmState.value = VmState.Error("Failed to start bridge")
-                    } else {
-                        Log.d(TAG, "localhost is running with port=" + port)
-                        _vmState.value =
-                            VmState.Running(TerminalAddress("localhost", port, bridge.secretKey))
-                    }
-                }
-
-                val timeout = json.getBootTimeoutSecs() ?: 60
-                val effectiveTimeout = if (IS_EMULATOR) (timeout * 10) else timeout
-
-                if (image.isAidlGuestAgent()) {
-                    repositoryScope.launch {
-                        delay(TimeUnit.SECONDS.toMillis(effectiveTimeout.toLong()))
-                        if (_vmState.value == VmState.Starting) {
-                            _vmState.value = VmState.Error("Timed out waiting for terminal service")
+                    if (image.isAidlGuestAgent()) {
+                        repositoryScope.launch {
+                            delay(TimeUnit.SECONDS.toMillis(effectiveTimeout.toLong()))
+                            if (_vmState.value == VmState.Starting) {
+                                _vmState.value =
+                                    VmState.Error("Timed out waiting for terminal service")
+                            }
                         }
+                    } else if (!canUseTtydOverVsock()) {
+                        startTtydDiscovery(effectiveTimeout.toLong())
                     }
-                } else if (!canUseTtydOverVsock()) {
-                    startTtydDiscovery(effectiveTimeout.toLong())
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to start VM", e)
+                    _vmState.value = VmState.Error(e)
+                    _guestAgentController.value?.stop()
                 }
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to start VM", e)
-                _vmState.value = VmState.Error(e)
-                _guestAgentController.value?.stop()
             }
         }
     }
@@ -400,13 +416,18 @@ object VmController {
         if (_vmState.value == VmState.Stopped || _vmState.value == VmState.Stopping) return
 
         repositoryScope.launch {
-            _vmState.value = VmState.Stopping
-            try {
-                virtualMachine?.stop()
-            } catch (e: VirtualMachineException) {
-                Log.w(TAG, "Failed to stop VM", e)
+            mutex.withLock {
+                if (_vmState.value == VmState.Stopped || _vmState.value == VmState.Stopping)
+                    return@launch
+
+                _vmState.value = VmState.Stopping
+                try {
+                    virtualMachine?.stop()
+                } catch (e: VirtualMachineException) {
+                    Log.w(TAG, "Failed to stop VM", e)
+                }
+                _vmState.value = VmState.Stopped
             }
-            _vmState.value = VmState.Stopped
         }
     }
 
