@@ -154,6 +154,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     private static final String MICRODROID_APK_PATH = "/mnt/apk";
     private static final String MICRODROID_APK_IDSIG_PATH =
             "/dev/block/by-name/microdroid-apk-idsig";
+    private static final String AVF_GUEST_DT_PATH = "/proc/device-tree/avf/guest";
 
     @Rule public Timeout globalTimeout = Timeout.seconds(300);
 
@@ -1499,6 +1500,47 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         final Context deCtx = getContext().createDeviceProtectedStorageContext();
         assertThat(ceCtx.getSystemService(VirtualMachineManager.class))
                 .isNotSameInstanceAs(deCtx.getSystemService(VirtualMachineManager.class));
+    }
+
+    @Test
+    @CddTest(requirements = {"3.1/C-0-1"})
+    public void testNoAvfDebugPolicyInLockedDevice() throws Exception {
+        assumeSupportedDevice();
+
+        // Bypassing SystemProperties to avoid avc: denied sepolicy violations in test APK
+        Instrumentation instrumentation =
+                androidx.test.platform.app.InstrumentationRegistry.getInstrumentation();
+        UiAutomation uiAutomation = instrumentation.getUiAutomation();
+        String lockProp = runInShell(TAG, uiAutomation, "getprop ro.boot.verifiedbootstate").trim();
+        assume().withMessage("Unlocked devices may have AVF debug policy")
+                .that(lockProp)
+                .isNotEqualTo("orange");
+
+        // Verify host device tree node does not exist
+        String hostDtCheck =
+                runInShellWithStderr(TAG, uiAutomation, "ls -d " + AVF_GUEST_DT_PATH).trim();
+        assertThat(hostDtCheck).contains("No such file or directory");
+
+        VirtualMachineConfig config =
+                newVmConfigBuilderWithPayloadBinary("MicrodroidTestNativeLib.so")
+                        .setMemoryBytes(minMemoryRequired())
+                        .setDebugLevel(DEBUG_LEVEL_FULL)
+                        .build();
+        VirtualMachine vm = forceCreateNewVirtualMachine("test_vm_debug_policy", config);
+
+        TestResults testResults =
+                runVmTestService(
+                        TAG,
+                        vm,
+                        (ts, tr) -> {
+                            try {
+                                tr.mFileExists = doesGuestFileExist(ts, AVF_GUEST_DT_PATH);
+                            } catch (Exception e) {
+                                tr.mException = e;
+                            }
+                        });
+        testResults.assertNoException();
+        assertThat(testResults.mFileExists).isFalse();
     }
 
     @Test
