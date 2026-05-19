@@ -428,11 +428,16 @@ pub(crate) fn create_vm_internal(
     }
 
     let vm_profile = if let Some(name) = &config.profileName {
-        let vm_profile = COMBINED_VM_PROFILES.get(name);
-        if vm_profile.is_none() {
-            return Err(anyhow!("Unknown VM profile {name}")).or_service_specific_exception(-1);
+        if cfg!(vm_profiles) {
+            let vm_profile = COMBINED_VM_PROFILES.get(name);
+            if vm_profile.is_none() {
+                return Err(anyhow!("Unknown VM profile {name}")).or_service_specific_exception(-1);
+            }
+            vm_profile
+        } else {
+            info!("vm_profiles feature is disabled, ignoring VM profile {name} set in the config");
+            None
         }
-        vm_profile
     } else {
         #[cfg(vm_profiles)]
         warn!("VM profile is missing. It is recommended to specify one");
@@ -909,19 +914,6 @@ fn check_no_additional_tenants_idsig(config: &I::VirtualMachineConfig) -> binder
         .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
 }
 
-fn check_no_vm_profiles(config: &I::VirtualMachineConfig) -> binder::Result<()> {
-    let profile = match config {
-        I::VirtualMachineConfig::RawConfig(config) => &config.profileName,
-        I::VirtualMachineConfig::AppConfig(config) => &config.profileName,
-    };
-    if profile.is_some() {
-        Err(anyhow!("vm_profiles feature is not supported"))
-            .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
-    } else {
-        Ok(())
-    }
-}
-
 pub(crate) fn check_config_features(config: &I::VirtualMachineConfig) -> binder::Result<()> {
     if !cfg!(vendor_modules) {
         check_no_vendor_modules(config)?;
@@ -937,9 +929,6 @@ pub(crate) fn check_config_features(config: &I::VirtualMachineConfig) -> binder:
     }
     if !cfg!(advance_multitenancy) {
         check_no_additional_tenants_idsig(config)?;
-    }
-    if !cfg!(vm_profiles) {
-        check_no_vm_profiles(config)?;
     }
     Ok(())
 }
