@@ -15,7 +15,7 @@
 //! Libraries for Linux network
 
 use crate::proc::ProcHelper;
-use anyhow::{anyhow, Context, Error};
+use anyhow::{Context, Error, anyhow};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, BufRead};
@@ -149,13 +149,13 @@ mod tests {
     fn test_get_listening_tcp_ports() -> Result<(), Error> {
         let mut tcp = get_listening_tcp4_ports_from_localhost()?;
 
-        let port_comm = if is_tool_available("netstat") {
+        let port_comm = if is_tool_available("ss") {
             Command::new("bash")
                 .arg("-c")
                 .arg(r#"ss -4lntp | awk '{print $4,$6}' | sed -n 's/^\(127.0.0.[0-7]\|0.0.0.0\):\(.*\)\s*users:(("\(.*\)".*$/\2 \3/p'"#)
                 .output()
                 .context("Failed to run ss")?
-        } else if is_tool_available("ss") {
+        } else if is_tool_available("netstat") {
             // Returned comm is truncated to 11 chars, while original comm is capped to 15 chars.
             Command::new("bash")
                 .arg("-c")
