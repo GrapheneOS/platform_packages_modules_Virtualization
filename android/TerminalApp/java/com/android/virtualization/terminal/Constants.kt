@@ -16,7 +16,22 @@
 
 package com.android.virtualization.terminal
 
+import android.os.SystemProperties
+
 public object Constants {
     const val TAG: String = "VmTerminalApp"
     const val PREFIX: String = "com.android.virtualization.terminal."
+
+    val IS_EMULATOR: Boolean =
+        {
+            val deviceName = SystemProperties.get("ro.product.vendor.device", "")
+            val cuttlefish = deviceName.startsWith("vsoc_")
+            val goldfish = deviceName.startsWith("emu64")
+
+            cuttlefish || goldfish
+        }()
+
+    fun adjustTimeout(timeout: Long): Long {
+        return timeout * (if (IS_EMULATOR) 10 else 1)
+    }
 }
