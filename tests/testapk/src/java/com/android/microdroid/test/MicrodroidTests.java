@@ -148,6 +148,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     private static final String MICRODROID_APK_IDSIG_PATH =
             "/dev/block/by-name/microdroid-apk-idsig";
     private static final String AVF_GUEST_DT_PATH = "/proc/device-tree/avf/guest";
+    private static final String VIRT_VM_CMD = "/apex/com.android.virt/bin/vm";
 
     @Rule public Timeout globalTimeout = Timeout.seconds(300);
 
@@ -326,7 +327,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                                     runInShell(
                                             TAG,
                                             uiAutomation,
-                                            "/apex/com.android.virt/bin/vm list");
+                                            VIRT_VM_CMD + " list");
                             assertThat(vmList)
                                     .contains("requesterUid: " + android.os.Process.myUid());
 
@@ -1528,6 +1529,66 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                         });
         testResults.assertNoException();
         assertThat(testResults.mFileExists).isFalse();
+    }
+
+    @Test
+    @CddTest(requirements = {"3.1/C-0-1"})
+    public void testPathToBinaryIsRejected() throws Exception {
+        assumeSupportedDevice();
+        // Prune redundant parameterized executions; CLI validation is invariant of VM OS/protection
+        assume().withMessage("CLI validation is invariant of VM OS/protection")
+                .that("microdroid".equals(mOs) && !mProtectedVm)
+                .isTrue();
+
+        Instrumentation instrumentation =
+                androidx.test.platform.app.InstrumentationRegistry.getInstrumentation();
+        UiAutomation uiAutomation = instrumentation.getUiAutomation();
+
+        final String uuid = UUID.randomUUID().toString();
+        final String apkPath = getContext().getPackageCodePath();
+        final String idSigPath = "/data/local/tmp/test_path_to_binary_" + uuid + ".idsig";
+        final String instanceImgPath =
+                "/data/local/tmp/test_path_to_binary_" + uuid + ".instance.img";
+        final String instanceIdPath =
+                "/data/local/tmp/test_path_to_binary_" + uuid + ".instance_id";
+
+        try {
+            String cmdCreateIdsig =
+                    VIRT_VM_CMD + " create-idsig " + apkPath + " " + idSigPath;
+            runInShellWithStderr(TAG, uiAutomation, cmdCreateIdsig);
+
+            String cmdCreatePartition =
+                    VIRT_VM_CMD + " create-partition --type instance "
+                            + instanceImgPath
+                            + " "
+                            + (10 * 1024 * 1024);
+            runInShellWithStderr(TAG, uiAutomation, cmdCreatePartition);
+
+            List<String> cmd =
+                    new ArrayList<>(
+                            Arrays.asList(
+                                    VIRT_VM_CMD,
+                                    "run-app",
+                                    "--payload-binary-name",
+                                    "./MicrodroidTestNativeLib.so",
+                                    apkPath,
+                                    idSigPath,
+                                    instanceImgPath));
+            if (isFeatureEnabled("com.android.kvm.LLPVM_CHANGES")) {
+                cmd.add("--instance-id-file");
+                cmd.add(instanceIdPath);
+            }
+
+            final String ret =
+                    runInShellWithStderr(TAG, uiAutomation, String.join(" ", cmd)).trim();
+
+            assertThat(ret).contains("Payload binary name must not specify a path");
+        } finally {
+            runInShell(
+                    TAG,
+                    uiAutomation,
+                    "rm -f " + idSigPath + " " + instanceImgPath + " " + instanceIdPath);
+        }
     }
 
     @Test
@@ -2957,7 +3018,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     private boolean isDebugPolicyPossiblyEnabled(String entry) {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         UiAutomation uiAutomation = instrumentation.getUiAutomation();
-        String cmd = "/apex/com.android.virt/bin/vm info";
+        String cmd = VIRT_VM_CMD + " info";
         String output = runInShellWithStderr(TAG, uiAutomation, cmd).trim();
         for (String line : output.split("\\v")) {
             if (line.matches("^.*Debug policy.*$")) {
