@@ -26,6 +26,7 @@ rust_defaults {
         "//packages/modules/Virtualization/guest/service_vm:__subpackages__",
     ],
     prefer_rlib: true,
+    rustlibs: ["libplatform_security_patch_timestamp"],
 }
 
 rust_library {
@@ -40,7 +41,6 @@ rust_library {
         "libdiced_open_dice",
         "liblog_rust",
         "libmicrodroid_kernel_hashes",
-        "libplatform_security_patch_timestamp",
     ],
 }
 
