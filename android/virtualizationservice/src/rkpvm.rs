@@ -32,6 +32,8 @@ const VM_ATTESTATION_ACCESSOR_SERVICE_NAME: &str = "android.os.IAccessor/IVmAtte
 const VM_ATTESTATION_RPC_SERVICE_NAME: &str =
     "android.trusty.vm_attestation.IVmAttestation/default";
 
+const UDS_CERTS_PATH: &str = "/mnt/persist_system/uds_certs";
+
 pub(crate) fn get_vm_attestation_accessor_provider() -> Result<AccessorProvider> {
     AccessorProvider::new(&[VM_ATTESTATION_RPC_SERVICE_NAME.to_owned()], |s| {
         binder::wait_for_service(VM_ATTESTATION_ACCESSOR_SERVICE_NAME)
@@ -85,6 +87,8 @@ pub(crate) fn generate_certificate_request(
     keys_to_sign: &[MacedPublicKey],
     challenge: &[u8],
 ) -> Result<Response> {
+    let uds_certs =
+        if cfg!(uds_certs_in_vm_attestation) { std::fs::read(UDS_CERTS_PATH).ok() } else { None };
     if cfg!(use_vm_attestation_service_accessor) {
         let vm_attestation_service = get_vm_attestation_service()?;
         let kts = keys_to_sign
@@ -99,7 +103,7 @@ pub(crate) fn generate_certificate_request(
     let params = GenerateCertificateRequestParams {
         keys_to_sign: keys_to_sign.iter().map(|v| v.macedKey.to_vec()).collect(),
         challenge: challenge.to_vec(),
-        uds_certs: None,
+        uds_certs,
     };
     let request = Request::GenerateCertificateRequest(params);
 
