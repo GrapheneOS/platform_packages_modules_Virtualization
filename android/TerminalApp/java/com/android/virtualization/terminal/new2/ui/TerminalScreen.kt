@@ -67,8 +67,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.virtualization.terminal.R
+import com.android.virtualization.terminal.TerminalView
 import com.android.virtualization.terminal.new2.core.TerminalAddress
 import com.android.virtualization.terminal.new2.core.TerminalSession
+import com.android.virtualization.terminal.new2.core.VmController
 import com.android.virtualization.terminal.new2.ui.main.MainViewModel
 import com.android.virtualization.terminal.new2.ui.main.TerminalUiState
 import com.android.virtualization.terminal.new2.ui.main.TerminalViewModel
@@ -245,9 +247,14 @@ private fun TerminalTab(
 fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewModel: MainViewModel) {
     val terminalViewModel: TerminalViewModel = viewModel(key = tabId)
     val terminalUiState by terminalViewModel.uiState.collectAsStateWithLifecycle()
-    val ttydView =
-        remember(terminalAddress, tabId) {
-            terminalViewModel.getOrCreateTtydView(tabId, terminalAddress)
+    val useVirtioConsole by VmController.useVirtioConsole.collectAsStateWithLifecycle()
+    val terminalView: TerminalView =
+        remember(terminalAddress, tabId, useVirtioConsole) {
+            if (useVirtioConsole) {
+                terminalViewModel.getOrCreateConsoleView()
+            } else {
+                terminalViewModel.getOrCreateTtydView(tabId, terminalAddress)
+            }
         }
 
     val storedImeVisibility by mainViewModel.isImeVisible.collectAsStateWithLifecycle()
@@ -263,18 +270,18 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
     val resetToggledKeys = {
         if (toggledKeys.isNotEmpty()) {
             toggledKeys = emptySet()
-            ttydView.disableCtrlKey()
+            terminalView.disableCtrlKey()
         }
     }
 
     // 1. Sync ViewModel state to UI (Show/Hide Keyboard)
     LaunchedEffect(tabId, storedImeVisibility, terminalUiState) {
         if (terminalUiState is TerminalUiState.Ready) {
-            ttydView.post {
+            terminalView.post {
                 if (storedImeVisibility) {
-                    ttydView.showSoftInput()
+                    terminalView.showSoftInput()
                 } else {
-                    ttydView.hideSoftInput()
+                    terminalView.hideSoftInput()
                 }
             }
         }
@@ -296,13 +303,13 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
                     if (toggledKeys.contains(key)) {
                         toggledKeys = toggledKeys - key
                         if (key == ExtraKey.CTRL) {
-                            ttydView.disableCtrlKey()
+                            terminalView.disableCtrlKey()
                         }
                     } else {
                         toggledKeys = toggledKeys + key
                         if (key == ExtraKey.CTRL) {
-                            ttydView.mapCtrlKey()
-                            ttydView.enableCtrlKey()
+                            terminalView.mapCtrlKey()
+                            terminalView.enableCtrlKey()
                         }
                     }
                 }
@@ -310,10 +317,10 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
                 // Many terminal emulators send esc for alt for historical reason. We should
                 // do the same.
                 if (toggledKeys.contains(ExtraKey.ALT)) {
-                    ttydView.dispatchKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_ESCAPE))
+                    terminalView.dispatchKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_ESCAPE))
                 }
 
-                key.keyCode?.let { ttydView.dispatchKeyEvent(KeyEvent(action, it)) }
+                key.keyCode?.let { terminalView.dispatchKeyEvent(KeyEvent(action, it)) }
                 if (action == KeyEvent.ACTION_UP) {
                     resetToggledKeys()
                 }
@@ -327,21 +334,21 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
             when (terminalUiState) {
                 is TerminalUiState.Ready -> {
                     key(tabId) {
-                        DisposableEffect(ttydView) {
-                            ttydView.onResume()
-                            ttydView.onKeyProcessed = { resetToggledKeys() }
+                        DisposableEffect(terminalView) {
+                            terminalView.onResume()
+                            terminalView.onKeyProcessed = { resetToggledKeys() }
                             onDispose {
-                                ttydView.onPause()
-                                ttydView.onKeyProcessed = null
+                                terminalView.onPause()
+                                terminalView.onKeyProcessed = null
                             }
                         }
                         AndroidView(
                             factory = {
-                                ttydView.apply {
+                                terminalView.apply {
                                     setOnFocusChangeListener { _, hasFocus ->
                                         isFocused = hasFocus
                                         if (hasFocus) {
-                                            ttydView.showSoftInput()
+                                            terminalView.showSoftInput()
                                         } else {
                                             resetToggledKeys()
                                         }

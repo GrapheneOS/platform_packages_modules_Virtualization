@@ -20,10 +20,12 @@ import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.input.InputManager
+import android.os.Build
 import android.util.Log
 import android.view.InputDevice
 import android.view.KeyEvent
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.android.virtualization.terminal.Logger
 import com.android.virtualization.terminal.R
@@ -79,8 +81,11 @@ sealed interface DisplayState {
     data object Minimized : DisplayState
 }
 
-class MainViewModel(application: Application) : AndroidViewModel(application) {
+class MainViewModel(application: Application, savedStateHandle: SavedStateHandle) :
+    AndroidViewModel(application) {
     var hasVmEverStarted = false
+    private var customConfigPath: String? =
+        if (Build.isDebuggable()) savedStateHandle[MainActivity.EXTRA_CONFIG_PATH] else null
 
     val tabs: StateFlow<List<TerminalSession>> = TerminalSessionRepository.sessions
     val selectedTabId: StateFlow<String> = TerminalSessionRepository.selectedSessionId
@@ -153,6 +158,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun handleIntent(intent: Intent) {
+        if (Build.isDebuggable()) {
+            customConfigPath = intent.getStringExtra(MainActivity.EXTRA_CONFIG_PATH)
+        }
         if (intent.action == MainActivity.ACTION_OPEN_SETTINGS_PORT) {
             _settingsRequest.value = SettingsDestination.PortControl
             _showSettings.value = true
@@ -286,7 +294,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!hasMandatoryPermissions.value) {
             return
         }
-        viewModelScope.launch { VmController.start() }
+        _permissionRequired.value = false
+        viewModelScope.launch { VmController.start(customConfigPath) }
     }
 
     fun onPermissionGranted() {

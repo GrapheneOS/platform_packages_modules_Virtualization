@@ -30,6 +30,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeProvider
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputMethodManager
 import android.webkit.WebView
 import com.android.virtualization.terminal.Constants.TAG
 import java.io.IOException
@@ -56,6 +57,20 @@ open class TerminalView constructor(context: Context, attrs: AttributeSet?) :
     private fun readAssetAsString(context: Context, filePath: String): String {
         return String(context.assets.open(filePath).readAllBytes())
     }
+
+    open fun showSoftInput() {
+        if (requestFocus()) {
+            val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showSoftInput(this, 0)
+        }
+    }
+
+    open fun hideSoftInput() {
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(windowToken, 0)
+    }
+
+    open var onKeyProcessed: (() -> Unit)? = null
 
     fun mapTouchToMouseEvent() {
         this.evaluateJavascript(touchToMouseHandler, null)

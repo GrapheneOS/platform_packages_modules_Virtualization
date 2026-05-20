@@ -56,6 +56,7 @@ import com.android.virtualization.terminal.BetterBugLauncher
 import com.android.virtualization.terminal.R
 import com.android.virtualization.terminal.new2.core.InstallState
 import com.android.virtualization.terminal.new2.core.Installer
+import com.android.virtualization.terminal.new2.core.VmController
 import com.android.virtualization.terminal.new2.ui.main.DisplayState
 import com.android.virtualization.terminal.new2.ui.main.MainUiState
 import com.android.virtualization.terminal.new2.ui.main.MainViewModel
@@ -160,6 +161,7 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel) {
     val selectedTabId by viewModel.selectedTabId.collectAsStateWithLifecycle()
     val displayState by viewModel.displayState.collectAsStateWithLifecycle()
     val isFullscreen by viewModel.isFullscreen.collectAsStateWithLifecycle()
+    val useVirtioConsole by VmController.useVirtioConsole.collectAsStateWithLifecycle()
 
     Column {
         if (!isFullscreen) {
@@ -168,14 +170,16 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel) {
                 modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface),
             ) {
                 Box(modifier = Modifier.weight(1f)) {
-                    TerminalTabBar(
-                        tabs = tabs,
-                        selectedTabId =
-                            if (displayState == DisplayState.Normal) null else selectedTabId,
-                        onTabSelected = { viewModel.selectTab(it) },
-                        onTabClosed = { viewModel.closeTab(it) },
-                        onAddTab = { viewModel.addTab() },
-                    )
+                    if (!useVirtioConsole) {
+                        TerminalTabBar(
+                            tabs = tabs,
+                            selectedTabId =
+                                if (displayState == DisplayState.Normal) null else selectedTabId,
+                            onTabSelected = { viewModel.selectTab(it) },
+                            onTabClosed = { viewModel.closeTab(it) },
+                            onAddTab = { viewModel.addTab() },
+                        )
+                    }
                 }
                 DisplayController(viewModel = viewModel)
                 IconButton(

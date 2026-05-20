@@ -54,7 +54,12 @@ internal object Logger {
 
     private var consoleLoggingTask: CompletableFuture<Void>? = null
 
-    fun setup(context: Context, vm: VirtualMachine, executor: ExecutorService) {
+    fun setup(
+        context: Context,
+        vm: VirtualMachine,
+        executor: ExecutorService,
+        skipConsole: Boolean = false,
+    ) {
         val tag = vm.name
         val dir = context.getFileStreamPath(vm.name + ".log").toPath()
 
@@ -73,29 +78,33 @@ internal object Logger {
         Files.createDirectories(dir)
         deleteOldLogs(dir, 10)
         val logPath = dir.resolve(LocalDateTime.now().toString() + ".txt")
-        val console = vm.getConsoleOutput()
-        executor.execute({
-            try {
-                console.use { input ->
-                    val reader = input.bufferedReader()
-                    Files.newOutputStream(logPath, StandardOpenOption.CREATE).use { output ->
-                        reader.forEachLine { line ->
-                            if (OOM_PATTERNS.any { line.contains(it, ignoreCase = true) }) {
-                                Log.i(tag, "OOM detected in console: $line")
-                                oomDetectedInCurrentSession = true
-                                _oomEvents.trySend(Unit)
+        if (!skipConsole) {
+            val console = vm.getConsoleOutput()
+            executor.execute({
+                try {
+                    console.use { input ->
+                        val reader = input.bufferedReader()
+                        Files.newOutputStream(logPath, StandardOpenOption.CREATE).use { output ->
+                            reader.forEachLine { line ->
+                                if (OOM_PATTERNS.any { line.contains(it, ignoreCase = true) }) {
+                                    Log.i(tag, "OOM detected in console: $line")
+                                    oomDetectedInCurrentSession = true
+                                    _oomEvents.trySend(Unit)
+                                }
+                                output.write((line + "\n").toByteArray())
+                                output.flush()
                             }
-                            output.write((line + "\n").toByteArray())
-                            output.flush()
                         }
                     }
+                } catch (e: Exception) {
+                    Log.w(tag, "Failed to log console output. VM may be shutting down", e)
+                } finally {
+                    consoleLoggingTask?.complete(null)
                 }
-            } catch (e: Exception) {
-                Log.w(tag, "Failed to log console output. VM may be shutting down", e)
-            } finally {
-                consoleLoggingTask?.complete(null)
-            }
-        })
+            })
+        } else {
+            consoleLoggingTask?.complete(null)
+        }
 
         val log = vm.getLogOutput()
         executor.execute({
