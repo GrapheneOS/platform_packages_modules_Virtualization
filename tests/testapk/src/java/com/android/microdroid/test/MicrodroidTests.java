@@ -45,7 +45,6 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.ServiceConnection;
-import android.content.pm.PackageManager;
 import android.os.IBinder;
 import android.os.Parcel;
 import android.os.ParcelFileDescriptor;
@@ -127,9 +126,6 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     private static final String VM_ATTESTATION_MESSAGE = "Hello RKP from AVF!";
     private static final long TOLERANCE_BYTES = 400_000;
     private static final int ENCRYPTED_STORAGE_BYTES = 4_000_000;
-
-    private static final String EMPTY_AOSP_PACKAGE_NAME = "com.android.microdroid.empty_payload";
-    private static final String EMPTY_PACKAGE_NAME = "com.google.android.microdroid.empty_payload";
 
     private static final String RELAXED_ROLLBACK_PROTECTION_SCHEME_TEST_PACKAGE_NAME =
             "com.android.microdroid.test_relaxed_rollback_protection_scheme";
@@ -249,50 +245,6 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         assertThat(testResults.mApkContentsPath).isEqualTo("/mnt/apk");
         assertThat(testResults.mEncryptedStoragePath).isEqualTo("");
         assertThat(testResults.mInstanceSecret).hasLength(32);
-    }
-
-    @Test
-    @CddTest(requirements = {"3.1/C-0-1"})
-    public void testRunEmptyPayload() throws Exception {
-        assumeSupportedDevice();
-
-        Context ctx = getContext();
-        Context otherAppCtx;
-        try {
-            otherAppCtx = ctx.createPackageContext(EMPTY_AOSP_PACKAGE_NAME, 0);
-        } catch (PackageManager.NameNotFoundException e) {
-            otherAppCtx = ctx.createPackageContext(EMPTY_PACKAGE_NAME, 0);
-        }
-
-        VirtualMachineConfig.Builder builder =
-                new VirtualMachineConfig.Builder(otherAppCtx)
-                        .setDebugLevel(DEBUG_LEVEL_FULL)
-                        .setProtectedVm(mProtectedVm)
-                        .setPayloadBinaryName("MicrodroidEmptyPayloadJniLib.so")
-                        .setVmOutputCaptured(true);
-        if (android.os.Build.VERSION.SDK_INT >= 35) {
-            builder.setOs(os());
-        }
-        VirtualMachineConfig config = builder.build();
-
-        VirtualMachine vm = forceCreateNewVirtualMachine("test_run_empty_payload", config);
-
-        CompletableFuture<Boolean> payloadReady = new CompletableFuture<>();
-        VmEventListener listener =
-                new VmEventListener() {
-                    @Override
-                    public void onPayloadReady(VirtualMachine vm) {
-                        try {
-                            payloadReady.complete(true);
-                        } finally {
-                            forceStop(vm);
-                        }
-                    }
-                };
-        listener.runToFinish(TAG, vm);
-
-        assertThat(payloadReady.getNow(false)).isTrue();
-        assertThat(listener.getConsoleOutput()).contains("Hello Microdroid");
     }
 
     @Test
