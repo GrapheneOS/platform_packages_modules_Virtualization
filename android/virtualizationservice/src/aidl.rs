@@ -645,24 +645,26 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
 
     fn bindDevicesToVfioDriver(
         &self,
-        devices: &[String],
+        device_paths: &[String],
     ) -> binder::Result<Vec<Strong<dyn IBoundDevice>>> {
         check_use_custom_virtual_machine()?;
 
-        let devices = get_assignable_devices()?
-            .device
-            .into_iter()
-            .filter_map(|x| {
-                if devices.contains(&x.sysfs_path) {
-                    Some(VfioDev { sysfsPath: x.sysfs_path, dtboLabel: x.dtbo_label })
-                } else {
-                    warn!("device {} is not assignable", x.sysfs_path);
-                    None
-                }
-            })
-            .collect::<Vec<VfioDev>>();
+        let assignable_devices = get_assignable_devices()?.device;
+        let mut devices_to_bind = Vec::new();
+        for p in device_paths {
+            let device = assignable_devices
+                .iter()
+                .find(|x| &x.sysfs_path == p)
+                .context(format!("device '{p}' is not assignable"))
+                .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT)?;
 
-        get_vfio_service()?.bindDevicesToVfioDriver(devices.as_slice())
+            devices_to_bind.push(VfioDev {
+                sysfsPath: device.sysfs_path.clone(),
+                dtboLabel: device.dtbo_label.clone(),
+            });
+        }
+
+        get_vfio_service()?.bindDevicesToVfioDriver(devices_to_bind.as_slice())
     }
 
     fn getDtboFile(&self) -> binder::Result<ParcelFileDescriptor> {
