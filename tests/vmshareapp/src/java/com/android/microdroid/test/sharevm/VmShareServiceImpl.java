@@ -273,6 +273,11 @@ public class VmShareServiceImpl extends Service {
         }
 
         @Override
+        public int getNumCpus() throws RemoteException {
+            throw new UnsupportedOperationException("Not supported");
+        }
+
+        @Override
         public void requestCallback(IAppCallback appCallback) {
             throw new UnsupportedOperationException("Not supported");
         }

@@ -128,6 +128,9 @@ impl ITestService for TestService {
     fn getPageSize(&self) -> BinderResult<i32> {
         unimplemented()
     }
+    fn getNumCpus(&self) -> BinderResult<i32> {
+        unimplemented()
+    }
     fn requestCallback(&self, _: &Strong<dyn IAppCallback + 'static>) -> BinderResult<()> {
         unimplemented()
     }

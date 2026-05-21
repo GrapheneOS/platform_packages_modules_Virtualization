@@ -38,6 +38,7 @@
 #include <sys/capability.h>
 #include <sys/inotify.h>
 #include <sys/statvfs.h>
+#include <sys/sysinfo.h>
 #include <sys/system_properties.h>
 
 #include <chrono>
@@ -379,6 +380,11 @@ Result<void> start_test_service() {
 
         ScopedAStatus getPageSize(int32_t* out) override {
             *out = getpagesize();
+            return ScopedAStatus::ok();
+        }
+
+        ScopedAStatus getNumCpus(int32_t* out) override {
+            *out = get_nprocs();
             return ScopedAStatus::ok();
         }
 

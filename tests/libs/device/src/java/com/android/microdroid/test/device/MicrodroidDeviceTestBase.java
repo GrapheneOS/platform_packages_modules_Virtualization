@@ -790,6 +790,8 @@ public abstract class MicrodroidDeviceTestBase {
     }
 
     protected static class TestResults {
+        public TestResults() {}
+
         public Exception mException;
         public Integer mAddInteger;
         public String mAppRunProp;
