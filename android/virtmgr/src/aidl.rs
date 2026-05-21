@@ -59,7 +59,7 @@ pub use android_hardware_security_secretkeeper::aidl::android::hardware::securit
 };
 pub use android_hardware_security_authgraph::aidl::android::hardware::security::authgraph::{
     Arc::Arc,
-    IAuthGraphKeyExchange::{BnAuthGraphKeyExchange, IAuthGraphKeyExchange},
+    IAuthGraphKeyExchange::{BnAuthGraphKeyExchange, BpAuthGraphKeyExchange, IAuthGraphKeyExchange},
     Identity::Identity,
     KeInitResult::KeInitResult,
     Key::Key,
