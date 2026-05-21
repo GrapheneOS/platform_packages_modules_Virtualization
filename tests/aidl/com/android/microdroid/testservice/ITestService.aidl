@@ -163,4 +163,19 @@ interface ITestService {
      * @return The data received from the server.
      */
     String startUdsClientAndGetData();
+
+    /**
+     * Returns the absolute path to the per-user encrypted storage directory.
+     *
+     * @param userId The Linux user ID for whom the storage path is requested.
+     * @return The absolute path to the storage directory.
+     */
+    String getPerUserEncryptedStoragePath(int userId);
+
+    /**
+     * Blocks until the user storage reaches the specified lifecycle state.
+     *
+     * @param target_state The target storage state to wait for.
+     */
+    void waitForStorageState(int target_state);
 }

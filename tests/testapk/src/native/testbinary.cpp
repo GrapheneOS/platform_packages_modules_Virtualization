@@ -27,6 +27,7 @@
 #include <android/binder_libbinder.h>
 #include <android/log.h>
 #include <binder/RpcSession.h>
+#include <dlfcn.h>
 #include <fcntl.h>
 #include <fstab/fstab.h>
 #include <fsverity_digests.pb.h>
@@ -42,7 +43,10 @@
 #include <sys/system_properties.h>
 
 #include <chrono>
+#include <condition_variable>
 #include <filesystem>
+#include <map>
+#include <mutex>
 #ifdef __MICRODROID_TEST_PAYLOAD_USES_LIBICU__
 #include <unicode/uchar.h>
 #endif
@@ -78,6 +82,18 @@ extern void testlib_sub();
 namespace {
 
 constexpr char TAG[] = "testbinary";
+
+std::mutex gStorageStateMutex;
+std::condition_variable gStorageStateCv;
+std::map<int32_t, int32_t> gUserStorageStates;
+
+extern "C" void storageStateCallback(int64_t userId, int32_t state, void* /*context*/) {
+    std::lock_guard<std::mutex> lock(gStorageStateMutex);
+    gUserStorageStates[static_cast<int32_t>(userId)] = state;
+    __android_log_print(ANDROID_LOG_INFO, TAG, "storageStateCallback: user=%d, state=%d",
+                        (int)userId, state);
+    gStorageStateCv.notify_all();
+}
 
 template <typename T>
 Result<T> report_test(std::string name, Result<T> result) {
@@ -362,6 +378,65 @@ Result<void> start_test_service() {
             return ScopedAStatus::ok();
         }
 
+        ScopedAStatus getPerUserEncryptedStoragePath(int32_t userId, std::string* out) override {
+            typedef const char* (*get_path_t)(int64_t);
+            get_path_t func =
+                    (get_path_t)dlsym(RTLD_DEFAULT, "AVmPayload_getPerUserEncryptedStoragePath");
+            if (func) {
+                const char* path_c = func(userId);
+                if (path_c == nullptr) {
+                    out->clear();
+                } else {
+                    *out = path_c;
+                }
+                return ScopedAStatus::ok();
+            } else {
+                return ScopedAStatus::
+                        fromExceptionCodeWithMessage(EX_SERVICE_SPECIFIC,
+                                                     "AVmPayload_getPerUserEncryptedStoragePath "
+                                                     "not found in libvm_payload");
+            }
+        }
+
+        ScopedAStatus waitForStorageState(int32_t state) override {
+            // Register callback once if not already done.
+            // We use static to do it once per process.
+            static std::once_flag register_once;
+            std::call_once(register_once, []() {
+                typedef void (*UserStorageStateCallback)(int64_t, int32_t, void*);
+                typedef void (*set_callback_t)(UserStorageStateCallback, void*);
+                set_callback_t func =
+                        (set_callback_t)dlsym(RTLD_DEFAULT,
+                                              "AVmPayload_setUserStorageStateCallback");
+                if (func) {
+                    __android_log_write(ANDROID_LOG_INFO, TAG,
+                                        "Registering storage state callback");
+                    func(storageStateCallback, nullptr);
+                } else {
+                    __android_log_write(ANDROID_LOG_WARN, TAG,
+                                        "AVmPayload_setUserStorageStateCallback not found");
+                }
+            });
+
+            std::unique_lock<std::mutex> lock(gStorageStateMutex);
+            bool success = gStorageStateCv.wait_for(lock, std::chrono::minutes(1), [state] {
+                // For simplicity, we assume we are waiting for the state of ANY user,
+                // or we can check all entries.
+                for (auto const& [user, s] : gUserStorageStates) {
+                    if (s == state) return true;
+                }
+                return false;
+            });
+
+            if (success) {
+                return ScopedAStatus::ok();
+            } else {
+                return ScopedAStatus::
+                        fromExceptionCodeWithMessage(EX_SERVICE_SPECIFIC,
+                                                     "Timed out waiting for storage state");
+            }
+        }
+
         ScopedAStatus getMountFlags(const std::string& mount_point, int32_t* out) override {
             Fstab fstab;
             if (!ReadFstabFromFile("/proc/mounts", &fstab)) {
@@ -477,10 +552,8 @@ Result<void> start_test_service() {
 
         ScopedAStatus requestEncryptedStoreSetup() override {
             const char* path_c = AVmPayload_getEncryptedStoragePath();
-            if (access(path_c, F_OK) == 0) {
-                std::string err_msg = std::string(path_c) + " already exist";
-                return ScopedAStatus::fromExceptionCodeWithMessage(EX_SERVICE_SPECIFIC,
-                                                                   err_msg.c_str());
+            if (path_c != nullptr && access(path_c, F_OK) == 0) {
+                return ScopedAStatus::ok();
             }
             if (__system_property_set("microdroid_manager.encrypted_store.setup", "true") != 0) {
                 return ScopedAStatus::fromExceptionCodeWithMessage(EX_SERVICE_SPECIFIC,

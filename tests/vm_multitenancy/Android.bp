@@ -5,22 +5,31 @@ package {
 DATA = [
     ":MicrodroidTestApp",
     ":MicrodroidTestHelperAppAlternateTenant",
+    ":MicrodroidTestHelperAppRelaxedRollbackProtection_V5",
     ":MicrodroidTestHelperAppRelaxedRollbackProtection_V6",
     ":MicrodroidTestHelperAppRelaxedRollbackProtection_V7_inc_rollback_version",
+    ":MicrodroidTestHelperAppRelaxedRollbackProtection_no_permission",
+    ":MicrodroidTestHelperAppRelaxedRollbackProtection_no_rollback_index",
 ]
 
 CTS_DATA = [
     ":MicrodroidTestApp.CTS",
     ":MicrodroidTestHelperAppAlternateTenant",
+    ":MicrodroidTestHelperAppRelaxedRollbackProtection_V5",
     ":MicrodroidTestHelperAppRelaxedRollbackProtection_V6",
     ":MicrodroidTestHelperAppRelaxedRollbackProtection_V7_inc_rollback_version",
+    ":MicrodroidTestHelperAppRelaxedRollbackProtection_no_permission",
+    ":MicrodroidTestHelperAppRelaxedRollbackProtection_no_rollback_index",
 ]
 
 VTS_DATA = [
     ":MicrodroidTestApp.VTS",
     ":MicrodroidTestHelperAppAlternateTenant",
+    ":MicrodroidTestHelperAppRelaxedRollbackProtection_V5",
     ":MicrodroidTestHelperAppRelaxedRollbackProtection_V6",
     ":MicrodroidTestHelperAppRelaxedRollbackProtection_V7_inc_rollback_version",
+    ":MicrodroidTestHelperAppRelaxedRollbackProtection_no_permission",
+    ":MicrodroidTestHelperAppRelaxedRollbackProtection_no_rollback_index",
 ]
 
 java_defaults {
@@ -32,10 +41,12 @@ java_defaults {
         "MicrodroidDeviceTestLib",
         "androidx.test.runner",
         "androidx.test.ext.junit",
+        "android.system.virtualizationcommon-java",
         "com.android.virt.vm_attestation.testservice-java",
         "truth",
         "VmAttestationTestUtil",
         "avf_aconfig_flags_java",
+        "vm_multitenancy_test_assets",
     ],
     jni_libs: [
         "libvm_attestation_test_payload",
@@ -46,6 +57,8 @@ java_defaults {
     jni_uses_platform_apis: true,
     use_embedded_native_libs: true,
     sdk_version: "test_current",
+    min_sdk_version: "34",
+    target_sdk_version: "34",
 }
 
 android_test {
@@ -97,4 +110,17 @@ android_test {
         ],
     },
     data: VTS_DATA,
+}
+
+java_genrule {
+    name: "vm_multitenancy_test_assets",
+    out: ["vm_multitenancy_test_assets.jar"],
+    tools: ["soong_zip"],
+    srcs: [
+        "assets/*.json",
+        ":testapk_ce_asset_configs",
+    ],
+    cmd: "mkdir -p $(genDir)/assets" +
+        " && cp $(in) $(genDir)/assets" +
+        " && $(location soong_zip) -jar -o $(out) -C $(genDir) -D $(genDir)/assets",
 }

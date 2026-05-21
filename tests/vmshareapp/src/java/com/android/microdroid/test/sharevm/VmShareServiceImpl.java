@@ -338,6 +338,15 @@ public class VmShareServiceImpl extends Service {
         }
 
         @Override
+        public String getPerUserEncryptedStoragePath(int userId) {
+            throw new UnsupportedOperationException("Not supported");
+        }
+
+        @Override
+        public void waitForStorageState(int target_state) {
+            throw new UnsupportedOperationException("Not supported");
+        }
+
         public String startUdsClientAndGetData() {
             throw new UnsupportedOperationException("Not supported");
         }
