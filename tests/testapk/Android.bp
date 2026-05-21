@@ -46,8 +46,9 @@ java_defaults {
         "authfs_test_apk_assets",
         "encrypted_assets_test_apk_assets",
         "truth",
-        "compatibility-common-util-devicesidelib",
+        "compatibility-device-util-axt",
         "measure_io_as_jar",
+        "statsdprotonano",
     ],
     jni_libs: [
         "MicrodroidTestNativeLib",

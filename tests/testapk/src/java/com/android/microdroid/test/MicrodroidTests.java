@@ -76,6 +76,8 @@ import com.android.microdroid.test.vmshare.IVmShareTestService;
 import com.android.microdroid.testservice.IAppCallback;
 import com.android.microdroid.testservice.ITestService;
 import com.android.microdroid.testservice.IVmCallback;
+import com.android.os.nano.AtomsProto;
+import com.android.os.nano.StatsLog.EventMetricData;
 import com.android.system.virtualmachine.flags.Flags;
 import com.android.virt.vm_attestation.testservice.IAttestationService.AttestationStatus;
 import com.android.virt.vm_attestation.testservice.IAttestationService.SigningResult;
@@ -151,6 +153,8 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
             "/dev/block/by-name/microdroid-apk-idsig";
     private static final String AVF_GUEST_DT_PATH = "/proc/device-tree/avf/guest";
     private static final String VIRT_VM_CMD = "/apex/com.android.virt/bin/vm";
+    private static final long STATSD_POLLING_TIMEOUT_MILLIS = 60_000;
+    private static final long STATSD_POLLING_INTERVAL_MILLIS = 500;
 
     @Rule public Timeout globalTimeout = Timeout.seconds(300);
 
@@ -209,6 +213,13 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         // Some tests might install additional apks, so we need to clean them up here.
         uninstallApp(RELAXED_ROLLBACK_PROTECTION_SCHEME_TEST_PACKAGE_NAME);
         uninstallApp(ENCRYPTED_STORE_KEK_ON_CE_TEST_PACKAGE_NAME);
+        try {
+            removeConfig(
+                    androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+                            .getUiAutomation());
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to remove statsd config in tearDown", e);
+        }
     }
 
     private final List<VirtualMachine> mCreatedVms = new ArrayList<>();
@@ -1606,6 +1617,94 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                     TAG,
                     uiAutomation,
                     "rm -f " + idSigPath + " " + instanceImgPath + " " + instanceIdPath);
+        }
+    }
+
+    @Test
+    @CddTest(requirements = {"3.1/C-0-1"})
+    public void testTelemetryPushedAtoms() throws Exception {
+        assumeSupportedDevice();
+        grantPermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION);
+
+        Instrumentation instrumentation =
+                androidx.test.platform.app.InstrumentationRegistry.getInstrumentation();
+        UiAutomation uiAutomation = instrumentation.getUiAutomation();
+        String pkgName = getContext().getPackageName();
+
+        int[] atomIds = {
+            AtomsProto.Atom.VM_CREATION_REQUESTED_FIELD_NUMBER,
+            AtomsProto.Atom.VM_BOOTED_FIELD_NUMBER,
+            AtomsProto.Atom.VM_EXITED_FIELD_NUMBER,
+        };
+        uploadConfigForPushedAtoms(uiAutomation, pkgName, atomIds);
+        try {
+            clearReports(uiAutomation);
+            VirtualMachineConfig config =
+                    newVmConfigBuilderWithPayloadConfig("assets/vm_config_apex.json")
+                            .setCpuTopology(CPU_TOPOLOGY_MATCH_HOST)
+                            .setMemoryBytes(minMemoryRequired())
+                            .setDebugLevel(DEBUG_LEVEL_FULL)
+                            .build();
+            VirtualMachine vm = forceCreateNewVirtualMachine("test_telemetry_pushed_atoms", config);
+            TestResults testResults = runVmTestService(TAG, vm, (ts, tr) -> {});
+            testResults.assertNoException();
+
+            List<EventMetricData> data = new ArrayList<>();
+            long start = System.currentTimeMillis();
+            while ((System.currentTimeMillis() - start < STATSD_POLLING_TIMEOUT_MILLIS)
+                    && data.size() < atomIds.length) {
+                data.addAll(getEventMetricDataList(uiAutomation));
+                android.os.SystemClock.sleep(STATSD_POLLING_INTERVAL_MILLIS);
+            }
+
+            assertThat(
+                            data.stream()
+                                    .map(x -> getAtomId(x.atom))
+                                    .collect(java.util.stream.Collectors.toList()))
+                    .containsExactly(
+                            AtomsProto.Atom.VM_CREATION_REQUESTED_FIELD_NUMBER,
+                            AtomsProto.Atom.VM_BOOTED_FIELD_NUMBER,
+                            AtomsProto.Atom.VM_EXITED_FIELD_NUMBER)
+                    .inOrder();
+
+            AtomsProto.VmCreationRequested atomVmCreationRequested =
+                    data.get(0).atom.getVmCreationRequested();
+            if (isPkvmHypervisor()) {
+                assertThat(atomVmCreationRequested.hypervisor)
+                        .isEqualTo(AtomsProto.VmCreationRequested.PKVM);
+            }
+            assertThat(atomVmCreationRequested.isProtected).isEqualTo(mProtectedVm);
+            assertThat(atomVmCreationRequested.creationSucceeded).isTrue();
+            assertThat(atomVmCreationRequested.binderExceptionCode).isEqualTo(0);
+            assertThat(atomVmCreationRequested.vmIdentifier)
+                    .isEqualTo("test_telemetry_pushed_atoms");
+            assertThat(atomVmCreationRequested.configType)
+                    .isEqualTo(AtomsProto.VmCreationRequested.VIRTUAL_MACHINE_APP_CONFIG);
+            assertThat(atomVmCreationRequested.numCpus)
+                    .isEqualTo(Runtime.getRuntime().availableProcessors());
+            assertThat(atomVmCreationRequested.memoryMib)
+                    .isEqualTo(minMemoryRequired() / (1024 * 1024));
+            assertThat(atomVmCreationRequested.apexes)
+                    .isEqualTo("com.android.art:com.android.compos:com.android.sdkext");
+
+            AtomsProto.VmBooted atomVmBooted = data.get(1).atom.getVmBooted();
+            assertThat(atomVmBooted.vmIdentifier).isEqualTo("test_telemetry_pushed_atoms");
+
+            AtomsProto.VmExited atomVmExited = data.get(2).atom.getVmExited();
+            assertThat(atomVmExited.vmIdentifier).isEqualTo("test_telemetry_pushed_atoms");
+            assertThat(atomVmExited.deathReason).isEqualTo(AtomsProto.VmExited.SHUTDOWN);
+            assertThat(atomVmExited.exitSignal).isEqualTo(0);
+            if (isPkvmHypervisor()) {
+                assertThat(atomVmExited.guestTimeMillis).isGreaterThan(0);
+            }
+            assertThat(atomVmExited.rssVmKb).isGreaterThan(0);
+            assertThat(atomVmExited.rssCrosvmKb).isGreaterThan(0);
+
+            assertThat(atomVmBooted.uid).isEqualTo(atomVmCreationRequested.uid);
+            assertThat(atomVmExited.uid).isEqualTo(atomVmCreationRequested.uid);
+            assertThat(atomVmBooted.elapsedTimeMillis).isLessThan(atomVmExited.elapsedTimeMillis);
+        } finally {
+            removeConfig(uiAutomation);
         }
     }
 

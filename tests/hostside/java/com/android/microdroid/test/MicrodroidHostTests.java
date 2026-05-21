@@ -31,9 +31,6 @@ import static org.junit.Assume.assumeTrue;
 
 import static java.util.stream.Collectors.toList;
 
-import android.cts.statsdatom.lib.ConfigUtils;
-import android.cts.statsdatom.lib.ReportUtils;
-
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.GmsTest;
 import com.android.compatibility.common.util.PropertyUtil;
@@ -41,8 +38,6 @@ import com.android.compatibility.common.util.VsrTest;
 import com.android.microdroid.test.common.ProcessUtil;
 import com.android.microdroid.test.host.CommandRunner;
 import com.android.microdroid.test.host.MicrodroidHostTestCaseBase;
-import com.android.os.AtomsProto;
-import com.android.os.StatsLog;
 import com.android.tradefed.device.DeviceNotAvailableException;
 import com.android.tradefed.device.ITestDevice;
 import com.android.tradefed.device.TestDevice;
@@ -873,105 +868,7 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
                 .isFalse();
     }
 
-    @Test
-    @Parameters(method = "params")
-    @TestCaseName("{method}_protectedVm_{0}_os_{1}")
-    public void testTelemetryPushedAtoms(boolean protectedVm, String os) throws Exception {
-        assumeKernelSupported(os);
-        assumeVmTypeSupported(os, protectedVm);
-        // Reset statsd config and report before the test
-        ConfigUtils.removeConfig(getDevice());
-        ReportUtils.clearReports(getDevice());
 
-        // Setup statsd config
-        int[] atomIds = {
-            AtomsProto.Atom.VM_CREATION_REQUESTED_FIELD_NUMBER,
-            AtomsProto.Atom.VM_BOOTED_FIELD_NUMBER,
-            AtomsProto.Atom.VM_EXITED_FIELD_NUMBER,
-        };
-        ConfigUtils.uploadConfigForPushedAtoms(getDevice(), PACKAGE_NAME, atomIds);
-
-        // Create VM with microdroid
-        TestDevice device = getAndroidDevice();
-        final String configPath = "assets/vm_config_apex.json"; // path inside the APK
-        MicrodroidBuilder microdroidBuilder =
-                MicrodroidBuilder.fromDevicePath(getPathForPackage(PACKAGE_NAME), configPath)
-                        .debugLevel(DEBUG_LEVEL_FULL)
-                        .memoryMib(minMemorySize())
-                        .cpuTopology("match_host")
-                        .protectedVm(protectedVm)
-                        .name("test_telemetry_pushed_atoms");
-
-        if (device.getApiLevel() >= 36) {
-            microdroidBuilder.os(SUPPORTED_OSES.get(os));
-        }
-
-        ITestDevice microdroid = microdroidBuilder.build(device);
-
-        microdroid.waitForBootComplete(BOOT_COMPLETE_TIMEOUT);
-        device.shutdownMicrodroid(microdroid);
-
-        // Try to collect atoms for 60000 milliseconds.
-        List<StatsLog.EventMetricData> data = new ArrayList<>();
-        long start = System.currentTimeMillis();
-        while ((System.currentTimeMillis() - start < 60000) && data.size() < 3) {
-            data.addAll(ReportUtils.getEventMetricDataList(getDevice()));
-            Thread.sleep(500);
-        }
-        assertThat(
-                        data.stream()
-                                .map(x -> x.getAtom().getPushedCase().getNumber())
-                                .collect(Collectors.toList()))
-                .containsExactly(
-                        AtomsProto.Atom.VM_CREATION_REQUESTED_FIELD_NUMBER,
-                        AtomsProto.Atom.VM_BOOTED_FIELD_NUMBER,
-                        AtomsProto.Atom.VM_EXITED_FIELD_NUMBER)
-                .inOrder();
-
-        // Check VmCreationRequested atom
-        AtomsProto.VmCreationRequested atomVmCreationRequested =
-                data.get(0).getAtom().getVmCreationRequested();
-        if (isPkvmHypervisor()) {
-            assertThat(atomVmCreationRequested.getHypervisor())
-                    .isEqualTo(AtomsProto.VmCreationRequested.Hypervisor.PKVM);
-        }
-        assertThat(atomVmCreationRequested.getIsProtected()).isEqualTo(protectedVm);
-        assertThat(atomVmCreationRequested.getCreationSucceeded()).isTrue();
-        assertThat(atomVmCreationRequested.getBinderExceptionCode()).isEqualTo(0);
-        assertThat(atomVmCreationRequested.getVmIdentifier())
-                .isEqualTo("test_telemetry_pushed_atoms");
-        assertThat(atomVmCreationRequested.getConfigType())
-                .isEqualTo(AtomsProto.VmCreationRequested.ConfigType.VIRTUAL_MACHINE_APP_CONFIG);
-        assertThat(atomVmCreationRequested.getNumCpus()).isEqualTo(getDeviceNumCpus(device));
-        assertThat(atomVmCreationRequested.getMemoryMib()).isEqualTo(minMemorySize());
-        assertThat(atomVmCreationRequested.getApexes())
-                .isEqualTo("com.android.art:com.android.compos:com.android.sdkext");
-
-        // Check VmBooted atom
-        AtomsProto.VmBooted atomVmBooted = data.get(1).getAtom().getVmBooted();
-        assertThat(atomVmBooted.getVmIdentifier()).isEqualTo("test_telemetry_pushed_atoms");
-
-        // Check VmExited atom
-        AtomsProto.VmExited atomVmExited = data.get(2).getAtom().getVmExited();
-        assertThat(atomVmExited.getVmIdentifier()).isEqualTo("test_telemetry_pushed_atoms");
-        assertThat(atomVmExited.getDeathReason())
-                .isEqualTo(AtomsProto.VmExited.DeathReason.SHUTDOWN);
-        assertThat(atomVmExited.getExitSignal()).isEqualTo(0);
-        // In CPU & memory related fields, check whether positive values are collected or not.
-        if (isPkvmHypervisor()) {
-            // Guest Time may not be updated on other hypervisors.
-            // Checking only if the hypervisor is PKVM.
-            assertThat(atomVmExited.getGuestTimeMillis()).isGreaterThan(0);
-        }
-        assertThat(atomVmExited.getRssVmKb()).isGreaterThan(0);
-        assertThat(atomVmExited.getRssCrosvmKb()).isGreaterThan(0);
-
-        // Check UID and elapsed_time by comparing each other.
-        assertThat(atomVmBooted.getUid()).isEqualTo(atomVmCreationRequested.getUid());
-        assertThat(atomVmExited.getUid()).isEqualTo(atomVmCreationRequested.getUid());
-        assertThat(atomVmBooted.getElapsedTimeMillis())
-                .isLessThan(atomVmExited.getElapsedTimeMillis());
-    }
 
     private void testMicrodroidBootsWithBuilder(MicrodroidBuilder builder) throws Exception {
         CommandRunner android = new CommandRunner(getDevice());
