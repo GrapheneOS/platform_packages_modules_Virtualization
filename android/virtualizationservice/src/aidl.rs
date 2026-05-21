@@ -74,7 +74,6 @@ use virtualizationservice::{
 };
 use virtualizationservice_internal::{
     IBoundDevice::IBoundDevice,
-    IVfioHandler::VfioDev::VfioDev,
     IVfioHandler::{BpVfioHandler, IVfioHandler},
     IVirtualizationServiceInternal::IVirtualizationServiceInternal,
     IVirtualizationServiceInternal::VmContext::VmContext,
@@ -661,10 +660,7 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
                 .context(format!("device '{p}' is not assignable"))
                 .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT)?;
 
-            devices_to_bind.push(VfioDev {
-                sysfsPath: device.node.clone(),
-                dtboLabel: device.dtbo_label.clone(),
-            });
+            devices_to_bind.push(device.clone());
         }
 
         get_vfio_service()?.bindDevicesToVfioDriver(devices_to_bind.as_slice())

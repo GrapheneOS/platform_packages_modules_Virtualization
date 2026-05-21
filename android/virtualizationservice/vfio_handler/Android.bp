@@ -21,6 +21,7 @@ rust_binary {
     },
     prefer_rlib: true,
     rustlibs: [
+        "android.system.virtualizationservice-rust",
         "android.system.virtualizationservice_internal-rust",
         "libandroid_logger",
         "libanyhow",
