@@ -86,7 +86,10 @@ rust_defaults {
     shared_libs: [
         "libselinux",
     ],
-    srcs: [":security_vm_instance_id"],
+    srcs: [
+        ":security_vm_instance_id",
+        ":desktop_security_vm_instance_id",
+    ],
 }
 
 rust_binary {
