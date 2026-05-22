@@ -22,8 +22,8 @@ use utils::*;
 
 pub use args::CrosvmCommand;
 pub use runner::{
-    VmMetric, CROSVM_CRASH_STATUS, CROSVM_GUEST_PANIC_STATUS, CROSVM_REBOOT_STATUS,
-    CROSVM_START_ERROR_STATUS, CROSVM_WATCHDOG_REBOOT_STATUS,
+    CROSVM_CRASH_STATUS, CROSVM_GUEST_PANIC_STATUS, CROSVM_REBOOT_STATUS,
+    CROSVM_START_ERROR_STATUS, CROSVM_WATCHDOG_REBOOT_STATUS, VmMetric,
 };
 
 use crate::aidl as I;
@@ -32,17 +32,17 @@ use crate::debug_config::DebugConfig;
 use crate::virtualization_service::check_use_relaxed_microdroid_rollback_protection;
 use crate::virtualmachine::{self, Cid, VirtualMachineCallbacks};
 use crate::vm_profiles::VmSchedProfile;
-use anyhow::{anyhow, bail, ensure, Context, Error, Result};
+use anyhow::{Context, Error, Result, anyhow, bail, ensure};
 use binder::{DeathRecipient, ParcelFileDescriptor, Strong};
 use log::{debug, error, info, warn};
 use nix::{
     errno::Errno,
     sys::epoll::{Epoll, EpollCreateFlags, EpollEvent, EpollFlags, EpollTimeout},
     sys::eventfd::EventFd,
-    sys::wait::{waitid, Id, WaitPidFlag, WaitStatus},
+    sys::wait::{Id, WaitPidFlag, WaitStatus, waitid},
     unistd::{Pid, Uid, User},
 };
-use psi_rs::{init_psi_monitor, parse_psi_line, register_psi_monitor, PsiResource, PsiStallType};
+use psi_rs::{PsiResource, PsiStallType, init_psi_monitor, parse_psi_line, register_psi_monitor};
 use rpcbinder::{RpcServer, RpcSession};
 use shared_child::SharedChild;
 use std::borrow::Cow;
@@ -243,19 +243,9 @@ impl VmState {
 fn trigger_trim(instance: &Arc<VmInstance>) {
     // When the host is under memory pressure, send a trim request
     // Full contention detected, send a trim request
-    if let Some(guest_agent) = &*instance.guest_agent.lock().unwrap() {
-        match guest_agent.getAgentExtension(
-            <I::BnMicrodroidGuestAgent as binder::binder_impl::Remotable>::get_descriptor(),
-        ) {
-            Ok(Some(binder)) => {
-                if let Ok(agent) = binder.into_interface::<dyn I::IMicrodroidGuestAgent>() {
-                    if let Err(e) = agent.trimAsync() {
-                        error!("IMicrodroidGuestAgent::trimAsync failed: {e:#}");
-                    }
-                }
-            }
-            Ok(None) => {}
-            Err(e) => error!("Failed to get MicrodroidGuestAgent extension: {e:#}"),
+    if let Some(agent) = &*instance.microdroid_guest_agent.lock().unwrap() {
+        if let Err(e) = agent.trimAsync() {
+            error!("IMicrodroidGuestAgent::trimAsync failed: {e:#}");
         }
     }
 }
@@ -432,6 +422,8 @@ pub struct VmInstance {
     pub callbacks: VirtualMachineCallbacks,
     /// Guest agent running on the VM
     pub guest_agent: Mutex<Option<Strong<dyn I::IGuestAgent>>>,
+    /// Persistent proxy to Microdroid-specific guest agent extension.
+    pub microdroid_guest_agent: Mutex<Option<Strong<dyn I::IMicrodroidGuestAgent>>>,
     /// Port number where the guest agent is listening
     pub guest_agent_port: Mutex<Option<i32>>,
     /// Recorded metrics of VM such as timestamp or cpu / memory usage.
@@ -507,6 +499,7 @@ impl VmInstance {
             requester_debug_pid,
             callbacks: Default::default(),
             guest_agent: Mutex::new(None),
+            microdroid_guest_agent: Mutex::new(None),
             guest_agent_port: Mutex::new(None),
             vm_metric: Mutex::new(Default::default()),
             payload_state: Mutex::new(PayloadState::Starting),
@@ -975,7 +968,15 @@ impl VmInstance {
             return;
         };
 
+        let microdroid_agent = match guest_agent.getAgentExtension(
+            <I::BnMicrodroidGuestAgent as binder::binder_impl::Remotable>::get_descriptor(),
+        ) {
+            Ok(Some(binder)) => binder.into_interface::<dyn I::IMicrodroidGuestAgent>().ok(),
+            _ => None,
+        };
+
         *self.guest_agent.lock().unwrap() = Some(guest_agent.clone());
+        *self.microdroid_guest_agent.lock().unwrap() = microdroid_agent;
         *self.guest_agent_port.lock().unwrap() = Some(port);
         self.vm_state_changed_condvar.notify_all();
         info!("VM with CID {} has registered a guest agent on port {}", self.cid, port);

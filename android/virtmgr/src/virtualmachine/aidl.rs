@@ -138,30 +138,16 @@ impl Interface for VirtualMachine {
         let args = args.iter().map(|x| x.to_string_lossy().to_string()).collect::<Vec<_>>();
 
         let port = {
-            let Some(guest_agent) = &*self.instance.guest_agent.lock().unwrap() else {
-                writeln!(writer, "skipping dump: guest agent isn't registered")
+            let Some(agent) = &*self.instance.microdroid_guest_agent.lock().unwrap() else {
+                writeln!(writer, "skipping dump: microdroid guest agent not registered")
                     .or(Err(StatusCode::UNKNOWN_ERROR))?;
                 return Ok(());
             };
 
-            match guest_agent.getAgentExtension(<crate::aidl::BnMicrodroidGuestAgent as binder::binder_impl::Remotable>::get_descriptor()) {
-                Ok(Some(binder)) => match binder.into_interface::<dyn crate::aidl::IMicrodroidGuestAgent>() {
-                    Ok(agent) => match agent.startDumpVsockServer(&args) {
-                        Ok(port) => port,
-                        Err(e) => {
-                            writeln!(writer, "skipping dump: failed to start dump vsock server: {e:?}")
-                                .or(Err(StatusCode::UNKNOWN_ERROR))?;
-                            return Ok(());
-                        }
-                    },
-                    Err(_) => {
-                        writeln!(writer, "skipping dump: invalid microdroid guest agent")
-                            .or(Err(StatusCode::UNKNOWN_ERROR))?;
-                        return Ok(());
-                    }
-                },
-                _ => {
-                    writeln!(writer, "skipping dump: microdroid guest agent extension not found")
+            match agent.startDumpVsockServer(&args) {
+                Ok(port) => port,
+                Err(e) => {
+                    writeln!(writer, "skipping dump: failed to start dump vsock server: {e:?}")
                         .or(Err(StatusCode::UNKNOWN_ERROR))?;
                     return Ok(());
                 }
