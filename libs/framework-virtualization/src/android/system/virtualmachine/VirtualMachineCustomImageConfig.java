@@ -18,6 +18,7 @@ package android.system.virtualmachine;
 
 import android.annotation.NonNull;
 import android.annotation.Nullable;
+import android.os.ParcelFileDescriptor;
 import android.os.PersistableBundle;
 
 import java.util.ArrayList;
@@ -1057,6 +1058,7 @@ public class VirtualMachineCustomImageConfig {
         private final boolean rendererUseGlx;
         private final boolean rendererUseSurfaceless;
         private final boolean rendererUseVulkan;
+        @Nullable private final ParcelFileDescriptor waylandSocketFd;
 
         private GpuConfig(
                 String backend,
@@ -1067,7 +1069,8 @@ public class VirtualMachineCustomImageConfig {
                 boolean rendererUseGles,
                 boolean rendererUseGlx,
                 boolean rendererUseSurfaceless,
-                boolean rendererUseVulkan) {
+                boolean rendererUseVulkan,
+                @Nullable ParcelFileDescriptor waylandSocketFd) {
             this.backend = backend;
             this.contextTypes = contextTypes;
             this.pciAddress = pciAddress;
@@ -1077,6 +1080,13 @@ public class VirtualMachineCustomImageConfig {
             this.rendererUseGlx = rendererUseGlx;
             this.rendererUseSurfaceless = rendererUseSurfaceless;
             this.rendererUseVulkan = rendererUseVulkan;
+            this.waylandSocketFd = waylandSocketFd;
+        }
+
+        /** @hide */
+        @Nullable
+        public ParcelFileDescriptor getWaylandSocketFd() {
+            return waylandSocketFd;
         }
 
         /** @hide */
@@ -1136,6 +1146,7 @@ public class VirtualMachineCustomImageConfig {
             parcelable.rendererUseGlx = this.rendererUseGlx;
             parcelable.rendererUseSurfaceless = this.rendererUseSurfaceless;
             parcelable.rendererUseVulkan = this.rendererUseVulkan;
+            parcelable.waylandSocketFd = this.waylandSocketFd;
             return parcelable;
         }
 
@@ -1181,9 +1192,16 @@ public class VirtualMachineCustomImageConfig {
             private boolean rendererUseGlx = false;
             private boolean rendererUseSurfaceless = true;
             private boolean rendererUseVulkan = false;
+            @Nullable private ParcelFileDescriptor waylandSocketFd;
 
             /** @hide */
             public Builder() {}
+
+            /** @hide */
+            public Builder setWaylandSocketFd(@Nullable ParcelFileDescriptor fd) {
+                this.waylandSocketFd = fd;
+                return this;
+            }
 
             /** @hide */
             public Builder setBackend(String backend) {
@@ -1250,7 +1268,8 @@ public class VirtualMachineCustomImageConfig {
                         rendererUseGles,
                         rendererUseGlx,
                         rendererUseSurfaceless,
-                        rendererUseVulkan);
+                        rendererUseVulkan,
+                        waylandSocketFd);
             }
         }
     }

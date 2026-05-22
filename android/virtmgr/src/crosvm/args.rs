@@ -755,9 +755,17 @@ impl CrosvmCommand {
             if let Some(b) = &config.backend {
                 gpu_args.push(format!("backend={b}"));
             }
-            if let Some(t) = &config.contextTypes {
-                // flatten is to convert Vec<Option<String>> into Vec<String>
-                let t: Vec<_> = t.clone().into_iter().flatten().collect();
+            let mut t: Vec<String> = config
+                .contextTypes
+                .as_ref()
+                .map(|t| t.clone().into_iter().flatten().collect())
+                .unwrap_or_default();
+            if config.waylandSocketFd.is_some() {
+                if !t.iter().any(|s| s == "cross-domain") {
+                    t.push("cross-domain".to_string());
+                }
+            }
+            if !t.is_empty() {
                 gpu_args.push(format!("context-types={}", t.join(":")));
             }
             if let Some(a) = &config.pciAddress {
@@ -799,6 +807,18 @@ impl CrosvmCommand {
         }
         if !gpu_args.is_empty() {
             self.arg(format!("--gpu={}", gpu_args.join(",")));
+            if let Some(gpu_config) = &config.gpuConfig {
+                if let Some(wayland_fd) = &gpu_config.waylandSocketFd {
+                    self.arg("--wayland-sock");
+                    let path = self.add_preserved_fd(
+                        wayland_fd
+                            .as_ref()
+                            .try_clone()
+                            .context("Failed to clone wayland socket FD")?,
+                    );
+                    self.arg(path);
+                }
+            }
         }
         Ok(())
     }

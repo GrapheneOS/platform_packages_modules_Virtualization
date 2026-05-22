@@ -25,4 +25,10 @@ parcelable GpuConfig {
     boolean rendererUseGlx = false;
     boolean rendererUseSurfaceless = false;
     boolean rendererUseVulkan = false;
+
+    /**
+     * Direct Wayland socket File Descriptor.
+     * Providing this unconditionally enables the 'cross-domain' context type.
+     */
+    @nullable ParcelFileDescriptor waylandSocketFd;
 }
