@@ -224,6 +224,11 @@ TEST_F(ManifestVerificationTest, CreateThenDestroy) {
     SUCCEED();
 }
 
+TEST_F(ManifestVerificationTest, DestroyNullptr) {
+    AVerifiedDex2Oat_Verifier_Expectation_destroy(nullptr);
+    SUCCEED();
+}
+
 TEST_F(ManifestVerificationTest, VerifySuccess) {
     // Exact match.
     ASSERT_EQ(AVerifiedDex2Oat_Verifier_Expectation_addExactMatchRule(ctx_, "-Xexact1", nullptr, 0),

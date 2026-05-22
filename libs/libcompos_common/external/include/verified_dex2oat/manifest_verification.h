@@ -117,7 +117,7 @@ typedef enum AVerifiedDex2Oat_Verifier_Status : int32_t {
  * @return
  *   - On success this will point to a pointer for an expectation context. This context
  * should only be destroyed by `AVerifiedDex2Oat_Verifier_Expectation_destroy`.
- *   - On failure this will return NULL.
+ *   - This method should never fail, but leave as _Nullable for future API compatibility.
  */
 // clang-format off
 AVerifiedDex2Oat_Verifier_ExpectationContext* _Nullable
@@ -127,13 +127,14 @@ AVerifiedDex2Oat_Verifier_ExpectationContext* _Nullable
 /**
  * Destroy an expectation context created by AVerifiedDex2Oat_Verifier_Expectation_create.
  *
- * This function takes a pointer to a expectation context and frees it.
+ * This function takes a pointer to an expectation context and frees it.
+ * If a null pointer is passed, this function is a no-op.
  *
  * @param ctx The expectation context that was created by
  * `AVerifiedDex2Oat_Verifier_Expectation_create`
  */
 void AVerifiedDex2Oat_Verifier_Expectation_destroy(
-        AVerifiedDex2Oat_Verifier_ExpectationContext* _Nonnull ctx) __INTRODUCED_IN(38);
+        AVerifiedDex2Oat_Verifier_ExpectationContext* _Nullable ctx) __INTRODUCED_IN(38);
 
 /**
  * Adds an exact match argument rule to the expectation context.

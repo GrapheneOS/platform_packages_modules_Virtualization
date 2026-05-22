@@ -38,20 +38,19 @@ use compos_bindgen::{
     AVerifiedDex2Oat_Verifier_Status_AVERIFIED_DEX2OAT_VERIFIER_UNEXPECTED_ARGUMENT as FFIVerifierStatus_UNEXPECTED_ARGUMENT,
 };
 use compos_common::COMPOS_MANIFEST_MAGIC_PREFIX;
-use compos_manifest_proto::manifest::secure_compile_manifest::CompilerArgument;
-use compos_manifest_proto::manifest::signature::Signature as SignatureOneof;
 use compos_manifest_proto::manifest::SecureCompileManifest;
 use compos_manifest_proto::manifest::Signature;
 use compos_manifest_proto::manifest::SignatureAlgorithm;
+use compos_manifest_proto::manifest::secure_compile_manifest::CompilerArgument;
+use compos_manifest_proto::manifest::signature::Signature as SignatureOneof;
 #[cfg(not(test))]
 use compos_wrappers::fsverity;
 #[cfg(test)]
 use compos_wrappers_with_mocks::mock_fsverity as fsverity;
-use hex;
 use libc;
 use log::error;
 use protobuf::Message;
-use std::ffi::{c_char, CStr, CString};
+use std::ffi::{CStr, CString, c_char};
 use std::os::fd::BorrowedFd;
 use std::ptr;
 use std::slice;
@@ -176,13 +175,15 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_create() -> *mut 
 /// Refer to the public C API header for the full documentation.
 ///
 /// # Safety
-/// The caller must ensure that the context is valid and was created by
+/// The caller must ensure that the context is either NULL or valid and was created by
 /// AVerifiedDex2Oat_Verifier_Expectation_create, and that it is not used after this call.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_destroy(
     ctx: *mut FFIExpectationContext,
 ) {
-    assert_not_null!(ctx);
+    if ctx.is_null() {
+        return;
+    }
     // SAFETY: The caller ensures ctx is a valid pointer to an ExpectationContext that was leaked
     // via Box::into_raw.
     unsafe {
@@ -672,10 +673,10 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_verify(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use compos_manifest_proto::manifest::secure_compile_manifest::CompilerArgument;
-    use compos_manifest_proto::manifest::signature::SignedManifest;
     use compos_manifest_proto::manifest::SecureCompileManifest as Manifest;
     use compos_manifest_proto::manifest::Signature;
+    use compos_manifest_proto::manifest::secure_compile_manifest::CompilerArgument;
+    use compos_manifest_proto::manifest::signature::SignedManifest;
     use std::os::fd::AsRawFd;
     use std::ptr;
     use tempfile;
@@ -694,8 +695,8 @@ mod tests {
         (key_pair, tmpfile)
     }
 
-    fn setup_test_context(
-    ) -> (*mut FFIExpectationContext, NamedTempFile, NamedTempFile, CString, ed25519::PrivateKey)
+    fn setup_test_context()
+    -> (*mut FFIExpectationContext, NamedTempFile, NamedTempFile, CString, ed25519::PrivateKey)
     {
         // SAFETY: The function AVerifiedDex2Oat_Verifier_Expectation_create is a C function
         // that returns a pointer to a new ExpectationContext.
@@ -745,6 +746,12 @@ mod tests {
 
         // SAFETY: ctx is a valid pointer to an ExpectationContext.
         unsafe { AVerifiedDex2Oat_Verifier_Expectation_destroy(ctx) };
+    }
+
+    #[test]
+    fn test_destroy_null_expectation() {
+        // SAFETY: Passing a null pointer is safe and treated as a no-op.
+        unsafe { AVerifiedDex2Oat_Verifier_Expectation_destroy(ptr::null_mut()) };
     }
 
     #[test]
