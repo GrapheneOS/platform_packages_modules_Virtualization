@@ -36,14 +36,15 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 @RunWith(JUnit4.class)
 public class TrustyVmBenchmarks {
     private static final String TAG = "TrustyVmBenchmarks";
     private static final String GUEST_MEMFD_NAME = "/memfd:crosvm_guest (deleted)";
-    private static final String VMM_HEAP_NAME = "[anon:scudo:secondary]";
-    private static final String VMM_HEAP_PRIMARY_NAME = "[anon:scudo:primary]";
-    private static final String VMM_EXECUTABLE_NAME = "/apex/com.android.virt/bin/crosvm";
+    // Matches to patterns starting with "[anon:" and ending with "]"
+    private static final Pattern VMM_HEAP_PATTERN = Pattern.compile("^\\[anon:.*\\]$");
+    private static final String VMM_EXECUTABLE_NAME = "/apex/com.android.virt/bin/crosvm_minimal";
     private static final int ITERATIONS = 5;
     private static final long PVMFW_OFFSET = 0x0L;
     private static final long GUEST_VM_OFFSET = 0x400000L;
@@ -131,8 +132,7 @@ public class TrustyVmBenchmarks {
                 } else if (entry.offset == GUEST_VM_OFFSET) {
                     dirtyGuestVmKb += privateDirty;
                 }
-            } else if (VMM_HEAP_NAME.equals(entry.name)
-                    || VMM_HEAP_PRIMARY_NAME.equals(entry.name)
+            } else if (VMM_HEAP_PATTERN.matcher(entry.name).matches()
                     || VMM_EXECUTABLE_NAME.equals(entry.name)) {
                 long privateDirty = entry.metrics.getOrDefault("Private_Dirty", 0L);
                 dirtyVmmKb += privateDirty;
