@@ -18,7 +18,7 @@ use crate::instance::ApexData;
 use crate::ioutil::wait_for_file;
 use anyhow::{Context, Result};
 use log::{info, warn};
-use microdroid_metadata::{read_metadata, ApexPayload, Metadata};
+use microdroid_metadata::{ApexPayload, Metadata, read_metadata};
 use std::time::Duration;
 
 const PAYLOAD_METADATA_PATH: &str = "/dev/block/by-name/payload-metadata";

@@ -36,7 +36,7 @@
 use crate::ioutil;
 
 use crate::tenant::TenancySpec;
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{Context, Result, anyhow, bail};
 use bssl_crypto::aead::{Aead, Aes256Gcm};
 use byteorder::{LittleEndian, ReadBytesExt, WriteBytesExt};
 use dice_driver::DiceDriver;

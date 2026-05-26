@@ -32,10 +32,10 @@ mod memory;
 mod rollback;
 mod secretkeeper;
 
-use crate::config::reserved_mem::{ResMem, ResMemEntryInfo};
 use crate::config::Entries;
 use crate::config::RollbackConfig;
 use crate::config::TrustedKeysConfig;
+use crate::config::reserved_mem::{ResMem, ResMemEntryInfo};
 use crate::dice::{DiceChainInfo, PartialInputs};
 use crate::entry::RebootReason;
 use crate::fdt::{modify_for_next_stage, read_instance_id, sanitize_device_tree};
@@ -47,13 +47,13 @@ use alloc::vec;
 use alloc::vec::Vec;
 use bssl_crypto::digest::Sha512;
 use diced_open_dice::{
-    bcc_handover_parse, DiceArtifacts, DiceContext, Hidden, HIDDEN_SIZE, VM_KEY_ALGORITHM,
+    DiceArtifacts, DiceContext, HIDDEN_SIZE, Hidden, VM_KEY_ALGORITHM, bcc_handover_parse,
 };
 use libfdt::Fdt;
 use log::{debug, error, info, trace, warn};
-use pvmfw_avb::verify_payload;
 use pvmfw_avb::DebugLevel;
 use pvmfw_avb::VerifiedBootData;
+use pvmfw_avb::verify_payload;
 use vmbase::heap;
 use vmbase::memory::SIZE_4KB;
 use vmbase::rand;
