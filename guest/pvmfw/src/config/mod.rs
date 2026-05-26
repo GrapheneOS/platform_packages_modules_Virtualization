@@ -132,8 +132,8 @@ pub enum Entry {
     VmDtbo,
     VmBaseDtbo,
     ReservedMem,
-    ExtraRollback,
     TrustedKeys,
+    ExtraRollback,
     #[allow(non_camel_case_types)] // TODO: Use mem::variant_count once stable.
     _VARIANT_COUNT,
 }
@@ -147,8 +147,8 @@ impl Entry {
         Self::VmDtbo,
         Self::VmBaseDtbo,
         Self::ReservedMem,
-        Self::ExtraRollback,
         Self::TrustedKeys,
+        Self::ExtraRollback,
     ];
 }
 
