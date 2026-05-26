@@ -143,8 +143,3 @@ struct RollbackConfigHeaderEntry {
     /// Must be zero.
     _reserved2: U64<NativeEndian>,
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-}

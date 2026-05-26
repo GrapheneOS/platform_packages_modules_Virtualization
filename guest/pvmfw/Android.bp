@@ -208,6 +208,18 @@ rust_test_host {
     defaults: ["libpvmfw.reserved_mem.test.defaults"],
 }
 
+rust_test_host {
+    name: "libpvmfw.config.test_host",
+    srcs: ["src/config/mod.rs"],
+    defaults: ["libpvmfw.test.defaults"],
+    rustlibs: [
+        "libzerocopy",
+        "liblog_rust",
+        "libthiserror",
+        "libstatic_assertions",
+    ],
+}
+
 rust_defaults {
     name: "libpvmfw.reserved_mem.test.defaults",
     srcs: ["src/config/reserved_mem.rs"],
