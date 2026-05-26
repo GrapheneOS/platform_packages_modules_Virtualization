@@ -29,13 +29,16 @@ pub use rollback::RollbackConfigKeyId;
 pub use rollback::RollbackConfigPolicy;
 use static_assertions::const_assert_eq;
 pub use trusted_keys::TrustedKeysConfig;
-use vmbase::util::RangeExt;
 use zerocopy::FromBytes;
 use zerocopy::Immutable;
 use zerocopy::KnownLayout;
 use zerocopy::Ref;
 
 pub mod reserved_mem;
+
+fn is_within<T: PartialOrd>(range: &core::ops::Range<T>, limits: &core::ops::Range<T>) -> bool {
+    range.start >= limits.start && range.end <= limits.end
+}
 
 /// Configuration data header.
 #[repr(C, packed)]
@@ -271,7 +274,7 @@ impl<'a> Config<'a> {
             let entry_size = header_entry.size.try_into().unwrap();
             let Some(range) = NonEmptyRange::new(entry_offset, entry_size) else { continue };
             let range = range.as_range();
-            if !range.is_within(&limits) {
+            if !is_within(&range, &limits) {
                 return Err(Error::EntryOutOfBounds(entry, range, limits));
             }
 
