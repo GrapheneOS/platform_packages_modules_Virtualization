@@ -84,7 +84,7 @@ var cidataIsoPackageDependencyTag = dependencyTag{}
 func (c *cidataIsoPackage) DepsMutator(ctx android.BottomUpMutatorContext) {
 	c.AddDeps(ctx, cidataIsoPackageDependencyTag)
 
-	ctx.AddHostToolDependencies("xorriso")
+	ctx.AddHostToolDependencies("xorriso", "sbox")
 }
 
 func (c *cidataIsoPackage) GenerateAndroidBuildActions(ctx android.ModuleContext) {
@@ -95,11 +95,10 @@ func (c *cidataIsoPackage) GenerateAndroidBuildActions(ctx android.ModuleContext
 	iso := sboxDir.Join(ctx, c.BaseModuleName()+".iso")
 
 	builder := android.NewRuleBuilder(pctx, ctx).
-		Sbox(sboxDir, sboxManifest).
-		SandboxDisabled()
+		Sbox(sboxDir, sboxManifest)
 	builder.Command().BuiltTool("rm").Flag("-rf").Text(packageDir.String())
-	builder.Command().Text("mkdir").Flag("-p").Text(packageDir.String())
-	builder.Command().Text("mkdir").Flag("-p").Text(installDir.String())
+	builder.Command().BuiltTool("mkdir").Flag("-p").Text(packageDir.String())
+	builder.Command().BuiltTool("mkdir").Flag("-p").Text(installDir.String())
 
 	// Filter rust_proc_macros which are only needed on the build machine.
 	rust_proc_macros := make(map[string]bool)
@@ -127,7 +126,7 @@ func (c *cidataIsoPackage) GenerateAndroidBuildActions(ctx android.ModuleContext
 	rootDirAllFiles = append(rootDirAllFiles, ctx.GlobFiles(filepath.Join(rootDirPath.String(), "**/*"), nil)...)
 	rootDirAllFiles = append(rootDirAllFiles, ctx.GlobFiles(filepath.Join(rootDirPath.String(), "**/.*/*"), nil)...)
 
-	builder.Command().Text("cp").
+	builder.Command().BuiltTool("cp").
 		Flag("-R").
 		Text(rootDirNodes).
 		Implicits(rootDirAllFiles).
@@ -135,9 +134,13 @@ func (c *cidataIsoPackage) GenerateAndroidBuildActions(ctx android.ModuleContext
 
 	builder.Command().Textf(
 		"HASH=$(find . -type f -exec sha256sum {} + | sort | sha256sum | cut -d' ' -f1 | cut -c1-16); "+
-			"sed -i 's/{INSTANCE_ID}/'${HASH}'/g' %s", packageDir.Join(ctx, c.properties.Hash_file))
+			"sed -i 's/{INSTANCE_ID}/'${HASH}'/g' %s", packageDir.Join(ctx, c.properties.Hash_file)).ImplicitBuiltTool("find").
+		ImplicitBuiltTool("sort").
+		ImplicitBuiltTool("sha256sum").
+		ImplicitBuiltTool("cut").
+		ImplicitBuiltTool("sed")
 
-	builder.Command().Text("chmod").Flag("-R").Flag("o=g").Text(packageDir.String())
+	builder.Command().BuiltTool("chmod").Flag("-R").Flag("o=g").Text(packageDir.String())
 	builder.Command().BuiltTool("xorriso").
 		Flag("-as").
 		Flag("mkisofs").
