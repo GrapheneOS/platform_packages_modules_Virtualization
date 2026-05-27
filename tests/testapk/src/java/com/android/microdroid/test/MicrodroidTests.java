@@ -38,6 +38,7 @@ import static org.junit.Assume.assumeTrue;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import static java.util.stream.Collectors.toList;
 
+import android.app.Activity;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
 import android.content.ComponentName;
@@ -61,6 +62,7 @@ import android.system.virtualmachine.VirtualMachineException;
 import android.system.virtualmachine.VirtualMachineManager;
 import android.util.Log;
 
+import androidx.test.core.app.ActivityScenario;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.CddTest;
@@ -115,10 +117,14 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 @RunWith(Parameterized.class)
 public class MicrodroidTests extends MicrodroidDeviceTestBase {
+    public static class EmptyActivity extends Activity {}
+
     private static final String TAG = "MicrodroidTests";
     private static final String TEST_APP_PACKAGE_NAME = "com.android.microdroid.test";
     private static final String VM_ATTESTATION_PAYLOAD_PATH = "libvm_attestation_test_payload.so";
@@ -1228,6 +1234,74 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
 
     private VirtualMachineConfig.Builder newBaselineBuilder() {
         return newVmConfigBuilderWithPayloadBinary("binary.so").setApkPath("/apk/path");
+    }
+
+    /**
+     * Verifies that the virtio-cpufreq driver is loaded and the policy0 directory is created inside
+     * the Microdroid VM when CPU topology matches the host.
+     */
+    @Test
+    public void testVirtCpufreq() throws Exception {
+        assumeSupportedDevice();
+        assume().withMessage("Skip on CF. virt-cpufreq not supported")
+                .that(isCuttlefish())
+                .isFalse();
+
+        try (ActivityScenario<EmptyActivity> scenario =
+                ActivityScenario.launch(EmptyActivity.class)) {
+            VirtualMachineConfig config =
+                    newVmConfigBuilderWithPayloadBinary("libmicrodroid_testlib_rust.so")
+                            .setCpuTopology(CPU_TOPOLOGY_MATCH_HOST)
+                            .setProtectedVm(mProtectedVm)
+                            .setDebugLevel(DEBUG_LEVEL_FULL)
+                            .build();
+            VirtualMachine vm = forceCreateNewVirtualMachine("test_virt_cpufreq", config);
+
+            TestResults testResults =
+                    runVmTestService(
+                            TAG,
+                            vm,
+                            (ts, tr) -> {
+                                tr.mGuestKernelRelease = ts.getKernelRelease();
+                                if (isKernelVersionAtLeast(tr.mGuestKernelRelease, 6, 12)) {
+                                    boolean found = false;
+                                    // Wait up to the global test timeout (300s).
+                                    for (int i = 0; i < 600; i++) {
+                                        if (ts.hasCpufreqPolicy0()) {
+                                            found = true;
+                                            break;
+                                        }
+                                        Thread.sleep(500);
+                                    }
+                                    tr.mHasCpufreqPolicy0 = found;
+                                }
+                            });
+            testResults.assertNoException();
+
+            // Debug: Show guest kernel release
+            assertWithMessage("Guest kernel release check")
+                    .that(testResults.mGuestKernelRelease)
+                    .isNotEmpty();
+
+            // Skip for kernels older than 6.12
+            assumeTrue(
+                    "virt-cpufreq requires 6.12+ guest kernel, found "
+                            + testResults.mGuestKernelRelease,
+                    isKernelVersionAtLeast(testResults.mGuestKernelRelease, 6, 12));
+
+            assertThat(testResults.mHasCpufreqPolicy0).isTrue();
+        }
+    }
+
+    private boolean isKernelVersionAtLeast(String version, int major, int minor) {
+        Pattern pattern = Pattern.compile("(\\d+)\\.(\\d+)");
+        Matcher matcher = pattern.matcher(version);
+        if (matcher.find()) {
+            int actualMajor = Integer.parseInt(matcher.group(1));
+            int actualMinor = Integer.parseInt(matcher.group(2));
+            return (actualMajor > major) || (actualMajor == major && actualMinor >= minor);
+        }
+        return false;
     }
 
     private BooleanSubject assertConfigCompatible(

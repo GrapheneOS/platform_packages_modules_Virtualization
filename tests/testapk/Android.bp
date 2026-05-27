@@ -390,6 +390,7 @@ rust_ffi_shared {
         "libavflog",
         "liblibc",
         "liblog_rust",
+        "librustutils",
         "libvm_payload_rs",
     ],
 }
