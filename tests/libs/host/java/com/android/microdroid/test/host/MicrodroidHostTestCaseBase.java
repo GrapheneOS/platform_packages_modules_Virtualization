@@ -36,6 +36,7 @@ import com.android.tradefed.util.RunUtil;
 import com.android.tradefed.util.SearchArtifactUtil;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
@@ -88,6 +89,11 @@ public abstract class MicrodroidHostTestCaseBase extends BaseHostJUnit4Test {
         public AssignableDevice(String node, String dtbo_label) {
             this.node = node;
             this.dtbo_label = dtbo_label;
+        }
+
+        public static AssignableDevice fromJson(JSONObject jsonObject) throws JSONException {
+            return new AssignableDevice(
+                    jsonObject.getString("node"), jsonObject.getString("dtbo_label"));
         }
     }
 
@@ -249,10 +255,7 @@ public abstract class MicrodroidHostTestCaseBase extends BaseHostJUnit4Test {
         if (!field.isEmpty()) {
             JSONArray jsonArray = new JSONArray(field);
             for (int i = 0; i < jsonArray.length(); i++) {
-                JSONObject jsonObject = jsonArray.getJSONObject(i);
-                ret.add(
-                        new AssignableDevice(
-                                jsonObject.getString("node"), jsonObject.getString("dtbo_label")));
+                ret.add(AssignableDevice.fromJson(jsonArray.getJSONObject(i)));
             }
         }
         return ret;
