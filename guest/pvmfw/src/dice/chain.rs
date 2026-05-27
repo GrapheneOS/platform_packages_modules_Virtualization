@@ -16,12 +16,10 @@
 
 // TODO(b/279910232): Unify this, somehow, with the similar but different code in hwtrust.
 
-use alloc::vec;
 use alloc::vec::Vec;
 use ciborium::value::Value;
-use core::mem::size_of;
 use coset::{iana, Algorithm, CborSerializable, CoseKey};
-use diced_open_dice::{BccHandover, Cdi, DiceArtifacts, DiceMode};
+use diced_open_dice::DiceMode;
 use log::trace;
 
 type Result<T> = core::result::Result<T, DiceChainError>;
@@ -30,8 +28,6 @@ type Result<T> = core::result::Result<T, DiceChainError>;
 pub enum DiceChainError {
     #[error("Error parsing DICE chain CBOR")]
     CborDecodeError,
-    #[error("Error encoding DICE chain CBOR")]
-    CborEncodeError,
     #[error("Encountered an error with coset: {0}")]
     CosetError(coset::CoseError),
     #[error("Dice error: {0:?}")]
@@ -52,40 +48,6 @@ impl From<diced_open_dice::DiceError> for DiceChainError {
     fn from(e: diced_open_dice::DiceError) -> Self {
         Self::DiceError(e)
     }
-}
-
-/// Return a new CBOR encoded BccHandover that is based on the incoming CDIs but does not chain
-/// from the received DICE chain.
-#[cfg_attr(test, allow(dead_code))]
-pub fn truncate(handover: BccHandover) -> Result<Vec<u8>> {
-    // Note: The strings here are deliberately different from those used in a normal DICE handover
-    // because we want this to not be equivalent to any valid DICE derivation.
-    let cdi_seal = taint_cdi(handover.cdi_seal(), "TaintCdiSeal")?;
-    let cdi_attest = taint_cdi(handover.cdi_attest(), "TaintCdiAttest")?;
-
-    // BccHandover = {
-    //   1 : bstr .size 32,     ; CDI_Attest
-    //   2 : bstr .size 32,     ; CDI_Seal
-    //   ? 3 : Bcc,             ; Certificate chain
-    // }
-    let handover: Vec<(Value, Value)> =
-        vec![(1.into(), cdi_attest.as_slice().into()), (2.into(), cdi_seal.as_slice().into())];
-    cbor_util::serialize(&handover).map_err(|_| DiceChainError::CborEncodeError)
-}
-
-#[cfg_attr(test, allow(dead_code))]
-fn taint_cdi(cdi: &Cdi, info: &str) -> Result<Cdi> {
-    // An arbitrary value generated randomly.
-    const SALT: [u8; 64] = [
-        0xdc, 0x0d, 0xe7, 0x40, 0x47, 0x9d, 0x71, 0xb8, 0x69, 0xd0, 0x71, 0x85, 0x27, 0x47, 0xf5,
-        0x65, 0x7f, 0x16, 0xfa, 0x59, 0x23, 0x19, 0x6a, 0x6b, 0x77, 0x41, 0x01, 0x45, 0x90, 0x3b,
-        0xfa, 0x68, 0xad, 0xe5, 0x26, 0x31, 0x5b, 0x40, 0x85, 0x71, 0x97, 0x12, 0xbd, 0x0b, 0x38,
-        0x5c, 0x98, 0xf3, 0x0e, 0xe1, 0x7c, 0x82, 0x23, 0xa4, 0x38, 0x38, 0x85, 0x84, 0x85, 0x0d,
-        0x02, 0x90, 0x60, 0xd3,
-    ];
-    let mut result = [0u8; size_of::<Cdi>()];
-    diced_open_dice::kdf(cdi.as_slice(), &SALT, info.as_bytes(), result.as_mut_slice())?;
-    Ok(result)
 }
 
 /// Represents a (partially) decoded DICE chain.

@@ -298,20 +298,7 @@ fn parse_dice_handover(
 
     let cdi_seal = dice_handover.cdi_seal().to_vec();
 
-    let bytes_for_next = if cfg!(dice_changes) {
-        Cow::Borrowed(bytes)
-    } else {
-        // It is possible that the DICE chain we were given is rooted in the UDS. We do not want to
-        // give such a chain to the payload, or even the associated CDIs. So remove the
-        // entire chain we were given and taint the CDIs. Note that the resulting CDIs are
-        // still deterministically derived from those we received, so will vary iff they do.
-        // TODO(b/280405545): Remove this post Android 14.
-        let truncated_bytes = dice::chain::truncate(dice_handover).map_err(|e| {
-            error!("{e}");
-            RebootReason::InternalError
-        })?;
-        Cow::Owned(truncated_bytes)
-    };
+    let bytes_for_next = Cow::Borrowed(bytes);
 
     Ok((Some((bytes_for_next, cdi_seal, dice_context)), is_debug_mode))
 }

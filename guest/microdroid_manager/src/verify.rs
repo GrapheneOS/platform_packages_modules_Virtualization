@@ -153,11 +153,6 @@ pub fn verify_payload(
     // metadata instead of the default one (/dev/block/by-name/payload-metadata)
     write_apex_payload_data(&all_apex_data)?;
 
-    if cfg!(not(dice_changes)) {
-        // Start apexd to activate APEXes
-        system_properties::write("ctl.start", "apexd-vm")?;
-    }
-
     let exitcode = apkdmverity_child.wait()?;
     ensure!(exitcode.success(), "apkdmverity failed with {:?}", exitcode);
 

@@ -614,16 +614,14 @@ fn try_run_payload(
         validate_tenants_against_tenant_config(&tenant_apks, &tenant_apex_data, &config.tenants)?;
     }
 
-    if cfg!(dice_changes) {
-        // Now that the DICE derivation is done, it's ok to allow payload code to run.
+    // Now that the DICE derivation is done, it's ok to allow payload code to run.
 
-        // Start apexd to activate APEXes. This may allow code within them to run.
-        system_properties::write("ctl.start", "apexd-vm")?;
+    // Start apexd to activate APEXes. This may allow code within them to run.
+    system_properties::write("ctl.start", "apexd-vm")?;
 
-        // Unmounting /microdroid_resources is a defence-in-depth effort to ensure that payload
-        // can't get hold of dice chain stored there.
-        umount2("/microdroid_resources", MntFlags::MNT_DETACH)?;
-    }
+    // Unmounting /microdroid_resources is a defence-in-depth effort to ensure that payload
+    // can't get hold of dice chain stored there.
+    umount2("/microdroid_resources", MntFlags::MNT_DETACH)?;
 
     let task = config.task.as_ref();
     let has_tenant_with_task = config.tenants.iter().any(|t| match t {
