@@ -41,6 +41,8 @@ import com.android.virtualization.terminal.TerminalView
 import java.net.MalformedURLException
 import java.net.URL
 import java.security.cert.X509Certificate
+import kotlin.math.roundToInt
+import com.android.virtualization.terminal.new2.ui.main.SettingsViewModel
 
 class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
     TerminalView(context, attrs) {
@@ -50,7 +52,9 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
     var onSessionDiscard: (() -> Unit)? = null
     var onTitleChanged: ((String) -> Unit)? = null
     override var onKeyProcessed: (() -> Unit)? = null
-    private var fontSize = (context.resources.configuration.fontScale * DEFAULT_FONT_SIZE).toInt()
+    var onFontSizeChanged: ((Int) -> Unit)? = null
+    private var preferredFontSize = DEFAULT_FONT_SIZE
+    private var fontSize = (context.resources.configuration.fontScale * preferredFontSize).toInt()
 
     private val scaleGestureDetector =
         ScaleGestureDetector(
@@ -61,14 +65,16 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
                         return false
                     }
                     if (detector.scaleFactor > 1.0f) {
-                        if (fontSize < MAX_FONT_SIZE) {
+                        if (fontSize < SettingsViewModel.MAX_FONT_SIZE) {
                             fontSize++
                             updateFontSize()
+                            notifyFontSizeChanged()
                         }
                     } else {
-                        if (fontSize > MIN_FONT_SIZE) {
+                        if (fontSize > SettingsViewModel.MIN_FONT_SIZE) {
                             fontSize--
                             updateFontSize()
+                            notifyFontSizeChanged()
                         }
                     }
                     return true
@@ -131,7 +137,7 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        val newFontSize = (newConfig.fontScale * DEFAULT_FONT_SIZE).toInt()
+        val newFontSize = (newConfig.fontScale * preferredFontSize).toInt()
         if (fontSize != newFontSize) {
             fontSize = newFontSize
             updateFontSize()
@@ -143,16 +149,18 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
             when (event.keyCode) {
                 KeyEvent.KEYCODE_EQUALS,
                 KeyEvent.KEYCODE_PLUS -> {
-                    if (fontSize < MAX_FONT_SIZE) {
+                    if (fontSize < SettingsViewModel.MAX_FONT_SIZE) {
                         fontSize++
                         updateFontSize()
+                        notifyFontSizeChanged()
                     }
                     return true
                 }
                 KeyEvent.KEYCODE_MINUS -> {
-                    if (fontSize > MIN_FONT_SIZE) {
+                    if (fontSize > SettingsViewModel.MIN_FONT_SIZE) {
                         fontSize--
                         updateFontSize()
+                        notifyFontSizeChanged()
                     }
                     return true
                 }
@@ -162,6 +170,7 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
                     if (fontSize != defaultFontSize) {
                         fontSize = defaultFontSize
                         updateFontSize()
+                        notifyFontSizeChanged()
                     }
                     return true
                 }
@@ -173,6 +182,23 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
     fun setTheme(theme: TerminalTheme) {
         val themeJs = theme.toJsObject()
         evaluateJavascript("if (window.term) { term.options.theme = $themeJs; }", null)
+    }
+
+    fun setPreferredFontSize(preferredSize: Int) {
+        val coerced = preferredSize.coerceIn(SettingsViewModel.MIN_FONT_SIZE, SettingsViewModel.MAX_FONT_SIZE)
+        this.preferredFontSize = coerced
+        val fontScale = context.resources.configuration.fontScale
+        val newFontSize = (coerced * fontScale).toInt()
+        if (this.fontSize != newFontSize) {
+            this.fontSize = newFontSize
+            updateFontSize()
+        }
+    }
+
+    private fun notifyFontSizeChanged() {
+        val fontScale = context.resources.configuration.fontScale
+        val preferredSize = (fontSize / fontScale).roundToInt()
+        onFontSizeChanged?.invoke(preferredSize)
     }
 
     private fun updateFontSize() {
@@ -350,8 +376,6 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
 
     companion object {
         private const val DEFAULT_FONT_SIZE = 13
-        private const val MIN_FONT_SIZE = 5
-        private const val MAX_FONT_SIZE = 200
 
         private const val JS_GLOBAL_KEY_HANDLER =
             """

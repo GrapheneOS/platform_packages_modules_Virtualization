@@ -98,6 +98,9 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
                     onTerminalDisconnected = { _uiState.value = TerminalUiState.Disconnected }
                     onSessionDiscard = { VmController.requestSessionDiscard(sessionId) }
                     onTitleChanged = { title -> _title.value = title }
+                    onFontSizeChanged = { preferredSize ->
+                        sharedSettingsViewModel.setFontSize(preferredSize)
+                    }
                     load(terminalAddress)
                 }
 
@@ -108,6 +111,17 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
                     .collect { (theme, state) ->
                         if (theme != null && state == TerminalUiState.Ready) {
                             ttydView?.setTheme(theme)
+                        }
+                    }
+            }
+
+            viewModelScope.launch {
+                combine(sharedSettingsViewModel.fontSize, uiState) { fontSize, state ->
+                        Pair(fontSize, state)
+                    }
+                    .collect { (fontSize, state) ->
+                        if (state == TerminalUiState.Ready) {
+                            ttydView?.setPreferredFontSize(fontSize)
                         }
                     }
             }
@@ -134,14 +148,25 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
     private val sharedThemeViewModel: ThemeViewModel
         get() = getSharedThemeViewModel(getApplication())
 
+    private val sharedSettingsViewModel: SettingsViewModel
+        get() = getSharedSettingsViewModel(getApplication())
+
     companion object {
         private var _sharedThemeViewModel: ThemeViewModel? = null
+        private var _sharedSettingsViewModel: SettingsViewModel? = null
 
         fun getSharedThemeViewModel(application: Application): ThemeViewModel {
             if (_sharedThemeViewModel == null) {
                 _sharedThemeViewModel = ThemeViewModel(application)
             }
             return _sharedThemeViewModel!!
+        }
+
+        fun getSharedSettingsViewModel(application: Application): SettingsViewModel {
+            if (_sharedSettingsViewModel == null) {
+                _sharedSettingsViewModel = SettingsViewModel(application)
+            }
+            return _sharedSettingsViewModel!!
         }
     }
 }

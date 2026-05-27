@@ -122,6 +122,9 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
     private val _showSettings = MutableStateFlow(false)
     val showSettings: StateFlow<Boolean> = _showSettings.asStateFlow()
 
+    private val _isFontAdjustMode = MutableStateFlow(false)
+    val isFontAdjustMode: StateFlow<Boolean> = _isFontAdjustMode.asStateFlow()
+
     private val _hasMandatoryPermissions = MutableStateFlow(false)
     val hasMandatoryPermissions: StateFlow<Boolean> = _hasMandatoryPermissions.asStateFlow()
 
@@ -199,6 +202,14 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
         if (!show) {
             clearSettingsRequest()
         }
+    }
+
+    fun startFontAdjustMode() {
+        _isFontAdjustMode.value = true
+    }
+
+    fun stopFontAdjustMode() {
+        _isFontAdjustMode.value = false
     }
 
     fun clearSnackbarMessage() {

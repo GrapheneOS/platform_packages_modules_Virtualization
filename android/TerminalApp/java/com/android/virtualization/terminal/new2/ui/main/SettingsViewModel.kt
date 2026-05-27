@@ -59,6 +59,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         MutableStateFlow(sharedPref.getString(KEY_CONSOLE_TYPE, DEFAULT_CONSOLE_TYPE)!!)
     val consoleType: StateFlow<String> = _consoleType.asStateFlow()
 
+    private val _fontSize =
+        MutableStateFlow(sharedPref.getInt(KEY_FONT_SIZE, DEFAULT_FONT_SIZE))
+    val fontSize: StateFlow<Int> = _fontSize.asStateFlow()
+
     private val sharedPrefListener =
         SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             when (key) {
@@ -75,6 +79,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 KEY_CONSOLE_TYPE -> {
                     _consoleType.value =
                         sharedPref.getString(KEY_CONSOLE_TYPE, DEFAULT_CONSOLE_TYPE)!!
+                }
+                KEY_FONT_SIZE -> {
+                    _fontSize.value = sharedPref.getInt(KEY_FONT_SIZE, DEFAULT_FONT_SIZE)
                 }
             }
         }
@@ -123,6 +130,14 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         if (type != _consoleType.value) {
             sharedPref.edit().putString(KEY_CONSOLE_TYPE, type).apply()
             _consoleType.value = type
+        }
+    }
+
+    fun setFontSize(size: Int) {
+        val coerced = size.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE)
+        if (coerced != _fontSize.value) {
+            sharedPref.edit().putInt(KEY_FONT_SIZE, coerced).apply()
+            _fontSize.value = coerced
         }
     }
 
@@ -175,9 +190,13 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         internal const val KEY_DISPLAY_RESOLUTION = "display_resolution"
         internal const val KEY_KEEP_AWAKE = "keep_awake"
         internal const val KEY_CONSOLE_TYPE = "console_type"
+        internal const val KEY_FONT_SIZE = "font_size"
         const val DEFAULT_MEMORY_MIB = 1024
         const val MIN_MEMORY_MIB = 200
         const val DEFAULT_CONSOLE_TYPE = "ttyd"
         const val CONSOLE_TYPE_VIRTIO_CONSOLE = "virtio_console"
+        const val DEFAULT_FONT_SIZE = 13
+        const val MIN_FONT_SIZE = 5
+        const val MAX_FONT_SIZE = 50
     }
 }

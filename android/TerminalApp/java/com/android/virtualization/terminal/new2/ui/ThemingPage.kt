@@ -17,6 +17,8 @@ package com.android.virtualization.terminal.new2.ui
 
 import android.content.Intent
 import android.net.Uri
+import android.app.Activity
+import android.content.ContextWrapper
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,8 +29,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -54,22 +62,46 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.text.input.KeyboardType
 import com.android.virtualization.terminal.R
 import com.android.virtualization.terminal.new2.core.TerminalTheme
 import com.android.virtualization.terminal.new2.ui.main.ThemeViewModel
+import com.android.virtualization.terminal.new2.ui.main.SettingsViewModel
+import com.android.virtualization.terminal.new2.ui.main.MainViewModel
+import com.android.virtualization.terminal.new2.ui.MainActivity
+import androidx.compose.ui.platform.LocalContext
+import kotlin.math.roundToInt
 
 @Composable
 fun ThemingPage(
     snackbarHostState: SnackbarHostState,
     themeViewModel: ThemeViewModel = viewModel(),
+    settingsViewModel: SettingsViewModel = viewModel(),
 ) {
     val allThemes by themeViewModel.allThemes.collectAsStateWithLifecycle()
     val selectedDarkTheme by themeViewModel.selectedDarkTheme.collectAsStateWithLifecycle()
     val selectedLightTheme by themeViewModel.selectedLightTheme.collectAsStateWithLifecycle()
+    val fontSize by settingsViewModel.fontSize.collectAsStateWithLifecycle()
+ 
+    val context = LocalContext.current
+    val activity = remember(context) {
+        var currentContext = context
+        while (currentContext is ContextWrapper) {
+            if (currentContext is Activity) break
+            currentContext = currentContext.baseContext
+        }
+        currentContext as? Activity
+    }
+    val mainViewModel: MainViewModel? = activity?.let {
+        viewModel(viewModelStoreOwner = it as androidx.lifecycle.ViewModelStoreOwner)
+    }
 
     var showDarkDialog by remember { mutableStateOf(false) }
     var showLightDialog by remember { mutableStateOf(false) }
-    val context = androidx.compose.ui.platform.LocalContext.current
 
     LaunchedEffect(Unit) {
         themeViewModel.errorEvent.collect { message -> snackbarHostState.showSnackbar(message) }
@@ -129,6 +161,13 @@ fun ThemingPage(
                 Text(label)
             },
             modifier = Modifier.clickable { showLightDialog = true },
+        )
+        HorizontalDivider()
+
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.settings_font_size_title)) },
+            supportingContent = { Text(fontSize.toString()) },
+            modifier = Modifier.clickable { mainViewModel?.startFontAdjustMode() },
         )
         HorizontalDivider()
 
@@ -279,3 +318,5 @@ fun DeleteThemeDialog(theme: TerminalTheme, onDismissRequest: () -> Unit, onConf
         },
     )
 }
+
+// FontSizeDialog was removed and moved to MainScreen for overlay preview.
