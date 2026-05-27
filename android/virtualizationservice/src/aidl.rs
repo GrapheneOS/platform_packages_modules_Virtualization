@@ -637,13 +637,8 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
     fn getAssignableDevices(&self) -> binder::Result<Vec<AssignableDevice>> {
         check_use_custom_virtual_machine()?;
 
-        Ok(get_assignable_devices()
-            .with_log()
-            .or_service_specific_exception(-1)?
-            .device
-            .into_iter()
-            .map(|x| AssignableDevice { node: x.sysfs_path, dtbo_label: x.dtbo_label })
-            .collect::<Vec<_>>())
+        let devices = get_assignable_devices().with_log().or_service_specific_exception(-1)?;
+        Ok(devices.into_iter().map(Into::into).collect())
     }
 
     fn bindDevicesToVfioDriver(
@@ -652,18 +647,22 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
     ) -> binder::Result<Vec<Strong<dyn IBoundDevice>>> {
         check_use_custom_virtual_machine()?;
 
-        let assignable_devices =
-            get_assignable_devices().with_log().or_service_specific_exception(-1)?.device;
+        let assignable_devices = get_assignable_devices()
+            .with_log()
+            .or_service_specific_exception(-1)?
+            .into_iter()
+            .map(AssignableDevice::from)
+            .collect::<Vec<_>>();
         let mut devices_to_bind = Vec::new();
         for p in device_paths {
             let device = assignable_devices
                 .iter()
-                .find(|x| &x.sysfs_path == p)
+                .find(|x| &x.node == p)
                 .context(format!("device '{p}' is not assignable"))
                 .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT)?;
 
             devices_to_bind.push(VfioDev {
-                sysfsPath: device.sysfs_path.clone(),
+                sysfsPath: device.node.clone(),
                 dtboLabel: device.dtbo_label.clone(),
             });
         }
