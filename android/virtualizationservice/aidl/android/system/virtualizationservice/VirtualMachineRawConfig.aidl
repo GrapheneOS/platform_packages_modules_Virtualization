@@ -146,6 +146,12 @@ parcelable VirtualMachineRawConfig {
      */
     boolean enableHypervisorSpecificAuthMethod;
 
+    /**
+     * Custom client-provided DTBO, applied to the guest device tree
+     * @deprecated Reserved for hypervisor-specific VMs, should NOT be used.
+     */
+    @nullable ParcelFileDescriptor deviceTreeOverlay;
+
     /** Custom memfds for a subset of guest memory */
     CustomMemoryBackingFile[] customMemoryBackingFiles;
 

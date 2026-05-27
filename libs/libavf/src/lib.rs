@@ -24,10 +24,9 @@ use std::time::Duration;
 
 use android_system_virtualizationservice::{
     aidl::android::system::virtualizationservice::{
-        AssignedDevices::AssignedDevices, CpuOptions::CpuOptions,
-        CpuOptions::CpuTopology::CpuTopology, CustomMemoryBackingFile::CustomMemoryBackingFile,
-        DiskImage::DiskImage, IVirtualizationService::IVirtualizationService,
-        VirtualMachineConfig::VirtualMachineConfig,
+        CpuOptions::CpuOptions, CpuOptions::CpuTopology::CpuTopology,
+        CustomMemoryBackingFile::CustomMemoryBackingFile, DiskImage::DiskImage,
+        IVirtualizationService::IVirtualizationService, VirtualMachineConfig::VirtualMachineConfig,
         VirtualMachineRawConfig::VirtualMachineRawConfig,
     },
     binder::{ParcelFileDescriptor, Strong},
@@ -306,15 +305,7 @@ pub unsafe extern "C" fn AVirtualMachineRawConfig_setDeviceTreeOverlay(
     // AVirtualMachineRawConfig_create. It's the only reference to the object.
     let config = unsafe { &mut *config };
 
-    match get_file_from_fd(fd) {
-        Some(file) => {
-            let fd = ParcelFileDescriptor::new(file);
-            config.devices = AssignedDevices::Dtbo(Some(fd));
-        }
-        _ => {
-            config.devices = Default::default();
-        }
-    };
+    config.deviceTreeOverlay = get_file_from_fd(fd).map(ParcelFileDescriptor::new);
 }
 
 /// Adds a `tee_service` to the list of TEE (Trusted Execution Environment) services accesses by

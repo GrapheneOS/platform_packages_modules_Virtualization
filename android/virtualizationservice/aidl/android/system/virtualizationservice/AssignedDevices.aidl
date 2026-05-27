@@ -19,7 +19,4 @@ package android.system.virtualizationservice;
 union AssignedDevices {
     /** List of SysFS nodes of devices to be assigned for VFIO */
     String[] devices = {};
-
-    /** Device tree overlay for non-VFIO case */
-    ParcelFileDescriptor dtbo;
 }
