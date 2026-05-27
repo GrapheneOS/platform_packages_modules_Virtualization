@@ -32,19 +32,26 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -77,6 +84,7 @@ import com.android.virtualization.terminal.new2.ui.main.TerminalViewModel
 
 val TAB_BAR_HEIGHT = 50.dp
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TerminalTabBar(
     tabs: List<TerminalSession>,
@@ -85,6 +93,8 @@ fun TerminalTabBar(
     onTabClosed: (String) -> Unit,
     onAddTab: () -> Unit,
 ) {
+    var showBottomSheet by remember { mutableStateOf(false) }
+
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
@@ -97,49 +107,151 @@ fun TerminalTabBar(
         if (tabs.isEmpty()) {
             return@Row
         }
-        key(tabs.size) {
-            val selectedTabIndex = tabs.indexOfFirst { it.id == selectedTabId }.coerceAtLeast(0)
-            SecondaryScrollableTabRow(
-                selectedTabIndex = selectedTabIndex,
-                modifier = Modifier.fillMaxWidth(),
-                edgePadding = 0.dp,
-                containerColor = Color.Transparent,
-                indicator = {
-                    if (selectedTabId != null) {
-                        TabRowDefaults.SecondaryIndicator(
-                            Modifier.tabIndicatorOffset(selectedTabIndex)
+
+        // 1. Scrollable horizontal tab area
+        Box(modifier = Modifier.weight(1f)) {
+            key(tabs.size) {
+                val selectedTabIndex = tabs.indexOfFirst { it.id == selectedTabId }.coerceAtLeast(0)
+                SecondaryScrollableTabRow(
+                    selectedTabIndex = selectedTabIndex,
+                    modifier = Modifier.fillMaxWidth(),
+                    edgePadding = 0.dp,
+                    containerColor = Color.Transparent,
+                    indicator = {
+                        if (selectedTabId != null) {
+                            TabRowDefaults.SecondaryIndicator(
+                                Modifier.tabIndicatorOffset(selectedTabIndex)
+                            )
+                        }
+                    },
+                    divider = {},
+                ) {
+                    tabs.forEachIndexed { index, tab ->
+                        val tabViewModel: TerminalViewModel = viewModel(key = tab.id)
+                        val isSelected = tab.id == selectedTabId
+                        val isNextSelected =
+                            if (index < tabs.lastIndex) {
+                                tabs[index + 1].id == selectedTabId
+                            } else {
+                                false
+                            }
+                        TerminalTab(
+                            tab = tab,
+                            selected = isSelected,
+                            showSeparator = !isSelected && !isNextSelected,
+                            onTabSelected = { onTabSelected(tab.id) },
+                            onTabClosed = { onTabClosed(tab.id) },
+                            tabViewModel = tabViewModel,
                         )
                     }
-                },
-                divider = {},
-            ) {
-                tabs.forEachIndexed { index, tab ->
-                    val tabViewModel: TerminalViewModel = viewModel(key = tab.id)
-                    val isSelected = tab.id == selectedTabId
-                    val isNextSelected =
-                        if (index < tabs.lastIndex) {
-                            tabs[index + 1].id == selectedTabId
-                        } else {
-                            false
-                        }
-                    TerminalTab(
-                        tab = tab,
-                        selected = isSelected,
-                        showSeparator = !isSelected && !isNextSelected,
-                        onTabSelected = { onTabSelected(tab.id) },
-                        onTabClosed = { onTabClosed(tab.id) },
-                        tabViewModel = tabViewModel,
+                }
+            }
+        }
+
+        // 2. Fixed control area (More button & Add button)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        ) {
+            // Show dropdown button (▼) only when there are 4 or more tabs
+            if (tabs.size >= 4) {
+                IconButton(onClick = { showBottomSheet = true }) {
+                    Icon(
+                        imageVector = Icons.Default.KeyboardArrowDown,
+                        contentDescription = "Show all tabs",
+                        modifier = Modifier.size(24.dp),
                     )
-                    if (index == tabs.lastIndex) {
-                        Box(modifier = Modifier.padding(horizontal = 6.dp)) {
-                            IconButton(onClick = onAddTab) {
-                                Icon(
-                                    imageVector = Icons.Default.Add,
-                                    contentDescription =
-                                        stringResource(R.string.terminal_hint_btn_add_tab),
-                                    modifier = Modifier.size(24.dp),
-                                )
+                }
+            }
+            IconButton(onClick = onAddTab) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = stringResource(R.string.terminal_hint_btn_add_tab),
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+    }
+
+    // 3. Bottom Sheet for vertical tab list
+    TerminalListBottomSheet(
+        showBottomSheet = showBottomSheet,
+        onDismissRequest = { showBottomSheet = false },
+        tabs = tabs,
+        selectedTabId = selectedTabId,
+        onTabSelected = onTabSelected,
+        onTabClosed = { closedTabId ->
+            onTabClosed(closedTabId)
+            if (tabs.size <= 1) {
+                showBottomSheet = false
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TerminalListBottomSheet(
+    showBottomSheet: Boolean,
+    onDismissRequest: () -> Unit,
+    tabs: List<TerminalSession>,
+    selectedTabId: String?,
+    onTabSelected: (String) -> Unit,
+    onTabClosed: (String) -> Unit,
+) {
+    if (!showBottomSheet) return
+
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = rememberModalBottomSheetState()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 32.dp, start = 16.dp, end = 16.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.terminal_title_tab_list),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(bottom = 16.dp)
+            )
+            LazyColumn {
+                items(items = tabs, key = { it.id }) { tab ->
+                    val tabViewModel: TerminalViewModel = viewModel(key = tab.id)
+                    val title by tabViewModel.title.collectAsStateWithLifecycle()
+                    val isSelected = tab.id == selectedTabId
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                if (isSelected) MaterialTheme.colorScheme.surfaceVariant
+                                else Color.Transparent
+                            )
+                            .clickable {
+                                onTabSelected(tab.id)
+                                onDismissRequest()
                             }
+                            .padding(vertical = 12.dp, horizontal = 8.dp)
+                    ) {
+                        Text(
+                            text = title,
+                            modifier = Modifier.weight(1f),
+                            style = if (isSelected) MaterialTheme.typography.bodyLarge
+                                    else MaterialTheme.typography.bodyMedium
+                        )
+                        IconButton(
+                            onClick = {
+                                tabViewModel.terminalClose()
+                                onTabClosed(tab.id)
+                            },
+                            modifier = Modifier.size(24.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Close tab"
+                            )
                         }
                     }
                 }
@@ -224,19 +336,22 @@ private fun TerminalTab(
                                     Brush.horizontalGradient(
                                         0.8f to Color.Black,
                                         1f to Color.Transparent,
-                                    ),
+                                     ),
                                 blendMode = BlendMode.DstIn,
                             )
                         },
             )
-            IconButton(
-                onClick = { showCloseDialog = true },
-                modifier = Modifier.size(24.dp).padding(start = 4.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = stringResource(R.string.terminal_hint_btn_close_tab),
-                )
+            // Show close button only on the selected tab
+            if (selected) {
+                IconButton(
+                    onClick = { showCloseDialog = true },
+                    modifier = Modifier.size(24.dp).padding(start = 4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(R.string.terminal_hint_btn_close_tab),
+                    )
+                }
             }
         }
     }

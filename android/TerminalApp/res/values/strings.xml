@@ -105,6 +105,8 @@
     <string name="terminal_dlg_message_close_tab">Are you sure you want to close this tab?</string>
     <!-- Button text to confirm closing a tab. [CHAR LIMIT=16] -->
     <string name="terminal_dlg_btn_close">Close</string>
+    <!-- Title of the bottom sheet showing the list of all terminal tabs. [CHAR LIMIT=16] -->
+    <string name="terminal_title_tab_list">Tabs</string>
 
 
     <!-- ================================================================= -->
