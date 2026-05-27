@@ -56,5 +56,9 @@ message SecureCompileManifest {
 }
 
 enum SignatureAlgorithm {
-    ED25519 = 0;
+    // Unspecified
+    UNSPECIFIED = 0;
+
+    // ED25519 elliptic-curve digital signature algorithm
+    ED25519 = 1;
 }
