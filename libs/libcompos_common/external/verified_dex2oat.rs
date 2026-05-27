@@ -256,9 +256,6 @@ enum CompilationState {
 /// The lifetime of this context is tied to the lifetime of the compilation it represents.
 ///
 /// see `AVerifiedDex2Oat_createCompilationContext`
-// The fields contained within will be read by AVerifiedDex2Oat_start in the
-// future, at which point this allow can be removed.
-#[allow(dead_code)]
 struct CompilationContext {
     dex2oat_callback: Option<Strong<dyn IDex2OatTaskCallback>>,
     cancellation_callback: Option<Strong<dyn ICompilationTask>>,
