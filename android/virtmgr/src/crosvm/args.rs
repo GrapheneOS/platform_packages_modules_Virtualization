@@ -973,74 +973,72 @@ impl CrosvmCommand {
     }
 
     fn add_assigned_devices_arg(&mut self, context: &RunContext) -> Result<()> {
-        match &context.config.devices {
-            I::AssignedDevices::Devices(devices) if !devices.is_empty() => {
-                if cfg!(early) {
-                    bail!("VFIO devices not supported for early VMs yet");
-                }
-
-                // A simple sanity check
-                let mut set = HashSet::new();
-                for device in devices.iter() {
-                    let path =
-                        canonicalize(device).context(format!("can't canonicalize {device}"))?;
-                    if !set.insert(path) {
-                        return Err(anyhow!("duplicated device {device}"));
-                    }
-                }
-
-                // Then bind
-                let vfio_devices =
-                    virtualmachine::global_service().unwrap().bindDevicesToVfioDriver(devices)?;
-
-                const SYSFS_PLATFORM_DEVICES_PATH: &str = "/sys/devices/platform/";
-                const VFIO_PLATFORM_DRIVER_PATH: &str = "/sys/bus/platform/drivers/vfio-platform";
-
-                for device in vfio_devices.iter() {
-                    // Check platform device exists
-                    let path = Path::new(&device.getSysfsPath()?).canonicalize()?;
-                    if !path.starts_with(SYSFS_PLATFORM_DEVICES_PATH) {
-                        bail!("{path:?} is not a platform device");
-                    }
-                    // Check platform device is bound to VFIO driver
-                    let dev_driver_path = path.join("driver").canonicalize()?;
-                    if dev_driver_path != Path::new(VFIO_PLATFORM_DRIVER_PATH) {
-                        bail!("{path:?} is not bound to VFIO-platform driver");
-                    }
-
-                    if let Some(p) = path.to_str() {
-                        self.arg(format!(
-                            "--vfio={p},iommu=pkvm-iommu,dt-symbol={0}",
-                            device.getDtboLabel()?
-                        ));
-                    } else {
-                        bail!("invalid path {path:?}");
-                    }
-                }
-
-                if !vfio_devices.is_empty() {
-                    self.arg("--vfio-platform-pm");
-                    if context.config.protectedVm {
-                        self.arg("--dev-pm=pkvm-hvc");
-                    }
-                }
-
-                let dtbo_fd = virtualmachine::global_service()
-                    .unwrap()
-                    .getDtboFile()?
-                    .as_ref()
-                    .try_clone()?;
-                let path = self.add_preserved_fd(dtbo_fd);
-                self.arg(format!("--device-tree-overlay={path},filter"));
-
-                let cleaner = move |_: &CleanerContext| {
-                    drop(vfio_devices); // Cleanup devices.
-                    Ok(())
-                };
-                self.add_cleaner("vfio", Box::new(cleaner))?;
-            }
-            _ => (),
+        let I::AssignedDevices::Devices(devices) = &context.config.devices else {
+            return Ok(());
         };
+        if devices.is_empty() {
+            return Ok(());
+        }
+        if cfg!(early) {
+            bail!("VFIO devices not supported for early VMs yet");
+        }
+
+        // A simple sanity check
+        let mut set = HashSet::new();
+        for device in devices.iter() {
+            let path = canonicalize(device).context(format!("can't canonicalize {device}"))?;
+            if !set.insert(path) {
+                return Err(anyhow!("duplicated device {device}"));
+            }
+        }
+
+        // Then bind
+        let vfio_devices =
+            virtualmachine::global_service().unwrap().bindDevicesToVfioDriver(devices)?;
+
+        const SYSFS_PLATFORM_DEVICES_PATH: &str = "/sys/devices/platform/";
+        const VFIO_PLATFORM_DRIVER_PATH: &str = "/sys/bus/platform/drivers/vfio-platform";
+
+        for device in vfio_devices.iter() {
+            // Check platform device exists
+            let path = Path::new(&device.getSysfsPath()?).canonicalize()?;
+            if !path.starts_with(SYSFS_PLATFORM_DEVICES_PATH) {
+                bail!("{path:?} is not a platform device");
+            }
+            // Check platform device is bound to VFIO driver
+            let dev_driver_path = path.join("driver").canonicalize()?;
+            if dev_driver_path != Path::new(VFIO_PLATFORM_DRIVER_PATH) {
+                bail!("{path:?} is not bound to VFIO-platform driver");
+            }
+
+            if let Some(p) = path.to_str() {
+                self.arg(format!(
+                    "--vfio={p},iommu=pkvm-iommu,dt-symbol={0}",
+                    device.getDtboLabel()?
+                ));
+            } else {
+                bail!("invalid path {path:?}");
+            }
+        }
+
+        if !vfio_devices.is_empty() {
+            self.arg("--vfio-platform-pm");
+            if context.config.protectedVm {
+                self.arg("--dev-pm=pkvm-hvc");
+            }
+        }
+
+        let dtbo_fd =
+            virtualmachine::global_service().unwrap().getDtboFile()?.as_ref().try_clone()?;
+        let path = self.add_preserved_fd(dtbo_fd);
+        self.arg(format!("--device-tree-overlay={path},filter"));
+
+        let cleaner = move |_: &CleanerContext| {
+            drop(vfio_devices); // Cleanup devices.
+            Ok(())
+        };
+        self.add_cleaner("vfio", Box::new(cleaner))?;
+
         Ok(())
     }
 
