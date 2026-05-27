@@ -104,7 +104,6 @@ object Installer {
     private val _totalImageSizeBytes = MutableStateFlow(ESTIMATED_DOWNLOAD_SIZE)
     val totalImageSizeBytes = _totalImageSizeBytes.asStateFlow()
 
-    private var networkMonitor: NetworkMonitor? = null
     private var installJob: Job? = null
 
     /** Whether an installation or upgrade process is currently active. */
@@ -115,8 +114,6 @@ object Installer {
         this.context = context.applicationContext
         this.installedImage = InstalledImage.getDefault(this.context)
 
-        networkMonitor = NetworkMonitor(context)
-
         _installState.value = InstallState.Checking
         repositoryScope.launch { checkInstallStatus() }
         repositoryScope.launch { checkInstallSize() }
@@ -126,56 +123,51 @@ object Installer {
         if (installState.value.isStarted() || installState.value is InstallState.Installed) {
             return
         }
-        val intent = Intent(context, VmService::class.java)
-        context.startForegroundService(intent)
-        installJob = repositoryScope.launch { installInternal() }
+        installInternal()
     }
 
     fun upgrade() {
         if (installState.value.isStarted()) {
             return
         }
-        val intent = Intent(context, VmService::class.java)
-        context.startForegroundService(intent)
-        installJob =
-            repositoryScope.launch {
-                try {
-                    val progressFlow = MutableStateFlow(0L)
-                    _installState.value =
-                        InstallState.Installing(
-                            progressFlow.asStateFlow(),
-                            networkMonitor?.isWifiConnected?.value ?: false,
-                        )
-                    installedImage.uninstallAndBackup()
-                    installInternal()
-                } catch (e: IOException) {
-                    _installState.value =
-                        InstallState.Error(e, InstallState.ErrorCause.UninstallFailed)
-                }
-            }
+        installInternal(isUpgrade = true)
     }
 
-    private suspend fun installInternal() {
-        val monitor =
-            networkMonitor ?: throw IllegalStateException("NetworkMonitor not initialized")
-        val progressFlow = MutableStateFlow(0L)
-        _installState.value =
-            InstallState.Installing(progressFlow.asStateFlow(), monitor.isWifiConnected.value)
-        try {
-            downloadAndInstall(monitor, progressFlow)
-            _installState.value = InstallState.Installed
-        } catch (e: IOException) {
-            val cause =
-                if (e.message?.contains("No space left on device") == true) {
-                    InstallState.ErrorCause.InstallFailedNoSpace
-                } else {
-                    InstallState.ErrorCause.InstallFailedUnknown
+    private fun installInternal(isUpgrade: Boolean = false) {
+        val intent = Intent(context, VmService::class.java)
+        context.startForegroundService(intent)
+        installJob = repositoryScope.launch {
+            NetworkMonitor(context).use { monitor ->
+                val progressFlow = MutableStateFlow(0L)
+                _installState.value =
+                    InstallState.Installing(
+                        progressFlow.asStateFlow(),
+                        monitor.isWifiConnected?.value ?: false,
+                    )
+                if (isUpgrade) {
+                    try {
+                        installedImage.uninstallAndBackup()
+                    } catch (e: IOException) {
+                        _installState.value =
+                            InstallState.Error(e, InstallState.ErrorCause.UninstallFailed)
+                        return@launch
+                    }
                 }
-            _installState.value = InstallState.Error(e, cause)
-        } catch (e: CancellationException) {
-            // NotInstalled is also correct for canceled upgrade, because upgrade starts
-            // with uninstall.
-            _installState.value = InstallState.NotInstalled
+                try {
+                    downloadAndInstall(monitor, progressFlow)
+                    _installState.value = InstallState.Installed
+                } catch (e: IOException) {
+                    val cause =
+                        if (e.message?.contains("No space left on device") == true) {
+                            InstallState.ErrorCause.InstallFailedNoSpace
+                        } else {
+                            InstallState.ErrorCause.InstallFailedUnknown
+                        }
+                    _installState.value = InstallState.Error(e, cause)
+                } catch (e: CancellationException) {
+                    _installState.value = InstallState.NotInstalled
+                }
+            }
         }
     }
 
@@ -232,7 +224,7 @@ object Installer {
         monitor: NetworkMonitor,
         progressFlow: MutableStateFlow<Long>,
     ) {
-        waitForNetwork()
+        waitForNetwork(monitor)
 
         while (true) {
             try {
@@ -242,10 +234,10 @@ object Installer {
                         progressFlow.asStateFlow(),
                         monitor.isWifiConnected.value,
                     )
-                waitForNetwork()
+                waitForNetwork(monitor)
                 archive
                     .installTo(context, installedImage.installDir) { inputStream ->
-                        SuspendableInputStream(archive, inputStream)
+                        SuspendableInputStream(monitor, archive, inputStream)
                     }
                     .collect { bytesRead -> progressFlow.value = bytesRead }
                 return
@@ -306,11 +298,10 @@ object Installer {
             Log.w("Installer", "Failed to get image size, using estimate")
         }
 
-    private fun canInstall(): Boolean {
+    private fun canInstall(monitor: NetworkMonitor): Boolean {
         if (ImageArchive.isLocalImage()) {
             return true
         }
-        val monitor = networkMonitor ?: return false
         if (!monitor.isNetworkConnected.value) {
             Log.d("Installer", "cannot install because network disconnected")
             return false
@@ -328,9 +319,9 @@ object Installer {
      * [InstallState.Installing] once the network is restored. This method relies on [Object.wait]
      * and is expected to be woken up by [NetworkMonitor] via [Object.notifyAll].
      */
-    private fun waitForNetwork() {
+    private fun waitForNetwork(monitor: NetworkMonitor) {
         synchronized(Installer) {
-            while (!Installer.canInstall()) {
+            while (!Installer.canInstall(monitor)) {
                 val currentState = Installer._installState.value
                 if (currentState is InstallState.Installing) {
                     Installer._installState.value =
@@ -346,7 +337,6 @@ object Installer {
                 }
             }
             val currentState = Installer._installState.value
-            val monitor = networkMonitor
             if (currentState is InstallState.InstallSuspended && monitor != null) {
                 Installer._installState.value =
                     InstallState.Installing(currentState.progress, monitor.isWifiConnected.value)
@@ -360,6 +350,7 @@ object Installer {
      * stream if the connection is lost.
      */
     private class SuspendableInputStream(
+        private val monitor: NetworkMonitor,
         private val archive: ImageArchive,
         initialInputStream: InputStream,
     ) : InputStream() {
@@ -370,7 +361,7 @@ object Installer {
         override fun read(buf: ByteArray?, offset: Int, numToRead: Int): Int {
             while (true) {
                 try {
-                    Installer.waitForNetwork()
+                    Installer.waitForNetwork(monitor)
                     val result = inputStream.read(buf, offset, numToRead)
                     if (result != -1) {
                         position += result
@@ -388,7 +379,7 @@ object Installer {
         override fun read(): Int {
             while (true) {
                 try {
-                    Installer.waitForNetwork()
+                    Installer.waitForNetwork(monitor)
                     val result = inputStream.read()
                     if (result != -1) {
                         position++
@@ -404,7 +395,7 @@ object Installer {
 
         private fun reconnect() {
             // Wait until we can install again
-            Installer.waitForNetwork()
+            Installer.waitForNetwork(monitor)
             try {
                 inputStream.close()
             } catch (ignored: IOException) {}
@@ -421,7 +412,7 @@ object Installer {
      * Monitors the network state and updates flows accordingly. It also notifies Installer whenever
      * the network state changes.
      */
-    private class NetworkMonitor(context: Context) {
+    private class NetworkMonitor(context: Context) : AutoCloseable {
         private val connectivityManager = context.getSystemService(ConnectivityManager::class.java)
 
         private val _isNetworkConnected = MutableStateFlow(false)
@@ -433,33 +424,42 @@ object Installer {
         private val _isWifiConnected = MutableStateFlow(false)
         val isWifiConnected = _isWifiConnected.asStateFlow()
 
+        private val networkCallback =
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    // No-op. processCapabilities() will be called in onCapabilitiesChanged.
+                }
+
+                override fun onCapabilitiesChanged(
+                    network: Network,
+                    networkCapabilities: NetworkCapabilities,
+                ) {
+                    processCapabilities(networkCapabilities)
+                }
+
+                override fun onLost(network: Network) {
+                    // The network object passed here still represents the network just before
+                    // it was lost, and it might still be considered connected if we query its
+                    // capabilities. Thus, we explicitly set all network states to false.
+                    updateNetworkState(isConnected = false, isWifi = false, isMetered = false)
+                }
+            }
+
         init {
             // Calculate initial state
             val network = connectivityManager?.activeNetwork
             val caps = network?.let { connectivityManager?.getNetworkCapabilities(it) }
             processCapabilities(caps)
 
-            connectivityManager?.registerDefaultNetworkCallback(
-                object : ConnectivityManager.NetworkCallback() {
-                    override fun onAvailable(network: Network) {
-                        // No-op. processCapabilities() will be called in onCapabilitiesChanged.
-                    }
+            connectivityManager?.registerDefaultNetworkCallback(networkCallback)
+        }
 
-                    override fun onCapabilitiesChanged(
-                        network: Network,
-                        networkCapabilities: NetworkCapabilities,
-                    ) {
-                        processCapabilities(networkCapabilities)
-                    }
-
-                    override fun onLost(network: Network) {
-                        // The network object passed here still represents the network just before
-                        // it was lost, and it might still be considered connected if we query its
-                        // capabilities. Thus, we explicitly set all network states to false.
-                        updateNetworkState(isConnected = false, isWifi = false, isMetered = false)
-                    }
-                }
-            )
+        override fun close() {
+            try {
+                connectivityManager?.unregisterNetworkCallback(networkCallback)
+            } catch (e: IllegalArgumentException) {
+                Log.w("Installer", "Failed to unregister network callback", e)
+            }
         }
 
         private fun processCapabilities(caps: NetworkCapabilities?) {
