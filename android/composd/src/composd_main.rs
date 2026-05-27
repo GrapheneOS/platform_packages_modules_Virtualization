@@ -30,7 +30,7 @@ mod verified_dex2oat_task;
 mod wrappers;
 use crate::{instance_manager::InstanceManager, verified_dex2oat_task::VerifiedDex2OatTaskQueue};
 use anyhow::{Context, Result};
-use binder::{register_lazy_service, ProcessState};
+use binder::{ProcessState, register_lazy_service};
 use log::{error, info};
 use std::sync::Arc;
 

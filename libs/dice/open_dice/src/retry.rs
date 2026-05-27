@@ -17,10 +17,10 @@
 //! of this buffer may fail and callers will see Error::MemoryAllocationError.
 //! When running with std, allocation may fail.
 
-use crate::bcc::{bcc_format_config_descriptor, bcc_main_flow, BccHandover, DiceConfigValues};
+use crate::bcc::{BccHandover, DiceConfigValues, bcc_format_config_descriptor, bcc_main_flow};
 use crate::dice::{
-    dice_main_flow, Cdi, CdiValues, DiceArtifacts, DiceContext, InputValues, CDI_SIZE,
-    PRIVATE_KEY_SEED_SIZE, PRIVATE_KEY_SIZE,
+    CDI_SIZE, Cdi, CdiValues, DiceArtifacts, DiceContext, InputValues, PRIVATE_KEY_SEED_SIZE,
+    PRIVATE_KEY_SIZE, dice_main_flow,
 };
 use crate::error::{DiceError, Result};
 use crate::ops::{generate_certificate, sign_cose_sign1, sign_cose_sign1_with_cdi_leaf_priv};

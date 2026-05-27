@@ -14,7 +14,7 @@
 
 //! A library that forces the system to power off.
 
-use anyhow::{anyhow, Error};
+use anyhow::{Error, anyhow};
 use log::debug;
 use std::process::Command;
 

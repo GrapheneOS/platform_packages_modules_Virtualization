@@ -18,12 +18,12 @@
 //!
 //! [v4]: https://source.android.com/security/apksigning/v4
 
-use anyhow::{anyhow, bail, ensure, Context, Result};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use byteorder::{LittleEndian, ReadBytesExt, WriteBytesExt};
 use num_derive::{FromPrimitive, ToPrimitive};
 use num_traits::{FromPrimitive, ToPrimitive};
 use std::fs;
-use std::io::{copy, Cursor, Read, Seek, SeekFrom, Write};
+use std::io::{Cursor, Read, Seek, SeekFrom, Write, copy};
 use std::path::Path;
 
 use crate::algorithms::{HashAlgorithm, SignatureAlgorithmID};

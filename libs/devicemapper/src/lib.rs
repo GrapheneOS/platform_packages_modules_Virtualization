@@ -232,8 +232,8 @@ impl DeviceMapper {
 /// Used to derive a UUID that uniquely identifies a device mapper device when creating it.
 fn uuid(node_id: &[u8]) -> Result<String> {
     use std::time::{SystemTime, UNIX_EPOCH};
-    use uuid::v1::{Context, Timestamp};
     use uuid::Uuid;
+    use uuid::v1::{Context, Timestamp};
 
     let context = Context::new(0);
     let now = SystemTime::now().duration_since(UNIX_EPOCH)?;
@@ -248,7 +248,7 @@ mod tests {
     use crate::loopdevice::LoopConfigOptions;
     use crypt::{CipherType, DmCryptTargetBuilder};
     use rustutils::android::system_properties;
-    use std::fs::{read, File, OpenOptions};
+    use std::fs::{File, OpenOptions, read};
     use std::io::Write;
 
     // Just a logical set of keys to make testing easy. This has no real meaning.

@@ -24,7 +24,7 @@ use crate::file::{
     ChunkBuffer, EagerChunkReader, ReadByChunk, RemoteFileReader, RemoteMerkleTreeReader,
     VirtFdService,
 };
-use crate::fsverity::{merkle_tree_size, VerifiedFileReader};
+use crate::fsverity::{VerifiedFileReader, merkle_tree_size};
 
 enum FileInfo {
     ByPathUnderDirFd(i32, PathBuf),

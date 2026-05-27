@@ -16,8 +16,8 @@
 
 //! Rust bindgen interface for FSVerity Metadata file (.fsv_meta)
 use authfs_fsverity_metadata_bindgen::{
-    fsverity_descriptor, fsverity_metadata_header, FSVERITY_HASH_ALG_SHA256,
-    FSVERITY_SIGNATURE_TYPE_NONE, FSVERITY_SIGNATURE_TYPE_PKCS7, FSVERITY_SIGNATURE_TYPE_RAW,
+    FSVERITY_HASH_ALG_SHA256, FSVERITY_SIGNATURE_TYPE_NONE, FSVERITY_SIGNATURE_TYPE_PKCS7,
+    FSVERITY_SIGNATURE_TYPE_RAW, fsverity_descriptor, fsverity_metadata_header,
 };
 
 use bssl_crypto::digest::Sha256;

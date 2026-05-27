@@ -39,7 +39,7 @@ pub mod fd {
 pub mod parcel {
     use anyhow::{Context, Error};
     use binder::ParcelFileDescriptor as ParcelFd;
-    use nix::fcntl::{fcntl, FcntlArg};
+    use nix::fcntl::{FcntlArg, fcntl};
     use std::{fs::File, io::Write, os::fd::AsRawFd};
 
     pub fn write(parcel_fd: &ParcelFd, bytes: &[u8]) -> Result<(), Error> {

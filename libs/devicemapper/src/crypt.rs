@@ -19,7 +19,7 @@
 /// struct which is then given to `DeviceMapper` to create a mapper device.
 use crate::DmTargetSpec;
 
-use anyhow::{ensure, Context, Result};
+use anyhow::{Context, Result, ensure};
 use std::io::Write;
 use std::mem::size_of;
 use std::path::Path;

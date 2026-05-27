@@ -29,7 +29,7 @@ pub use iterators::{
 pub use result::{FdtError, Result};
 pub use safe_types::{FdtHeader, NodeOffset, Phandle, PropOffset, StringOffset};
 
-use core::ffi::{c_void, CStr};
+use core::ffi::{CStr, c_void};
 use core::ops::Range;
 use libfdt::get_slice_at_ptr;
 use zerocopy::IntoBytes as _;

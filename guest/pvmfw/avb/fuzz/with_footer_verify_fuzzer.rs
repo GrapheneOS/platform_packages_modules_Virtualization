@@ -16,8 +16,8 @@
 #![no_main]
 
 use avb_bindgen::{
-    AvbFooter, AvbVBMetaImageHeader, AVB_FOOTER_MAGIC, AVB_FOOTER_MAGIC_LEN, AVB_MAGIC,
-    AVB_MAGIC_LEN, AVB_VERSION_MAJOR, AVB_VERSION_MINOR,
+    AVB_FOOTER_MAGIC, AVB_FOOTER_MAGIC_LEN, AVB_MAGIC, AVB_MAGIC_LEN, AVB_VERSION_MAJOR,
+    AVB_VERSION_MINOR, AvbFooter, AvbVBMetaImageHeader,
 };
 use libfuzzer_sys::fuzz_target;
 use pvmfw_avb::verify_payload;

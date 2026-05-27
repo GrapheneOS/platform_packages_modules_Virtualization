@@ -171,11 +171,7 @@ impl setup_header {
 
     /// Returns the size of the setup code in units of 512-byte sectors.
     pub fn setup_sects(&self) -> usize {
-        if self.setup_sects == 0 {
-            4
-        } else {
-            usize::from(self.setup_sects)
-        }
+        if self.setup_sects == 0 { 4 } else { usize::from(self.setup_sects) }
     }
 
     /// Returns 32-bit protected mode entry point offset.

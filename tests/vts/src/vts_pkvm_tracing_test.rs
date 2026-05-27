@@ -14,7 +14,7 @@
 
 //! VTS tests for pkvm hypervisor tracing interface.
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result, anyhow};
 use log::info;
 use rdroidtest::{ignore_if, rdroidtest};
 use std::fs::OpenOptions;

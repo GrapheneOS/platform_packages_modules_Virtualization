@@ -14,7 +14,7 @@
 
 //! Helper functions for VFIO operations.
 
-use anyhow::{bail, Context};
+use anyhow::{Context, bail};
 use std::fs::{read_link, write};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;

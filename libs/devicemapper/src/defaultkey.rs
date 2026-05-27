@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
+use crate::DmTargetSpec;
 /// `default-key` module implements the "default-key" target in the device mapper
 /// framework. Specifically, it provides `DmDefaultKeyTargetBuilder` struct which
 /// is used to construct a `DmDefaultKeyTarget` struct which is then given to
 /// `DeviceMapper` to create a mapper device.
 use crate::crypt::CipherType;
-use crate::DmTargetSpec;
 
-use anyhow::{ensure, Context, Result};
+use anyhow::{Context, Result, ensure};
 use std::io::Write;
 use std::mem::size_of;
 use std::path::Path;

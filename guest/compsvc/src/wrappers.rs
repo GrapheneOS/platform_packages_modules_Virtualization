@@ -18,7 +18,7 @@
 //! module, struct or trait.
 use anyhow::{Context, Result};
 use authfs_aidl_interface::aidl::com::android::virt::fs::IAuthFsService::{
-    IAuthFsService, AUTHFS_SERVICE_SOCKET_NAME,
+    AUTHFS_SERVICE_SOCKET_NAME, IAuthFsService,
 };
 use binder::Strong;
 #[cfg(test)]
@@ -41,7 +41,7 @@ impl AuthFsFactory {
 // cmdline invocations in thin standalone functions.
 #[cfg_attr(test, mockall::automock, allow(dead_code))]
 pub mod command_line_helper {
-    use anyhow::{bail, Context, Result};
+    use anyhow::{Context, Result, bail};
     use std::ffi::OsString;
     use std::path::Path;
     use std::process::Command;

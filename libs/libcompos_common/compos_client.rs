@@ -18,8 +18,8 @@
 
 use crate::timeouts::TIMEOUTS;
 use crate::{
-    get_vm_config_path, BUILD_MANIFEST_APK_PATH, BUILD_MANIFEST_SYSTEM_EXT_APK_PATH,
-    COMPOS_APEX_ROOT, COMPOS_VSOCK_PORT,
+    BUILD_MANIFEST_APK_PATH, BUILD_MANIFEST_SYSTEM_EXT_APK_PATH, COMPOS_APEX_ROOT,
+    COMPOS_VSOCK_PORT, get_vm_config_path,
 };
 use android_system_virtualizationservice::aidl::android::system::virtualizationservice::{
     CpuOptions::CpuOptions,
@@ -31,7 +31,7 @@ use android_system_virtualizationservice::aidl::android::system::virtualizations
     },
     VirtualMachineConfig::VirtualMachineConfig,
 };
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{Context, Result, anyhow, bail};
 use binder::{ParcelFileDescriptor, Strong};
 use compos_aidl_interface::aidl::com::android::compos::{
     ICompOsService::ICompOsService, IVerifiedDex2OatService::IVerifiedDex2OatService,

@@ -24,7 +24,7 @@ use log::warn;
 use vmbase::{
     bzimage,
     layout::crosvm,
-    memory::{map_data, map_rodata, resize_available_memory, MemoryTrackerError},
+    memory::{MemoryTrackerError, map_data, map_rodata, resize_available_memory},
 };
 #[cfg(target_arch = "x86_64")]
 use zerocopy::FromBytes;

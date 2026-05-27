@@ -18,7 +18,7 @@
 use super::instance::{ApexData, ApkData, InstanceDisk, InstanceSpec};
 use crate::MicrodroidError;
 use crate::Task;
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{Context, Result, anyhow, bail};
 use log::{info, warn};
 use microdroid_payload_config::TenantConfig;
 use serde::{Deserialize, Serialize};

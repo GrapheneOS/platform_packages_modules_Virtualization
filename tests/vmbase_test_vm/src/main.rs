@@ -30,18 +30,18 @@ use ciborium_io::Write;
 use core::num::NonZeroUsize;
 use core::slice;
 use log::{error, info};
-use virtio_drivers::device::socket::{VsockAddr, VMADDR_CID_HOST};
+use virtio_drivers::Hal;
+use virtio_drivers::device::socket::{VMADDR_CID_HOST, VsockAddr};
 use virtio_drivers::transport::pci::bus::{ConfigurationAccess, PciRoot};
 use virtio_drivers::transport::{DeviceType, Transport};
-use virtio_drivers::Hal;
 use vmbase::fdt::pci::initialize_from_fdt;
 use vmbase::layout::crosvm;
 use vmbase::memory::{
-    map_data_outside_main_memory, map_rodata, resize_available_memory, SIZE_128KB,
+    SIZE_128KB, map_data_outside_main_memory, map_rodata, resize_available_memory,
 };
 use vmbase::power::reboot;
-use vmbase::virtio::pci::{PciTransportIterator, VirtIOSocket};
 use vmbase::virtio::HalImpl;
+use vmbase::virtio::pci::{PciTransportIterator, VirtIOSocket};
 use vmbase::{configure_heap, generate_image_header, main};
 use vmbase_test_vm_messages::{Request, Response, VM_PORT};
 

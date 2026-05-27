@@ -18,14 +18,14 @@ use crate::arch::payload::jump_to_payload;
 use crate::config;
 use crate::memory::MemorySlices;
 use core::slice;
+use log::LevelFilter;
 use log::error;
 use log::warn;
-use log::LevelFilter;
 use vmbase::{
     bzimage, configure_heap, console_writeln, limit_stack_size, main,
     memory::{
-        flush, map_image_footer, unshare_all_memory, unshare_all_mmio_except_uart, unshare_uart,
-        MemoryTrackerError, SIZE_4KB, SIZE_640KB,
+        MemoryTrackerError, SIZE_4KB, SIZE_640KB, flush, map_image_footer, unshare_all_memory,
+        unshare_all_mmio_except_uart, unshare_uart,
     },
     power::reboot,
 };

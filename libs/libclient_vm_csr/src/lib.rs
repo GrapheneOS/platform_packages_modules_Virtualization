@@ -15,12 +15,12 @@
 //! Generate the attestation key and CSR for client VM in the remote
 //! attestation.
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result, anyhow};
 use coset::{
-    iana, CborSerializable, CoseKey, CoseKeyBuilder, CoseSign, CoseSignBuilder, CoseSignature,
-    CoseSignatureBuilder, HeaderBuilder,
+    CborSerializable, CoseKey, CoseKeyBuilder, CoseSign, CoseSignBuilder, CoseSignature,
+    CoseSignatureBuilder, HeaderBuilder, iana,
 };
-use diced_open_dice::{derive_cdi_leaf_priv, sign, DiceArtifacts, PrivateKey, VM_KEY_ALGORITHM};
+use diced_open_dice::{DiceArtifacts, PrivateKey, VM_KEY_ALGORITHM, derive_cdi_leaf_priv, sign};
 use openssl::{
     bn::{BigNum, BigNumContext},
     ec::{EcGroup, EcKey, EcKeyRef},
@@ -149,7 +149,7 @@ mod tests {
     use super::*;
     use anyhow::bail;
     use ciborium::Value;
-    use coset::{iana::EnumI64, Label};
+    use coset::{Label, iana::EnumI64};
     use hwtrust::{dice, session::Session};
     use openssl::pkey::Public;
 
@@ -214,11 +214,7 @@ mod tests {
         let s = BigNum::from_slice(&signature[coord_bytes..])?;
         let sig = EcdsaSig::from_private_components(r, s)?;
         let digest = sha256(message);
-        if sig.verify(&digest, ec_public_key)? {
-            Ok(())
-        } else {
-            bail!("Signature does not match")
-        }
+        if sig.verify(&digest, ec_public_key)? { Ok(()) } else { bail!("Signature does not match") }
     }
 
     fn to_ec_public_key(cose_key: &CoseKey) -> Result<EcKey<Public>> {

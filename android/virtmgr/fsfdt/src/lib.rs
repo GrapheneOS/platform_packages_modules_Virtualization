@@ -14,7 +14,7 @@
 
 //! Implements converting file system to FDT blob
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result, anyhow};
 use libfdt::Fdt;
 use std::ffi::{CStr, CString};
 use std::fs;

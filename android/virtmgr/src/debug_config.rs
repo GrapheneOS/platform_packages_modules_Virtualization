@@ -16,7 +16,7 @@
 
 use crate::aidl as I;
 use crate::dt_overlay;
-use anyhow::{anyhow, Context, Error, Result};
+use anyhow::{Context, Error, Result, anyhow};
 use libfdt::{Fdt, FdtError};
 use log::{info, warn};
 use rustutils::android::system_properties;

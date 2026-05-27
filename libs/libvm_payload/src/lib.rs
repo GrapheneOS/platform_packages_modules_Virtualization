@@ -20,13 +20,13 @@ use android_system_virtualization_payload::aidl::android::system::virtualization
     IVmUserStorageStateCallback::BnVmUserStorageStateCallback,
     IVmUserStorageStateCallback::IVmUserStorageStateCallback, UserStorageState::UserStorageState,
 };
-use anyhow::{bail, ensure, Context, Result};
+use anyhow::{Context, Result, bail, ensure};
 use binder::{
-    unstable_api::{new_spibinder, AIBinder},
     ExceptionCode, Strong,
+    unstable_api::{AIBinder, new_spibinder},
 };
 use bssl_crypto::{ec::P256, ecdsa};
-use log::{debug, error, info, LevelFilter};
+use log::{LevelFilter, debug, error, info};
 use nix::unistd;
 use rpcbinder::{FileDescriptorTransportMode, RpcServer, RpcSession};
 use std::cmp::min;
@@ -36,8 +36,8 @@ use std::fmt::Debug;
 use std::os::raw::{c_char, c_void};
 use std::ptr::{self, NonNull};
 use std::sync::{
-    atomic::{AtomicBool, Ordering},
     Arc, LazyLock, Mutex,
+    atomic::{AtomicBool, Ordering},
 };
 use vm_payload_status_bindgen::AVmAccessRollbackProtectedSecretStatus::{
     AVMACCESSROLLBACKPROTECTEDSECRETSTATUS_ACCESS_FAILED,

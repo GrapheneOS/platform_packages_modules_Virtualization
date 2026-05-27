@@ -17,10 +17,10 @@
 //! main DICE functions depend on.
 
 use crate::dice::{
-    context, derive_cdi_private_key_seed, DiceArtifacts, DiceContext, Hash, InputValues,
-    PrivateKey, HASH_SIZE, PRIVATE_KEY_SEED_SIZE, PRIVATE_KEY_SIZE, VM_KEY_ALGORITHM,
+    DiceArtifacts, DiceContext, HASH_SIZE, Hash, InputValues, PRIVATE_KEY_SEED_SIZE,
+    PRIVATE_KEY_SIZE, PrivateKey, VM_KEY_ALGORITHM, context, derive_cdi_private_key_seed,
 };
-use crate::error::{check_result, DiceError, Result};
+use crate::error::{DiceError, Result, check_result};
 use alloc::{vec, vec::Vec};
 use open_dice_cbor_bindgen::{
     DiceCoseSignAndEncodeSign1, DiceGenerateCertificate, DiceHash, DiceKdf, DiceKeypairFromSeed,

@@ -42,11 +42,7 @@ fn rdseed_supported() -> bool {
 }
 
 pub(crate) fn init() -> Result<()> {
-    if rdseed_supported() {
-        Ok(())
-    } else {
-        Err(Error::Platform(PlatformError::UnsupportedCpu))
-    }
+    if rdseed_supported() { Ok(()) } else { Err(Error::Platform(PlatformError::UnsupportedCpu)) }
 }
 
 /// Returns an array where the first `n_bytes` bytes hold entropy.
@@ -82,9 +78,5 @@ fn rdseed64() -> Option<u64> {
         );
     }
 
-    if carry_flag == 1 {
-        Some(random_data)
-    } else {
-        None
-    }
+    if carry_flag == 1 { Some(random_data) } else { None }
 }

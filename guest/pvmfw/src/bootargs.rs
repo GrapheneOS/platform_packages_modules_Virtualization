@@ -35,11 +35,7 @@ impl AsRef<str> for BootArg<'_> {
 impl BootArg<'_> {
     /// Name of the boot argument
     pub fn name(&self) -> &str {
-        if let Some(n) = self.equal_sign {
-            &self.arg[..n]
-        } else {
-            self.arg
-        }
+        if let Some(n) = self.equal_sign { &self.arg[..n] } else { self.arg }
     }
 
     /// Optional value of the boot aragument. This includes the '=' prefix.

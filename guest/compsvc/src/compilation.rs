@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 #[cfg(not(test))]
-use crate::wrappers::{command_line_helper::run_derive_classpath, AuthFsFactory};
+use crate::wrappers::{AuthFsFactory, command_line_helper::run_derive_classpath};
 #[cfg(test)]
 use crate::wrappers::{
-    mock_command_line_helper::run_derive_classpath, MockAuthFsFactory as AuthFsFactory,
+    MockAuthFsFactory as AuthFsFactory, mock_command_line_helper::run_derive_classpath,
 };
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{Context, Result, anyhow, bail};
 use bssl_crypto::digest;
 #[cfg(not(test))]
 use compos_wrappers::{
@@ -75,9 +75,10 @@ use compos_aidl_interface::aidl::com::android::compos::IVerifiedDex2OatTaskCallb
     GuestFailureDetails::GuestFailureDetails, IVerifiedDex2OatTaskCallback,
 };
 use compos_manifest_proto::manifest::{
+    SecureCompileManifest, Signature, SignatureAlgorithm,
+    secure_compile_manifest::CompilerArgument,
     secure_compile_manifest::compiler_argument::FileDetails as ProtoFileDetails,
-    secure_compile_manifest::CompilerArgument, signature::SignedManifest, SecureCompileManifest,
-    Signature, SignatureAlgorithm,
+    signature::SignedManifest,
 };
 
 use binder::Strong;
@@ -672,9 +673,14 @@ pub fn run_dex2oat(
         ) {
             Ok(j) => j,
             Err(e) => {
-                let err_msg = format!("Failed to spawn dex2oat, path={}, args={:?}, env_vars={:?}, kept_fds={:?}: {:#}",
-                                                   dex2oat_path.display(), cmdline_args, env_vars,
-                                                   raw_keep_fds, e);
+                let err_msg = format!(
+                    "Failed to spawn dex2oat, path={}, args={:?}, env_vars={:?}, kept_fds={:?}: {:#}",
+                    dex2oat_path.display(),
+                    cmdline_args,
+                    env_vars,
+                    raw_keep_fds,
+                    e
+                );
                 report_setup_failure(&callback, err_msg, vec![]);
                 return;
             }

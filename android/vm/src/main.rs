@@ -22,7 +22,7 @@ use android_system_virtualizationservice::aidl::android::system::virtualizations
     CpuOptions::CpuTopology::CpuTopology, IVirtualizationService::IVirtualizationService,
     PartitionType::PartitionType, VirtualMachineAppConfig::DebugLevel::DebugLevel,
 };
-use anyhow::{bail, Context, Error};
+use anyhow::{Context, Error, bail};
 use binder::ProcessState;
 use clap::{Args, Parser};
 use create_idsig::command_create_idsig;

@@ -27,7 +27,7 @@ use ciborium::{
     value::{CanonicalValue, Value},
 };
 use core::result;
-use coset::{iana, AsCborValue, CoseKeyBuilder};
+use coset::{AsCborValue, CoseKeyBuilder, iana};
 use log::{debug, error};
 use service_vm_comm::{EcdsaP256KeyPair, GenerateCertificateRequestParams, RequestProcessingError};
 use zeroize::Zeroizing;

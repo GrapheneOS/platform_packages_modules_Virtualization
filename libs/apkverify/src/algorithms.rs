@@ -16,7 +16,7 @@
 
 //! Algorithms used for APK Signature Scheme.
 
-use anyhow::{ensure, Context, Result};
+use anyhow::{Context, Result, ensure};
 use byteorder::{LittleEndian, ReadBytesExt};
 use bytes::{Buf, Bytes};
 use num_derive::{FromPrimitive, ToPrimitive};

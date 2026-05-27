@@ -26,11 +26,11 @@ use android_system_composd::{
         IIsolatedCompilationService::IIsolatedCompilationService,
     },
     binder::{
-        wait_for_interface, BinderFeatures, DeathRecipient, IBinder, Interface, ProcessState,
-        Result as BinderResult, Strong,
+        BinderFeatures, DeathRecipient, IBinder, Interface, ProcessState, Result as BinderResult,
+        Strong, wait_for_interface,
     },
 };
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use clap::Parser;
 use compos_common::timeouts::TIMEOUTS;
 use std::sync::{Arc, Condvar, Mutex};

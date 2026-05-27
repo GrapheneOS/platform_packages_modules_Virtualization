@@ -16,17 +16,17 @@
 
 //! JNI bindings to call into `run_vm` from Java.
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result, anyhow};
+use jni::JNIEnv;
 use jni::objects::{JClass, JString};
 use jni::sys::jboolean;
-use jni::JNIEnv;
 use log::{debug, error, info};
 use once_cell::sync::Lazy;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::thread::sleep;
 use std::time::Duration;
-use vm_launcher::{create_log_writer, run_vm, VmConfig};
+use vm_launcher::{VmConfig, create_log_writer, run_vm};
 
 const DEFAULT_VM_BOOT_WAIT_SECS: u64 = 5;
 static RUNNING_VM: Lazy<Mutex<Option<vmclient::VmInstance>>> = Lazy::new(|| Mutex::new(None));

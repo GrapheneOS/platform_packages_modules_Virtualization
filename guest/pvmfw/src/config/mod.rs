@@ -313,8 +313,15 @@ impl<'a> Config<'a> {
                 entries[i] = Some(chunk);
             }
         }
-        let [dice_handover, debug_policy, vm_dtbo, vm_ref_dt, reserved_mem, trusted_keys, extra_rollback] =
-            entries;
+        let [
+            dice_handover,
+            debug_policy,
+            vm_dtbo,
+            vm_ref_dt,
+            reserved_mem,
+            trusted_keys,
+            extra_rollback,
+        ] = entries;
 
         // We have no reason to mutate so drop the `mut`.
         let debug_policy = debug_policy.map(|x| &*x);

@@ -16,8 +16,8 @@
 
 use crate::partition::PartitionName;
 use avb::{
-    slot_verify, HashtreeErrorMode, IoError, IoResult, PublicKeyForPartitionInfo, SlotVerifyData,
-    SlotVerifyError, SlotVerifyFlags, SlotVerifyResult,
+    HashtreeErrorMode, IoError, IoResult, PublicKeyForPartitionInfo, SlotVerifyData,
+    SlotVerifyError, SlotVerifyFlags, SlotVerifyResult, slot_verify,
 };
 use core::ffi::CStr;
 

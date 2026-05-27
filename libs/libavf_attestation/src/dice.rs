@@ -28,10 +28,9 @@ use cbor_util::{
 use ciborium::value::Value;
 use core::cell::OnceCell;
 use coset::{
-    self,
+    self, Algorithm, AsCborValue, CborSerializable, CoseError, CoseKey, CoseSign1, KeyOperation,
+    KeyType, Label,
     iana::{self, EnumI64},
-    Algorithm, AsCborValue, CborSerializable, CoseError, CoseKey, CoseSign1, KeyOperation, KeyType,
-    Label,
 };
 use diced_open_dice::DiceMode;
 use log::{debug, error, info};
@@ -166,11 +165,7 @@ impl ClientVmDiceChain {
     /// This entry exists only if the client VM includes a vendor partition, indicated
     /// by a chain suffix length of 3 (structure: `[Kernel, Vendor, Payload]`).
     pub fn vendor_module(&self) -> Option<&DiceChainEntryPayload> {
-        if self.payloads.len() == 3 {
-            Some(&self.payloads[1])
-        } else {
-            None
-        }
+        if self.payloads.len() == 3 { Some(&self.payloads[1]) } else { None }
     }
 
     pub(crate) fn microdroid_payload(&self) -> &DiceChainEntryPayload {

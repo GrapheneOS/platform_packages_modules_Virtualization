@@ -15,14 +15,14 @@
 //! Wrappers around calls to the GenieZone hypervisor.
 
 use super::{Hypervisor, MemSharingHypervisor, MmioGuardedHypervisor};
-use crate::{mem::page_4kb_of, Error, Result};
+use crate::{Error, Result, mem::page_4kb_of};
 
 use smccc::{
     error::{positive_or_error_64, success_or_error_64},
     hvc64,
 };
 use thiserror::Error;
-use uuid::{uuid, Uuid};
+use uuid::{Uuid, uuid};
 
 pub(super) struct GeniezoneHypervisor;
 

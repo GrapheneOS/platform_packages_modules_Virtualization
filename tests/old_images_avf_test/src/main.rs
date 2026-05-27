@@ -14,14 +14,14 @@
 
 //! Tests running a VM with older images
 
-use anyhow::{bail, ensure, Context, Result};
+use anyhow::{Context, Result, bail, ensure};
 use log::info;
 use std::ffi::CStr;
 use std::fs::File;
 use std::io::{self, BufWriter, Write};
 use std::os::fd::IntoRawFd;
 use std::time::{Duration, Instant};
-use vsock::{VsockListener, VsockStream, VMADDR_CID_HOST};
+use vsock::{VMADDR_CID_HOST, VsockListener, VsockStream};
 
 use avf_bindgen::*;
 use service_vm_comm::{ServiceVmRequest, VmType};

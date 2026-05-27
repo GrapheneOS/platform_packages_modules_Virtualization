@@ -23,7 +23,7 @@ use static_assertions::const_assert_eq;
 use uuid::Uuid;
 use virtio_drivers::device::blk::SECTOR_SIZE;
 use vmbase::util::ceiling_div;
-use vmbase::virtio::{pci, HalImpl};
+use vmbase::virtio::{HalImpl, pci};
 use zerocopy::FromBytes;
 
 type VirtIOBlk<'a> = pci::VirtIOBlk<'a, HalImpl>;
@@ -78,11 +78,7 @@ impl<'a> Partition<'a> {
     }
 
     fn block_index(&self, index: usize) -> Option<usize> {
-        if self.indices.contains(&index) {
-            Some(index)
-        } else {
-            None
-        }
+        if self.indices.contains(&index) { Some(index) } else { None }
     }
 }
 

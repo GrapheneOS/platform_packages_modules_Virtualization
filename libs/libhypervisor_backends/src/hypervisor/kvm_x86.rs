@@ -15,7 +15,7 @@
 //! Wrappers around calls to the KVM hypervisor.
 
 use super::{Hypervisor, MemSharingHypervisor};
-use crate::{mem::SIZE_4KB, Error, Result};
+use crate::{Error, Result, mem::SIZE_4KB};
 
 const KVM_HC_PKVM_OP: u32 = 20;
 const PKVM_GHC_SHARE_MEM: u32 = KVM_HC_PKVM_OP + 1;

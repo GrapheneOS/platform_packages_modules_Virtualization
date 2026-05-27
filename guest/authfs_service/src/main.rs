@@ -22,11 +22,11 @@
 
 mod authfs;
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use authfs_aidl_interface::aidl::com::android::virt::fs::AuthFsConfig::AuthFsConfig;
 use authfs_aidl_interface::aidl::com::android::virt::fs::IAuthFs::IAuthFs;
 use authfs_aidl_interface::aidl::com::android::virt::fs::IAuthFsService::{
-    BnAuthFsService, IAuthFsService, AUTHFS_SERVICE_SOCKET_NAME,
+    AUTHFS_SERVICE_SOCKET_NAME, BnAuthFsService, IAuthFsService,
 };
 use binder::{self, BinderFeatures, ExceptionCode, Interface, Status, Strong};
 use command_fds::inherited::init_inherited_fds;

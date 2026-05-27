@@ -44,7 +44,7 @@
 //! arg.
 use crate::aidl as I;
 use crate::cpu_utils::{check_if_all_cpus_allowed, get_num_cpus};
-use anyhow::{ensure, Context, Result};
+use anyhow::{Context, Result, ensure};
 use indexmap::IndexMap;
 use log::{info, warn};
 use serde::{Deserialize, Serialize};
@@ -191,7 +191,9 @@ impl VmSchedProfile {
                 if check_if_all_cpus_allowed()? {
                     Ok(self.clone())
                 } else {
-                    warn!("not all CPUs are allowed, falling back to VCpuTopology with num_cpus: `nr_cpus`");
+                    warn!(
+                        "not all CPUs are allowed, falling back to VCpuTopology with num_cpus: `nr_cpus`"
+                    );
                     Ok(VmSchedProfile {
                         cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
                             num_cpus: get_num_cpus().context("failed to get CPU count")?,
@@ -306,7 +308,7 @@ impl VmProfiles {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nix::sched::{sched_setaffinity, CpuSet as NixCpuSet};
+    use nix::sched::{CpuSet as NixCpuSet, sched_setaffinity};
     use nix::unistd::getpid;
     use tempfile::NamedTempFile;
 

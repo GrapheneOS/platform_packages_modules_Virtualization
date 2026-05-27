@@ -21,7 +21,7 @@ pub mod compos_client;
 pub mod odrefresh;
 pub mod timeouts;
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use compos_client::{CompOsType, VmParameters};
 
 /// The magic word that is prepended to the sha256 of the secure compilation manifest

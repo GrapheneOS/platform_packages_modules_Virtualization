@@ -24,7 +24,7 @@ use crate::compilation::{odrefresh, run_dex2oat};
 use crate::compos_key::mock_wrapper as compos_key;
 #[cfg(not(test))]
 use crate::compos_key::wrapper as compos_key;
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use log::{error, info};
 use std::default::Default;
 use std::fs::read_dir;
@@ -53,7 +53,7 @@ use compos_aidl_interface::aidl::com::android::compos::{
     IVerifiedDex2OatTaskCallback::IVerifiedDex2OatTaskCallback,
 };
 use compos_common::binder::to_binder_result;
-use compos_common::odrefresh::{is_system_property_interesting, ODREFRESH_PATH};
+use compos_common::odrefresh::{ODREFRESH_PATH, is_system_property_interesting};
 
 trait ProvidesVmManagement {
     fn set_initialized(&self, initialized: bool);
@@ -258,7 +258,7 @@ impl IVerifiedDex2OatService for VerifiedDex2OatService {
 #[cfg(test)]
 mod test {
     use crate::compsvc::CompOsService;
-    use crate::wrappers::{mock_command_line_helper, MockAuthFsFactory};
+    use crate::wrappers::{MockAuthFsFactory, mock_command_line_helper};
     use authfs_aidl_interface::aidl::com::android::virt::fs::{
         AuthFsConfig::AuthFsConfig, IAuthFs::MockIAuthFs, IAuthFsService::MockIAuthFsService,
     };
@@ -429,12 +429,14 @@ mod test {
             odrefresh_path: PathBuf::from(ODREFRESH_PATH),
             initialized: RwLock::new(None),
         };
-        assert!(odrefresh_svc
-            .initializeSystemProperties(
-                &[expected_system_properties.to_string()],
-                &[expected_system_properties.to_string()]
-            )
-            .is_ok());
+        assert!(
+            odrefresh_svc
+                .initializeSystemProperties(
+                    &[expected_system_properties.to_string()],
+                    &[expected_system_properties.to_string()]
+                )
+                .is_ok()
+        );
         assert!(odrefresh_svc.odrefresh(&args).is_ok());
     }
 }

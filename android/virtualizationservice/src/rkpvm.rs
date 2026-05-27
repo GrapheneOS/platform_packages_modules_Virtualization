@@ -20,7 +20,7 @@ use android_hardware_security_rkp::aidl::android::hardware::security::keymint::M
 use android_trusty_vm_attestation::aidl::android::trusty::vm_attestation::IVmAttestation::{
     IVmAttestation, MacedPublicKey::MacedPublicKey as VmAttestMacedPublicKey,
 };
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{Context, Result, anyhow, bail};
 use binder::{AccessorProvider, Strong};
 use service_vm_comm::{
     ClientVmAttestationParams, EcdsaP256KeyPair, GenerateCertificateRequestParams, Request,

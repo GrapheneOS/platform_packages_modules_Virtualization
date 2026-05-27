@@ -24,7 +24,7 @@ mod service;
 
 use crate::instance_manager::InstanceManager;
 use anyhow::{Context, Result};
-use binder::{register_lazy_service, ProcessState};
+use binder::{ProcessState, register_lazy_service};
 use log::{error, info};
 
 #[allow(clippy::eq_op)]

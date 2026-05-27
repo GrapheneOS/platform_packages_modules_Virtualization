@@ -3,11 +3,11 @@ use super::{DeviceAssigningHypervisor, MmioGuardedHypervisor};
 use crate::mem::page_4kb_of;
 use crate::{Error, Result};
 use alloc::boxed::Box;
-use core::mem::{size_of, MaybeUninit};
+use core::mem::{MaybeUninit, size_of};
 use once_cell::race::OnceBox;
 use smccc::{error::success_or_error_64, hvc64};
 use thiserror::Error;
-use uuid::{uuid, Uuid};
+use uuid::{Uuid, uuid};
 
 const SIZE_4KB: usize = 4 << 10;
 const GUNYAH_HYPERCALL_ADDRSPACE_INFO_AREA_GET_ENTRY: u32 = 0xc6008077;
@@ -89,11 +89,7 @@ impl Hypervisor for GunyahHypervisor {
     }
 
     fn as_mmio_guard(&self) -> Option<&dyn MmioGuardedHypervisor> {
-        if let Some(_addr_capid) = get_addrspc_cap_id() {
-            Some(self)
-        } else {
-            None
-        }
+        if let Some(_addr_capid) = get_addrspc_cap_id() { Some(self) } else { None }
     }
 }
 

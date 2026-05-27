@@ -21,7 +21,7 @@ use android_system_virtualizationservice::aidl::android::system::virtualizations
     IVirtualizationService::IVirtualizationService, VirtualMachineConfig::VirtualMachineConfig,
     VirtualMachineRawConfig::VirtualMachineRawConfig,
 };
-use anyhow::{ensure, Context, Result};
+use anyhow::{Context, Result, ensure};
 use binder::{LazyServiceGuard, ParcelFileDescriptor};
 use log::info;
 use std::ffi::CStr;

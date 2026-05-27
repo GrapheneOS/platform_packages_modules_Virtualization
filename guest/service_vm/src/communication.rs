@@ -23,12 +23,11 @@ use log::info;
 use service_vm_comm::{Response, ServiceVmRequest};
 use tinyvec::ArrayVec;
 use virtio_drivers::{
-    self,
+    self, Hal,
     device::socket::{
         SocketError, VirtIOSocket, VsockAddr, VsockConnectionManager, VsockEventType,
     },
     transport::Transport,
-    Hal,
 };
 
 const WRITE_BUF_CAPACITY: usize = 512;
@@ -67,12 +66,12 @@ impl<H: Hal, T: Transport> VsockStream<H, T> {
                 match event {
                     VsockEventType::Connected => return Ok(()),
                     VsockEventType::Disconnected { .. } => {
-                        return Err(SocketError::NotConnected.into())
+                        return Err(SocketError::NotConnected.into());
                     }
                     // We shouldn't receive the following event before the connection is
                     // established.
                     VsockEventType::ConnectionRequest | VsockEventType::Received { .. } => {
-                        return Err(SocketError::InvalidOperation.into())
+                        return Err(SocketError::InvalidOperation.into());
                     }
                     // We can receive credit requests and updates at any time.
                     // This can be ignored as the connection manager handles them in poll().

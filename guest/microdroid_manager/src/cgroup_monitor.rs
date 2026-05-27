@@ -20,9 +20,9 @@ use android_system_virtualizationcommon::aidl::android::system::virtualizationco
 };
 use android_system_virtualmachineservice::aidl::android::system::virtualmachineservice::IVirtualMachineService::IVirtualMachineService;
 
-use anyhow::anyhow;
 use anyhow::Context;
 use anyhow::Result;
+use anyhow::anyhow;
 
 use binder::Strong;
 
@@ -37,9 +37,9 @@ use nix::sys::epoll::EpollEvent;
 use nix::sys::epoll::EpollFlags;
 use nix::sys::epoll::EpollTimeout;
 use nix::sys::eventfd::EventFd;
+use std::fs::File;
 use std::fs::read_to_string;
 use std::fs::write;
-use std::fs::File;
 use std::io::BufRead;
 use std::io::BufReader;
 use std::io::ErrorKind;

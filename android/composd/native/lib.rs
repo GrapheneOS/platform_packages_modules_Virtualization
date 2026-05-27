@@ -17,7 +17,7 @@
 pub use art::*;
 #[cfg_attr(test, mockall::automock)]
 mod art {
-    use anyhow::{anyhow, Result};
+    use anyhow::{Result, anyhow};
     use libc::c_char;
     use std::ffi::{CStr, OsStr};
     use std::io::Error;

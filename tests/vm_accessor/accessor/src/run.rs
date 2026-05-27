@@ -21,11 +21,11 @@ use android_system_virtualizationservice::aidl::android::system::virtualizations
     VirtualMachineConfig::VirtualMachineConfig,
     VirtualMachinePayloadConfig::VirtualMachinePayloadConfig,
 };
-use anyhow::{bail, Context, Error};
+use anyhow::{Context, Error, bail};
 use binder::{ParcelFileDescriptor, Strong};
 use glob::glob;
 use log::{error, info};
-use rand::{distr::Alphanumeric, Rng};
+use rand::{Rng, distr::Alphanumeric};
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader};
 use std::path::PathBuf;

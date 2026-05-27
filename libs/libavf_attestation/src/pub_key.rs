@@ -17,7 +17,7 @@
 use alloc::vec::Vec;
 use bssl_crypto::hmac::HmacSha256;
 use core::result;
-use coset::{iana, CborSerializable, CoseKey, CoseMac0, CoseMac0Builder, HeaderBuilder};
+use coset::{CborSerializable, CoseKey, CoseMac0, CoseMac0Builder, HeaderBuilder, iana};
 use service_vm_comm::RequestProcessingError;
 
 type Result<T> = result::Result<T, RequestProcessingError>;

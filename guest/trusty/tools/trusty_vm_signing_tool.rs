@@ -3,9 +3,9 @@
 //! elf.
 
 use clap::Parser;
+use elf::ElfBytes;
 use elf::endian::AnyEndian;
 use elf::section::SectionHeader;
-use elf::ElfBytes;
 use std::io::{Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;

@@ -26,13 +26,13 @@ use crate::layout::print_addresses;
 use crate::pci::check_pci;
 use alloc::{vec, vec::Vec};
 use libfdt::Fdt;
-use log::{debug, error, info, trace, warn, LevelFilter};
+use log::{LevelFilter, debug, error, info, trace, warn};
 use spin::mutex::SpinMutex;
 use vmbase::{
     bionic, configure_heap, generate_image_header,
     layout::crosvm::FDT_MAX_SIZE,
     linker, logger, main,
-    memory::{deactivate_dynamic_page_tables, map_data, SIZE_64KB},
+    memory::{SIZE_64KB, deactivate_dynamic_page_tables, map_data},
 };
 
 static INITIALISED_DATA: [u32; 4] = [1, 2, 3, 4];

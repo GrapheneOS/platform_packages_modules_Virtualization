@@ -14,8 +14,8 @@
 
 //! Heap implementation.
 
-use alloc::alloc::alloc;
 use alloc::alloc::Layout;
+use alloc::alloc::alloc;
 use alloc::boxed::Box;
 
 use core::alloc::GlobalAlloc as _;
@@ -28,8 +28,8 @@ use core::ptr::NonNull;
 
 use buddy_system_allocator::LockedHeap;
 use spin::{
-    mutex::{SpinMutex, SpinMutexGuard},
     Once,
+    mutex::{SpinMutex, SpinMutexGuard},
 };
 
 /// Configures the size of the global allocator.
@@ -172,11 +172,7 @@ fn allocate(size: usize, zeroed: bool) -> Option<NonNull<usize>> {
     let layout = malloc_layout(size)?;
     // SAFETY: layout is known to have non-zero size.
     let ptr = unsafe {
-        if zeroed {
-            HEAP_ALLOCATOR.alloc_zeroed(layout)
-        } else {
-            HEAP_ALLOCATOR.alloc(layout)
-        }
+        if zeroed { HEAP_ALLOCATOR.alloc_zeroed(layout) } else { HEAP_ALLOCATOR.alloc(layout) }
     };
     let ptr = NonNull::new(ptr)?.cast::<usize>().as_ptr();
     // SAFETY: ptr points to a newly allocated block of memory which is properly aligned
@@ -195,9 +191,5 @@ fn malloc_layout(size: NonZeroUsize) -> Option<Layout> {
 }
 
 const fn const_max_size(a: usize, b: usize) -> usize {
-    if a > b {
-        a
-    } else {
-        b
-    }
+    if a > b { a } else { b }
 }

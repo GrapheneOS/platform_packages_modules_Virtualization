@@ -17,7 +17,7 @@
 #![allow(unused_unsafe)]
 
 use crate::linker::__stack_chk_guard;
-use crate::memory::{max_stack_size, PAGE_SIZE};
+use crate::memory::{PAGE_SIZE, max_stack_size};
 use core::ops::Range;
 
 #[cfg(target_arch = "aarch64")]
@@ -34,9 +34,7 @@ pub const MAX_VIRT_ADDR: usize = crosvm::MAX_VIRT_ADDR;
 /// Get an address from a linker-defined symbol.
 #[macro_export]
 macro_rules! linker_addr {
-    ($symbol:ident) => {{
-        (&raw const $crate::linker::$symbol) as usize
-    }};
+    ($symbol:ident) => {{ (&raw const $crate::linker::$symbol) as usize }};
 }
 
 /// Gets the virtual address range between a pair of linker-defined symbols.

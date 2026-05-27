@@ -23,7 +23,7 @@ mod compsvc;
 mod fsverity;
 mod wrappers;
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use compos_common::COMPOS_VSOCK_PORT;
 use log::{debug, error};
 

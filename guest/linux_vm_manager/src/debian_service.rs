@@ -64,7 +64,9 @@ fn forward_port(tcp_port: u16, vsock_port: u32) {
         .arg(format!("VSOCK-CONNECT:2:{vsock_port}"))
         .spawn()
     {
-        error!("Failed to launch socatwith port forwarding mode, tcp_port={tcp_port}, vsock_port={vsock_port}, err={e:?}");
+        error!(
+            "Failed to launch socatwith port forwarding mode, tcp_port={tcp_port}, vsock_port={vsock_port}, err={e:?}"
+        );
     }
 }
 

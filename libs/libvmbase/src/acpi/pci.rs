@@ -16,7 +16,7 @@
 
 use super::handler::AcpiHandler;
 use crate::virtio::pci::{self, PciInfo, PciInfoType};
-use acpi::{rsdp::Rsdp, sdt::mcfg, AcpiError, AcpiTables};
+use acpi::{AcpiError, AcpiTables, rsdp::Rsdp, sdt::mcfg};
 use log::debug;
 use virtio_drivers::transport::pci::bus::{ConfigurationAccess, PciRoot};
 

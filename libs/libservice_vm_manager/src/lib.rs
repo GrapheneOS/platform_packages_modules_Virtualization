@@ -24,7 +24,7 @@ use android_system_virtualizationservice::{
     },
     binder::ParcelFileDescriptor,
 };
-use anyhow::{anyhow, ensure, Context, Result};
+use anyhow::{Context, Result, anyhow, ensure};
 use log::{info, warn};
 use service_vm_comm::{Request, Response, ServiceVmRequest, VmType};
 use std::fs::{self, File, OpenOptions};
@@ -34,7 +34,7 @@ use std::sync::{Condvar, Mutex};
 use std::thread;
 use std::time::Duration;
 use vmclient::{DeathReason, VmInstance};
-use vsock::{VsockListener, VsockStream, VMADDR_CID_HOST};
+use vsock::{VMADDR_CID_HOST, VsockListener, VsockStream};
 
 /// Size of virtual memory allocated to the Service VM.
 pub const VM_MEMORY_MB: i32 = 6;

@@ -34,8 +34,8 @@ use hypervisor_backends::DeviceAssigningHypervisor;
 use libfdt::{Fdt, FdtError, FdtNode, FdtNodeMut, Phandle, Reg};
 use log::error;
 use log::warn;
-use zerocopy::byteorder::big_endian::U32;
 use zerocopy::FromBytes as _;
+use zerocopy::byteorder::big_endian::U32;
 
 // TODO(b/277993056): Keep constants derived from platform.dts in one place.
 const CELLS_PER_INTERRUPT: usize = 3; // from /intc node in platform.dts
@@ -89,9 +89,7 @@ pub enum DeviceAssignmentError {
     #[error("Invalid power domain node")]
     InvalidPowerDomain,
     /// Too many power domains
-    #[error(
-        "Too many power domain nodes. Insufficient pre-populated power domains in platform DT"
-    )]
+    #[error("Too many power domain nodes. Insufficient pre-populated power domains in platform DT")]
     TooManyPowerDomains,
     /// Duplicated phys IOMMU IDs exist
     #[error("Duplicated IOMMU IDs exist. IDs must unique among iommu node")]
@@ -827,7 +825,9 @@ impl AssignedDeviceInfo {
         for (pviommu, vsid) in iommus {
             let (id, sid) =
                 hypervisor.get_phys_iommu_token(pviommu.id.into(), vsid.0.into()).map_err(|e| {
-                    error!("Hypervisor error while requesting IOMMU token ({pviommu:?}, {vsid:?}): {e}");
+                    error!(
+                        "Hypervisor error while requesting IOMMU token ({pviommu:?}, {vsid:?}): {e}"
+                    );
                     DeviceAssignmentError::InvalidIommus
                 })?;
 
@@ -837,7 +837,9 @@ impl AssignedDeviceInfo {
             match pos {
                 Some(pos) => physical_device_iommu.remove(pos),
                 None => {
-                    error!("Failed to validate device <iommus>. No matching phys iommu or duplicated mapping for pviommu={pviommu:?}, vsid={vsid:?}");
+                    error!(
+                        "Failed to validate device <iommus>. No matching phys iommu or duplicated mapping for pviommu={pviommu:?}, vsid={vsid:?}"
+                    );
                     return Err(DeviceAssignmentError::InvalidIommus);
                 }
             };

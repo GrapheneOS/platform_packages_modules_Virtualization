@@ -23,9 +23,9 @@ use ciborium::{cbor, value::Value};
 use core::result;
 use coset::CborSerializable;
 use diced_open_dice::{
-    hash, retry_bcc_format_config_descriptor, retry_bcc_main_flow, Config, DiceArtifacts,
-    DiceConfigValues, DiceError, DiceMode, InputValues, OwnedDiceArtifacts, Result, HASH_SIZE,
-    HIDDEN_SIZE,
+    Config, DiceArtifacts, DiceConfigValues, DiceError, DiceMode, HASH_SIZE, HIDDEN_SIZE,
+    InputValues, OwnedDiceArtifacts, Result, hash, retry_bcc_format_config_descriptor,
+    retry_bcc_main_flow,
 };
 use log::error;
 use microdroid_kernel_hashes::OS_HASHES;

@@ -31,19 +31,19 @@ use avf_attestation::process_request;
 use ciborium_io::Write;
 use core::num::NonZeroUsize;
 use core::slice;
-use diced_open_dice::{bcc_handover_parse, DiceArtifacts};
+use diced_open_dice::{DiceArtifacts, bcc_handover_parse};
 use libfdt::Fdt;
 use log::{debug, error, info};
 use service_vm_avf_attestation::Ops;
 use service_vm_comm::{ServiceVmRequest, VmType};
 use service_vm_fake_chain::service_vm;
 use virtio_drivers::{
-    device::socket::{VsockAddr, VMADDR_CID_HOST},
-    transport::{
-        pci::bus::{ConfigurationAccess, PciRoot},
-        DeviceType, Transport,
-    },
     Hal,
+    device::socket::{VMADDR_CID_HOST, VsockAddr},
+    transport::{
+        DeviceType, Transport,
+        pci::bus::{ConfigurationAccess, PciRoot},
+    },
 };
 use vmbase::{
     configure_heap,
@@ -51,11 +51,11 @@ use vmbase::{
     generate_image_header,
     layout::crosvm,
     main,
-    memory::{map_rodata, map_rodata_outside_main_memory, resize_available_memory, SIZE_128KB},
+    memory::{SIZE_128KB, map_rodata, map_rodata_outside_main_memory, resize_available_memory},
     power::reboot,
     virtio::{
-        pci::{PciTransportIterator, VirtIOSocket},
         HalImpl,
+        pci::{PciTransportIterator, VirtIOSocket},
     },
 };
 
@@ -64,11 +64,7 @@ fn host_addr(fdt: &libfdt::Fdt) -> Result<VsockAddr> {
 }
 
 fn vm_type(fdt: &libfdt::Fdt) -> Result<VmType> {
-    if read_is_strict_boot(fdt)? {
-        Ok(VmType::ProtectedVm)
-    } else {
-        Ok(VmType::NonProtectedVm)
-    }
+    if read_is_strict_boot(fdt)? { Ok(VmType::ProtectedVm) } else { Ok(VmType::NonProtectedVm) }
 }
 
 /// # Safety

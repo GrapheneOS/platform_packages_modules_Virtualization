@@ -14,7 +14,7 @@
 
 //! Stable C library for AVF.
 
-use std::ffi::{c_void, CStr};
+use std::ffi::{CStr, c_void};
 use std::fs::File;
 use std::os::fd::{FromRawFd, IntoRawFd};
 use std::os::raw::{c_char, c_int};
@@ -33,7 +33,7 @@ use android_system_virtualizationservice::{
     binder::{ParcelFileDescriptor, Strong},
 };
 use avf_bindgen::{
-    AVirtualMachineMemoryMappingAttributes, AVirtualMachineStopReason, AVirtualMachine_stopCallback,
+    AVirtualMachine_stopCallback, AVirtualMachineMemoryMappingAttributes, AVirtualMachineStopReason,
 };
 use libc::timespec;
 use log::error;

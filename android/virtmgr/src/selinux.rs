@@ -14,10 +14,10 @@
 
 //! Wrapper to libselinux
 
-use anyhow::{anyhow, bail, Context, Result};
-use binder::{check_service_access, CHECK_ACCESS_PERMISSION_FIND};
+use anyhow::{Context, Result, anyhow, bail};
+use binder::{CHECK_ACCESS_PERMISSION_FIND, check_service_access};
 use libc::{pid_t, uid_t};
-use std::ffi::{c_int, CStr, CString};
+use std::ffi::{CStr, CString, c_int};
 use std::fmt;
 use std::io;
 use std::ops::Deref;

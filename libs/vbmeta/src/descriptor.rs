@@ -13,12 +13,11 @@
 // limitations under the License.
 
 use avb_bindgen::{
-    avb_descriptor_foreach, avb_descriptor_validate_and_byteswap,
-    avb_hashtree_descriptor_validate_and_byteswap, AvbDescriptor, AvbDescriptorTag,
-    AvbHashtreeDescriptor,
+    AvbDescriptor, AvbDescriptorTag, AvbHashtreeDescriptor, avb_descriptor_foreach,
+    avb_descriptor_validate_and_byteswap, avb_hashtree_descriptor_validate_and_byteswap,
 };
 use std::ffi::c_void;
-use std::mem::{size_of, MaybeUninit};
+use std::mem::{MaybeUninit, size_of};
 use std::slice;
 
 use super::VbMetaImageParseError;

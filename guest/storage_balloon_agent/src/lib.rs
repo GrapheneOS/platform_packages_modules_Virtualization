@@ -14,7 +14,7 @@
 
 //! A library that handles storage ballooning
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result, anyhow};
 use log::debug;
 use nix::sys::statvfs::statvfs;
 
@@ -70,7 +70,9 @@ fn calculate_clusters_count(guest_available_bytes: u64) -> Result<u64> {
 
     let reserved_clusters_count = balloon_size_bytes.div_ceil(fr_size);
 
-    debug!("total: {total}, free: {free}, used: {used}, guest_avail: {guest_available_bytes}, balloon: {balloon_size_bytes}, clusters_count: {reserved_clusters_count}");
+    debug!(
+        "total: {total}, free: {free}, used: {used}, guest_avail: {guest_available_bytes}, balloon: {balloon_size_bytes}, clusters_count: {reserved_clusters_count}"
+    );
 
     Ok(reserved_clusters_count)
 }

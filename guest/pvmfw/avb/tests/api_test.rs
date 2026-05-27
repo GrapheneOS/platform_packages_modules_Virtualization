@@ -16,10 +16,10 @@
 
 mod utils;
 
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use avb::{DescriptorError, SlotVerifyError};
 use avb_bindgen::{AvbFooter, AvbVBMetaImageHeader};
-use pvmfw_avb::{verify_payload, Capability, DebugLevel, PvmfwVerifyError, VerifiedBootData};
+use pvmfw_avb::{Capability, DebugLevel, PvmfwVerifyError, VerifiedBootData, verify_payload};
 use std::{
     fs,
     mem::{offset_of, size_of},

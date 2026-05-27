@@ -16,7 +16,7 @@
 
 //! Utilities for zip handling of APK files.
 
-use anyhow::{ensure, Result};
+use anyhow::{Result, ensure};
 use bytes::{Buf, BufMut};
 use std::io::{Read, Seek};
 use zip::ZipArchive;
@@ -103,7 +103,7 @@ pub fn read_file<R: Read + Seek>(reader: R, file_name: &str) -> Result<Vec<u8>> 
 mod tests {
     use super::*;
     use std::io::{Cursor, Write};
-    use zip::{write::FileOptions, ZipWriter};
+    use zip::{ZipWriter, write::FileOptions};
 
     const FILE_CONTENT: &[u8] = b"testcontent";
     const FILE_NAME: &str = "testfile";

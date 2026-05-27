@@ -22,7 +22,7 @@ use bssl_crypto::{
     ecdsa,
     hkdf::{HkdfSha256, Salt},
 };
-use coset::{iana, AsCborValue, CborOrdering, CoseKeyBuilder};
+use coset::{AsCborValue, CborOrdering, CoseKeyBuilder, iana};
 use log::error;
 
 /// Salt for the pseudorandom key derived from the seed blob.
@@ -83,8 +83,7 @@ mod tests {
 
     const SAMPLE_SEED_BLOB: &str =
         "cb6b1f17f4e68c2c8d766907bc0f7e18f4923afdea88f05efd2c072770fb71cd";
-    const SAMPLE_CBOR_PUBLIC_KEY: &str =
-        "a5010203262001215820a643d36b7b67c3bc9b0387284c2ed031969ba87f93306dda78042b32fd8e5ca9225820874c9a2389ac1239a20efea5bffc07cecfbb175063cb28e6fb1a29d199eb120e";
+    const SAMPLE_CBOR_PUBLIC_KEY: &str = "a5010203262001215820a643d36b7b67c3bc9b0387284c2ed031969ba87f93306dda78042b32fd8e5ca9225820874c9a2389ac1239a20efea5bffc07cecfbb175063cb28e6fb1a29d199eb120e";
 
     #[test]
     fn test_derive_empty_seed_fails() {

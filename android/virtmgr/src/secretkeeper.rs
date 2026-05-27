@@ -51,11 +51,7 @@ pub(crate) fn status(config: &I::VirtualMachineConfig) -> SecretkeeperStatus {
         }
     };
 
-    if enabled {
-        SecretkeeperStatus::Enabled
-    } else {
-        SecretkeeperStatus::Disabled
-    }
+    if enabled { SecretkeeperStatus::Enabled } else { SecretkeeperStatus::Disabled }
 }
 
 // TODO(b/377616755): Specretkeeper HAL spec does not specify expected behavior

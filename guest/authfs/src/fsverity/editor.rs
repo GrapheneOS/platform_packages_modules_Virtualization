@@ -56,8 +56,8 @@ use std::io;
 use std::sync::{Arc, RwLock};
 
 use super::builder::MerkleLeaves;
-use super::common::{Sha256Hash, SHA256_HASH_SIZE};
-use crate::common::{ChunkedSizeIter, CHUNK_SIZE};
+use super::common::{SHA256_HASH_SIZE, Sha256Hash};
+use crate::common::{CHUNK_SIZE, ChunkedSizeIter};
 use crate::file::{ChunkBuffer, RandomWrite, ReadByChunk};
 use bssl_crypto::digest::Sha256;
 

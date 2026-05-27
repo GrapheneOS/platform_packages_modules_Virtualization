@@ -21,15 +21,15 @@ mod remote_provisioning;
 mod rkpvm;
 
 use crate::aidl::{
-    is_remote_provisioning_hal_declared, remove_temporary_dir, VirtualizationServiceInternal,
-    TEMPORARY_DIRECTORY,
+    TEMPORARY_DIRECTORY, VirtualizationServiceInternal, is_remote_provisioning_hal_declared,
+    remove_temporary_dir,
 };
 use android_logger::{Config, FilterBuilder};
 use android_system_virtualizationmaintenance::aidl::android::system::virtualizationmaintenance;
 use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal;
-use anyhow::{bail, Context, Error, Result};
-use binder::{register_lazy_service, BinderFeatures, ProcessState, ThreadState};
-use log::{error, info, LevelFilter};
+use anyhow::{Context, Error, Result, bail};
+use binder::{BinderFeatures, ProcessState, ThreadState, register_lazy_service};
+use log::{LevelFilter, error, info};
 use std::fs::{create_dir, read_dir};
 use std::os::unix::raw::{pid_t, uid_t};
 use std::path::Path;

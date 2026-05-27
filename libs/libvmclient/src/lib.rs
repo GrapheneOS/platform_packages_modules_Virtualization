@@ -42,12 +42,12 @@ use android_system_virtualizationservice::{
 };
 use command_fds::CommandFdExt;
 use log::{info, warn};
-use nix::sys::signal::{killpg, Signal::SIGKILL};
+use nix::sys::signal::{Signal::SIGKILL, killpg};
 use nix::unistd::Pid;
 use nix::unistd::{isatty, tcgetpgrp, tcsetpgrp};
 use rpcbinder::{FileDescriptorTransportMode, RpcSession};
 use shared_child::SharedChild;
-use std::ffi::{c_char, c_int, c_void, CString};
+use std::ffi::{CString, c_char, c_int, c_void};
 use std::io::{self, Read};
 use std::os::fd::RawFd;
 use std::os::unix::process::CommandExt;
@@ -75,7 +75,7 @@ fn posix_pipe() -> Result<(OwnedFd, OwnedFd), io::Error> {
 }
 
 fn posix_socketpair() -> Result<(OwnedFd, OwnedFd), io::Error> {
-    use nix::sys::socket::{socketpair, AddressFamily, SockFlag, SockType};
+    use nix::sys::socket::{AddressFamily, SockFlag, SockType, socketpair};
 
     // Create new POSIX socketpair, suitable for use with RpcBinder UDS bootstrap
     // transport. Make it O_CLOEXEC to align with how Rust creates file

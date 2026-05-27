@@ -21,7 +21,7 @@
 //! parsing code as used by package manager and aapt2 (amongst other
 //! things).
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use apkmanifest_bindgen::{
     extractManifestInfo, freeManifestInfo, getEncryptedStoreMode, getPackageName, getRollbackIndex,
     getVersionCode, hasRelaxedRollbackProtectionPermission,
@@ -80,11 +80,7 @@ pub fn get_manifest_info<P: AsRef<Path>>(apk_path: P) -> Result<ApkManifestInfo>
     // Safety: It is always safe to call this with a valid native_info, which we have.
     let rollback_index = unsafe {
         let rollback_index = getRollbackIndex(native_info);
-        if rollback_index.is_null() {
-            None
-        } else {
-            Some(*rollback_index)
-        }
+        if rollback_index.is_null() { None } else { Some(*rollback_index) }
     };
 
     // Safety: It is always safe to call this with a valid native_info, which we have.

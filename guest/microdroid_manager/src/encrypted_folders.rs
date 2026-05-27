@@ -15,14 +15,14 @@
 // Functions to manage per-folder encryption using fs-crypt
 
 use fs_crypt_bindgen::{
+    FSCRYPT_KEY_IDENTIFIER_SIZE, FSCRYPT_KEY_SPEC_TYPE_IDENTIFIER, FSCRYPT_MAX_KEY_SIZE,
+    FSCRYPT_MODE_AES_256_CTS, FSCRYPT_MODE_AES_256_XTS, FSCRYPT_POLICY_FLAGS_PAD_32,
     fscrypt_add_key_arg, fscrypt_key_specifier, fscrypt_key_specifier__bindgen_ty_1,
-    fscrypt_policy_v2, fscrypt_remove_key_arg, FSCRYPT_KEY_IDENTIFIER_SIZE,
-    FSCRYPT_KEY_SPEC_TYPE_IDENTIFIER, FSCRYPT_MAX_KEY_SIZE, FSCRYPT_MODE_AES_256_CTS,
-    FSCRYPT_MODE_AES_256_XTS, FSCRYPT_POLICY_FLAGS_PAD_32,
+    fscrypt_policy_v2, fscrypt_remove_key_arg,
 };
 use log::info;
 use rustix::fd::{AsRawFd, OwnedFd};
-use rustix::fs::{open, Mode, OFlags};
+use rustix::fs::{Mode, OFlags, open};
 use std::path::Path;
 use zerocopy::*;
 

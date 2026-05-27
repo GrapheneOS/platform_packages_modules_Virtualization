@@ -25,12 +25,12 @@
 mod aidl;
 
 use aidl::{FdConfig, FdService};
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use authfs_fsverity_metadata::parse_fsverity_metadata;
 use clap::Parser;
 use command_fds::inherited::{init_inherited_fds, take_fd_ownership};
 use log::debug;
-use nix::sys::stat::{umask, Mode};
+use nix::sys::stat::{Mode, umask};
 use rpcbinder::RpcServer;
 use std::collections::BTreeMap;
 use std::fs::File;

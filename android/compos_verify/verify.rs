@@ -18,7 +18,7 @@
 //!  public key. The tool is intended to be run by odsign during boot.
 
 use android_logger::LogId;
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{Context, Result, anyhow, bail};
 use binder::ProcessState;
 use clap::{Parser, Subcommand, ValueEnum};
 use compos_aidl_interface::aidl::com::android::compos::{
