@@ -82,15 +82,7 @@ public abstract class MicrodroidHostTestCaseBase extends BaseHostJUnit4Test {
                     Map.entry("android16_612_desktop", "microdroid_gki-android16-6.12-desktop"));
 
     /* Keep this sync with AssignableDevice.aidl */
-    public static final class AssignableDevice {
-        public final String node;
-        public final String dtbo_label;
-
-        public AssignableDevice(String node, String dtbo_label) {
-            this.node = node;
-            this.dtbo_label = dtbo_label;
-        }
-
+    public static record AssignableDevice(String node, String dtbo_label) {
         public static AssignableDevice fromJson(JSONObject jsonObject) throws JSONException {
             return new AssignableDevice(
                     jsonObject.getString("node"), jsonObject.getString("dtbo_label"));

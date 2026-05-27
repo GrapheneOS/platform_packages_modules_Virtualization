@@ -1310,11 +1310,11 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
 
         // Try assign devices one by one
         for (AssignableDevice device : devices) {
-            launchWithDeviceAssignment(device.node, protectedVm, os);
+            launchWithDeviceAssignment(device.node(), protectedVm, os);
 
             String dtPath =
                     new CommandRunner(mMicrodroidDevice)
-                            .run("cat", dtSysfsPath + "__symbols__/" + device.dtbo_label);
+                            .run("cat", dtSysfsPath + "__symbols__/" + device.dtbo_label());
             assertThat(dtPath).isNotEmpty();
 
             String resolvedDtPath =
