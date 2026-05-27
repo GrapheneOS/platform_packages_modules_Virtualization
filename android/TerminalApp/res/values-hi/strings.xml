@@ -81,16 +81,11 @@
     <string name="settings_advanced_title" msgid="1935607224859850897">"ऐडवांस"</string>
     <string name="settings_advanced_memory_title" msgid="8796464072611711320">"मेमोरी साइज़"</string>
     <string name="settings_advanced_memory_valid_range" msgid="5430734730161446612">"मान्य रेंज: <xliff:g id="MEMORY_RANGE">%1$s</xliff:g>"</string>
-    <!-- no translation found for settings_console_type_title (6436746841321565740) -->
-    <skip />
-    <!-- no translation found for settings_console_type_ttyd (6068245651961952764) -->
-    <skip />
-    <!-- no translation found for settings_console_type_virtio (2271510156648416670) -->
-    <skip />
-    <!-- no translation found for settings_console_type_disclaimer_title (3554642159917794369) -->
-    <skip />
-    <!-- no translation found for settings_console_type_disclaimer_message (1393292488389484519) -->
-    <skip />
+    <string name="settings_console_type_title" msgid="6436746841321565740">"कंसोल का टाइप"</string>
+    <string name="settings_console_type_ttyd" msgid="6068245651961952764">"ttyd (डिफ़ॉल्ट)"</string>
+    <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
+    <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"क्या आपको virtio-console चालू करना है?"</string>
+    <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"virtio-console को चालू करने पर, यह सीधे वीएम कंसोल से कनेक्ट हो जाता है. एक साथ कई टैब इस्तेमाल करने और अपने-आप लॉगिन की सुविधा बंद कर दी जाएगी. आपको मैन्युअल तरीके से लॉग इन करना होगा (डिफ़ॉल्ट उपयोगकर्ता नाम/पासवर्ड: droid / droid). टर्मिनल ऐप्लिकेशन को अगली बार शुरू करने पर, बदलाव लागू हो जाएंगे."</string>
     <string name="settings_display_resolution_title" msgid="2299422750697419842">"डिसप्ले का रिज़ॉल्यूशन"</string>
     <string name="settings_display_resolution_full" msgid="1934435847075952454">"फ़ुल रिज़ॉल्यूशन"</string>
     <string name="settings_display_resolution_half" msgid="8817295705374047791">"हाफ़ रिज़ॉल्यूशन"</string>

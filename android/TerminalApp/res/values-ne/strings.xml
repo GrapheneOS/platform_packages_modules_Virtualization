@@ -81,16 +81,11 @@
     <string name="settings_advanced_title" msgid="1935607224859850897">"उन्नत"</string>
     <string name="settings_advanced_memory_title" msgid="8796464072611711320">"मेमोरीको आकार"</string>
     <string name="settings_advanced_memory_valid_range" msgid="5430734730161446612">"वैध दायरा: <xliff:g id="MEMORY_RANGE">%1$s</xliff:g>"</string>
-    <!-- no translation found for settings_console_type_title (6436746841321565740) -->
-    <skip />
-    <!-- no translation found for settings_console_type_ttyd (6068245651961952764) -->
-    <skip />
-    <!-- no translation found for settings_console_type_virtio (2271510156648416670) -->
-    <skip />
-    <!-- no translation found for settings_console_type_disclaimer_title (3554642159917794369) -->
-    <skip />
-    <!-- no translation found for settings_console_type_disclaimer_message (1393292488389484519) -->
-    <skip />
+    <string name="settings_console_type_title" msgid="6436746841321565740">"कन्सोलको प्रकार"</string>
+    <string name="settings_console_type_ttyd" msgid="6068245651961952764">"ttyd (डिफल्ट)"</string>
+    <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
+    <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"virtio-console अन गर्ने हो?"</string>
+    <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"तपाईंले virtio-console अन गर्नुभयो भने यो सीधै VM कन्सोलमा कनेक्ट हुन्छ। एकभन्दा बढी ट्याब र स्वतः लग इन गर्ने सुविधा अफ गरिने छन्। तपाईंले म्यानुअल तरिकाले लग इन गर्नु पर्ने हुन्छ (डिफल्ट युजरनेम/पासवर्ड: droid / droid)। तपाईंले अर्को पटक टर्मिनल एप सुरु गर्दा परिवर्तनहरू लागू हुने छन्।"</string>
     <string name="settings_display_resolution_title" msgid="2299422750697419842">"डिस्प्लेको रिजोल्युसन"</string>
     <string name="settings_display_resolution_full" msgid="1934435847075952454">"पूरा"</string>
     <string name="settings_display_resolution_half" msgid="8817295705374047791">"आधा"</string>

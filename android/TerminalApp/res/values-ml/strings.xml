@@ -81,16 +81,11 @@
     <string name="settings_advanced_title" msgid="1935607224859850897">"വിപുലമായത്"</string>
     <string name="settings_advanced_memory_title" msgid="8796464072611711320">"മെമ്മറി വലുപ്പം"</string>
     <string name="settings_advanced_memory_valid_range" msgid="5430734730161446612">"സാധുതയുള്ള ശ്രേണി: <xliff:g id="MEMORY_RANGE">%1$s</xliff:g>"</string>
-    <!-- no translation found for settings_console_type_title (6436746841321565740) -->
-    <skip />
-    <!-- no translation found for settings_console_type_ttyd (6068245651961952764) -->
-    <skip />
-    <!-- no translation found for settings_console_type_virtio (2271510156648416670) -->
-    <skip />
-    <!-- no translation found for settings_console_type_disclaimer_title (3554642159917794369) -->
-    <skip />
-    <!-- no translation found for settings_console_type_disclaimer_message (1393292488389484519) -->
-    <skip />
+    <string name="settings_console_type_title" msgid="6436746841321565740">"കൺസോൾ തരം"</string>
+    <string name="settings_console_type_ttyd" msgid="6068245651961952764">"ttyd (ഡിഫോൾട്ട്)"</string>
+    <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
+    <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"virtio-console പ്രവർത്തനക്ഷമമാക്കണോ?"</string>
+    <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"virtio-console പ്രവർത്തനക്ഷമമാക്കുന്നത് VM കൺസോളിലേക്ക് നേരിട്ട് കണക്റ്റ് ചെയ്യുന്നു. ഒന്നിലധികം ടാബുകളും സ്വയമേവയുള്ള ലോഗിനും പ്രവർത്തനരഹിതമാക്കും. നിങ്ങൾ നേരിട്ട് ലോഗിൻ ചെയ്യേണ്ടതുണ്ട് (ഡിഫോൾട്ട് ഉപയോക്തൃനാമം/പാസ്‌വേഡ്: droid / droid). അടുത്ത തവണ നിങ്ങൾ ടെർമിനൽ ആപ്പ് ആരംഭിക്കുമ്പോൾ മാറ്റങ്ങൾ പ്രാബല്യത്തിൽ വരും."</string>
     <string name="settings_display_resolution_title" msgid="2299422750697419842">"ഡിസ്പ്ലേ റെസല്യൂഷൻ"</string>
     <string name="settings_display_resolution_full" msgid="1934435847075952454">"പൂർണ്ണമായത്"</string>
     <string name="settings_display_resolution_half" msgid="8817295705374047791">"ഹാഫ്"</string>

@@ -81,16 +81,11 @@
     <string name="settings_advanced_title" msgid="1935607224859850897">"ขั้นสูง"</string>
     <string name="settings_advanced_memory_title" msgid="8796464072611711320">"ขนาดหน่วยความจำ"</string>
     <string name="settings_advanced_memory_valid_range" msgid="5430734730161446612">"ช่วงที่ใช้ได้: <xliff:g id="MEMORY_RANGE">%1$s</xliff:g>"</string>
-    <!-- no translation found for settings_console_type_title (6436746841321565740) -->
-    <skip />
-    <!-- no translation found for settings_console_type_ttyd (6068245651961952764) -->
-    <skip />
-    <!-- no translation found for settings_console_type_virtio (2271510156648416670) -->
-    <skip />
-    <!-- no translation found for settings_console_type_disclaimer_title (3554642159917794369) -->
-    <skip />
-    <!-- no translation found for settings_console_type_disclaimer_message (1393292488389484519) -->
-    <skip />
+    <string name="settings_console_type_title" msgid="6436746841321565740">"ประเภทคอนโซล"</string>
+    <string name="settings_console_type_ttyd" msgid="6068245651961952764">"ttyd (ค่าเริ่มต้น)"</string>
+    <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
+    <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"เปิดใช้ virtio-console ไหม"</string>
+    <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"การเปิดใช้ virtio-console จะเชื่อมต่อกับคอนโซล VM โดยตรง ระบบจะปิดใช้หลายแท็บและการเข้าสู่ระบบอัตโนมัติ คุณจะต้องเข้าสู่ระบบด้วยตนเอง (ชื่อผู้ใช้/รหัสผ่านเริ่มต้น: droid / droid) การเปลี่ยนแปลงจะมีผลในครั้งถัดไปที่คุณเริ่มแอปเทอร์มินัล"</string>
     <string name="settings_display_resolution_title" msgid="2299422750697419842">"ความละเอียดของจอแสดงผล"</string>
     <string name="settings_display_resolution_full" msgid="1934435847075952454">"เต็ม"</string>
     <string name="settings_display_resolution_half" msgid="8817295705374047791">"ครึ่งหนึ่ง"</string>

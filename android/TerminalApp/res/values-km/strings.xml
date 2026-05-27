@@ -81,16 +81,11 @@
     <string name="settings_advanced_title" msgid="1935607224859850897">"កម្រិតខ្ពស់"</string>
     <string name="settings_advanced_memory_title" msgid="8796464072611711320">"ទំហំអង្គចងចាំ"</string>
     <string name="settings_advanced_memory_valid_range" msgid="5430734730161446612">"ចន្លោះដែលមានសុពលភាព៖ <xliff:g id="MEMORY_RANGE">%1$s</xliff:g>"</string>
-    <!-- no translation found for settings_console_type_title (6436746841321565740) -->
-    <skip />
-    <!-- no translation found for settings_console_type_ttyd (6068245651961952764) -->
-    <skip />
-    <!-- no translation found for settings_console_type_virtio (2271510156648416670) -->
-    <skip />
-    <!-- no translation found for settings_console_type_disclaimer_title (3554642159917794369) -->
-    <skip />
-    <!-- no translation found for settings_console_type_disclaimer_message (1393292488389484519) -->
-    <skip />
+    <string name="settings_console_type_title" msgid="6436746841321565740">"ប្រភេទកុងសូល"</string>
+    <string name="settings_console_type_ttyd" msgid="6068245651961952764">"ttyd (លំនាំដើម)"</string>
+    <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
+    <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"បើក virtio-console ឬ?"</string>
+    <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"ការបើក virtio-console ភ្ជាប់ដោយផ្ទាល់ទៅកុងសូល VM។ ផ្ទាំងច្រើន និងការចូលគណនីដោយស្វ័យប្រវត្តិនឹងត្រូវបានបិទ។ អ្នកនឹងត្រូវចូលគណនីដោយផ្ទាល់ដៃ (ឈ្មោះអ្នកប្រើប្រាស់/ពាក្យសម្ងាត់លំនាំដើម៖ droid / droid)។ ការផ្លាស់ប្ដូរនឹងមានប្រសិទ្ធភាពនៅពេលអ្នកចាប់ផ្ដើមកម្មវិធីទែមីណាល់លើកក្រោយ។"</string>
     <string name="settings_display_resolution_title" msgid="2299422750697419842">"កម្រិតគុណភាពផ្ទាំងអេក្រង់"</string>
     <string name="settings_display_resolution_full" msgid="1934435847075952454">"ពេញ"</string>
     <string name="settings_display_resolution_half" msgid="8817295705374047791">"ពាក់កណ្ដាល"</string>

@@ -81,16 +81,11 @@
     <string name="settings_advanced_title" msgid="1935607224859850897">"詳細設定"</string>
     <string name="settings_advanced_memory_title" msgid="8796464072611711320">"メモリ容量"</string>
     <string name="settings_advanced_memory_valid_range" msgid="5430734730161446612">"有効範囲: <xliff:g id="MEMORY_RANGE">%1$s</xliff:g>"</string>
-    <!-- no translation found for settings_console_type_title (6436746841321565740) -->
-    <skip />
-    <!-- no translation found for settings_console_type_ttyd (6068245651961952764) -->
-    <skip />
-    <!-- no translation found for settings_console_type_virtio (2271510156648416670) -->
-    <skip />
-    <!-- no translation found for settings_console_type_disclaimer_title (3554642159917794369) -->
-    <skip />
-    <!-- no translation found for settings_console_type_disclaimer_message (1393292488389484519) -->
-    <skip />
+    <string name="settings_console_type_title" msgid="6436746841321565740">"コンソールの種類"</string>
+    <string name="settings_console_type_ttyd" msgid="6068245651961952764">"ttyd（デフォルト）"</string>
+    <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
+    <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"virtio-console を有効にしますか？"</string>
+    <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"virtio-console を有効にすると、VM コンソールに直接接続されます。複数のタブと自動ログインが無効になります。ログインは手動で行う必要があります（デフォルトのユーザー名 / パスワード: droid / droid）。変更内容は、次にターミナル アプリを起動したときに有効になります。"</string>
     <string name="settings_display_resolution_title" msgid="2299422750697419842">"ディスプレイ解像度"</string>
     <string name="settings_display_resolution_full" msgid="1934435847075952454">"100%%"</string>
     <string name="settings_display_resolution_half" msgid="8817295705374047791">"50%%"</string>
