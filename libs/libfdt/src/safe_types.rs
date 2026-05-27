@@ -20,8 +20,8 @@ use core::mem::offset_of;
 use crate::result::FdtRawResult;
 use crate::{FdtError, Result};
 
-use zerocopy::byteorder::big_endian;
 use zerocopy::FromBytes;
+use zerocopy::byteorder::big_endian;
 
 macro_rules! assert_offset_eq {
     // TODO(const_feature(assert_eq)): assert_eq!()
@@ -90,11 +90,7 @@ impl Phandle {
 
     /// Creates a new Phandle
     pub const fn new(value: u32) -> Option<Self> {
-        if Self::MIN.0 <= value && value <= Self::MAX.0 {
-            Some(Self(value))
-        } else {
-            None
-        }
+        if Self::MIN.0 <= value && value <= Self::MAX.0 { Some(Self(value)) } else { None }
     }
 }
 

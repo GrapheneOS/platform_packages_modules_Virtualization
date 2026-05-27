@@ -20,7 +20,7 @@ use android_system_virtualizationservice::aidl::android::system::virtualizations
     VirtualMachineRawConfig::VirtualMachineRawConfig,
 };
 use android_system_virtualizationservice::binder::{self, ParcelFileDescriptor, Strong};
-use anyhow::{ensure, Context, Result};
+use anyhow::{Context, Result, ensure};
 use hypervisor_props::is_protected_vm_supported;
 use log::{info, trace, warn};
 use nix::fcntl::OFlag;

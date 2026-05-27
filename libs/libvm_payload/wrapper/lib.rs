@@ -22,10 +22,10 @@
 
 mod attestation;
 
-pub use attestation::{request_attestation, AttestationError, AttestationResult};
+pub use attestation::{AttestationError, AttestationResult, request_attestation};
 use binder::unstable_api::AsNative;
 use binder::{FromIBinder, Strong};
-use std::ffi::{c_void, CStr, CString, OsStr};
+use std::ffi::{CStr, CString, OsStr, c_void};
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::ptr;

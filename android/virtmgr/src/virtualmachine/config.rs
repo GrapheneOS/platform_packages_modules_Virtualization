@@ -21,10 +21,10 @@ use crate::payload::{
     add_microdroid_payload_images, add_microdroid_system_images, add_microdroid_vendor_image,
 };
 use crate::virtualization_service::{
-    check_use_relaxed_microdroid_rollback_protection, find_partition, CallingPartition,
+    CallingPartition, check_use_relaxed_microdroid_rollback_protection, find_partition,
 };
-use crate::virtualmachine::{check_no_additional_tenants, clone_file, MICRODROID_OS_NAME};
-use anyhow::{anyhow, bail, ensure, Context, Result};
+use crate::virtualmachine::{MICRODROID_OS_NAME, check_no_additional_tenants, clone_file};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use binder::{self, ParcelFileDescriptor, Status};
 use glob::glob;
 use log::error;

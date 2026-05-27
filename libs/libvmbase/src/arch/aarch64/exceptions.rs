@@ -17,10 +17,10 @@
 use crate::{
     arch::{
         aarch64::layout::UART_PAGE_ADDR,
-        platform::{emergency_uart, DEFAULT_EMERGENCY_CONSOLE_INDEX},
+        platform::{DEFAULT_EMERGENCY_CONSOLE_INDEX, emergency_uart},
     },
     logger,
-    memory::{handle_lazy_mmio_fault, handle_read_only_fault, page_4kb_of, MemoryTrackerError},
+    memory::{MemoryTrackerError, handle_lazy_mmio_fault, handle_read_only_fault, page_4kb_of},
     power::reboot,
     read_sysreg,
 };

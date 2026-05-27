@@ -14,16 +14,16 @@
 
 //! Functions to scan the PCI bus for VirtIO device.
 
-use alloc::alloc::{alloc_zeroed, dealloc, handle_alloc_error, Layout};
+use alloc::alloc::{Layout, alloc_zeroed, dealloc, handle_alloc_error};
 use core::{mem::size_of, ptr::NonNull};
 use log::{debug, info};
 use virtio_drivers::{
+    BufferDirection, Error, Hal, PAGE_SIZE, PhysAddr,
     device::console::VirtIOConsole,
     transport::{
-        pci::bus::{ConfigurationAccess, PciRoot},
         DeviceType, SomeTransport, Transport,
+        pci::bus::{ConfigurationAccess, PciRoot},
     },
-    BufferDirection, Error, Hal, PhysAddr, PAGE_SIZE,
 };
 use vmbase::virtio::pci::{self, PciTransportIterator};
 

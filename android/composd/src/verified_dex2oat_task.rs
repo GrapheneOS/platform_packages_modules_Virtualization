@@ -22,8 +22,8 @@ use crate::{
     instance_starter::CompOsInstance,
     util,
     wrappers::compos_common_injection::{
-        compos_client::{CompOsService, CompOsType},
         BUILD_MANIFEST_SYSTEM_EXT_APK_PATH,
+        compos_client::{CompOsService, CompOsType},
     },
 };
 use compos_wrappers_injection::fsverity::{
@@ -52,7 +52,7 @@ use android_system_composd::aidl::android::system::composd::{
     },
     IIsolatedCompilationService::Dex2OatArg::Dex2OatArg,
 };
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result, anyhow};
 use binder::{BinderFeatures, Interface, ParcelFileDescriptor, Result as BinderResult, Strong};
 use log::{debug, error, info, warn};
 use nix::{fcntl, fcntl::OFlag};
@@ -61,8 +61,8 @@ use std::{
     ops::Add,
     os::fd::{AsFd, AsRawFd, RawFd},
     sync::{
-        atomic::{AtomicBool, Ordering},
         Arc, Weak,
+        atomic::{AtomicBool, Ordering},
     },
     time::{Duration, Instant},
 };

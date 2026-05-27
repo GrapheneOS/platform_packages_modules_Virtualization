@@ -14,7 +14,7 @@
 
 //! Main executable of Service VM client for manual testing.
 
-use anyhow::{ensure, Context, Result};
+use anyhow::{Context, Result, ensure};
 use log::{error, info};
 use vm_payload::AttestationError;
 

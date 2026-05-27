@@ -14,7 +14,7 @@
 
 //! Functions and drivers for obtaining true entropy.
 
-use crate::arch::rand::{platform_entropy, PlatformError, MAX_BYTES_PER_CALL};
+use crate::arch::rand::{MAX_BYTES_PER_CALL, PlatformError, platform_entropy};
 
 pub(crate) type Entropy = [u8; MAX_BYTES_PER_CALL];
 

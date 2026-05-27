@@ -25,8 +25,8 @@ use cbor_util::{get_label_value, parse_value_array};
 use ciborium::value::Value;
 use core::str::FromStr;
 use coset::{
-    iana::{self, EnumI64},
     Algorithm, CborSerializable, CoseKey, CoseSign, Label,
+    iana::{self, EnumI64},
 };
 use der::{Decode, Encode};
 use log::{error, info};

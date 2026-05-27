@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use log::{debug, error, warn};
-use nix::mount::{umount2, MntFlags};
-use nix::sys::statfs::{statfs, FsType};
+use nix::mount::{MntFlags, umount2};
+use nix::sys::statfs::{FsType, statfs};
 use shared_child::SharedChild;
 use std::ffi::{OsStr, OsString};
-use std::fs::{remove_dir, OpenOptions};
+use std::fs::{OpenOptions, remove_dir};
 use std::path::PathBuf;
 use std::process::Command;
 use std::thread::sleep;

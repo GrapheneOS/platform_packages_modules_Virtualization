@@ -28,11 +28,11 @@ use android_system_virtualizationservice::aidl::android::system::virtualizations
     VirtualMachinePayloadConfig::VirtualMachinePayloadConfig,
     VirtualMachineState::VirtualMachineState,
 };
-use anyhow::{anyhow, bail, Context, Error};
+use anyhow::{Context, Error, anyhow, bail};
 use binder::ParcelFileDescriptor;
 use glob::glob;
 use microdroid_payload_config::VmPayloadConfig;
-use rand::{distr::Alphanumeric, Rng};
+use rand::{Rng, distr::Alphanumeric};
 use std::fs;
 use std::fs::File;
 use std::fs::OpenOptions;
@@ -41,7 +41,7 @@ use std::io::{Read, Write};
 use std::os::fd::AsFd;
 use std::path::{Path, PathBuf};
 use vmclient::{ErrorCode, VmInstance};
-use vmconfig::{get_debug_level, open_parcel_file, VmConfig};
+use vmconfig::{VmConfig, get_debug_level, open_parcel_file};
 use zip::ZipArchive;
 
 /// Run a VM from the given APK, idsig, and config.

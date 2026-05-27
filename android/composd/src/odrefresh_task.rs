@@ -41,22 +41,22 @@ use android_system_composd::aidl::android::system::composd::{
     ICompilationTask::ICompilationTask,
     ICompilationTaskCallback::{FailureReason::FailureReason, ICompilationTaskCallback},
 };
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use binder::{Interface, Result as BinderResult, Strong};
 use compos_aidl_interface::aidl::com::android::compos::ICompOsService::{
     CompilationMode::CompilationMode, ICompOsService, OdrefreshArgs::OdrefreshArgs,
 };
 use compos_common_injection::{
+    BUILD_MANIFEST_SYSTEM_EXT_APK_PATH,
     compos_client::CompOsService,
     odrefresh::{
-        ExitCode, CURRENT_ARTIFACTS_SUBDIR, ODREFRESH_OUTPUT_ROOT_DIR, PENDING_ARTIFACTS_SUBDIR,
+        CURRENT_ARTIFACTS_SUBDIR, ExitCode, ODREFRESH_OUTPUT_ROOT_DIR, PENDING_ARTIFACTS_SUBDIR,
     },
-    BUILD_MANIFEST_SYSTEM_EXT_APK_PATH,
 };
 use log::{error, info, warn};
 use odsign_proto::odsign_info::OdsignInfo;
 use protobuf::Message;
-use std::fs::{remove_dir_all, File};
+use std::fs::{File, remove_dir_all};
 use std::os::fd::AsFd;
 use std::os::unix::io::AsRawFd;
 use std::path::Path;
@@ -276,7 +276,7 @@ mod helper {
 
 #[cfg(test)]
 mod test {
-    use super::{helper, mock_helper, OdrefreshTask};
+    use super::{OdrefreshTask, helper, mock_helper};
     use crate::{
         fd_server_helper::{FdServerConfig, MockFdServer},
         instance_starter::CompOsInstance,
@@ -303,7 +303,7 @@ mod test {
         path::{Path, PathBuf},
         time::Duration,
     };
-    use tempfile::{tempdir, TempDir};
+    use tempfile::{TempDir, tempdir};
 
     use android_system_composd::aidl::android::system::composd::ICompilationTaskCallback::{
         BnCompilationTaskCallback, MockICompilationTaskCallback,

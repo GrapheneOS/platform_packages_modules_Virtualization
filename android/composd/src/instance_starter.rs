@@ -31,9 +31,9 @@ use {
 };
 
 use compos_common_injection::{
-    compos_client::{CompOsService, CompOsType, VmParameters},
     COMPOS_DATA_ROOT, IDSIG_FILE, IDSIG_MANIFEST_APK_FILE, IDSIG_MANIFEST_EXT_APK_FILE,
     INSTANCE_ID_FILE, INSTANCE_IMAGE_FILE,
+    compos_client::{CompOsService, CompOsType, VmParameters},
 };
 
 #[cfg(not(test))]
@@ -41,7 +41,7 @@ use compos_common_injection::compos_client::ComposClient;
 #[cfg(test)]
 use compos_common_injection::compos_client::MockComposClient as ComposClient;
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result, anyhow};
 use binder::ParcelFileDescriptor;
 use log::info;
 use std::fs;
@@ -250,7 +250,7 @@ mod test {
     use mockall::predicate::{always as any, eq, function as func, gt};
     use once_cell::sync::Lazy;
     use std::fs;
-    use tempfile::{tempdir, TempDir};
+    use tempfile::{TempDir, tempdir};
 
     #[test]
     pub fn odrefresh_instance() {

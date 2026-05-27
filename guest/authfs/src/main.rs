@@ -32,7 +32,7 @@
 //! (untrusted) storage. The file/directory integrity is maintained in memory in the VM. Currently,
 //! the state is not persistent, thus only new file/directory are supported.
 
-use anyhow::{anyhow, bail, Result};
+use anyhow::{Result, anyhow, bail};
 use clap::Parser;
 use log::error;
 use protobuf::Message;

@@ -14,15 +14,15 @@
 
 //! Logic for handling the DICE values and boot operations.
 
-use anyhow::{anyhow, bail, Context, Error, Result};
+use anyhow::{Context, Error, Result, anyhow, bail};
 use bssl_crypto::hkdf::{self, HkdfSha256};
 use byteorder::{NativeEndian, ReadBytesExt};
 use diced_open_dice::{
-    bcc_handover_parse, retry_bcc_main_flow, BccHandover, Config, DiceArtifacts, DiceMode, Hash,
-    Hidden, InputValues, OwnedDiceArtifacts,
+    BccHandover, Config, DiceArtifacts, DiceMode, Hash, Hidden, InputValues, OwnedDiceArtifacts,
+    bcc_handover_parse, retry_bcc_main_flow,
 };
 use keystore2_crypto::ZVec;
-use libc::{c_void, mmap, munmap, MAP_FAILED, MAP_PRIVATE, PROT_READ};
+use libc::{MAP_FAILED, MAP_PRIVATE, PROT_READ, c_void, mmap, munmap};
 use std::fs;
 use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
@@ -187,7 +187,7 @@ impl Drop for DiceDriver<'_> {
 mod tests {
     use super::*;
     use diced_open_dice::{
-        hash, retry_bcc_format_config_descriptor, DiceConfigValues, HIDDEN_SIZE,
+        DiceConfigValues, HIDDEN_SIZE, hash, retry_bcc_format_config_descriptor,
     };
     use std::fs::File;
     use std::io::Write;

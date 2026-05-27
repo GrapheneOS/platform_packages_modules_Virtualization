@@ -14,7 +14,7 @@
 
 //! This module contains common utility functions used by the crosvm module.
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result, anyhow};
 use std::ffi::CString;
 use std::fs::File;
 use std::num::NonZeroU32;

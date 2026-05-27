@@ -14,26 +14,27 @@
 
 //! Functions to scan the PCI bus for VirtIO devices.
 
-use crate::memory::{init_shared_pool, map_device, MemoryTrackerError};
+use crate::memory::{MemoryTrackerError, init_shared_pool, map_device};
 use alloc::boxed::Box;
 use core::marker::PhantomData;
 use core::ops::Range;
 use log::debug;
 use once_cell::race::OnceBox;
 #[cfg(not(target_arch = "x86_64"))]
-use virtio_drivers::transport::pci::{bus::MmioCam, PciTransport};
+use virtio_drivers::transport::pci::{PciTransport, bus::MmioCam};
 #[cfg(target_arch = "x86_64")]
 use virtio_drivers::transport::x86_64::{HypCam, HypPciTransport};
 use virtio_drivers::{
+    Hal,
     device::{blk, socket},
     transport::{
-        pci::{
-            bus::{BusDeviceIterator, Cam, ConfigurationAccess, DeviceFunction, PciRoot},
-            virtio_device_type, VirtioPciError,
-        },
         SomeTransport,
+        pci::{
+            VirtioPciError,
+            bus::{BusDeviceIterator, Cam, ConfigurationAccess, DeviceFunction, PciRoot},
+            virtio_device_type,
+        },
     },
-    Hal,
 };
 
 /// Information about the PCI bus for use by the virtio driver
@@ -90,21 +91,13 @@ impl PciInfoType {
     /// Returns Some reference to contained PciInfo, if MmioPciInfo
     /// else None
     pub fn mmio_pci_info(&self) -> Option<&PciInfo> {
-        if let PciInfoType::MmioPciInfo(pci_info) = self {
-            Some(pci_info)
-        } else {
-            None
-        }
+        if let PciInfoType::MmioPciInfo(pci_info) = self { Some(pci_info) } else { None }
     }
 
     /// Returns Some reference to contained PciInfo, if HypPciInfo
     /// else None
     pub fn hyp_pci_info(&self) -> Option<&PciInfo> {
-        if let PciInfoType::HypPciInfo(pci_info) = self {
-            Some(pci_info)
-        } else {
-            None
-        }
+        if let PciInfoType::HypPciInfo(pci_info) = self { Some(pci_info) } else { None }
     }
 
     /// Returns reference to contained PciInfo

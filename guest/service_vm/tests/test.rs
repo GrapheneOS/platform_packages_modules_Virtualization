@@ -21,14 +21,14 @@ use android_system_virtualizationservice::{
     },
     binder::{ParcelFileDescriptor, ProcessState},
 };
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use bssl_crypto::{ec::P256, ecdsa};
 use cbor_util::get_label_value;
 use ciborium::value::Value;
 use client_vm_csr::generate_attestation_key_and_csr;
 use coset::{
-    iana::{self, EnumI64},
     Algorithm, CborSerializable, CoseKey, CoseMac0, CoseSign, Label,
+    iana::{self, EnumI64},
 };
 use hwtrust::{
     rkp,
@@ -40,7 +40,7 @@ use service_vm_comm::{
     Request, RequestProcessingError, Response, VmType,
 };
 use service_vm_fake_chain::client_vm::{
-    fake_client_vm_dice_artifacts, fake_sub_components, SubComponent,
+    SubComponent, fake_client_vm_dice_artifacts, fake_sub_components,
 };
 use service_vm_manager::{ServiceVm, VM_MEMORY_MB};
 use std::fs;
@@ -50,7 +50,7 @@ use std::str::FromStr;
 use vmclient::VmInstance;
 use x509_cert::{
     certificate::{Certificate, Version},
-    der::{self, asn1, Decode, Encode},
+    der::{self, Decode, Encode, asn1},
     name::Name,
     spki::{AlgorithmIdentifier, ObjectIdentifier, SubjectPublicKeyInfo},
 };

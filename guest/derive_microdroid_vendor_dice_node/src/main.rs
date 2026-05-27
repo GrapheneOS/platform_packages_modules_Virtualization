@@ -14,14 +14,14 @@
 
 //! Derives microdroid vendor dice node.
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use clap::Parser;
 use dice_driver::DiceDriver;
 use diced_open_dice::{
-    hash, retry_bcc_format_config_descriptor, DiceConfigValues, OwnedDiceArtifacts, HIDDEN_SIZE,
+    DiceConfigValues, HIDDEN_SIZE, OwnedDiceArtifacts, hash, retry_bcc_format_config_descriptor,
 };
 use dm::util::blkgetsize64;
-use std::fs::{read_link, File};
+use std::fs::{File, read_link};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use vbmeta::VbMetaImage;

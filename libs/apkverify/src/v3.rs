@@ -18,7 +18,7 @@
 //!
 //! [v3 verification]: https://source.android.com/security/apksigning/v3#verification
 
-use anyhow::{ensure, Context, Result};
+use anyhow::{Context, Result, ensure};
 use bytes::Bytes;
 use openssl::pkey::{self, PKey};
 use openssl::x509::X509;

@@ -930,11 +930,7 @@ impl GlobalState {
             });
 
         let first_cid = if let Some(last_cid) = last_cid_prop {
-            if last_cid == GUEST_CID_MAX {
-                GUEST_CID_MIN
-            } else {
-                last_cid + 1
-            }
+            if last_cid == GUEST_CID_MAX { GUEST_CID_MIN } else { last_cid + 1 }
         } else {
             GUEST_CID_MIN
         };

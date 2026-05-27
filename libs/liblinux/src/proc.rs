@@ -14,7 +14,7 @@
 
 //! Libraries for Linux /proc/*
 
-use anyhow::{anyhow, Context, Error};
+use anyhow::{Context, Error, anyhow};
 use std::collections::HashMap;
 use std::fs;
 use std::io::ErrorKind;

@@ -14,7 +14,7 @@
 
 //! This module support creating AFV related overlays, that can then be appended to DT by VM.
 
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use fsfdt::FsFdt;
 use libfdt::{Fdt, FdtNodeMut};
 use log::info;
@@ -343,13 +343,14 @@ mod tests {
         let fdt = create_device_tree_overlay(&mut buffer, props).unwrap();
 
         assert_eq!(fdt.node(c"/fragment@0/__overlay__/avf"), Ok(None));
-        assert!(fdt
-            .node(c"/fragment@0")
-            .unwrap()
-            .expect("/fragment@0 node doesn't exist")
-            .getprop(c"target-path")
-            .unwrap()
-            .is_some());
+        assert!(
+            fdt.node(c"/fragment@0")
+                .unwrap()
+                .expect("/fragment@0 node doesn't exist")
+                .getprop(c"target-path")
+                .unwrap()
+                .is_some()
+        );
 
         for (prop_name, prop_value) in firmware_props {
             let prop_value_dt = fdt

@@ -16,7 +16,7 @@
 
 use log::warn;
 use nix::sys::stat::Mode;
-use std::collections::{hash_map, HashMap};
+use std::collections::{HashMap, hash_map};
 use std::ffi::{CString, OsString};
 use std::io;
 use std::os::unix::ffi::OsStringExt;
@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 
 use super::attr::Attr;
 use super::remote_file::RemoteFileEditor;
-use super::{validate_basename, VirtFdService, VirtFdServiceStatus};
+use super::{VirtFdService, VirtFdServiceStatus, validate_basename};
 use crate::fsverity::VerifiedFileEditor;
 use crate::fusefs::{AuthFsDirEntry, Inode};
 

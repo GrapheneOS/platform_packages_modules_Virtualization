@@ -18,7 +18,7 @@
 // it provides `DmVerityTargetBuilder` struct which is used to construct a `DmVerityTarget` struct
 // which is then given to `DeviceMapper` to create a mapper device.
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use std::io::Write;
 use std::mem::size_of;
 use std::path::Path;

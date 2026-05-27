@@ -16,7 +16,7 @@
 
 //! Helpers for running odrefresh
 
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use num_derive::FromPrimitive;
 use num_traits::FromPrimitive;
 

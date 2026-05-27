@@ -16,8 +16,8 @@
 
 use crate::aidl as I;
 use crate::debug_config::DebugConfig;
-use anyhow::{anyhow, bail, Context, Result};
-use binder::{wait_for_interface, ParcelFileDescriptor};
+use anyhow::{Context, Result, anyhow, bail};
+use binder::{ParcelFileDescriptor, wait_for_interface};
 use log::{info, warn};
 use microdroid_metadata::{ApexPayload, ApkPayload, Metadata, PayloadConfig, PayloadMetadata};
 use microdroid_payload_config::{ApexConfig, TenantConfig, VmPayloadConfig};
@@ -30,7 +30,7 @@ use serde::Deserialize;
 use serde_xml_rs::from_reader;
 use std::collections::HashSet;
 use std::ffi::OsStr;
-use std::fs::{metadata, File, OpenOptions};
+use std::fs::{File, OpenOptions, metadata};
 use std::os::unix::fs::FileTypeExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -895,9 +895,10 @@ export OTHER /foo/bar:/baz:/apex/second.valid.apex/:gibberish:"#;
             &[],
             &DebugConfig::new_with_debug_level(I::DebugLevel::NONE),
         );
-        assert!(ret
-            .is_err_and(|ret| ret.to_string()
-                == "Non-system APEX apex-vendor is not supported in Microdroid"));
+        assert!(
+            ret.is_err_and(|ret| ret.to_string()
+                == "Non-system APEX apex-vendor is not supported in Microdroid")
+        );
 
         Ok(())
     }

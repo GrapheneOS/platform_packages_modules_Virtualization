@@ -21,9 +21,9 @@ use hwtrust::{
     dice,
     session::{Options, Session},
 };
+use jni::JNIEnv;
 use jni::objects::{JByteArray, JClass};
 use jni::sys::jboolean;
-use jni::JNIEnv;
 use log::{debug, error, info};
 
 /// Validates the given DICE chain.

@@ -26,7 +26,7 @@ use avf_attestation::{
 use bssl_crypto::digest::Sha512;
 use ciborium::value::Value;
 use coset::{CborSerializable, CoseSign1};
-use diced_open_dice::{retry_sign_cose_sign1_with_cdi_leaf_priv, DiceArtifacts};
+use diced_open_dice::{DiceArtifacts, retry_sign_cose_sign1_with_cdi_leaf_priv};
 use log::{debug, error, info};
 use service_vm_comm::{RequestProcessingError, Result};
 use zeroize::Zeroizing;

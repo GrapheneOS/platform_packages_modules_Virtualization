@@ -29,15 +29,15 @@ use std::time::Duration;
 
 use android_logger::Config;
 use forwarder::forwarder::ForwarderSession;
+use jni::JNIEnv;
 use jni::objects::{JClass, JIntArray, JObject, JValue};
 use jni::sys::jint;
-use jni::JNIEnv;
-use log::{debug, error, info, warn, LevelFilter};
+use log::{LevelFilter, debug, error, info, warn};
 use nix::sys::eventfd::{EfdFlags, EventFd};
 use poll_token_derive::PollToken;
 use vmm_sys_util::poll::{PollContext, PollToken};
-use vsock::VsockListener;
 use vsock::VMADDR_CID_ANY;
+use vsock::VsockListener;
 
 const CHUNNEL_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 

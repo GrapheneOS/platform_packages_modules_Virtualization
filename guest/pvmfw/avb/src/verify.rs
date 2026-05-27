@@ -14,9 +14,9 @@
 
 //! This module handles the pvmfw payload verification.
 
+use crate::PvmfwVerifyError;
 use crate::ops::PvmfwAvbVerifier;
 use crate::partition::PartitionName;
-use crate::PvmfwVerifyError;
 use alloc::{string::String, vec::Vec};
 use avb::{
     Descriptor, DescriptorError, DescriptorResult, HashDescriptor, SlotVerifyError,

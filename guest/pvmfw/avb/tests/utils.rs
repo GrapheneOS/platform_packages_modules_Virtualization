@@ -16,18 +16,18 @@
 
 //! Utility functions used by API tests.
 
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use avb_bindgen::{
-    avb_footer_validate_and_byteswap, avb_vbmeta_image_header_to_host_byte_order, AvbFooter,
-    AvbVBMetaImageHeader,
+    AvbFooter, AvbVBMetaImageHeader, avb_footer_validate_and_byteswap,
+    avb_vbmeta_image_header_to_host_byte_order,
 };
 use bssl_crypto::digest::Sha256;
 use pvmfw_avb::{
-    verify_payload, Capability, DebugLevel, Digest, PvmfwVerifyError, VerifiedBootData,
+    Capability, DebugLevel, Digest, PvmfwVerifyError, VerifiedBootData, verify_payload,
 };
 use std::{
     fs,
-    mem::{size_of, transmute, MaybeUninit},
+    mem::{MaybeUninit, size_of, transmute},
     string::String,
 };
 

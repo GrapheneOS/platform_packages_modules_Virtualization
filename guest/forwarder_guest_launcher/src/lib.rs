@@ -14,7 +14,7 @@
 
 //! A library that handles port forwarding
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result, anyhow};
 use log::{debug, error};
 use std::collections::HashMap;
 use std::process::Stdio;

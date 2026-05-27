@@ -29,22 +29,22 @@
 
 use super::utils::*;
 use super::{
-    AudioConfig, Cleaner, CleanerContext, RunContext, SharedPathConfig, CONSOLE_RX_QUEUE_SIZE,
-    CONSOLE_TX_QUEUE_SIZE,
+    AudioConfig, CONSOLE_RX_QUEUE_SIZE, CONSOLE_TX_QUEUE_SIZE, Cleaner, CleanerContext, RunContext,
+    SharedPathConfig,
 };
 use crate::aidl as I;
 use crate::composite;
 use crate::virtualization_service;
 use crate::virtualmachine;
 use crate::vm_profiles::CpuTopology;
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{Context, Result, anyhow, bail};
 use avflog::LogResult;
 use log::{error, info, warn};
 use rustutils::android::system_properties;
 use semver::{Version, VersionReq};
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
-use std::fs::{canonicalize, File, OpenOptions};
+use std::fs::{File, OpenOptions, canonicalize};
 use std::io::Read;
 use std::num::NonZeroU32;
 use std::os::unix::io::{AsRawFd, OwnedFd};

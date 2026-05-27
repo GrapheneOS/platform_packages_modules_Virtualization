@@ -30,7 +30,7 @@ pub mod paths {
 /// A wrapper for fsverity.
 #[cfg_attr(enable_mock, mockall::automock)]
 pub mod fsverity {
-    use anyhow::{anyhow, Context, Result};
+    use anyhow::{Context, Result, anyhow};
     use authfs_fsverity_metadata as fsvmeta;
     use std::convert::TryInto;
     use std::fs;

@@ -17,8 +17,8 @@
 use libc::EIO;
 use std::io;
 
-use super::common::{build_fsverity_digest, merkle_tree_height, FsverityError, SHA256_HASH_SIZE};
-use crate::common::{divide_roundup, CHUNK_SIZE};
+use super::common::{FsverityError, SHA256_HASH_SIZE, build_fsverity_digest, merkle_tree_height};
+use crate::common::{CHUNK_SIZE, divide_roundup};
 use crate::file::{ChunkBuffer, ReadByChunk};
 use bssl_crypto::digest::Sha256;
 
@@ -153,11 +153,7 @@ impl<F: ReadByChunk, M: ReadByChunk> ReadByChunk for VerifiedFileReader<F, M> {
         let size = self.chunked_file.read_chunk(chunk_index, buf)?;
         let root_hash = verity_check(&buf[..size], chunk_index, self.file_size, &self.merkle_tree)
             .map_err(|_| io::Error::from_raw_os_error(EIO))?;
-        if root_hash != self.root_hash {
-            Err(io::Error::from_raw_os_error(EIO))
-        } else {
-            Ok(size)
-        }
+        if root_hash != self.root_hash { Err(io::Error::from_raw_os_error(EIO)) } else { Ok(size) }
     }
 }
 
@@ -166,7 +162,7 @@ mod tests {
     use super::*;
     use crate::file::ReadByChunk;
     use anyhow::Result;
-    use authfs_fsverity_metadata::{parse_fsverity_metadata, FSVerityMetadata};
+    use authfs_fsverity_metadata::{FSVerityMetadata, parse_fsverity_metadata};
     use std::cmp::min;
     use std::fs::File;
     use std::os::unix::fs::FileExt;

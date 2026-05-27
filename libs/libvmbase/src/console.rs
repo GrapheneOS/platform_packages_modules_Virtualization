@@ -14,9 +14,9 @@
 
 //! Console driver for 8250 UART.
 
-use crate::arch::platform::{self, emergency_uart, DEFAULT_EMERGENCY_CONSOLE_INDEX};
+use crate::arch::platform::{self, DEFAULT_EMERGENCY_CONSOLE_INDEX, emergency_uart};
 use crate::power::reboot;
-use core::fmt::{self, write, Arguments, Write};
+use core::fmt::{self, Arguments, Write, write};
 use core::panic::PanicInfo;
 
 /// Writes a formatted string followed by a newline to the n-th console.

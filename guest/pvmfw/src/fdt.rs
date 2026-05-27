@@ -14,11 +14,11 @@
 
 //! High-level FDT functions.
 
-use crate::bootargs::BootArgsIterator;
-use crate::config::reserved_mem::{ResMemEntryInfo, NO_MAP};
-use crate::device_assignment::{self, DeviceAssignmentInfo, VmDtbo};
 use crate::Box;
 use crate::RebootReason;
+use crate::bootargs::BootArgsIterator;
+use crate::config::reserved_mem::{NO_MAP, ResMemEntryInfo};
+use crate::device_assignment::{self, DeviceAssignmentInfo, VmDtbo};
 use alloc::borrow::ToOwned;
 use alloc::collections::BTreeMap;
 use alloc::ffi::CString;
@@ -43,9 +43,9 @@ use log::info;
 use log::warn;
 use static_assertions::const_assert;
 use tinyvec::ArrayVec;
+use vmbase::fdt::SwiotlbInfo;
 use vmbase::fdt::pci::PciMemoryFlags;
 use vmbase::fdt::pci::PciRangeType;
-use vmbase::fdt::SwiotlbInfo;
 use vmbase::layout::crosvm::MEM_START;
 use vmbase::memory::SIZE_4KB;
 use vmbase::util::RangeExt as _;
@@ -171,11 +171,7 @@ pub fn read_defer_rollback_protection(fdt: &Fdt) -> libfdt::Result<Option<&[u8]>
 }
 
 fn read_avf_untrusted_prop<'a>(fdt: &'a Fdt, prop: &CStr) -> libfdt::Result<Option<&'a [u8]>> {
-    if let Some(node) = fdt.node(c"/avf/untrusted")? {
-        node.getprop(prop)
-    } else {
-        Ok(None)
-    }
+    if let Some(node) = fdt.node(c"/avf/untrusted")? { node.getprop(prop) } else { Ok(None) }
 }
 
 fn patch_initrd_range(
@@ -752,8 +748,8 @@ fn validate_pci_irq_map(irq_map: &PciIrqMap, idx: usize) -> Result<(), RebootRea
     let pci_addr = (irq_map[0], irq_map[1], irq_map[2]);
     let pci_irq_number = irq_map[3];
     let _controller_phandle = irq_map[4]; // skipped.
-    let gic_addr = (irq_map[5], irq_map[6]); // address-cells is <2> for GIC
-                                             // interrupt-cells is <3> for GIC
+    // address-cells is <2> for GIC, interrupt-cells is <3> for GIC
+    let gic_addr = (irq_map[5], irq_map[6]);
     let gic_peripheral_interrupt_type = irq_map[7];
     let gic_irq_number = irq_map[8];
     let gic_irq_type = irq_map[9];
@@ -762,9 +758,16 @@ fn validate_pci_irq_map(irq_map: &PciIrqMap, idx: usize) -> Result<(), RebootRea
     let expected_pci_addr = (phys_hi, PCI_IRQ_ADDR_ME, PCI_IRQ_ADDR_LO);
 
     if pci_addr != expected_pci_addr {
-        error!("PCI device address {:#x} {:#x} {:#x} in interrupt-map is different from expected address \
+        error!(
+            "PCI device address {:#x} {:#x} {:#x} in interrupt-map is different from expected address \
                {:#x} {:#x} {:#x}",
-               pci_addr.0, pci_addr.1, pci_addr.2, expected_pci_addr.0, expected_pci_addr.1, expected_pci_addr.2);
+            pci_addr.0,
+            pci_addr.1,
+            pci_addr.2,
+            expected_pci_addr.0,
+            expected_pci_addr.1,
+            expected_pci_addr.2
+        );
         return Err(RebootReason::InvalidFdt);
     }
 
@@ -785,8 +788,10 @@ fn validate_pci_irq_map(irq_map: &PciIrqMap, idx: usize) -> Result<(), RebootRea
     }
 
     if gic_peripheral_interrupt_type != GIC_SPI {
-        error!("GIC peripheral interrupt type {gic_peripheral_interrupt_type:#x} in interrupt-map is different from expected value \
-               {GIC_SPI:#x}");
+        error!(
+            "GIC peripheral interrupt type {gic_peripheral_interrupt_type:#x} in interrupt-map is different from expected value \
+               {GIC_SPI:#x}"
+        );
         return Err(RebootReason::InvalidFdt);
     }
 

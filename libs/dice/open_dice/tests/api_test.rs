@@ -20,10 +20,10 @@ mod tests {
     #[cfg(feature = "multialg")]
     use diced_open_dice::KeyAlgorithm;
     use diced_open_dice::{
-        derive_cdi_certificate_id, derive_cdi_private_key_seed, hash, kdf, keypair_from_seed,
-        retry_sign_cose_sign1, retry_sign_cose_sign1_with_cdi_leaf_priv, sign, verify,
-        DiceArtifacts, DiceContext, DiceError, PrivateKey, CDI_SIZE, HASH_SIZE, ID_SIZE,
-        PRIVATE_KEY_SEED_SIZE,
+        CDI_SIZE, DiceArtifacts, DiceContext, DiceError, HASH_SIZE, ID_SIZE, PRIVATE_KEY_SEED_SIZE,
+        PrivateKey, derive_cdi_certificate_id, derive_cdi_private_key_seed, hash, kdf,
+        keypair_from_seed, retry_sign_cose_sign1, retry_sign_cose_sign1_with_cdi_leaf_priv, sign,
+        verify,
     };
 
     // This test initialization is only required for the trusty test harness.

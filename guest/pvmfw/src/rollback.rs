@@ -14,6 +14,7 @@
 
 //! Support for guest-specific rollback protection (RBP).
 
+use crate::PUBLIC_KEY;
 use crate::config::RollbackConfig;
 use crate::config::RollbackConfigEntry;
 use crate::config::RollbackConfigKeyId;
@@ -24,7 +25,6 @@ use crate::fdt::read_defer_rollback_protection;
 use crate::instance::EntryBody;
 use crate::instance::Error as InstanceError;
 use crate::instance::{get_recorded_entry, record_instance_entry};
-use crate::PUBLIC_KEY;
 use bssl_crypto::digest::Sha512;
 use diced_open_dice::Hidden;
 use libfdt::Fdt;

@@ -17,7 +17,7 @@
 use crate::{
     arch::platform,
     bionic, heap, logger,
-    memory::{switch_to_dynamic_page_tables, PAGE_SIZE, SIZE_4KB},
+    memory::{PAGE_SIZE, SIZE_4KB, switch_to_dynamic_page_tables},
     power::shutdown,
     rand,
 };

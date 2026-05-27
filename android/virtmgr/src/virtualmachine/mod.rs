@@ -19,36 +19,36 @@ pub mod config;
 
 use crate::aidl as I;
 use crate::crosvm::{
-    get_ramdump_mib, get_swiotlb_mib, is_valid_vm_name, AudioConfig, CrosvmCommand, CrosvmConfig,
-    RunContext, VmInstance, VmState,
+    AudioConfig, CrosvmCommand, CrosvmConfig, RunContext, VmInstance, VmState, get_ramdump_mib,
+    get_swiotlb_mib, is_valid_vm_name,
 };
 use crate::debug_config::DebugConfig;
 use crate::dt_overlay::{
-    create_device_tree_overlay, DeviceTreeOverlayProps, VM_DT_OVERLAY_MAX_SIZE, VM_DT_OVERLAY_PATH,
+    DeviceTreeOverlayProps, VM_DT_OVERLAY_MAX_SIZE, VM_DT_OVERLAY_PATH, create_device_tree_overlay,
 };
 pub(crate) use crate::secretkeeper::{self, IDENTIFIER as SECRETKEEPER_IDENTIFIER};
 use crate::selinux::{
-    check_host_service_permission, check_tee_service_permission, getfilecon, getprevcon, SeContext,
+    SeContext, check_host_service_permission, check_tee_service_permission, getfilecon, getprevcon,
 };
 use crate::virtualization_service::{
-    check_use_custom_virtual_machine, find_partition, CallingPartition, VirtualizationService,
+    CallingPartition, VirtualizationService, check_use_custom_virtual_machine, find_partition,
 };
 use crate::vm_profiles::VmSchedProfile;
 use crate::{get_calling_pid, get_calling_uid};
 
 pub use aidl::VirtualMachineCallbacks;
-use aidl::{to_local_object, VirtualMachine};
-use anyhow::{anyhow, bail, Context, Result};
+use aidl::{VirtualMachine, to_local_object};
+use anyhow::{Context, Result, anyhow, bail};
 use apkverify::{HashAlgorithm, V4Signature};
 use avflog::LogResult;
 use binder::{
-    self, wait_for_interface, DeathRecipient, ExceptionCode, IBinder, IntoBinderResult,
-    ParcelFileDescriptor, Strong,
+    self, DeathRecipient, ExceptionCode, IBinder, IntoBinderResult, ParcelFileDescriptor, Strong,
+    wait_for_interface,
 };
 use config::get_supported_os_names;
 use config::{
-    assemble_shared_paths, check_partitions_for_files, extract_vendor_hashtree_digest,
-    find_early_vm_for_partition, is_custom_config, load_app_config, COMBINED_VM_PROFILES,
+    COMBINED_VM_PROFILES, assemble_shared_paths, check_partitions_for_files,
+    extract_vendor_hashtree_digest, find_early_vm_for_partition, is_custom_config, load_app_config,
 };
 use log::{debug, error, info, warn};
 use microdroid_payload_config::VmPayloadConfig;
@@ -57,7 +57,7 @@ use std::collections::HashSet;
 use std::convert::TryInto;
 use std::ffi::CString;
 use std::fs;
-use std::fs::{create_dir_all, read_dir, remove_dir_all, remove_file, File};
+use std::fs::{File, create_dir_all, read_dir, remove_dir_all, remove_file};
 use std::io::{Seek, SeekFrom, Write};
 use std::num::NonZeroU16;
 use std::os::unix::io::AsRawFd;
@@ -208,23 +208,23 @@ pub(crate) fn to_death_reason(
     if let Ok(status) = result {
         match failure_reason {
             "PVM_FIRMWARE_PUBLIC_KEY_MISMATCH" => {
-                return DeathReason::PVM_FIRMWARE_PUBLIC_KEY_MISMATCH
+                return DeathReason::PVM_FIRMWARE_PUBLIC_KEY_MISMATCH;
             }
             "PVM_FIRMWARE_INSTANCE_IMAGE_CHANGED" => {
-                return DeathReason::PVM_FIRMWARE_INSTANCE_IMAGE_CHANGED
+                return DeathReason::PVM_FIRMWARE_INSTANCE_IMAGE_CHANGED;
             }
             "MICRODROID_FAILED_TO_CONNECT_TO_VIRTUALIZATION_SERVICE" => {
-                return DeathReason::MICRODROID_FAILED_TO_CONNECT_TO_VIRTUALIZATION_SERVICE
+                return DeathReason::MICRODROID_FAILED_TO_CONNECT_TO_VIRTUALIZATION_SERVICE;
             }
             "MICRODROID_PAYLOAD_HAS_CHANGED" => return DeathReason::MICRODROID_PAYLOAD_HAS_CHANGED,
             "MICRODROID_PAYLOAD_VERIFICATION_FAILED" => {
-                return DeathReason::MICRODROID_PAYLOAD_VERIFICATION_FAILED
+                return DeathReason::MICRODROID_PAYLOAD_VERIFICATION_FAILED;
             }
             "MICRODROID_INVALID_PAYLOAD_CONFIG" => {
-                return DeathReason::MICRODROID_INVALID_PAYLOAD_CONFIG
+                return DeathReason::MICRODROID_INVALID_PAYLOAD_CONFIG;
             }
             "MICRODROID_UNKNOWN_RUNTIME_ERROR" => {
-                return DeathReason::MICRODROID_UNKNOWN_RUNTIME_ERROR
+                return DeathReason::MICRODROID_UNKNOWN_RUNTIME_ERROR;
             }
             "HANGUP" => return DeathReason::HANGUP,
             _ => {}
@@ -258,7 +258,7 @@ fn create_early_vm_context(
         Some(path) => path,
         None => {
             return Err(anyhow!("Can't verify the path of PID {}", get_calling_pid()))
-                .or_service_specific_exception(-1)
+                .or_service_specific_exception(-1);
         }
     };
     early_vm.check_exe_paths_match(calling_exe_path)?;

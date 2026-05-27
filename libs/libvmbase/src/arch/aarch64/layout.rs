@@ -16,7 +16,7 @@
 //!
 //! https://crosvm.dev/book/appendix/memory_layout.html#common-layout
 
-use crate::memory::{page_4kb_of, PAGE_SIZE};
+use crate::memory::{PAGE_SIZE, page_4kb_of};
 use core::ops::Range;
 use static_assertions::const_assert_eq;
 

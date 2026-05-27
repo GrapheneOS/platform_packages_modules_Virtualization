@@ -14,18 +14,14 @@
 
 //! Utility functions to query CPU related properties
 
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 
 // Returns the number of CPUs configured in the host system.
 // This matches how crosvm determines the number of logical cores.
 pub(crate) fn get_num_cpus() -> Result<usize> {
     // SAFETY: Only integer constants passed back and forth.
     let ret = unsafe { libc::sysconf(libc::_SC_NPROCESSORS_CONF) };
-    if ret > 0 {
-        Ok(ret.try_into()?)
-    } else {
-        Err(anyhow!(std::io::Error::last_os_error()))
-    }
+    if ret > 0 { Ok(ret.try_into()?) } else { Err(anyhow!(std::io::Error::last_os_error())) }
 }
 
 // Checks if calling process is allowed to use all physical CPUs.
@@ -59,7 +55,7 @@ pub(crate) fn check_if_all_cpus_allowed() -> Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nix::sched::{sched_setaffinity, CpuSet};
+    use nix::sched::{CpuSet, sched_setaffinity};
     use nix::unistd::getpid;
 
     #[test]

@@ -15,7 +15,7 @@
  */
 
 use std::error::Error;
-use std::ffi::{c_void, CStr};
+use std::ffi::{CStr, c_void};
 use std::fmt::{self, Display};
 use std::iter::FusedIterator;
 use std::ptr::{self, NonNull};

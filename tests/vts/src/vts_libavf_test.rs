@@ -15,10 +15,10 @@
 //! Tests running a VM with LLNDK
 
 use android_logger::Config;
-use anyhow::{bail, ensure, Context, Result};
-use log::{info, LevelFilter};
+use anyhow::{Context, Result, bail, ensure};
+use log::{LevelFilter, info};
 use nix::fcntl::OFlag;
-use std::ffi::{c_void, CStr};
+use std::ffi::{CStr, c_void};
 use std::fmt;
 use std::fs::File;
 use std::io::{self, BufWriter, Write};
@@ -26,10 +26,10 @@ use std::os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd, RawFd};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
-use vsock::{VsockListener, VsockStream, VMADDR_CID_HOST};
+use vsock::{VMADDR_CID_HOST, VsockListener, VsockStream};
 
 use avf_compat_bindgen::*;
-use dma_buf_heap_bindgen::{dma_heap_allocation_data, DMA_HEAP_IOC_MAGIC};
+use dma_buf_heap_bindgen::{DMA_HEAP_IOC_MAGIC, dma_heap_allocation_data};
 use memmap2::MmapOptions;
 use vmbase_test_vm_messages::{Request, Response, VM_PORT};
 

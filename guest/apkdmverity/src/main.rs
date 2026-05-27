@@ -23,9 +23,9 @@
 
 #![cfg_attr(test, allow(unused))]
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use apkverify::{HashAlgorithm, V4Signature};
-use clap::{arg, Arg, ArgAction, Command};
+use clap::{Arg, ArgAction, Command, arg};
 use dm::loopdevice;
 use dm::loopdevice::LoopConfigOptions;
 use dm::util;

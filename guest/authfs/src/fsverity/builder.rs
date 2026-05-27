@@ -15,9 +15,9 @@
  */
 
 use super::common::{
-    build_fsverity_digest, merkle_tree_height, FsverityError, Sha256Hash, SHA256_HASH_SIZE,
+    FsverityError, SHA256_HASH_SIZE, Sha256Hash, build_fsverity_digest, merkle_tree_height,
 };
-use crate::common::{divide_roundup, CHUNK_SIZE};
+use crate::common::{CHUNK_SIZE, divide_roundup};
 use bssl_crypto::digest::Sha256;
 
 const HASH_SIZE: usize = SHA256_HASH_SIZE;
@@ -103,11 +103,7 @@ impl MerkleLeaves {
 
     /// Returns whether the `index`-th hash is consistent to `hash`.
     pub fn is_consistent(&self, index: usize, hash: &Sha256Hash) -> bool {
-        if let Some(element) = self.leaves.get(index) {
-            element == hash
-        } else {
-            false
-        }
+        if let Some(element) = self.leaves.get(index) { element == hash } else { false }
     }
 
     fn calculate_root_hash(&self) -> Result<Sha256Hash, FsverityError> {

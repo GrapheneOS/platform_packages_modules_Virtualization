@@ -29,12 +29,12 @@ use {
 
 use crate::instance_starter::CompOsInstance;
 use android_system_virtualizationservice::aidl::android::system::virtualizationservice;
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{Context, Result, anyhow, bail};
 use binder::Strong;
 
 use compos_common_injection::{
-    compos_client::{CompOsType, VmCpuTopology, VmParameters},
     CURRENT_INSTANCE_DIR, DEX2OAT_INSTANCE_DIR, TEST_INSTANCE_DIR,
+    compos_client::{CompOsType, VmCpuTopology, VmParameters},
 };
 
 use log::info;

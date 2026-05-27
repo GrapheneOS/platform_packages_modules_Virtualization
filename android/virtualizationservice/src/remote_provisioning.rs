@@ -23,7 +23,7 @@ use android_hardware_security_rkp::aidl::android::hardware::security::keymint::{
     },
     MacedPublicKey::MacedPublicKey,
     ProtectedData::ProtectedData,
-    RpcHardwareInfo::{RpcHardwareInfo, CURVE_NONE, MIN_SUPPORTED_NUM_KEYS_IN_CSR},
+    RpcHardwareInfo::{CURVE_NONE, MIN_SUPPORTED_NUM_KEYS_IN_CSR, RpcHardwareInfo},
 };
 use anyhow::Context;
 use avflog::LogResult;

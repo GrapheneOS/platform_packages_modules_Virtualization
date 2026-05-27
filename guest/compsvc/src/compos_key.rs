@@ -16,7 +16,7 @@
 
 #[cfg_attr(test, mockall::automock, allow(dead_code))]
 pub mod wrapper {
-    use anyhow::{bail, Context, Result};
+    use anyhow::{Context, Result, bail};
     use std::io::Write;
     use std::process::{Command, Stdio};
 

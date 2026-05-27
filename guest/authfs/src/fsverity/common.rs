@@ -19,7 +19,7 @@ use std::io;
 use thiserror::Error;
 
 use super::sys::{FS_VERITY_HASH_ALG_SHA256, FS_VERITY_LOG_BLOCKSIZE, FS_VERITY_VERSION};
-use crate::common::{divide_roundup, CHUNK_SIZE};
+use crate::common::{CHUNK_SIZE, divide_roundup};
 use bssl_crypto::digest::Sha256;
 
 /// Output size of SHA-256 in bytes.

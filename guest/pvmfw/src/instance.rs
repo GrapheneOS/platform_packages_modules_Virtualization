@@ -27,12 +27,12 @@ use diced_open_dice::Hidden;
 use log::trace;
 use uuid::Uuid;
 use virtio_drivers::transport::{
-    pci::bus::{ConfigurationAccess, PciRoot},
     DeviceType, Transport,
+    pci::bus::{ConfigurationAccess, PciRoot},
 };
 use vmbase::util::ceiling_div;
-use vmbase::virtio::pci::{PciTransportIterator, VirtIOBlk};
 use vmbase::virtio::HalImpl;
+use vmbase::virtio::pci::{PciTransportIterator, VirtIOBlk};
 use zerocopy::FromBytes;
 use zerocopy::Immutable;
 use zerocopy::IntoBytes;
@@ -215,7 +215,7 @@ fn locate_entry(partition: &mut Partition) -> Result<PvmfwEntry> {
         match (header.uuid(), header.payload_size()) {
             (uuid, _) if uuid.is_nil() => return Ok(PvmfwEntry::New { header_index }),
             (PvmfwEntry::UUID, payload_size) => {
-                return Ok(PvmfwEntry::Existing { header_index, payload_size })
+                return Ok(PvmfwEntry::Existing { header_index, payload_size });
             }
             (uuid, payload_size) => {
                 trace!("Skipping instance.img entry {uuid}: {payload_size:?} bytes");

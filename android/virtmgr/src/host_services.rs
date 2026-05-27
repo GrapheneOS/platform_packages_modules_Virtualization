@@ -13,7 +13,7 @@
 // limitations under the License.
 
 use crate::aidl as I;
-use anyhow::{anyhow, Context};
+use anyhow::{Context, anyhow};
 use avflog::LogResult;
 use binder::{BinderFeatures, ExceptionCode, Interface, IntoBinderResult, SpIBinder, Strong};
 use libc::VMADDR_PORT_ANY;
@@ -70,7 +70,7 @@ pub fn get_service_connection_info(name: &str, cid: u32) -> binder::Result<Vsock
         _ => {
             return Err(anyhow!("Unknown service"))
                 .with_log()
-                .or_binder_exception(ExceptionCode::SECURITY)
+                .or_binder_exception(ExceptionCode::SECURITY);
         }
     };
     start_delegator_vsock_service(service_binder, name, cid)

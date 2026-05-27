@@ -14,9 +14,9 @@
 
 //! Logic for configuring and enabling a ZRAM-backed swap device.
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result, anyhow};
 use log::warn;
-use std::fs::{read_to_string, OpenOptions};
+use std::fs::{OpenOptions, read_to_string};
 use std::io::{Error, Read, Seek, SeekFrom, Write};
 use uuid::Uuid;
 

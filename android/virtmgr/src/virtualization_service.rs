@@ -21,11 +21,11 @@ use crate::debug_config::DebugPolicy;
 use crate::payload::ApexInfoList;
 use crate::secretkeeper;
 use crate::virtualmachine::{
-    clone_file, create_or_update_idsig_file, create_vm_internal, format_as_android_vm_instance,
-    format_as_encryptedstore, global_service, round_up, SUPPORTED_OS_NAMES,
+    SUPPORTED_OS_NAMES, clone_file, create_or_update_idsig_file, create_vm_internal,
+    format_as_android_vm_instance, format_as_encryptedstore, global_service, round_up,
 };
 use crate::{get_calling_pid, get_calling_uid};
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result, anyhow};
 use binder::{
     self, ExceptionCode, Interface, IntoBinderResult, ParcelFileDescriptor, Status, StatusCode,
     Strong,

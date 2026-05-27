@@ -18,9 +18,9 @@ use crate::dice::SubComponent;
 use alloc::vec;
 use alloc::vec::Vec;
 use der::{
+    Decode, Sequence,
     asn1::{BitString, ObjectIdentifier, OctetString, Utf8StringRef},
     oid::AssociatedOid,
-    Decode, Sequence,
 };
 use spki::{AlgorithmIdentifier, SubjectPublicKeyInfo};
 use x509_cert::{

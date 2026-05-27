@@ -22,13 +22,13 @@ use android_system_virtualizationservice::{
     },
     binder::{ParcelFileDescriptor, ProcessState},
 };
-use anyhow::anyhow;
 use anyhow::Context;
 use anyhow::Error;
 use anyhow::Result;
+use anyhow::anyhow;
 use log::info;
-use std::fs::read_to_string;
 use std::fs::File;
+use std::fs::read_to_string;
 use std::io::Write;
 use std::process::Command;
 use vmclient::VmInstance;
@@ -177,7 +177,9 @@ fn run_test(protected: bool, golden_dt: &str) -> Result<()> {
     if is_updatable {
         dtcompare_cmd.arg("--ignore-path-value").arg("/avf/secretkeeper_public_key");
     } else if vsr_api_level()? >= 202504 {
-        return Err(anyhow!("Secretkeeper support missing on vendor API >= 202504. Secretkeeper needs to be implemented."));
+        return Err(anyhow!(
+            "Secretkeeper support missing on vendor API >= 202504. Secretkeeper needs to be implemented."
+        ));
     } else {
         dtcompare_cmd
             .arg("--ignore-path")

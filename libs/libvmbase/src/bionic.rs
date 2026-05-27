@@ -15,10 +15,10 @@
 //! Low-level compatibility layer between baremetal Rust and Bionic C functions.
 
 use crate::rand::fill_with_entropy;
+use core::ffi::CStr;
 use core::ffi::c_char;
 use core::ffi::c_int;
 use core::ffi::c_void;
-use core::ffi::CStr;
 use core::slice;
 use core::str;
 
@@ -229,11 +229,7 @@ unsafe extern "C" fn perror(s: *const c_char) {
     } else {
         // SAFETY: The caller promised that `s` is a valid NUL-terminated string.
         let c_str = unsafe { CStr::from_ptr(s) };
-        if c_str.is_empty() {
-            None
-        } else {
-            Some(c_str.to_str().unwrap())
-        }
+        if c_str.is_empty() { None } else { Some(c_str.to_str().unwrap()) }
     };
 
     let error = cstr_error(get_errno()).to_str().unwrap();

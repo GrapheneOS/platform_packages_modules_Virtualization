@@ -14,9 +14,9 @@
 
 //! Database of VM IDs.
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result, anyhow};
 use log::{debug, error, info, warn};
-use rusqlite::{params, params_from_iter, Connection, OpenFlags, Rows};
+use rusqlite::{Connection, OpenFlags, Rows, params, params_from_iter};
 use std::path::PathBuf;
 
 /// Subdirectory to hold the database.

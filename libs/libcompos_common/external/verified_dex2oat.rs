@@ -63,7 +63,7 @@ use compos_bindgen::{
 };
 use parking_lot::{Condvar, Mutex};
 use std::{
-    ffi::{c_char, c_int, CStr, CString},
+    ffi::{CStr, CString, c_char, c_int},
     marker::{Send, Sync},
     mem::ManuallyDrop,
     os::{fd::BorrowedFd, raw::c_void},
@@ -256,8 +256,9 @@ enum CompilationState {
 /// The lifetime of this context is tied to the lifetime of the compilation it represents.
 ///
 /// see `AVerifiedDex2Oat_createCompilationContext`
-#[allow(dead_code)] // The fields contained within will be read by AVerifiedDex2Oat_start in the
-                    // future, at which point this allow can be removed.
+// The fields contained within will be read by AVerifiedDex2Oat_start in the
+// future, at which point this allow can be removed.
+#[allow(dead_code)]
 struct CompilationContext {
     dex2oat_callback: Option<Strong<dyn IDex2OatTaskCallback>>,
     cancellation_callback: Option<Strong<dyn ICompilationTask>>,
@@ -361,7 +362,10 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_CompilationContext_addArg(
         !format_string.is_null(),
         "AVerifiedDex2Oat_CompilationContext_addArg called with a null "
     );
-    assert!(!(fd_count > 0 && fds.is_null()), "AVerifiedDex2Oat_CompilationContext_addArg called with a non-zero fd_count but a null fds pointer");
+    assert!(
+        !(fd_count > 0 && fds.is_null()),
+        "AVerifiedDex2Oat_CompilationContext_addArg called with a non-zero fd_count but a null fds pointer"
+    );
 
     // SAFETY: The caller guarantees that `fds` points to a valid array of `c_int`
     // file descriptors with `fd_count` elements.

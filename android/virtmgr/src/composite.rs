@@ -15,8 +15,8 @@
 //! Functions for creating a composite disk image.
 
 use crate::aidl as I;
-use anyhow::{bail, Context, Error};
-use disk::{create_composite_disk, ImagePartitionType, PartitionInfo};
+use anyhow::{Context, Error, bail};
+use disk::{ImagePartitionType, PartitionInfo, create_composite_disk};
 use dm::util::blkgetsize64_from_file;
 use std::fs::{File, OpenOptions};
 use std::io::ErrorKind;

@@ -19,11 +19,11 @@ use crate::{
         layout::{UART_ADDRESSES, UART_PAGE_ADDR},
         uart::Uart,
     },
-    memory::{SIZE_16KB, SIZE_4KB},
+    memory::{SIZE_4KB, SIZE_16KB},
 };
 use smccc::{
-    psci::{system_off, system_reset},
     Hvc,
+    psci::{system_off, system_reset},
 };
 use spin::{mutex::SpinMutex, once::Once};
 use static_assertions::const_assert_eq;

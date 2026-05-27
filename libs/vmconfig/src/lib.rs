@@ -26,7 +26,7 @@ use android_system_virtualizationservice::{
     binder::ParcelFileDescriptor,
 };
 
-use anyhow::{anyhow, bail, ensure, Context, Error, Result};
+use anyhow::{Context, Error, Result, anyhow, bail, ensure};
 use semver::VersionReq;
 use serde::{Deserialize, Serialize};
 use std::convert::TryInto;

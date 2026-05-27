@@ -14,10 +14,10 @@
 
 //! acpi::Handler implementation
 
-use crate::memory::{map_rodata, phys_to_virt, unmap, PAGE_SIZE};
+use crate::memory::{PAGE_SIZE, map_rodata, phys_to_virt, unmap};
 use crate::util::unchecked_align_down;
-use acpi::{aml::AmlError, Handle, Handler, PciAddress, PhysicalMapping};
-use alloc::collections::{btree_map::Entry, BTreeMap};
+use acpi::{Handle, Handler, PciAddress, PhysicalMapping, aml::AmlError};
+use alloc::collections::{BTreeMap, btree_map::Entry};
 use core::num::NonZeroUsize;
 use log::warn;
 use spin::mutex::SpinMutex;

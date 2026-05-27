@@ -24,7 +24,7 @@ use std::os::unix::io::{AsRawFd, FromRawFd, IntoRawFd, RawFd};
 use std::os::unix::net::UnixStream;
 use std::result;
 
-use libc::{self, c_void, shutdown, EPIPE, SHUT_WR};
+use libc::{self, EPIPE, SHUT_WR, c_void, shutdown};
 use vsock::VsockAddr;
 use vsock::VsockStream;
 

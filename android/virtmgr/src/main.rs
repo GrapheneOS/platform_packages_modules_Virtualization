@@ -30,13 +30,13 @@ mod virtualmachine;
 mod vm_profiles;
 
 use crate::virtualization_service::VirtualizationService;
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use binder::{BinderFeatures, ProcessState};
 use clap::Parser;
 use command_fds::inherited::{init_inherited_fds, take_fd_ownership};
-use log::{error, info, LevelFilter};
-use nix::sys::signal::{sigaction, SaFlags, SigAction, SigHandler, SigSet, Signal};
-use nix::unistd::{setpgid, write, Pid, Uid};
+use log::{LevelFilter, error, info};
+use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, sigaction};
+use nix::unistd::{Pid, Uid, setpgid, write};
 use rpcbinder::{FileDescriptorTransportMode, RpcServer};
 use std::os::unix::io::{AsFd, RawFd};
 use std::os::unix::raw::{pid_t, uid_t};

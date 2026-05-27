@@ -34,8 +34,8 @@ pub use crate::arch::aarch64::page_table::PageTable;
 pub use crate::arch::x86_64::page_table::PageTable;
 
 pub use util::{
-    flush, flushed_zeroize, page_4kb_of, PAGE_SIZE, SIZE_128KB, SIZE_16KB, SIZE_256KB, SIZE_2MB,
-    SIZE_4KB, SIZE_4MB, SIZE_640KB, SIZE_64KB,
+    PAGE_SIZE, SIZE_2MB, SIZE_4KB, SIZE_4MB, SIZE_16KB, SIZE_64KB, SIZE_128KB, SIZE_256KB,
+    SIZE_640KB, flush, flushed_zeroize, page_4kb_of,
 };
 
 pub(crate) use shared::{alloc_shared, dealloc_shared};

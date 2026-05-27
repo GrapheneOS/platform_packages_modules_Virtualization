@@ -17,25 +17,25 @@
 use anyhow::Result;
 use log::error;
 use nix::{
-    errno::Errno, fcntl::openat, fcntl::OFlag, sys::stat::fchmod, sys::stat::mkdirat,
-    sys::stat::mode_t, sys::stat::Mode, sys::statvfs::statvfs, sys::statvfs::Statvfs,
-    unistd::unlinkat, unistd::UnlinkatFlags,
+    errno::Errno, fcntl::OFlag, fcntl::openat, sys::stat::Mode, sys::stat::fchmod,
+    sys::stat::mkdirat, sys::stat::mode_t, sys::statvfs::Statvfs, sys::statvfs::statvfs,
+    unistd::UnlinkatFlags, unistd::unlinkat,
 };
 use std::cmp::min;
-use std::collections::{btree_map, BTreeMap};
+use std::collections::{BTreeMap, btree_map};
 use std::convert::TryInto;
 use std::fs::File;
 use std::io;
 use std::os::unix::fs::FileExt;
 use std::os::unix::io::{AsFd, AsRawFd, BorrowedFd, OwnedFd};
-use std::path::{Component, Path, PathBuf, MAIN_SEPARATOR};
+use std::path::{Component, MAIN_SEPARATOR, Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
 use authfs_aidl_interface::aidl::com::android::virt::fs::IVirtFdService::{
     BnVirtFdService, FsStat::FsStat, IVirtFdService, MAX_REQUESTING_DATA,
 };
 use authfs_fsverity_metadata::{
-    get_fsverity_metadata_path, parse_fsverity_metadata, FSVerityMetadata,
+    FSVerityMetadata, get_fsverity_metadata_path, parse_fsverity_metadata,
 };
 use binder::{
     BinderFeatures, ExceptionCode, Interface, Result as BinderResult, Status, StatusCode, Strong,
@@ -415,18 +415,10 @@ fn validate_and_cast_size(size: i32) -> Result<usize, Status> {
 }
 
 fn validate_basename(name: &str) -> BinderResult<()> {
-    if name.contains(MAIN_SEPARATOR) {
-        Err(new_errno_error(Errno::EINVAL))
-    } else {
-        Ok(())
-    }
+    if name.contains(MAIN_SEPARATOR) { Err(new_errno_error(Errno::EINVAL)) } else { Ok(()) }
 }
 
 fn validate_file_mode(mode: i32) -> BinderResult<Mode> {
     let mode = Mode::from_bits(mode as mode_t).ok_or_else(|| new_errno_error(Errno::EINVAL))?;
-    if mode.intersects(FORBIDDEN_MODES) {
-        Err(new_errno_error(Errno::EPERM))
-    } else {
-        Ok(mode)
-    }
+    if mode.intersects(FORBIDDEN_MODES) { Err(new_errno_error(Errno::EPERM)) } else { Ok(mode) }
 }

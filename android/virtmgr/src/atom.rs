@@ -19,7 +19,7 @@ use crate::cpu_utils::get_num_cpus;
 use crate::crosvm::VmMetric;
 use crate::get_calling_uid;
 use crate::virtualmachine;
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use binder::{ParcelFileDescriptor, Status, Strong};
 use log::{info, warn};
 use microdroid_payload_config::VmPayloadConfig;

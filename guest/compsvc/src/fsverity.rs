@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use libc::getxattr;
 use std::ffi::CString;
 use std::io;

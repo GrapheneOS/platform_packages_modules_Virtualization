@@ -14,15 +14,15 @@
 
 //! Helper functions for VM DTBO operations.
 
-use anyhow::{bail, Context};
+use anyhow::{Context, bail};
 use rustutils::android::system_properties;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::mem::size_of;
 use std::path::PathBuf;
 use zerocopy::{
-    byteorder::{BigEndian, U32},
     FromBytes,
+    byteorder::{BigEndian, U32},
 };
 
 const DT_TABLE_MAGIC: u32 = 0xd7b7ab1e;

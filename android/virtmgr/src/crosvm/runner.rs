@@ -15,9 +15,9 @@
 //! This module is responsible for spawning and managing the lifecycle of crosvm processes.
 
 use super::{CrosvmCommand, CrosvmConfig};
-use anyhow::{bail, Error, Result};
+use anyhow::{Error, Result, bail};
 use command_fds::CommandFdExt;
-use libc::{sysconf, _SC_CLK_TCK};
+use libc::{_SC_CLK_TCK, sysconf};
 use log::{debug, info, warn};
 use regex::{Captures, Regex};
 use shared_child::SharedChild;

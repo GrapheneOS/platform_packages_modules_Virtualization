@@ -21,11 +21,11 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 pub use chain::DiceChainInfo;
-use ciborium::cbor;
 use ciborium::Value;
+use ciborium::cbor;
 use core::mem::size_of;
 use diced_open_dice::{
-    bcc_handover_main_flow, hash, Config, DiceContext, DiceMode, Hash, InputValues, HIDDEN_SIZE,
+    Config, DiceContext, DiceMode, HIDDEN_SIZE, Hash, InputValues, bcc_handover_main_flow, hash,
 };
 use pvmfw_avb::{Capability, DebugLevel, Digest, VerifiedBootData};
 use zerocopy::Immutable;
@@ -189,16 +189,16 @@ impl PartialInputs {
 #[cfg(test)]
 mod tests {
     use crate::{
-        Hash, PartialInputs, COMPONENT_NAME_KEY, INSTANCE_HASH_KEY, RKP_VM_MARKER_KEY,
+        COMPONENT_NAME_KEY, Hash, INSTANCE_HASH_KEY, PartialInputs, RKP_VM_MARKER_KEY,
         SECURITY_VERSION_KEY,
     };
     use ciborium::Value;
-    use diced_open_dice::bcc_handover_parse;
     use diced_open_dice::DiceArtifacts;
     use diced_open_dice::DiceContext;
     use diced_open_dice::DiceMode;
-    use diced_open_dice::KeyAlgorithm;
     use diced_open_dice::HIDDEN_SIZE;
+    use diced_open_dice::KeyAlgorithm;
+    use diced_open_dice::bcc_handover_parse;
     use diced_sample_inputs::make_sample_bcc_and_cdis;
     use hwtrust::{
         dice,
@@ -207,7 +207,7 @@ mod tests {
     use pvmfw_avb::Capability;
     use pvmfw_avb::DebugLevel;
     use pvmfw_avb::VerifiedBootData;
-    use pvmfw_avb::{Digest, DIGEST_LEN};
+    use pvmfw_avb::{DIGEST_LEN, Digest};
     use std::collections::HashMap;
     use std::mem::size_of;
     use std::vec;

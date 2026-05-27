@@ -26,5 +26,5 @@ mod v3;
 mod v4;
 
 pub use algorithms::{HashAlgorithm, SignatureAlgorithmID};
-pub use v3::{extract_signed_data, verify, SignedData};
-pub use v4::{get_apk_digest, V4Signature};
+pub use v3::{SignedData, extract_signed_data, verify};
+pub use v4::{V4Signature, get_apk_digest};
