@@ -13,13 +13,13 @@
 // limitations under the License.
 
 use crate::instance::{ApexData, ApkData};
-use crate::{is_debuggable, is_strict_boot, MicrodroidData, DEBUGGABLE_PROP};
-use anyhow::{bail, Context, Result};
+use crate::{DEBUGGABLE_PROP, MicrodroidData, is_debuggable, is_strict_boot};
+use anyhow::{Context, Result, bail};
 use bssl_crypto::digest::Sha512;
-use ciborium::{cbor, Value};
+use ciborium::{Value, cbor};
 use coset::CborSerializable;
 use dice_driver::DiceDriver;
-use diced_open_dice::{Hidden, OwnedDiceArtifacts, HIDDEN_SIZE};
+use diced_open_dice::{HIDDEN_SIZE, Hidden, OwnedDiceArtifacts};
 use microdroid_metadata::PayloadMetadata;
 use rustutils::android::system_properties;
 use std::iter::once;

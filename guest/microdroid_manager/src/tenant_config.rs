@@ -14,9 +14,9 @@
 
 //! Tenant Configuration validation logic.
 
-use crate::instance::{ApexData, ApkData};
 use crate::MicrodroidError;
-use anyhow::{bail, Result};
+use crate::instance::{ApexData, ApkData};
+use anyhow::{Result, bail};
 use bssl_crypto::digest::Sha512;
 use microdroid_payload_config::TenantConfig;
 use std::collections::{HashMap, HashSet};
@@ -197,8 +197,10 @@ mod tests {
             ),
         ];
 
-        assert!(validate_tenants_against_tenant_config(&tenant_apk, &tenant_apex, &tenant_config)
-            .is_ok());
+        assert!(
+            validate_tenants_against_tenant_config(&tenant_apk, &tenant_apex, &tenant_config)
+                .is_ok()
+        );
     }
 
     #[test]
@@ -243,10 +245,12 @@ mod tests {
         let tenant_config = vec![create_apk_config("com.test.apk2", 0, None)];
         let result = validate_tenants_against_tenant_config(&tenant_apk, &[], &tenant_config);
         assert!(result.is_err());
-        assert!(result
-            .unwrap_err()
-            .to_string()
-            .contains("APK tenant 'com.test.apk2' from config not provided"));
+        assert!(
+            result
+                .unwrap_err()
+                .to_string()
+                .contains("APK tenant 'com.test.apk2' from config not provided")
+        );
     }
 
     #[test]
@@ -260,10 +264,9 @@ mod tests {
         let result =
             validate_tenants_against_tenant_config(&tenant_apk, &tenant_apex, &tenant_config);
         assert!(result.is_err());
-        assert!(result
-            .unwrap_err()
-            .to_string()
-            .contains("version (9) is less than min_version (10)"));
+        assert!(
+            result.unwrap_err().to_string().contains("version (9) is less than min_version (10)")
+        );
     }
 
     #[test]
@@ -278,10 +281,9 @@ mod tests {
         let result =
             validate_tenants_against_tenant_config(&tenant_apk, &tenant_apex, &tenant_config);
         assert!(result.is_err());
-        assert!(result
-            .unwrap_err()
-            .to_string()
-            .contains("version (4) is less than min_version (5)"));
+        assert!(
+            result.unwrap_err().to_string().contains("version (4) is less than min_version (5)")
+        );
     }
 
     #[test]
@@ -298,10 +300,9 @@ mod tests {
         let result =
             validate_tenants_against_tenant_config(&tenant_apk, &tenant_apex, &tenant_config);
         assert!(result.is_err());
-        assert!(result
-            .unwrap_err()
-            .to_string()
-            .contains("version (19) is less than min_version (20)"));
+        assert!(
+            result.unwrap_err().to_string().contains("version (19) is less than min_version (20)")
+        );
     }
 
     #[test]

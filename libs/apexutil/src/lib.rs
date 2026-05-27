@@ -20,8 +20,8 @@ use std::fs::File;
 use std::io::{self, Read};
 use thiserror::Error;
 use vbmeta::VbMetaImage;
-use zip::result::ZipError;
 use zip::ZipArchive;
+use zip::result::ZipError;
 
 const APEX_PUBKEY_ENTRY: &str = "apex_pubkey";
 const APEX_PAYLOAD_ENTRY: &str = "apex_payload.img";

@@ -12,17 +12,17 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+use crate::MicrodroidError;
 use crate::instance::{ApexData, ApkData, EncryptedStoreMode, MicrodroidData};
 use crate::payload::{get_apex_data_from_payload, get_tenant_apex_data_from_payload, to_metadata};
-use crate::MicrodroidError;
-use anyhow::{anyhow, ensure, Context, Result};
-use apkmanifest::{get_manifest_info, ApkManifestInfo};
-use apkverify::{extract_signed_data, verify, V4Signature};
+use anyhow::{Context, Result, anyhow, ensure};
+use apkmanifest::{ApkManifestInfo, get_manifest_info};
+use apkverify::{V4Signature, extract_signed_data, verify};
 use bssl_crypto::digest::Sha512;
 use glob::glob;
 use itertools::sorted;
 use log::{info, warn};
-use microdroid_metadata::{write_metadata, Metadata};
+use microdroid_metadata::{Metadata, write_metadata};
 use rustutils::android::system_properties;
 use std::fs::OpenOptions;
 use std::path::Path;
@@ -247,7 +247,9 @@ pub(crate) fn integrity_protect_tenant_apks() -> Result<Vec<ApkData>> {
 fn validate_manifest_info(info: &ApkManifestInfo) -> Result<()> {
     ensure!(
         info.has_relaxed_rollback_protection_permission == info.rollback_index.is_some(),
-        MicrodroidError::PayloadVerificationFailed(String::from("to opt in relaxed rollback protection scheme manifest must request android.permission.USE_RELAXED_MICRODROID_ROLLBACK_PROTECTION permission and set the android.system.virtualmachine.ROLLBACK_INDEX property"))
+        MicrodroidError::PayloadVerificationFailed(String::from(
+            "to opt in relaxed rollback protection scheme manifest must request android.permission.USE_RELAXED_MICRODROID_ROLLBACK_PROTECTION permission and set the android.system.virtualmachine.ROLLBACK_INDEX property"
+        ))
     );
     Ok(())
 }

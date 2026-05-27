@@ -18,7 +18,7 @@
 
 use alloc::vec::Vec;
 use ciborium::value::Value;
-use coset::{iana, Algorithm, CborSerializable, CoseKey};
+use coset::{Algorithm, CborSerializable, CoseKey, iana};
 use diced_open_dice::DiceMode;
 use log::trace;
 
