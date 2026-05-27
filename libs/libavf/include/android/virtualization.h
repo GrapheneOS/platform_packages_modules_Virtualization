@@ -208,6 +208,9 @@ int AVirtualMachineRawConfig_addCustomMemoryBackingFile(AVirtualMachineRawConfig
  * Here's the format of the device tree overlay blob.
  * link: https://source.android.com/docs/core/architecture/dto
  *
+ * The overlay will be rejected if `AVirtualMachineRawConfig_setHypervisorSpecificAuthMethod`
+ * isn't also called on the VM.
+ *
  * \param config a virtual machine config object.
  * \param fd a readable, seekable, and sized (i.e. report a valid size using fstat()) file
  *   descriptor containing device tree overlay, or -1 to unset.
