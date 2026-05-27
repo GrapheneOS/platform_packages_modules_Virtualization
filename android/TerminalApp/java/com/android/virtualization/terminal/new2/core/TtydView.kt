@@ -53,7 +53,9 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
     var onTitleChanged: ((String) -> Unit)? = null
     override var onKeyProcessed: (() -> Unit)? = null
     var onFontSizeChanged: ((Int) -> Unit)? = null
+    var onFontSizeResetRequested: (() -> Unit)? = null
     private var preferredFontSize = DEFAULT_FONT_SIZE
+    private var isManualZoom = false
     private var fontSize = (context.resources.configuration.fontScale * preferredFontSize).toInt()
 
     private val scaleGestureDetector =
@@ -137,7 +139,12 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        val newFontSize = (newConfig.fontScale * preferredFontSize).toInt()
+        val displayScale = getDisplayScaleFactor()
+        val newFontSize = if (isManualZoom) {
+            (preferredFontSize * displayScale).toInt()
+        } else {
+            (preferredFontSize * newConfig.fontScale * displayScale).toInt()
+        }
         if (fontSize != newFontSize) {
             fontSize = newFontSize
             updateFontSize()
@@ -165,13 +172,7 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
                     return true
                 }
                 KeyEvent.KEYCODE_0 -> {
-                    val defaultFontSize =
-                        (context.resources.configuration.fontScale * DEFAULT_FONT_SIZE).toInt()
-                    if (fontSize != defaultFontSize) {
-                        fontSize = defaultFontSize
-                        updateFontSize()
-                        notifyFontSizeChanged()
-                    }
+                    onFontSizeResetRequested?.invoke()
                     return true
                 }
             }
@@ -184,20 +185,37 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
         evaluateJavascript("if (window.term) { term.options.theme = $themeJs; }", null)
     }
 
-    fun setPreferredFontSize(preferredSize: Int) {
+    fun setPreferredFontSize(preferredSize: Int, isManualZoom: Boolean) {
         val coerced = preferredSize.coerceIn(SettingsViewModel.MIN_FONT_SIZE, SettingsViewModel.MAX_FONT_SIZE)
         this.preferredFontSize = coerced
-        val fontScale = context.resources.configuration.fontScale
-        val newFontSize = (coerced * fontScale).toInt()
+        this.isManualZoom = isManualZoom
+        val displayScale = getDisplayScaleFactor()
+        
+        val newFontSize = if (isManualZoom) {
+            (coerced * displayScale).toInt()
+        } else {
+            val fontScale = context.resources.configuration.fontScale
+            (coerced * fontScale * displayScale).toInt()
+        }
+        
         if (this.fontSize != newFontSize) {
             this.fontSize = newFontSize
             updateFontSize()
         }
     }
 
+    private fun getDisplayScaleFactor(): Float {
+        val d = display ?: return 1.0f
+        return if (d.displayId != android.view.Display.DEFAULT_DISPLAY) {
+            1.2f
+        } else {
+            1.0f
+        }
+    }
+
     private fun notifyFontSizeChanged() {
-        val fontScale = context.resources.configuration.fontScale
-        val preferredSize = (fontSize / fontScale).roundToInt()
+        val displayScale = getDisplayScaleFactor()
+        val preferredSize = (fontSize / displayScale).roundToInt()
         onFontSizeChanged?.invoke(preferredSize)
     }
 

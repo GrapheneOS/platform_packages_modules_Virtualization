@@ -99,7 +99,10 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
                     onSessionDiscard = { VmController.requestSessionDiscard(sessionId) }
                     onTitleChanged = { title -> _title.value = title }
                     onFontSizeChanged = { preferredSize ->
-                        sharedSettingsViewModel.setFontSize(preferredSize)
+                        sharedSettingsViewModel.setFontSize(preferredSize, isManual = true)
+                    }
+                    onFontSizeResetRequested = {
+                        sharedSettingsViewModel.resetFontSize()
                     }
                     load(terminalAddress)
                 }
@@ -116,12 +119,16 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
             }
 
             viewModelScope.launch {
-                combine(sharedSettingsViewModel.fontSize, uiState) { fontSize, state ->
-                        Pair(fontSize, state)
+                combine(
+                        sharedSettingsViewModel.fontSize,
+                        sharedSettingsViewModel.isManualZoom,
+                        uiState,
+                    ) { fontSize, isManualZoom, state ->
+                        Triple(fontSize, isManualZoom, state)
                     }
-                    .collect { (fontSize, state) ->
+                    .collect { (fontSize, isManualZoom, state) ->
                         if (state == TerminalUiState.Ready) {
-                            ttydView?.setPreferredFontSize(fontSize)
+                            ttydView?.setPreferredFontSize(fontSize, isManualZoom)
                         }
                     }
             }
