@@ -16,10 +16,10 @@
 
 use android_system_virtualizationservice::{
     aidl::android::system::virtualizationservice::{
-        AssignedDevices::AssignedDevices, CpuOptions::CpuOptions,
-        CpuOptions::CpuTopology::CpuTopology, DiskImage::DiskImage as AidlDiskImage,
-        Partition::Partition as AidlPartition, UsbConfig::UsbConfig as AidlUsbConfig,
-        VirtualMachineAppConfig::DebugLevel::DebugLevel,
+        AssignableDeviceSelector::AssignableDeviceSelector, CpuOptions::CpuOptions,
+        CpuOptions::CpuTopology::CpuTopology, DeviceAssignmentConfig::DeviceAssignmentConfig,
+        DiskImage::DiskImage as AidlDiskImage, Partition::Partition as AidlPartition,
+        UsbConfig::UsbConfig as AidlUsbConfig, VirtualMachineAppConfig::DebugLevel::DebugLevel,
         VirtualMachineConfig::VirtualMachineConfig,
         VirtualMachineRawConfig::VirtualMachineRawConfig,
     },
@@ -146,16 +146,17 @@ impl VmConfig {
             memoryMib: memory_mib,
             cpuOptions: cpu_options,
             platformVersion: self.platform_version.to_string(),
-            devices: AssignedDevices::Devices(
-                self.devices
+            deviceAssignmentConfig: DeviceAssignmentConfig {
+                devices: self
+                    .devices
                     .iter()
                     .map(|x| {
                         x.to_str()
-                            .map(String::from)
+                            .map(|s| AssignableDeviceSelector::ByPath(String::from(s)))
                             .ok_or(anyhow!("Failed to convert {x:?} to String"))
                     })
-                    .collect::<Result<_>>()?,
-            ),
+                    .collect::<Result<Vec<_>>>()?,
+            },
             consoleInputDevice: self.console_input_device.clone(),
             usbConfig: usb_config,
             balloon: true,

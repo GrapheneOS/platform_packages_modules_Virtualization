@@ -147,9 +147,11 @@ pub fn command_run_app(
             .devices()
             .iter()
             .map(|x| {
-                x.to_str().map(String::from).ok_or(anyhow!("Failed to convert {x:?} to String"))
+                x.to_str()
+                    .map(|s| I::AssignableDeviceSelector::ByPath(String::from(s)))
+                    .ok_or(anyhow!("Failed to convert {x:?} to String"))
             })
-            .collect::<Result<_, _>>()?,
+            .collect::<Result<Vec<_>, _>>()?,
         networkSupported: config.common.network_supported(),
         teeServices: config.common.tee_services,
         ..Default::default()

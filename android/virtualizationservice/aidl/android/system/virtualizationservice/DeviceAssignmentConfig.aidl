@@ -1,5 +1,5 @@
 /*
- * Copyright 2021 The Android Open Source Project
+ * Copyright 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,10 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 package android.system.virtualizationservice;
 
-/** Assigned devices */
-union AssignedDevices {
-    /** List of SysFS nodes of devices to be assigned for VFIO */
-    String[] devices = {};
+import android.system.virtualizationservice.AssignableDeviceSelector;
+
+/** Configuration for device assignment. */
+@RustDerive(Clone=true)
+parcelable DeviceAssignmentConfig {
+    /** List of devices to be assigned. */
+    AssignableDeviceSelector[] devices;
 }

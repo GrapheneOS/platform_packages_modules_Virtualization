@@ -964,7 +964,7 @@ impl CrosvmCommand {
     }
 
     fn add_assigned_devices_arg(&mut self, context: &RunContext) -> Result<()> {
-        let I::AssignedDevices::Devices(devices) = &context.config.devices;
+        let devices = &context.config.deviceAssignmentConfig.devices;
         if devices.is_empty() {
             return Ok(());
         }
@@ -972,8 +972,16 @@ impl CrosvmCommand {
             bail!("VFIO devices not supported for early VMs yet");
         }
 
+        let devices: Vec<String> = devices
+            .iter()
+            .map(|d| {
+                let I::AssignableDeviceSelector::ByPath(path) = d;
+                path.clone()
+            })
+            .collect();
+
         let vfio_devices =
-            virtualmachine::global_service().unwrap().bindDevicesToVfioDriver(devices)?;
+            virtualmachine::global_service().unwrap().bindDevicesToVfioDriver(&devices)?;
 
         for device in vfio_devices.iter() {
             let path = Path::new(&device.getSysfsPath()?).canonicalize()?;

@@ -401,7 +401,8 @@ pub fn load_app_config(
             append_kernel_param("androidboot.microdroid.mount_vendor=1", &mut vm_config)
         }
 
-        vm_config.devices = I::AssignedDevices::Devices(custom_config.devices.clone());
+        vm_config.deviceAssignmentConfig =
+            I::DeviceAssignmentConfig { devices: custom_config.devices.clone() };
         vm_config.networkSupported = custom_config.networkSupported;
 
         for param in custom_config.extraKernelCmdlineParams.iter() {

@@ -16,6 +16,7 @@
 package android.system.virtualizationservice;
 
 import android.system.virtualizationcommon.IEncryptedStoreKEK;
+import android.system.virtualizationservice.AssignableDeviceSelector;
 import android.system.virtualizationservice.CpuOptions;
 import android.system.virtualizationservice.VirtualMachinePayloadConfig;
 
@@ -130,8 +131,8 @@ parcelable VirtualMachineAppConfig {
         /** A disk image containing vendor specific modules. */
         @nullable ParcelFileDescriptor vendorImage;
 
-        /** List of SysFS nodes of devices to be assigned */
-        String[] devices;
+        /** List of devices to be assigned */
+        AssignableDeviceSelector[] devices;
 
         /**
          * Whether the VM should be able to keep its secret when updated, if possible. This
