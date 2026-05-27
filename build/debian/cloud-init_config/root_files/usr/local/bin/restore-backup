@@ -2,6 +2,7 @@
 import os
 import sys
 import curses
+import textwrap
 import subprocess
 import shutil
 import time
@@ -175,6 +176,30 @@ class RestoreBackupUI:
         self.percentage = percentage
         self.draw_progress()
 
+    def handle_resize(self):
+        """Resizes and repositions all main windows on terminal size changes."""
+        curses.update_lines_cols()
+        self.height, self.width = self.stdscr.getmaxyx()
+
+        header_h = 3
+        progress_h = 5
+        self.log_h = max(1, self.height - header_h - progress_h)
+
+        self.header_win.resize(header_h, self.width)
+        self.progress_win.resize(progress_h, self.width)
+        self.log_win.resize(self.log_h, self.width)
+
+        # Guarantee target coordinates are within bounds to prevent mvwin() ERR on small screens
+        log_y = header_h + progress_h
+        if log_y + self.log_h <= self.height:
+            try:
+                self.log_win.mvwin(log_y, 0)
+            except curses.error:
+                pass
+
+        if self.auto_scroll:
+            self.log_offset = max(0, len(self.all_logs) - self.log_h)
+
     def show_dialog(self, title, message, options=None):
         """Displays a modal centered popup dialog. Temporarily enters blocking mode."""
         # Clear any pending input to prevent accidental selection from previous screens
@@ -185,44 +210,67 @@ class RestoreBackupUI:
         if options is None:
             options = [("Y", "Yes"), ("N", "No")]
 
-        dialog_w = min(self.width - 2, 60)
-        msg_lines = message.split("\n")
-        dialog_h = min(self.height - 2, max(len(msg_lines) + 6, 8))
+        def create_dialog_window():
+            # Guarantee a maximum width of 60 while dynamically expanding up to 80% of the screen width
+            dialog_w = min(self.width - 2, max(60, int(self.width * 0.8)))
 
-        # Use a stable top-aligned position instead of centering to avoid coordinate issues on tall terminals
-        dialog_y = min(2, max(0, self.height - dialog_h - 1))
-        dialog_x = (self.width - dialog_w) // 2
+            # Word wrapping to prevent text truncation on narrow screens
+            msg_lines = []
+            for line in message.split("\n"):
+                if not line:
+                    msg_lines.append("")
+                else:
+                    # Guarantee width is at least 1 to prevent ValueError on extremely narrow screens
+                    wrap_w = max(1, dialog_w - 4)
+                    msg_lines.extend(textwrap.wrap(line, width=wrap_w))
 
-        win = curses.newwin(dialog_h, dialog_w, dialog_y, dialog_x)
-        win.keypad(True)
-        win.nodelay(False)
+            dialog_h = min(self.height - 2, max(len(msg_lines) + 6, 8))
+            # Use a stable top-aligned position instead of centering to avoid coordinate issues on tall terminals
+            dialog_y = min(2, max(0, self.height - dialog_h - 1))
+            dialog_x = (self.width - dialog_w) // 2
+            w = curses.newwin(dialog_h, dialog_w, dialog_y, dialog_x)
+            w.keypad(True)
+            w.nodelay(False)
+            return w, dialog_h, dialog_w, msg_lines
 
-        win.erase()
-        win.attron(self.get_attr(2))
-        win.box()
-        win.addstr(
-            1,
-            max(1, (dialog_w - len(title)) // 2),
-            title[: dialog_w - 2],
-            self.get_attr(2, True),
-        )
-        for i, line in enumerate(msg_lines):
-            if i < dialog_h - 4:
-                win.addstr(3 + i, 2, line[: dialog_w - 4])
-
-        opt_str_len = sum(len(opt[1]) + 5 for opt in options)
-        curr_x = max(2, (dialog_w - opt_str_len) // 2)
-        for key_char, label in options:
-            win.addstr(dialog_h - 2, curr_x, f"[{key_char}]", self.get_attr(1, True))
-            win.addstr(f" {label}  ")
-            curr_x += len(label) + 6
-
-        win.touchwin()
-        win.refresh()
+        win, dialog_h, dialog_w, msg_lines = create_dialog_window()
 
         result = None
         while result is None:
+            win.erase()
+            win.attron(self.get_attr(2))
+            win.box()
+            try:
+                win.addstr(
+                    1,
+                    max(1, (dialog_w - len(title)) // 2),
+                    title[: dialog_w - 2],
+                    self.get_attr(2, True),
+                )
+                for i, line in enumerate(msg_lines):
+                    if i < dialog_h - 4:
+                        win.addstr(3 + i, 2, line[: dialog_w - 4])
+
+                opt_str_len = sum(len(opt[1]) + 5 for opt in options)
+                curr_x = max(2, (dialog_w - opt_str_len) // 2)
+                for key_char, label in options:
+                    win.addstr(dialog_h - 2, curr_x, f"[{key_char}]", self.get_attr(1, True))
+                    win.addstr(f" {label}  ")
+                    curr_x += len(label) + 6
+            except curses.error:
+                pass
+
+            win.touchwin()
+            win.refresh()
+
             key = win.getch()
+            if key == curses.KEY_RESIZE:
+                self.handle_resize()  # Resize background windows as well
+                del win
+                win, dialog_h, dialog_w, msg_lines = create_dialog_window()
+                self.draw_all()
+                continue
+
             if key == -1:
                 continue
             for key_char, _ in options:
@@ -238,18 +286,34 @@ class RestoreBackupUI:
     def show_package_selector(self, packages):
         """Displays a scrollable list of packages with toggleable selection."""
         self.stdscr.nodelay(False)
-        selector_h = self.height - 2
-        selector_w = self.width - 4
-        win = curses.newwin(selector_h, selector_w, 1, 2)
-        win.keypad(True)
+
+        def create_selector_window():
+            selector_h = self.height - 2
+            selector_w = self.width - 4
+            w = curses.newwin(selector_h, selector_w, 1, 2)
+            w.keypad(True)
+            return w, selector_h, selector_w
+
+        win, selector_h, selector_w = create_selector_window()
         selected = {pkg: True for pkg in packages}
         cursor = 0
         scroll_top = 0
         while True:
             win.erase()
             win.box()
-            win.addstr(0, 2, " Select Packages to Restore ", self.get_attr(2, True))
+            try:
+                win.addstr(0, 2, " Select Packages to Restore ", self.get_attr(2, True))
+            except curses.error:
+                pass
             list_h = selector_h - 6
+
+            # Ensure cursor and scroll_top are within valid range after resize
+            cursor = min(cursor, len(packages) - 1)
+            if cursor < scroll_top:
+                scroll_top = cursor
+            elif cursor >= scroll_top + list_h:
+                scroll_top = max(0, cursor - list_h + 1)
+
             for i in range(list_h):
                 idx = i + scroll_top
                 if idx >= len(packages):
@@ -257,12 +321,25 @@ class RestoreBackupUI:
                 pkg = packages[idx]
                 prefix = "[X]" if selected[pkg] else "[ ]"
                 attr = self.get_attr(5) if idx == cursor else curses.A_NORMAL
-                win.addstr(2 + i, 2, f"{prefix} {pkg[: selector_w - 10]}", attr)
+                display_str = f"{prefix} {pkg}"[: selector_w - 4]
+                try:
+                    win.addstr(2 + i, 2, display_str, attr)
+                except curses.error:
+                    pass
             footer = " [Space] Toggle  [A] All  [N] None  [Enter] Restore "
-            win.addstr(selector_h - 2, 2, footer[: selector_w - 4], self.get_attr(2))
+            try:
+                win.addstr(selector_h - 2, 2, footer[: selector_w - 4], self.get_attr(2))
+            except curses.error:
+                pass
             win.refresh()
             key = win.getch()
-            if key == curses.KEY_UP:
+            if key == curses.KEY_RESIZE:
+                self.handle_resize()
+                del win
+                win, selector_h, selector_w = create_selector_window()
+                self.draw_all()
+                continue
+            elif key == curses.KEY_UP:
                 if cursor > 0:
                     cursor -= 1
                     if cursor < scroll_top:
