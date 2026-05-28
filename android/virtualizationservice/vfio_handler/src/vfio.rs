@@ -36,25 +36,20 @@ pub(crate) static IS_VFIO_SUPPORTED: LazyLock<bool> = LazyLock::new(|| {
     Path::new(DEV_VFIO_PATH).exists() && Path::new(VFIO_PLATFORM_DRIVER_PATH).exists()
 });
 
-pub(crate) struct BoundDevice {
+pub(crate) struct VfioBindingGuard {
     device_name: String,
-    dtbo_label: String,
 }
 
-impl BoundDevice {
+impl VfioBindingGuard {
     pub(crate) fn new_binder(
         device_name: String,
-        dtbo_label: String,
-    ) -> anyhow::Result<Strong<dyn I::IBoundDevice>> {
+    ) -> anyhow::Result<Strong<dyn I::IVfioBindingGuard>> {
         bind_device_to_vfio_driver(&device_name)?;
-        Ok(I::BnBoundDevice::new_binder(
-            Self { device_name, dtbo_label },
-            BinderFeatures::default(),
-        ))
+        Ok(I::BnVfioBindingGuard::new_binder(Self { device_name }, BinderFeatures::default()))
     }
 }
 
-impl Drop for BoundDevice {
+impl Drop for VfioBindingGuard {
     fn drop(&mut self) {
         unbind_device_from_vfio_driver(&self.device_name).unwrap_or_else(|e| {
             error!("did not restore {} driver: {}", self.device_name, e);
@@ -62,18 +57,9 @@ impl Drop for BoundDevice {
     }
 }
 
-impl Interface for BoundDevice {}
+impl Interface for VfioBindingGuard {}
 
-impl I::IBoundDevice for BoundDevice {
-    fn getSysfsPath(&self) -> binder::Result<String> {
-        let path = get_vfio_device_path(&self.device_name);
-        Ok(path.to_str().unwrap().to_string())
-    }
-
-    fn getDtboLabel(&self) -> binder::Result<String> {
-        Ok(self.dtbo_label.clone())
-    }
-}
+impl I::IVfioBindingGuard for VfioBindingGuard {}
 
 pub(crate) fn get_vfio_device_name(path: &Path) -> anyhow::Result<String> {
     let path = path.canonicalize().with_context(|| format!("can't canonicalize {path:?}"))?;

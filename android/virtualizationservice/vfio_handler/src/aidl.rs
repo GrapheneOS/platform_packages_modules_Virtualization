@@ -14,8 +14,8 @@
 
 //! Implementation of the AIDL interface of VfioHandler.
 
-use anyhow::{anyhow, Context};
-pub use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IBoundDevice::{IBoundDevice, BnBoundDevice};
+use anyhow::{Context, anyhow};
+pub use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IVfioBindingGuard::{IVfioBindingGuard, BnVfioBindingGuard};
 pub use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IVfioHandler::IVfioHandler;
 pub use android_system_virtualizationservice::aidl::android::system::virtualizationservice::AssignableDevice::AssignableDevice;
 use android_system_virtualizationservice_internal::binder::ParcelFileDescriptor;
@@ -24,7 +24,7 @@ use std::collections::HashSet;
 use std::fs::File;
 use std::path::Path;
 use crate::vm_dtbo::write_vm_dtbo;
-use crate::vfio::{get_vfio_device_name, IS_VFIO_SUPPORTED, BoundDevice};
+use crate::vfio::{get_vfio_device_name, IS_VFIO_SUPPORTED, VfioBindingGuard};
 
 #[derive(Debug, Default)]
 pub struct VfioHandler {}
@@ -41,26 +41,26 @@ impl IVfioHandler for VfioHandler {
     fn bindDevicesToVfioDriver(
         &self,
         devices: &[AssignableDevice],
-    ) -> binder::Result<Vec<Strong<dyn IBoundDevice>>> {
+    ) -> binder::Result<Vec<Strong<dyn IVfioBindingGuard>>> {
         // permission check is already done by IVirtualizationServiceInternal.
         if !*IS_VFIO_SUPPORTED {
             return Err(anyhow!("VFIO-platform not supported"))
                 .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION);
         }
         let mut set = HashSet::new();
-        let mut bound_devices = Vec::new();
-        for AssignableDevice { node, dtbo_label } in devices {
+        let mut vfio_guards = Vec::new();
+        for AssignableDevice { node, .. } in devices {
             let device_name = get_vfio_device_name(Path::new(&node))
                 .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT)?;
             if !set.insert(device_name.clone()) {
                 return Err(anyhow!("duplicated device {node:?}"))
                     .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT);
             }
-            let bound_device = BoundDevice::new_binder(device_name, dtbo_label.clone())
-                .or_service_specific_exception(-1)?;
-            bound_devices.push(bound_device);
+            let guard =
+                VfioBindingGuard::new_binder(device_name).or_service_specific_exception(-1)?;
+            vfio_guards.push(guard);
         }
-        Ok(bound_devices)
+        Ok(vfio_guards)
     }
 
     fn writeVmDtbo(&self, dtbo_fd: &ParcelFileDescriptor) -> binder::Result<()> {
