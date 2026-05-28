@@ -14,6 +14,9 @@
 
 //! Logic for parsing assigned_devices.xml.
 
+#[cfg(any(not(test), target_os = "android"))]
+use crate::aidl as I;
+
 use anyhow::{Context, ensure};
 use log::warn;
 use serde::Deserialize;
@@ -23,28 +26,36 @@ use std::io::Read;
 use std::path::Path;
 
 #[derive(Debug, Deserialize, PartialEq)]
-pub struct Device {
-    pub dtbo_label: String,
-    pub sysfs_path: String,
+pub(crate) struct AssignableDeviceXml {
+    pub(crate) dtbo_label: String,
+    pub(crate) sysfs_path: String,
+}
+
+#[cfg(any(not(test), target_os = "android"))]
+impl From<AssignableDeviceXml> for I::AssignableDevice {
+    fn from(xml: AssignableDeviceXml) -> Self {
+        Self { node: xml.sysfs_path, dtbo_label: xml.dtbo_label }
+    }
 }
 
 #[derive(Debug, Default, Deserialize, PartialEq)]
-pub struct Devices {
+struct AssignableDevicesXml {
     #[serde(default)]
-    pub device: Vec<Device>,
+    device: Vec<AssignableDeviceXml>,
 }
 
-pub fn get_assignable_devices() -> anyhow::Result<Devices> {
+#[cfg_attr(test, allow(dead_code))]
+pub(crate) fn get_assignable_devices() -> anyhow::Result<Vec<AssignableDeviceXml>> {
     let xml_path = Path::new("/vendor/etc/avf/assignable_devices.xml");
     if !xml_path.exists() {
-        return Ok(Devices { ..Default::default() });
+        return Ok(Vec::new());
     }
 
     let file = File::open(xml_path).context("Failed to open assignable_devices.xml")?;
 
     let mut devices = parse_assignable_devices(file)?;
 
-    devices.device.retain(|device| {
+    devices.retain(|device| {
         if !Path::new(&device.sysfs_path).exists() {
             warn!("assignable device {device:?} doesn't exist; ignoring...");
             return false;
@@ -55,11 +66,11 @@ pub fn get_assignable_devices() -> anyhow::Result<Devices> {
     Ok(devices)
 }
 
-fn parse_assignable_devices<R: Read>(reader: R) -> anyhow::Result<Devices> {
-    let mut devices: Devices =
+fn parse_assignable_devices<R: Read>(reader: R) -> anyhow::Result<Vec<AssignableDeviceXml>> {
+    let xml: AssignableDevicesXml =
         serde_xml_rs::from_reader(reader).context("can't parse assignable_devices.xml")?;
 
-    for device in &devices.device {
+    for device in &xml.device {
         ensure!(
             Path::new(&device.sysfs_path).is_absolute(),
             "sysfs_path must be absolute: {}",
@@ -68,7 +79,8 @@ fn parse_assignable_devices<R: Read>(reader: R) -> anyhow::Result<Devices> {
     }
 
     let mut device_set = HashSet::new();
-    devices.device.retain(move |device| {
+    let mut devices = xml.device;
+    devices.retain(move |device| {
         if device_set.contains(&device.sysfs_path) {
             warn!("duplicated assignable device {device:?}; ignoring...");
             return false;
@@ -95,7 +107,7 @@ mod tests {
     fn parse_xml_without_devices() {
         let xml = r#"<devices></devices>"#;
         let devices = parse_assignable_devices(xml.as_bytes()).unwrap();
-        assert_eq!(devices.device, &[]);
+        assert_eq!(devices, &[]);
     }
 
     #[test]
@@ -110,8 +122,8 @@ mod tests {
         "#;
         let devices = parse_assignable_devices(xml.as_bytes()).unwrap();
         assert_eq!(
-            devices.device,
-            &[Device {
+            devices,
+            &[AssignableDeviceXml {
                 dtbo_label: "pinctrl".to_string(),
                 sysfs_path: "/sys/bus/platform/devices/1c00000.pinctrl".to_string(),
             }]
@@ -134,13 +146,13 @@ mod tests {
         "#;
         let devices = parse_assignable_devices(xml.as_bytes()).unwrap();
         assert_eq!(
-            devices.device,
+            devices,
             &[
-                Device {
+                AssignableDeviceXml {
                     dtbo_label: "pinctrl".to_string(),
                     sysfs_path: "/sys/bus/platform/devices/1c00000.pinctrl".to_string(),
                 },
-                Device {
+                AssignableDeviceXml {
                     dtbo_label: "ethernet".to_string(),
                     sysfs_path: "/sys/bus/platform/devices/1c20000.ethernet".to_string(),
                 }
@@ -160,8 +172,8 @@ mod tests {
         "#;
         let devices = parse_assignable_devices(xml.as_bytes()).unwrap();
         assert_eq!(
-            devices.device,
-            &[Device {
+            devices,
+            &[AssignableDeviceXml {
                 dtbo_label: "".to_string(),
                 sysfs_path: "/sys/bus/platform/devices/1c00000.pinctrl".to_string(),
             }]
@@ -234,8 +246,8 @@ mod tests {
         "#;
         let devices = parse_assignable_devices(xml.as_bytes()).unwrap();
         assert_eq!(
-            devices.device,
-            &[Device {
+            devices,
+            &[AssignableDeviceXml {
                 dtbo_label: "pinctrl".to_string(),
                 sysfs_path: "/sys/bus/platform/devices/1c00000.pinctrl".to_string(),
             }]
@@ -288,8 +300,8 @@ mod tests {
         "#;
         let devices = parse_assignable_devices(xml.as_bytes()).unwrap();
         assert_eq!(
-            devices.device,
-            &[Device {
+            devices,
+            &[AssignableDeviceXml {
                 dtbo_label: "pinctrl".to_string(),
                 sysfs_path: "/sys/bus/platform/devices/1c00000.pinctrl".to_string(),
             }]
@@ -312,13 +324,13 @@ mod tests {
         "#;
         let devices = parse_assignable_devices(xml.as_bytes()).unwrap();
         assert_eq!(
-            devices.device,
+            devices,
             &[
-                Device {
+                AssignableDeviceXml {
                     dtbo_label: "devices".to_string(),
                     sysfs_path: "/sys/bus/platform/devices/1c00000.pinctrl".to_string(),
                 },
-                Device {
+                AssignableDeviceXml {
                     dtbo_label: "devices".to_string(),
                     sysfs_path: "/sys/bus/platform/devices/1c20000.ethernet".to_string(),
                 }

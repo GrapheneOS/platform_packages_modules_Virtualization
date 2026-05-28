@@ -17,7 +17,7 @@
 use anyhow::{anyhow, Context};
 use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IBoundDevice::{IBoundDevice, BnBoundDevice};
 use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IVfioHandler::IVfioHandler;
-use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IVfioHandler::VfioDev::VfioDev;
+use android_system_virtualizationservice::aidl::android::system::virtualizationservice::AssignableDevice::AssignableDevice;
 use android_system_virtualizationservice_internal::binder::ParcelFileDescriptor;
 use binder::{self, BinderFeatures, ExceptionCode, Interface, IntoBinderResult, Strong};
 use log::error;
@@ -76,7 +76,7 @@ impl Interface for VfioHandler {}
 impl IVfioHandler for VfioHandler {
     fn bindDevicesToVfioDriver(
         &self,
-        devices: &[VfioDev],
+        devices: &[AssignableDevice],
     ) -> binder::Result<Vec<Strong<dyn IBoundDevice>>> {
         // permission check is already done by IVirtualizationServiceInternal.
         if !*IS_VFIO_SUPPORTED {
@@ -86,10 +86,10 @@ impl IVfioHandler for VfioHandler {
         devices
             .iter()
             .map(|d| {
-                let device_name = get_vfio_device_name(Path::new(&d.sysfsPath))
+                let device_name = get_vfio_device_name(Path::new(&d.node))
                     .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT)?;
                 bind_device_to_vfio_driver(&device_name).or_service_specific_exception(-1)?;
-                Ok(BoundDevice::new_binder(device_name, d.dtboLabel.clone()))
+                Ok(BoundDevice::new_binder(device_name, d.dtbo_label.clone()))
             })
             .collect::<binder::Result<Vec<_>>>()
     }
