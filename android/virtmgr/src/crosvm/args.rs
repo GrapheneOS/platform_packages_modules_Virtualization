@@ -48,7 +48,6 @@ use std::fs::{File, OpenOptions};
 use std::io::Read;
 use std::num::NonZeroU32;
 use std::os::unix::io::{AsRawFd, OwnedFd};
-use std::path::Path;
 use std::thread::JoinHandle;
 
 /// Version of the platform that crosvm currently implements. The format follows SemVer. This
@@ -972,30 +971,15 @@ impl CrosvmCommand {
             bail!("VFIO devices not supported for early VMs yet");
         }
 
-        let devices: Vec<String> = devices
-            .iter()
-            .map(|d| {
-                let I::AssignableDeviceSelector::ByPath(path) = d;
-                path.clone()
-            })
-            .collect();
+        let device_guards =
+            virtualmachine::global_service().unwrap().prepareAssignableDevices(devices)?;
 
-        let vfio_devices =
-            virtualmachine::global_service().unwrap().bindDevicesToVfioDriver(&devices)?;
-
-        for device in vfio_devices.iter() {
-            let path = Path::new(&device.getSysfsPath()?).canonicalize()?;
-            if let Some(p) = path.to_str() {
-                self.arg(format!(
-                    "--vfio={p},iommu=pkvm-iommu,dt-symbol={0}",
-                    device.getDtboLabel()?
-                ));
-            } else {
-                bail!("invalid path {path:?}");
-            }
+        for device_guard in device_guards.iter() {
+            let I::AssignableDevice { node, dtbo_label, .. } = device_guard.getDeviceInfo()?;
+            self.arg(format!("--vfio={node},iommu=pkvm-iommu,dt-symbol={dtbo_label}"));
         }
 
-        if !vfio_devices.is_empty() {
+        if !device_guards.is_empty() {
             self.arg("--vfio-platform-pm");
             if context.config.protectedVm {
                 self.arg("--dev-pm=pkvm-hvc");
@@ -1008,7 +992,7 @@ impl CrosvmCommand {
         self.arg(format!("--device-tree-overlay={path},filter"));
 
         let cleaner = move |_: &CleanerContext| {
-            drop(vfio_devices); // Cleanup devices.
+            drop(device_guards); // Cleanup devices.
             Ok(())
         };
         self.add_cleaner("vfio", Box::new(cleaner))?;
@@ -1108,6 +1092,7 @@ mod tests {
     use crate::debug_config::DebugConfig;
     use crate::virtualmachine::Cid;
     use crate::vm_profiles::{CpuSet, VCpuAffinityConfig, VCpuTopologyConfig, VmSchedProfile};
+    use std::path::Path;
 
     fn create_context_for_test<'a>(
         config: &'a I::VirtualMachineRawConfig,
