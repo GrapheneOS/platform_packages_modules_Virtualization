@@ -15,53 +15,16 @@
 //! Implementation of the AIDL interface of VfioHandler.
 
 use anyhow::{anyhow, Context};
-use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IBoundDevice::{IBoundDevice, BnBoundDevice};
-use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IVfioHandler::IVfioHandler;
-use android_system_virtualizationservice::aidl::android::system::virtualizationservice::AssignableDevice::AssignableDevice;
+pub use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IBoundDevice::{IBoundDevice, BnBoundDevice};
+pub use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IVfioHandler::IVfioHandler;
+pub use android_system_virtualizationservice::aidl::android::system::virtualizationservice::AssignableDevice::AssignableDevice;
 use android_system_virtualizationservice_internal::binder::ParcelFileDescriptor;
-use binder::{self, BinderFeatures, ExceptionCode, Interface, IntoBinderResult, Strong};
-use log::error;
+use binder::{self, ExceptionCode, Interface, IntoBinderResult, Strong};
 use std::collections::HashSet;
 use std::fs::File;
 use std::path::Path;
 use crate::vm_dtbo::write_vm_dtbo;
-use crate::vfio::{get_vfio_device_name, bind_device_to_vfio_driver, unbind_device_from_vfio_driver, IS_VFIO_SUPPORTED, get_vfio_device_path};
-
-// Device bound to VFIO driver.
-struct BoundDevice {
-    device_name: String,
-    dtbo_label: String,
-}
-
-impl Interface for BoundDevice {}
-
-impl IBoundDevice for BoundDevice {
-    fn getSysfsPath(&self) -> binder::Result<String> {
-        let path = get_vfio_device_path(&self.device_name);
-        Ok(path.to_str().unwrap().to_string())
-    }
-
-    fn getDtboLabel(&self) -> binder::Result<String> {
-        Ok(self.dtbo_label.clone())
-    }
-}
-
-impl Drop for BoundDevice {
-    fn drop(&mut self) {
-        unbind_device_from_vfio_driver(&self.device_name).unwrap_or_else(|e| {
-            error!("did not restore {} driver: {}", self.device_name, e);
-        });
-    }
-}
-
-impl BoundDevice {
-    fn new_binder(device_name: String, dtbo_label: String) -> Strong<dyn IBoundDevice> {
-        BnBoundDevice::new_binder(
-            BoundDevice { device_name, dtbo_label },
-            BinderFeatures::default(),
-        )
-    }
-}
+use crate::vfio::{get_vfio_device_name, IS_VFIO_SUPPORTED, BoundDevice};
 
 #[derive(Debug, Default)]
 pub struct VfioHandler {}
@@ -93,8 +56,9 @@ impl IVfioHandler for VfioHandler {
                 return Err(anyhow!("duplicated device {node:?}"))
                     .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT);
             }
-            bind_device_to_vfio_driver(&device_name).or_service_specific_exception(-1)?;
-            bound_devices.push(BoundDevice::new_binder(device_name, dtbo_label.clone()));
+            let bound_device = BoundDevice::new_binder(device_name, dtbo_label.clone())
+                .or_service_specific_exception(-1)?;
+            bound_devices.push(bound_device);
         }
         Ok(bound_devices)
     }
