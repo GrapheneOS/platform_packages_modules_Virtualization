@@ -59,6 +59,14 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         MutableStateFlow(sharedPref.getString(KEY_CONSOLE_TYPE, DEFAULT_CONSOLE_TYPE)!!)
     val consoleType: StateFlow<String> = _consoleType.asStateFlow()
 
+    private val _fontSize =
+        MutableStateFlow(sharedPref.getInt(KEY_FONT_SIZE, DEFAULT_FONT_SIZE))
+    val fontSize: StateFlow<Int> = _fontSize.asStateFlow()
+
+    private val _isManualZoom =
+        MutableStateFlow(sharedPref.getBoolean(KEY_IS_MANUAL_ZOOM, false))
+    val isManualZoom: StateFlow<Boolean> = _isManualZoom.asStateFlow()
+
     private val sharedPrefListener =
         SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             when (key) {
@@ -75,6 +83,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 KEY_CONSOLE_TYPE -> {
                     _consoleType.value =
                         sharedPref.getString(KEY_CONSOLE_TYPE, DEFAULT_CONSOLE_TYPE)!!
+                }
+                KEY_FONT_SIZE -> {
+                    _fontSize.value = sharedPref.getInt(KEY_FONT_SIZE, DEFAULT_FONT_SIZE)
+                }
+                KEY_IS_MANUAL_ZOOM -> {
+                    _isManualZoom.value = sharedPref.getBoolean(KEY_IS_MANUAL_ZOOM, false)
                 }
             }
         }
@@ -126,6 +140,26 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setFontSize(size: Int) {
+        setFontSize(size, isManual = true)
+    }
+
+    fun setFontSize(size: Int, isManual: Boolean) {
+        val coerced = size.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE)
+        if (coerced != _fontSize.value || isManual != _isManualZoom.value) {
+            sharedPref.edit()
+                .putInt(KEY_FONT_SIZE, coerced)
+                .putBoolean(KEY_IS_MANUAL_ZOOM, isManual)
+                .apply()
+            _fontSize.value = coerced
+            _isManualZoom.value = isManual
+        }
+    }
+
+    fun resetFontSize() {
+        setFontSize(DEFAULT_FONT_SIZE, isManual = false)
+    }
+
     fun setShowKeepAwakeDialog(show: Boolean) {
         _showKeepAwakeDialog.value = show
     }
@@ -175,9 +209,14 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         internal const val KEY_DISPLAY_RESOLUTION = "display_resolution"
         internal const val KEY_KEEP_AWAKE = "keep_awake"
         internal const val KEY_CONSOLE_TYPE = "console_type"
+        internal const val KEY_FONT_SIZE = "font_size"
+        internal const val KEY_IS_MANUAL_ZOOM = "is_manual_zoom"
         const val DEFAULT_MEMORY_MIB = 1024
         const val MIN_MEMORY_MIB = 200
         const val DEFAULT_CONSOLE_TYPE = "ttyd"
         const val CONSOLE_TYPE_VIRTIO_CONSOLE = "virtio_console"
+        const val DEFAULT_FONT_SIZE = 13
+        const val MIN_FONT_SIZE = 5
+        const val MAX_FONT_SIZE = 50
     }
 }

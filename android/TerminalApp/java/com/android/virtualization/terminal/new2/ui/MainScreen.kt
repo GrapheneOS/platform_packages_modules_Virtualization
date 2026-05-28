@@ -50,6 +50,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.virtualization.terminal.BetterBugLauncher
@@ -68,6 +80,7 @@ fun MainScreen(viewModel: MainViewModel) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val installState by Installer.installState.collectAsStateWithLifecycle()
     val showSettings by viewModel.showSettings.collectAsStateWithLifecycle()
+    val isFontAdjustMode by viewModel.isFontAdjustMode.collectAsStateWithLifecycle()
     val isFullscreen by viewModel.isFullscreen.collectAsStateWithLifecycle()
     val hasMandatoryPermissions by viewModel.hasMandatoryPermissions.collectAsStateWithLifecycle()
 
@@ -138,11 +151,15 @@ fun MainScreen(viewModel: MainViewModel) {
             }
 
             AnimatedVisibility(
-                visible = showSettings,
+                visible = showSettings && !isFontAdjustMode,
                 enter = slideInHorizontally(initialOffsetX = { it }),
                 exit = slideOutHorizontally(targetOffsetX = { it }),
             ) {
                 SettingsScreen(onBack = { viewModel.setShowSettings(false) })
+            }
+
+            if (isFontAdjustMode) {
+                FontAdjustOverlay(viewModel = viewModel, settingsViewModel = settingsViewModel)
             }
         }
     }
@@ -246,4 +263,118 @@ private suspend fun handleError(
     if (result == SnackbarResult.ActionPerformed) {
         action()
     }
+}
+
+@Composable
+fun FontAdjustOverlay(
+    viewModel: MainViewModel,
+    settingsViewModel: SettingsViewModel
+) {
+    val fontSize by settingsViewModel.fontSize.collectAsStateWithLifecycle()
+    // Back up the initial font size when the overlay is first displayed.
+    val initialFontSize = remember { fontSize }
+    var textValue by remember(fontSize) { mutableStateOf(fontSize.toString()) }
+    val currentParsedSize = textValue.toIntOrNull()
+    val isError = currentParsedSize == null || currentParsedSize !in SettingsViewModel.MIN_FONT_SIZE..SettingsViewModel.MAX_FONT_SIZE
+
+    AlertDialog(
+        onDismissRequest = {
+            settingsViewModel.setFontSize(initialFontSize)
+            viewModel.stopFontAdjustMode()
+            viewModel.setShowSettings(false)
+        },
+        title = { Text(stringResource(R.string.settings_font_size_title)) },
+        text = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+            ) {
+                // Decrease [-] button
+                IconButton(
+                    onClick = {
+                        currentParsedSize?.let {
+                            if (it > SettingsViewModel.MIN_FONT_SIZE) {
+                                val newSize = it - 1
+                                textValue = newSize.toString()
+                                settingsViewModel.setFontSize(newSize)
+                            }
+                        }
+                    },
+                    enabled = currentParsedSize != null && currentParsedSize > SettingsViewModel.MIN_FONT_SIZE,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Remove,
+                        contentDescription = "Decrease",
+                    )
+                }
+
+                // Manual size text field
+                OutlinedTextField(
+                    value = textValue,
+                    onValueChange = { newValue ->
+                        if (newValue.isEmpty() || newValue.all { it.isDigit() }) {
+                            textValue = newValue
+                            newValue.toIntOrNull()?.let {
+                                if (it in SettingsViewModel.MIN_FONT_SIZE..SettingsViewModel.MAX_FONT_SIZE) {
+                                    settingsViewModel.setFontSize(it)
+                                }
+                            }
+                        }
+                    },
+                    isError = isError,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.width(80.dp).padding(horizontal = 8.dp),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center),
+                    singleLine = true,
+                )
+
+                // Increase [+] button
+                IconButton(
+                    onClick = {
+                        currentParsedSize?.let {
+                            if (it < SettingsViewModel.MAX_FONT_SIZE) {
+                                val newSize = it + 1
+                                textValue = newSize.toString()
+                                settingsViewModel.setFontSize(newSize)
+                            }
+                        }
+                    },
+                    enabled = currentParsedSize != null && currentParsedSize < SettingsViewModel.MAX_FONT_SIZE,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Increase",
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    currentParsedSize?.let {
+                        if (it in SettingsViewModel.MIN_FONT_SIZE..SettingsViewModel.MAX_FONT_SIZE) {
+                            settingsViewModel.setFontSize(it)
+                        }
+                    }
+                    viewModel.stopFontAdjustMode()
+                    viewModel.setShowSettings(false)
+                },
+                enabled = !isError,
+            ) {
+                Text(stringResource(android.R.string.ok))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = {
+                    settingsViewModel.setFontSize(initialFontSize)
+                    viewModel.stopFontAdjustMode()
+                    viewModel.setShowSettings(false)
+                }
+            ) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        },
+    )
 }

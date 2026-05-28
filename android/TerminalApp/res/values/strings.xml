@@ -390,6 +390,11 @@
     <!-- Label for the intent filter that imports terminal themes [CHAR LIMIT=none] -->
     <string name="settings_theming_intent_label">Import terminal theme</string>
 
+    <!-- Settings menu title for font size [CHAR LIMIT=none] -->
+    <string name="settings_font_size_title">Font size</string>
+    <!-- Label for font size slider/input [CHAR LIMIT=none] -->
+    <string name="settings_font_size_label">Size</string>
+
     <!-- ================================================================= -->
     <!-- Error Screen                                                      -->
     <!-- ================================================================= -->
