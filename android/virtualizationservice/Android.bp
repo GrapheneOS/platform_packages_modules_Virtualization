@@ -97,6 +97,22 @@ rust_test {
     ],
 }
 
+rust_test_host {
+    name: "virtualizationservice_test_host",
+    srcs: [
+        // TODO: Make more .rs compatible with host-only mode.
+        "src/device_assignment.rs",
+    ],
+    edition: "2021",
+    rustlibs: [
+        "libanyhow",
+        "liblog_rust",
+        "libserde",
+        "libserde_xml_rs",
+    ],
+    test_suites: ["general-tests"],
+}
+
 // The chain originates from a CTS test for Keymint, with the Keymint certificate
 // (leaf certificate) truncated.
 //
