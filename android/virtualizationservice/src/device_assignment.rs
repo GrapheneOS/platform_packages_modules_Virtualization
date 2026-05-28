@@ -14,7 +14,7 @@
 
 //! Logic for parsing assigned_devices.xml.
 
-use anyhow::{ensure, Context};
+use anyhow::{Context, ensure};
 use log::warn;
 use serde::Deserialize;
 use std::collections::HashSet;
