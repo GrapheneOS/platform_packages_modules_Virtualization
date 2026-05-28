@@ -14,20 +14,9 @@
 
 //! Command to run a VM.
 
+use crate::aidl as I;
 use crate::create_partition::command_create_partition;
 use crate::{RunAppConfig, RunCustomVmConfig, RunMicrodroidConfig};
-use android_system_virtualizationservice::aidl::android::system::virtualizationservice::{
-    CpuOptions::CpuOptions,
-    IVirtualizationService::IVirtualizationService,
-    PartitionType::PartitionType,
-    VirtualMachineAppConfig::{
-        CustomConfig::CustomConfig, DebugLevel::DebugLevel, Payload::Payload,
-        VirtualMachineAppConfig,
-    },
-    VirtualMachineConfig::VirtualMachineConfig,
-    VirtualMachinePayloadConfig::VirtualMachinePayloadConfig,
-    VirtualMachineState::VirtualMachineState,
-};
 use anyhow::{Context, Error, anyhow, bail};
 use binder::ParcelFileDescriptor;
 use glob::glob;
@@ -47,7 +36,7 @@ use zip::ZipArchive;
 /// Run a VM from the given APK, idsig, and config.
 #[allow(clippy::needless_update)]
 pub fn command_run_app(
-    service: &dyn IVirtualizationService,
+    service: &dyn I::IVirtualizationService,
     config: RunAppConfig,
 ) -> Result<(), Error> {
     let apk = File::open(&config.apk).context("Failed to open APK file")?;
@@ -86,7 +75,7 @@ pub fn command_run_app(
             service,
             &config.instance,
             INSTANCE_FILE_SIZE,
-            PartitionType::ANDROID_VM_INSTANCE,
+            I::PartitionType::ANDROID_VM_INSTANCE,
         )?;
     }
 
@@ -111,7 +100,7 @@ pub fn command_run_app(
                 service,
                 path,
                 config.microdroid.storage_size.unwrap_or(10 * 1024 * 1024),
-                PartitionType::ENCRYPTEDSTORE,
+                I::PartitionType::ENCRYPTEDSTORE,
             )?;
         } else if let Some(storage_size) = config.microdroid.storage_size {
             set_encrypted_storage(service, path, storage_size)?;
@@ -131,12 +120,12 @@ pub fn command_run_app(
         if config.payload_binary_name.is_some() {
             bail!("Only one of --config-path or --payload-binary-name can be defined")
         }
-        Payload::ConfigPath(config_path)
+        I::Payload::ConfigPath(config_path)
     } else if let Some(payload_binary_name) = config.payload_binary_name {
         let extra_apk_files: Result<Vec<_>, _> = extra_apks.iter().map(File::open).collect();
         let extra_apk_fds = extra_apk_files?.into_iter().map(ParcelFileDescriptor::new).collect();
 
-        Payload::PayloadConfig(VirtualMachinePayloadConfig {
+        I::Payload::PayloadConfig(I::VirtualMachinePayloadConfig {
             payloadBinaryName: payload_binary_name,
             extraApks: extra_apk_fds,
         })
@@ -150,7 +139,7 @@ pub fn command_run_app(
 
     let profile_name = config.common.profile().cloned();
 
-    let mut custom_config = CustomConfig {
+    let mut custom_config = I::CustomConfig {
         gdbPort: config.debug.gdb.map(u16::from).unwrap_or(0) as i32, // 0 means no gdb
         vendorImage: vendor,
         devices: config
@@ -166,9 +155,10 @@ pub fn command_run_app(
         ..Default::default()
     };
 
-    let cpu_options = CpuOptions { cpuTopology: config.common.cpu_topology, ..Default::default() };
+    let cpu_options =
+        I::CpuOptions { cpuTopology: config.common.cpu_topology, ..Default::default() };
     if config.debug.enable_earlycon() {
-        if config.debug.debug != DebugLevel::FULL {
+        if config.debug.debug != I::DebugLevel::FULL {
             bail!("earlycon is only supported for debuggable VMs")
         }
         if cfg!(target_arch = "aarch64") {
@@ -192,7 +182,7 @@ pub fn command_run_app(
     #[cfg(not(vm_to_host_services))]
     let host_services: Vec<String> = Vec::new();
 
-    let vm_config = VirtualMachineConfig::AppConfig(VirtualMachineAppConfig {
+    let vm_config = I::VirtualMachineConfig::AppConfig(I::VirtualMachineAppConfig {
         name: config.common.name.unwrap_or_else(|| String::from("VmRunApp")),
         apk: apk_fd.into(),
         idsig: idsig_fd.into(),
@@ -252,7 +242,7 @@ fn create_work_dir() -> Result<PathBuf, Error> {
 
 /// Run a VM with Microdroid
 pub fn command_run_microdroid(
-    service: &dyn IVirtualizationService,
+    service: &dyn I::IVirtualizationService,
     config: RunMicrodroidConfig,
 ) -> Result<(), Error> {
     let apk = find_empty_payload_apk_path()?;
@@ -287,7 +277,7 @@ pub fn command_run_microdroid(
 /// Run a VM from the given configuration file.
 #[allow(clippy::needless_update)]
 pub fn command_run(
-    service: &dyn IVirtualizationService,
+    service: &dyn I::IVirtualizationService,
     config: RunCustomVmConfig,
 ) -> Result<(), Error> {
     let config_file = File::open(&config.config).context("Failed to open config file")?;
@@ -307,14 +297,14 @@ pub fn command_run(
         vm_config.gdbPort = gdb.get() as i32;
     }
     vm_config.cpuOptions =
-        CpuOptions { cpuTopology: config.common.cpu_topology.clone(), ..Default::default() };
+        I::CpuOptions { cpuTopology: config.common.cpu_topology.clone(), ..Default::default() };
     vm_config.hugePages = config.common.hugepages;
     vm_config.boostUclamp = config.common.boost_uclamp;
     vm_config.teeServices = config.common.tee_services;
     vm_config.ramdump = config.debug.ramdump;
     run(
         service,
-        &VirtualMachineConfig::RawConfig(vm_config),
+        &I::VirtualMachineConfig::RawConfig(vm_config),
         &format!("{:?}", &config.config),
         config.debug.console.as_ref().map(|p| p.as_ref()),
         config.debug.console_in.as_ref().map(|p| p.as_ref()),
@@ -323,21 +313,21 @@ pub fn command_run(
     )
 }
 
-fn state_to_str(vm_state: VirtualMachineState) -> &'static str {
+fn state_to_str(vm_state: I::VirtualMachineState) -> &'static str {
     match vm_state {
-        VirtualMachineState::NOT_STARTED => "NOT_STARTED",
-        VirtualMachineState::STARTING => "STARTING",
-        VirtualMachineState::STARTED => "STARTED",
-        VirtualMachineState::READY => "READY",
-        VirtualMachineState::FINISHED => "FINISHED",
-        VirtualMachineState::DEAD => "DEAD",
-        _ => "(invalid state)",
+        I::VirtualMachineState::NOT_STARTED => "NOT_STARTED",
+        I::VirtualMachineState::STARTING => "STARTING",
+        I::VirtualMachineState::STARTED => "STARTED",
+        I::VirtualMachineState::READY => "READY",
+        I::VirtualMachineState::FINISHED => "FINISHED",
+        I::VirtualMachineState::DEAD => "DEAD",
+        _ => "UNKNOWN",
     }
 }
 
 fn run(
-    service: &dyn IVirtualizationService,
-    config: &VirtualMachineConfig,
+    service: &dyn I::IVirtualizationService,
+    config: &I::VirtualMachineConfig,
     payload_config: &str,
     console_out_path: Option<&Path>,
     console_in_path: Option<&Path>,
@@ -380,11 +370,11 @@ fn run(
     let callback = Box::new(Callback {});
     vm.start(Some(callback)).context("Failed to start VM")?;
 
-    let debug_level = get_debug_level(config).unwrap_or(DebugLevel::NONE);
+    let debug_level = get_debug_level(config).unwrap_or(I::DebugLevel::NONE);
 
     println!(
         "Created {} from {} with CID {}, state is {}.",
-        if debug_level == DebugLevel::FULL { "debuggable VM" } else { "VM" },
+        if debug_level == I::DebugLevel::FULL { "debuggable VM" } else { "VM" },
         payload_config,
         vm.cid(),
         state_to_str(vm.state()?)
@@ -405,7 +395,7 @@ fn parse_extra_apk_list(apk: &Path, config_path: &str) -> Result<Vec<PathBuf>, E
 }
 
 fn set_encrypted_storage(
-    service: &dyn IVirtualizationService,
+    service: &dyn I::IVirtualizationService,
     image_path: &Path,
     size: u64,
 ) -> Result<(), Error> {

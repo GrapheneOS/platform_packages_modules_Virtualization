@@ -14,14 +14,12 @@
 
 //! Android VM control tool.
 
+mod aidl;
 mod create_idsig;
 mod create_partition;
 mod run;
 
-use android_system_virtualizationservice::aidl::android::system::virtualizationservice::{
-    CpuOptions::CpuTopology::CpuTopology, IVirtualizationService::IVirtualizationService,
-    PartitionType::PartitionType, VirtualMachineAppConfig::DebugLevel::DebugLevel,
-};
+use crate::aidl as I;
 use anyhow::{Context, Error, bail};
 use binder::ProcessState;
 use clap::{Args, Parser};
@@ -44,7 +42,7 @@ pub struct CommonConfig {
 
     /// Run VM with vCPU topology matching that of the host. If unspecified, defaults to 1 vCPU.
     #[arg(long, default_value = "one_cpu", value_parser = parse_cpu_topology)]
-    cpu_topology: CpuTopology,
+    cpu_topology: I::CpuTopology,
 
     /// Memory size (in MiB) of the VM. If unspecified, defaults to the value of `memory_mib`
     /// in the VM config file.
@@ -113,7 +111,7 @@ impl CommonConfig {
 pub struct DebugConfig {
     /// Debug level of the VM. Supported values: "full" (default), and "none".
     #[arg(long, default_value = "full", value_parser = parse_debug_level)]
-    debug: DebugLevel,
+    debug: I::DebugLevel,
 
     /// Path to file for VM console output.
     #[arg(long)]
@@ -342,7 +340,7 @@ enum Opt {
         /// Type of the partition
         #[arg(short = 't', long = "type", default_value = "raw",
                value_parser = parse_partition_type)]
-        partition_type: PartitionType,
+        partition_type: I::PartitionType,
     },
     /// Creates or update the idsig file by digesting the input APK file.
     CreateIdsig {
@@ -371,30 +369,32 @@ enum Opt {
     },
 }
 
-fn parse_debug_level(s: &str) -> Result<DebugLevel, String> {
+fn parse_debug_level(s: &str) -> Result<I::DebugLevel, String> {
     match s {
-        "none" => Ok(DebugLevel::NONE),
-        "full" => Ok(DebugLevel::FULL),
+        "none" => Ok(I::DebugLevel::NONE),
+        "full" => Ok(I::DebugLevel::FULL),
         _ => Err(format!("Invalid debug level {s}")),
     }
 }
 
-fn parse_partition_type(s: &str) -> Result<PartitionType, String> {
+fn parse_partition_type(s: &str) -> Result<I::PartitionType, String> {
     match s {
-        "raw" => Ok(PartitionType::RAW),
-        "instance" => Ok(PartitionType::ANDROID_VM_INSTANCE),
+        "raw" => Ok(I::PartitionType::RAW),
+        "instance" => Ok(I::PartitionType::ANDROID_VM_INSTANCE),
         _ => Err(format!("Invalid partition type {s}")),
     }
 }
 
-fn parse_cpu_topology(s: &str) -> Result<CpuTopology, String> {
+fn parse_cpu_topology(s: &str) -> Result<I::CpuTopology, String> {
     match s {
-        "one_cpu" => Ok(CpuTopology::CpuCount(1)),
-        "match_host" => Ok(CpuTopology::MatchHost(true)),
+        "one_cpu" => Ok(I::CpuTopology::CpuCount(1)),
+        "match_host" => Ok(I::CpuTopology::MatchHost(true)),
         _ if s.starts_with("cpu_count=") => {
             // Safe to unwrap as it's validated the string starts with cpu_count=
             let val = s.strip_prefix("cpu_count=").unwrap();
-            Ok(CpuTopology::CpuCount(val.parse().map_err(|e| format!("Invalid CPU Count: {e}"))?))
+            Ok(I::CpuTopology::CpuCount(
+                val.parse().map_err(|e| format!("Invalid CPU Count: {e}"))?,
+            ))
         }
         _ => Err(format!("Invalid cpu topology {s}")),
     }
@@ -478,7 +478,7 @@ impl std::fmt::Debug for PrintableVmInfo<'_> {
 }
 
 /// On device VMs on the device.
-fn command_list(service: &dyn IVirtualizationService) -> Result<(), Error> {
+fn command_list(service: &dyn I::IVirtualizationService) -> Result<(), Error> {
     let vms = service.debugListVms().context("Failed to get list of VMs")?;
     let printable_vms: Vec<_> = vms.iter().map(PrintableVmInfo).collect();
     println!("On device VMs: {printable_vms:#?}");
@@ -486,7 +486,7 @@ fn command_list(service: &dyn IVirtualizationService) -> Result<(), Error> {
 }
 
 /// Print information about supported VM types.
-fn command_info(service: &dyn IVirtualizationService) -> Result<(), Error> {
+fn command_info(service: &dyn I::IVirtualizationService) -> Result<(), Error> {
     let non_protected_vm_supported = hypervisor_props::is_vm_supported()?;
     let protected_vm_supported = hypervisor_props::is_protected_vm_supported()?;
     match (non_protected_vm_supported, protected_vm_supported) {
@@ -549,7 +549,7 @@ fn command_info(service: &dyn IVirtualizationService) -> Result<(), Error> {
     Ok(())
 }
 
-fn command_console(service: &dyn IVirtualizationService, cid: Option<i32>) -> Result<(), Error> {
+fn command_console(service: &dyn I::IVirtualizationService, cid: Option<i32>) -> Result<(), Error> {
     if !io::stdin().is_terminal() {
         bail!("Stdin must be a terminal (tty). Use 'adb shell -t' to force allocate tty.");
     }
@@ -569,7 +569,7 @@ fn command_console(service: &dyn IVirtualizationService, cid: Option<i32>) -> Re
 }
 
 fn command_start_or_stop_adbd(
-    service: &dyn IVirtualizationService,
+    service: &dyn I::IVirtualizationService,
     cid: i32,
     start: bool,
 ) -> Result<(), Error> {

@@ -14,20 +14,19 @@
 
 //! Command to create an empty partition
 
-use android_system_virtualizationservice::aidl::android::system::virtualizationservice::IVirtualizationService::IVirtualizationService;
-use android_system_virtualizationservice::aidl::android::system::virtualizationservice::PartitionType::PartitionType;
-use binder::ParcelFileDescriptor;
+use crate::aidl as I;
 use anyhow::{Context, Error};
+use binder::ParcelFileDescriptor;
 use std::convert::TryInto;
 use std::fs::OpenOptions;
 use std::path::Path;
 
 /// Initialise an empty partition image of the given size to be used as a writable partition.
 pub fn command_create_partition(
-    service: &dyn IVirtualizationService,
+    service: &dyn I::IVirtualizationService,
     image_path: &Path,
     size: u64,
-    partition_type: PartitionType,
+    partition_type: I::PartitionType,
 ) -> Result<(), Error> {
     let image = OpenOptions::new()
         .create_new(true)
