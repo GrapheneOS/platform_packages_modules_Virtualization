@@ -144,6 +144,7 @@ fn monitor_events(
     peak_usage_file_path: &Path,
     kill_switch: &Arc<EventFd>,
     service: &Strong<dyn IVirtualMachineService>,
+    cgroup_name: &str,
 ) -> Result<()> {
     let mut inotify =
         init_events_monitor(events_file_path).context("failed to spawn inotify events monitor")?;
@@ -193,7 +194,7 @@ fn monitor_events(
                     continue;
                 }
 
-                error!("memory.high breach event detected");
+                error!("Cgroup {cgroup_name}: memory.high breach event detected");
                 let high_memory_peak_mb = read_cgroup_value(peak_usage_file_path).unwrap_or(-1);
                 if let Err(e) = service.forwardAtom(&Atom::CgroupMemoryBreachReported(
                     CgroupMemoryBreachReported {
@@ -201,7 +202,7 @@ fn monitor_events(
                         highMemoryPeakMb: high_memory_peak_mb,
                     },
                 )) {
-                    error!("Failed to report memory.high breach event: {e}");
+                    error!("Cgroup {cgroup_name}: Failed to report memory.high breach event: {e}");
                 }
                 old_high_event_count = high_event_count;
                 // If a high breach event is detected, we will increase the limit by 25%
@@ -210,7 +211,7 @@ fn monitor_events(
                     peak_usage_file_path,
                     high_limit_file_path,
                 ) {
-                    error!("Error handling high breach event: {e}");
+                    error!("Cgroup {cgroup_name}: Error handling high breach event: {e}");
                 };
             }
             _ => {
@@ -236,13 +237,16 @@ pub fn start_cgroup_monitor(
             let current_usage_file_path = get_cgroup_file_path(&cgroup_name, "memory.current");
             let peak_usage_file_path = get_cgroup_file_path(&cgroup_name, "memory.peak");
 
-            info!("Monitoring cgroup memory.events at {}", events_file_path.display());
+            info!(
+                "Cgroup {cgroup_name}: Monitoring cgroup memory.events at {}",
+                events_file_path.display()
+            );
 
             let high_val = read_cgroup_value(&high_limit_file_path);
             match high_val {
-                Ok(val) => info!("cgroup: Current memory.high at {val}"),
+                Ok(val) => info!("Cgroup {cgroup_name}: Current memory.high at {val}"),
                 Err(e) => {
-                    error!("Failed to read high value: {e}");
+                    error!("Cgroup {cgroup_name}: Failed to read high value: {e}");
                     return;
                 }
             }
@@ -254,6 +258,7 @@ pub fn start_cgroup_monitor(
                 &peak_usage_file_path,
                 &cgroup_evt_fd_clone,
                 &service_clone,
+                &cgroup_name,
             ) {
                 error!("cgroup monitor failed: {e:#}");
                 thread::sleep(Duration::from_secs(1));
