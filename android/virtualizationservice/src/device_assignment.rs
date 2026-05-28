@@ -14,7 +14,7 @@
 
 //! Logic for parsing assigned_devices.xml.
 
-use anyhow::Context;
+use anyhow::{ensure, Context};
 use log::warn;
 use serde::Deserialize;
 use std::collections::HashSet;
@@ -30,6 +30,7 @@ pub struct Device {
 
 #[derive(Debug, Default, Deserialize, PartialEq)]
 pub struct Devices {
+    #[serde(default)]
     pub device: Vec<Device>,
 }
 
@@ -58,6 +59,14 @@ fn parse_assignable_devices<R: Read>(reader: R) -> anyhow::Result<Devices> {
     let mut devices: Devices =
         serde_xml_rs::from_reader(reader).context("can't parse assignable_devices.xml")?;
 
+    for device in &devices.device {
+        ensure!(
+            Path::new(&device.sysfs_path).is_absolute(),
+            "sysfs_path must be absolute: {}",
+            device.sysfs_path
+        );
+    }
+
     let mut device_set = HashSet::new();
     devices.device.retain(move |device| {
         if device_set.contains(&device.sysfs_path) {
@@ -85,9 +94,8 @@ mod tests {
     #[test]
     fn parse_xml_without_devices() {
         let xml = r#"<devices></devices>"#;
-        let result = parse_assignable_devices(xml.as_bytes());
-        // serde_xml_rs fails with "custom: missing field `device`"
-        assert!(result.is_err());
+        let devices = parse_assignable_devices(xml.as_bytes()).unwrap();
+        assert_eq!(devices.device, &[]);
     }
 
     #[test]
@@ -170,11 +178,8 @@ mod tests {
                 </device>
             </devices>
         "#;
-        let devices = parse_assignable_devices(xml.as_bytes()).unwrap();
-        assert_eq!(
-            devices.device,
-            &[Device { dtbo_label: "pinctrl".to_string(), sysfs_path: "".to_string() }]
-        );
+        let result = parse_assignable_devices(xml.as_bytes());
+        assert!(result.is_err());
     }
 
     #[test]
@@ -213,14 +218,8 @@ mod tests {
                 </device>
             </devices>
         "#;
-        let devices = parse_assignable_devices(xml.as_bytes()).unwrap();
-        assert_eq!(
-            devices.device,
-            &[Device {
-                dtbo_label: "pinctrl".to_string(),
-                sysfs_path: "relative/path/1c00000.pinctrl".to_string(),
-            }]
-        );
+        let result = parse_assignable_devices(xml.as_bytes());
+        assert!(result.is_err());
     }
 
     #[test]
