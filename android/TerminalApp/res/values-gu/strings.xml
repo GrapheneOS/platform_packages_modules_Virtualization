@@ -81,16 +81,11 @@
     <string name="settings_advanced_title" msgid="1935607224859850897">"વિગતવાર"</string>
     <string name="settings_advanced_memory_title" msgid="8796464072611711320">"મેમરીનું કદ"</string>
     <string name="settings_advanced_memory_valid_range" msgid="5430734730161446612">"માન્ય શ્રેણી: <xliff:g id="MEMORY_RANGE">%1$s</xliff:g>"</string>
-    <!-- no translation found for settings_console_type_title (6436746841321565740) -->
-    <skip />
-    <!-- no translation found for settings_console_type_ttyd (6068245651961952764) -->
-    <skip />
-    <!-- no translation found for settings_console_type_virtio (2271510156648416670) -->
-    <skip />
-    <!-- no translation found for settings_console_type_disclaimer_title (3554642159917794369) -->
-    <skip />
-    <!-- no translation found for settings_console_type_disclaimer_message (1393292488389484519) -->
-    <skip />
+    <string name="settings_console_type_title" msgid="6436746841321565740">"કન્સોલનો પ્રકાર"</string>
+    <string name="settings_console_type_ttyd" msgid="6068245651961952764">"ttyd (ડિફૉલ્ટ)"</string>
+    <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
+    <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"virtio-console ચાલુ કરીએ?"</string>
+    <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"virtio-console ચાલુ કરવાથી સીધા VM કન્સોલ સાથે કનેક્ટ થાય છે. એકથી વધુ ટૅબ અને ઑટોમૅટિક લૉગ ઇન બંધ કરવામાં આવશે. તમારા માટે મેન્યુઅલી લૉગ ઇન કરવું જરૂરી રહેશે (ડિફૉલ્ટ વપરાશકર્તાનું નામ/પાસવર્ડ: droid / droid). આગલી વખતે તમે Terminal ઍપ શરૂ કરશો ત્યારે ફેરફારો લાગુ થશે."</string>
     <string name="settings_display_resolution_title" msgid="2299422750697419842">"ડિસ્પ્લેનું રિઝોલ્યુશન"</string>
     <string name="settings_display_resolution_full" msgid="1934435847075952454">"સંપૂર્ણ"</string>
     <string name="settings_display_resolution_half" msgid="8817295705374047791">"અડધી"</string>

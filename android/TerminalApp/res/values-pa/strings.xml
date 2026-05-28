@@ -81,16 +81,11 @@
     <string name="settings_advanced_title" msgid="1935607224859850897">"ਅਡਵਾਂਸ"</string>
     <string name="settings_advanced_memory_title" msgid="8796464072611711320">"ਮੈਮੋਰੀ ਦਾ ਆਕਾਰ"</string>
     <string name="settings_advanced_memory_valid_range" msgid="5430734730161446612">"ਵੈਧ ਰੇਂਜ: <xliff:g id="MEMORY_RANGE">%1$s</xliff:g>"</string>
-    <!-- no translation found for settings_console_type_title (6436746841321565740) -->
-    <skip />
-    <!-- no translation found for settings_console_type_ttyd (6068245651961952764) -->
-    <skip />
-    <!-- no translation found for settings_console_type_virtio (2271510156648416670) -->
-    <skip />
-    <!-- no translation found for settings_console_type_disclaimer_title (3554642159917794369) -->
-    <skip />
-    <!-- no translation found for settings_console_type_disclaimer_message (1393292488389484519) -->
-    <skip />
+    <string name="settings_console_type_title" msgid="6436746841321565740">"ਕੰਸੋਲ ਦੀ ਕਿਸਮ"</string>
+    <string name="settings_console_type_ttyd" msgid="6068245651961952764">"ttyd (ਪੂਰਵ-ਨਿਰਧਾਰਿਤ)"</string>
+    <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
+    <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"ਕੀ virtio-console ਨੂੰ ਚਾਲੂ ਕਰਨਾ ਹੈ?"</string>
+    <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"virtio-console ਨੂੰ ਚਾਲੂ ਕਰਨ ਨਾਲ ਸਿੱਧਾ VM ਕੰਸੋਲ ਨਾਲ ਕਨੈਕਟ ਹੁੰਦਾ ਹੈ। ਇੱਕ ਤੋਂ ਵੱਧ ਟੈਬਾਂ ਅਤੇ ਸਵੈਚਲਿਤ ਲੌਗ-ਇਨ ਨੂੰ ਬੰਦ ਕਰ ਦਿੱਤਾ ਜਾਵੇਗਾ। ਤੁਹਾਨੂੰ ਹੱਥੀਂ ਲੌਗ-ਇਨ ਕਰਨ ਦੀ ਲੋੜ ਪਵੇਗੀ (ਪੂਰਵ-ਨਿਰਧਾਰਿਤ ਵਰਤੋਂਕਾਰ ਨਾਮ/ਪਾਸਵਰਡ: droid / droid)। ਤੁਹਾਡੇ ਵੱਲੋਂ ਅਗਲੀ ਵਾਰ ਟਰਮੀਨਲ ਐਪ ਨੂੰ ਸ਼ੁਰੂ ਕਰਨ \'ਤੇ ਤਬਦੀਲੀਆਂ ਲਾਗੂ ਹੋਣਗੀਆਂ।"</string>
     <string name="settings_display_resolution_title" msgid="2299422750697419842">"ਡਿਸਪਲੇ ਰੈਜ਼ੋਲਿਊਸ਼ਨ"</string>
     <string name="settings_display_resolution_full" msgid="1934435847075952454">"ਫ਼ੁਲ ਰੈਜ਼ੋਲਿਊਸ਼ਨ"</string>
     <string name="settings_display_resolution_half" msgid="8817295705374047791">"ਹਾਫ਼ ਰੈਜ਼ੋਲਿਊਸ਼ਨ"</string>

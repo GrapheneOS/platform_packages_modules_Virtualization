@@ -81,16 +81,11 @@
     <string name="settings_advanced_title" msgid="1935607224859850897">"উন্নত"</string>
     <string name="settings_advanced_memory_title" msgid="8796464072611711320">"মেমরি সাইজ"</string>
     <string name="settings_advanced_memory_valid_range" msgid="5430734730161446612">"সঠিক রেঞ্জ: <xliff:g id="MEMORY_RANGE">%1$s</xliff:g>"</string>
-    <!-- no translation found for settings_console_type_title (6436746841321565740) -->
-    <skip />
-    <!-- no translation found for settings_console_type_ttyd (6068245651961952764) -->
-    <skip />
-    <!-- no translation found for settings_console_type_virtio (2271510156648416670) -->
-    <skip />
-    <!-- no translation found for settings_console_type_disclaimer_title (3554642159917794369) -->
-    <skip />
-    <!-- no translation found for settings_console_type_disclaimer_message (1393292488389484519) -->
-    <skip />
+    <string name="settings_console_type_title" msgid="6436746841321565740">"কনসোলের ধরন"</string>
+    <string name="settings_console_type_ttyd" msgid="6068245651961952764">"ttyd (ডিফল্ট)"</string>
+    <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
+    <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"virtio-console চালু করবেন?"</string>
+    <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"virtio-console চালু করলে তা সরাসরি VM কনসোলের সাথে কানেক্ট করে। একাধিক ট্যাব ও অটোমেটিক লগ-ইন করার সুবিধা বন্ধ করা হবে। আপনাকে ম্যানুয়ালি লগ-ইন করতে হবে (ডিফল্ট ইউজারনেম/পাসওয়ার্ড: droid / droid)। পরের বার আপনি Terminal অ্যাপ চালু করলে পরিবর্তনগুলি কার্যকর হবে।"</string>
     <string name="settings_display_resolution_title" msgid="2299422750697419842">"ডিসপ্লে রেজোলিউশন"</string>
     <string name="settings_display_resolution_full" msgid="1934435847075952454">"সম্পূর্ণ হয়ে গেছে"</string>
     <string name="settings_display_resolution_half" msgid="8817295705374047791">"হাফ"</string>

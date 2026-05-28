@@ -81,16 +81,11 @@
     <string name="settings_advanced_title" msgid="1935607224859850897">"გაფართოებული"</string>
     <string name="settings_advanced_memory_title" msgid="8796464072611711320">"მეხსიერების ზომა"</string>
     <string name="settings_advanced_memory_valid_range" msgid="5430734730161446612">"ვალიდური დიაპაზონი: <xliff:g id="MEMORY_RANGE">%1$s</xliff:g>"</string>
-    <!-- no translation found for settings_console_type_title (6436746841321565740) -->
-    <skip />
-    <!-- no translation found for settings_console_type_ttyd (6068245651961952764) -->
-    <skip />
-    <!-- no translation found for settings_console_type_virtio (2271510156648416670) -->
-    <skip />
-    <!-- no translation found for settings_console_type_disclaimer_title (3554642159917794369) -->
-    <skip />
-    <!-- no translation found for settings_console_type_disclaimer_message (1393292488389484519) -->
-    <skip />
+    <string name="settings_console_type_title" msgid="6436746841321565740">"კონსოლის ტიპი"</string>
+    <string name="settings_console_type_ttyd" msgid="6068245651961952764">"ttyd (ნაგულისხმევი)"</string>
+    <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
+    <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"გსურთ virtio-console-ის ჩართვა?"</string>
+    <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"virtio-console-ის ჩართვა პირდაპირ აკავშირებს VM კონსოლთან. ერთდროულად რამდენიმე ჩანართი და ავტომატური შესვლა გაითიშება. თქვენ ხელით უნდა შეხვიდეთ (ნაგულისხმევი მომხმარებლის სახელი/პაროლი: droid / droid). ცვლილებები ძალაში შევა ტერმინალის აპის შემდეგი გაშვებისას."</string>
     <string name="settings_display_resolution_title" msgid="2299422750697419842">"ეკრანის გარჩევადობა"</string>
     <string name="settings_display_resolution_full" msgid="1934435847075952454">"სრული გარჩევადობა"</string>
     <string name="settings_display_resolution_half" msgid="8817295705374047791">"ნახევარი გარჩევადობა"</string>
