@@ -113,12 +113,10 @@ impl I::IVirtualizationService for VirtualizationService {
     /// Allocate a new instance_id to the VM
     fn allocateInstanceId(&self) -> binder::Result<[u8; 64]> {
         check_manage_access()?;
-        if let Some(service) = global_service() {
-            service.allocateInstanceId()
-        } else {
-            Err(anyhow!("early_virtmgr doesn't support allocateInstanceId"))
-                .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
-        }
+        let service = global_service()
+            .context("early_virtmgr doesn't support allocateInstanceId")
+            .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)?;
+        service.allocateInstanceId()
     }
 
     /// Initialise an empty partition image of the given size to be used as a writable partition.
@@ -208,23 +206,19 @@ impl I::IVirtualizationService for VirtualizationService {
     /// and as such is only permitted from the shell user.
     fn debugListVms(&self) -> binder::Result<Vec<I::VirtualMachineDebugInfo>> {
         // Delegate to the global service, including checking the debug permission.
-        if let Some(service) = global_service() {
-            service.debugListVms()
-        } else {
-            Err(anyhow!("early_virtmgr doesn't support debugListVms"))
-                .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
-        }
+        let service = global_service()
+            .context("early_virtmgr doesn't support debugListVms")
+            .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)?;
+        service.debugListVms()
     }
 
     /// Get a list of assignable device types.
     fn getAssignableDevices(&self) -> binder::Result<Vec<I::AssignableDevice>> {
         // Delegate to the global service, including checking the permission.
-        if let Some(service) = global_service() {
-            service.getAssignableDevices()
-        } else {
-            Err(anyhow!("early_virtmgr doesn't support getAssignableDevices"))
-                .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
-        }
+        let service = global_service()
+            .context("early_virtmgr doesn't support getAssignableDevices")
+            .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)?;
+        service.getAssignableDevices()
     }
 
     /// Get a list of supported OSes.
@@ -245,22 +239,18 @@ impl I::IVirtualizationService for VirtualizationService {
     }
 
     fn enableTestAttestation(&self) -> binder::Result<()> {
-        if let Some(service) = global_service() {
-            service.enableTestAttestation()
-        } else {
-            Err(anyhow!("early_virtmgr doesn't support enableTestAttestation"))
-                .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
-        }
+        let service = global_service()
+            .context("early_virtmgr doesn't support enableTestAttestation")
+            .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)?;
+        service.enableTestAttestation()
     }
 
     fn isRemoteAttestationSupported(&self) -> binder::Result<bool> {
         check_manage_access()?;
-        if let Some(service) = global_service() {
-            service.isRemoteAttestationSupported()
-        } else {
-            Err(anyhow!("early_virtmgr doesn't support isRemoteAttestationSupported"))
-                .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
-        }
+        let service = global_service()
+            .context("early_virtmgr doesn't support isRemoteAttestationSupported")
+            .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)?;
+        service.isRemoteAttestationSupported()
     }
 
     fn isUpdatableVmSupported(&self) -> binder::Result<bool> {
@@ -273,32 +263,26 @@ impl I::IVirtualizationService for VirtualizationService {
 
     fn removeVmInstance(&self, instance_id: &[u8; 64]) -> binder::Result<()> {
         check_manage_access()?;
-        if let Some(service) = global_service() {
-            service.removeVmInstance(instance_id)
-        } else {
-            Err(anyhow!("early_virtmgr doesn't support removeVmInstance"))
-                .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
-        }
+        let service = global_service()
+            .context("early_virtmgr doesn't support removeVmInstance")
+            .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)?;
+        service.removeVmInstance(instance_id)
     }
 
     fn claimVmInstance(&self, instance_id: &[u8; 64]) -> binder::Result<()> {
         check_manage_access()?;
-        if let Some(service) = global_service() {
-            service.claimVmInstance(instance_id)
-        } else {
-            Err(anyhow!("early_virtmgr doesn't support claimVmInstance"))
-                .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
-        }
+        let service = global_service()
+            .context("early_virtmgr doesn't support claimVmInstance")
+            .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)?;
+        service.claimVmInstance(instance_id)
     }
 
     fn startOrStopAdbd(&self, cid: i32, start: bool) -> binder::Result<()> {
         // Delegate to the global service, including checking the debug permission.
-        if let Some(service) = global_service() {
-            service.startOrStopAdbd(cid, start)
-        } else {
-            Err(anyhow!("early_virtmgr doesn't support startOrStopAdbd"))
-                .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)
-        }
+        let service = global_service()
+            .context("early_virtmgr doesn't support startOrStopAdbd")
+            .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION)?;
+        service.startOrStopAdbd(cid, start)
     }
 
     fn requestShutdown(&self) -> binder::Result<()> {
