@@ -393,7 +393,7 @@ impl CrosvmCommand {
             let vm_id = u16::from_le_bytes(context.config.instanceId[58..60].try_into().unwrap());
             self.args(["--hypervisor",
                 &format!("gunyah[device=/dev/gunyah,qcom_trusted_vm_id={vm_id},qcom_trusted_vm_pas_id={pas_id}]")]);
-            // Put the FDT close to the payload (default is end of RAM) to so that CMA can be used
+            // Put the FDT close to the payload (default is end of RAM) so that CMA can be used
             // without bloating memory usage.
             self.args(["--fdt-position", "after-payload"]);
 
