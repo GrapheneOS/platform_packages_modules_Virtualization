@@ -42,9 +42,9 @@ use avflog::LogResult;
 use log::{error, info, warn};
 use rustutils::android::system_properties;
 use semver::{Version, VersionReq};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
-use std::fs::{File, OpenOptions, canonicalize};
+use std::fs::{File, OpenOptions};
 use std::io::Read;
 use std::num::NonZeroU32;
 use std::os::unix::io::{AsRawFd, OwnedFd};
@@ -983,34 +983,11 @@ impl CrosvmCommand {
             bail!("VFIO devices not supported for early VMs yet");
         }
 
-        // A simple sanity check
-        let mut set = HashSet::new();
-        for device in devices.iter() {
-            let path = canonicalize(device).context(format!("can't canonicalize {device}"))?;
-            if !set.insert(path) {
-                return Err(anyhow!("duplicated device {device}"));
-            }
-        }
-
-        // Then bind
         let vfio_devices =
             virtualmachine::global_service().unwrap().bindDevicesToVfioDriver(devices)?;
 
-        const SYSFS_PLATFORM_DEVICES_PATH: &str = "/sys/devices/platform/";
-        const VFIO_PLATFORM_DRIVER_PATH: &str = "/sys/bus/platform/drivers/vfio-platform";
-
         for device in vfio_devices.iter() {
-            // Check platform device exists
             let path = Path::new(&device.getSysfsPath()?).canonicalize()?;
-            if !path.starts_with(SYSFS_PLATFORM_DEVICES_PATH) {
-                bail!("{path:?} is not a platform device");
-            }
-            // Check platform device is bound to VFIO driver
-            let dev_driver_path = path.join("driver").canonicalize()?;
-            if dev_driver_path != Path::new(VFIO_PLATFORM_DRIVER_PATH) {
-                bail!("{path:?} is not bound to VFIO-platform driver");
-            }
-
             if let Some(p) = path.to_str() {
                 self.arg(format!(
                     "--vfio={p},iommu=pkvm-iommu,dt-symbol={0}",

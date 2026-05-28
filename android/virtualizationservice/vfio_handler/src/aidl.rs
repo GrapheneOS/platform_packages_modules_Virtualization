@@ -21,6 +21,7 @@ use android_system_virtualizationservice::aidl::android::system::virtualizations
 use android_system_virtualizationservice_internal::binder::ParcelFileDescriptor;
 use binder::{self, BinderFeatures, ExceptionCode, Interface, IntoBinderResult, Strong};
 use log::error;
+use std::collections::HashSet;
 use std::fs::File;
 use std::path::Path;
 use crate::vm_dtbo::write_vm_dtbo;
@@ -83,15 +84,19 @@ impl IVfioHandler for VfioHandler {
             return Err(anyhow!("VFIO-platform not supported"))
                 .or_binder_exception(ExceptionCode::UNSUPPORTED_OPERATION);
         }
-        devices
-            .iter()
-            .map(|d| {
-                let device_name = get_vfio_device_name(Path::new(&d.node))
-                    .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT)?;
-                bind_device_to_vfio_driver(&device_name).or_service_specific_exception(-1)?;
-                Ok(BoundDevice::new_binder(device_name, d.dtbo_label.clone()))
-            })
-            .collect::<binder::Result<Vec<_>>>()
+        let mut set = HashSet::new();
+        let mut bound_devices = Vec::new();
+        for AssignableDevice { node, dtbo_label } in devices {
+            let device_name = get_vfio_device_name(Path::new(&node))
+                .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT)?;
+            if !set.insert(device_name.clone()) {
+                return Err(anyhow!("duplicated device {node:?}"))
+                    .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT);
+            }
+            bind_device_to_vfio_driver(&device_name).or_service_specific_exception(-1)?;
+            bound_devices.push(BoundDevice::new_binder(device_name, dtbo_label.clone()));
+        }
+        Ok(bound_devices)
     }
 
     fn writeVmDtbo(&self, dtbo_fd: &ParcelFileDescriptor) -> binder::Result<()> {
