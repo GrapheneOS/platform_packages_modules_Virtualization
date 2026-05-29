@@ -17,6 +17,7 @@ package com.android.virtualization.terminal.new2.ui
 
 import android.app.Activity
 import android.content.Intent
+import android.media.MediaScannerConnection
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -98,6 +99,16 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         val viewModel = androidx.lifecycle.ViewModelProvider(this)[MainViewModel::class.java]
         viewModel.refreshPermissionState()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        MediaScannerConnection.scanFile(
+            this,
+            arrayOf("/storage/emulated/${userId}/Download"),
+            null /* mimeTypes */,
+            null, /* callback */
+        )
     }
 
     companion object {
