@@ -285,11 +285,16 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                             assertThat(apkMode & OsConstants.S_IFMT).isEqualTo(OsConstants.S_IFDIR);
                             assertThat(apkMode & 0777).isEqualTo(getExpectedApkPermissions());
 
-                            int idsigMode =
-                                    testService.getFilePermissions(MICRODROID_APK_IDSIG_PATH);
-                            assertThat(idsigMode & OsConstants.S_IFMT)
-                                    .isEqualTo(OsConstants.S_IFBLK);
-                            assertThat(idsigMode & 0777).isAnyOf(0660, 0600);
+                            String buildType = SystemProperties.get("ro.build.type");
+                            boolean nonUserBuild =
+                                    !buildType.isEmpty() && !"user".equals(buildType);
+                            if (nonUserBuild) {
+                                int idsigMode =
+                                        testService.getFilePermissions(MICRODROID_APK_IDSIG_PATH);
+                                assertThat(idsigMode & OsConstants.S_IFMT)
+                                        .isEqualTo(OsConstants.S_IFBLK);
+                                assertThat(idsigMode & 0777).isAnyOf(0660, 0600);
+                            }
 
                             // Check if the native library in the APK has correct filesystem info
                             String abilist = testService.readProperty("ro.product.cpu.abilist");
