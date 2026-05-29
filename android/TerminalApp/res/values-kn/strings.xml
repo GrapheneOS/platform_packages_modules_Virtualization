@@ -49,6 +49,8 @@
     <string name="terminal_dlg_title_close_tab" msgid="2050519010340063337">"ಟ್ಯಾಬ್ ಅನ್ನು ಮುಚ್ಚಬೇಕೆ?"</string>
     <string name="terminal_dlg_message_close_tab" msgid="1213619281725952067">"ನೀವು ಖಂಡಿತವಾಗಿಯೂ ಈ ಟ್ಯಾಬ್ ಅನ್ನು ಮುಚ್ಚಲು ಬಯಸುತ್ತೀರಾ?"</string>
     <string name="terminal_dlg_btn_close" msgid="4405346002372728095">"ಮುಚ್ಚಿರಿ"</string>
+    <!-- no translation found for terminal_title_tab_list (878172633467972411) -->
+    <skip />
     <string name="dispctrl_hint_exit_zoom" msgid="7232909119093538640">"ಝೂಮ್/ಪ್ಯಾನ್ ಮೋಡ್‌ನಿಂದ ನಿರ್ಗಮಿಸಿ"</string>
     <string name="dispctrl_hint_enter_zoom" msgid="5027238651229217214">"ಝೂಮ್/ಪ್ಯಾನ್ ಮೋಡ್ ಅನ್ನು ಪ್ರವೇಶಿಸಿ"</string>
     <string name="dispctrl_hint_hide_keyboard" msgid="2504262077594922683">"ಕೀಬೋರ್ಡ್ ಮರೆಮಾಡಿ"</string>
@@ -156,6 +158,10 @@
     <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"ಪ್ರಮಾಣಿತ ಡಾರ್ಕ್ (ಪ್ರಿಸೆಟ್)"</string>
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"ಸ್ಟ್ಯಾಂಡರ್ಡ್ ಲೈಟ್ (ಪ್ರಿಸೆಟ್‌)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"ಟರ್ಮಿನಲ್ ಥೀಮ್ ಅನ್ನು ಇಂಪೋರ್ಟ್ ಮಾಡಿ"</string>
+    <!-- no translation found for settings_font_size_title (3864320418441448348) -->
+    <skip />
+    <!-- no translation found for settings_font_size_label (3951588460605735693) -->
+    <skip />
     <string name="error_title" msgid="405150657301906598">"ಮರುಪಡೆಯಲಾಗದ ದೋಷ"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"ಬಗ್ ವರದಿ ಮಾಡಿ"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"ಸೆಟ್ಟಿಂಗ್‌ಗಳು"</string>

@@ -49,6 +49,8 @@
     <string name="terminal_dlg_title_close_tab" msgid="2050519010340063337">"Želite zapreti zavihek?"</string>
     <string name="terminal_dlg_message_close_tab" msgid="1213619281725952067">"Ali ste prepričani, da želite zapreti ta zavihek?"</string>
     <string name="terminal_dlg_btn_close" msgid="4405346002372728095">"Zapri"</string>
+    <!-- no translation found for terminal_title_tab_list (878172633467972411) -->
+    <skip />
     <string name="dispctrl_hint_exit_zoom" msgid="7232909119093538640">"Izhod iz načina povečave/premikanja"</string>
     <string name="dispctrl_hint_enter_zoom" msgid="5027238651229217214">"Vklop načina povečave/premikanja"</string>
     <string name="dispctrl_hint_hide_keyboard" msgid="2504262077594922683">"Skrivanje tipkovnice"</string>
@@ -84,7 +86,7 @@
     <string name="settings_console_type_title" msgid="6436746841321565740">"Vrsta konzole"</string>
     <string name="settings_console_type_ttyd" msgid="6068245651961952764">"ttyd (privzeto)"</string>
     <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
-    <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"Želite omogočiti vrsto konzole virtio-console?"</string>
+    <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"Želite omogočiti konzolo virtio-console?"</string>
     <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"Če omogočite vrsto konzole virtio-console, se vzpostavi neposredna povezava s konzolo navideznega računalnika. Uporaba več zavihkov in samodejna prijava bosta onemogočeni. Prijaviti se boste morali ročno (privzeto uporabniško ime/geslo: droid/droid). Spremembe bodo začele veljati ob naslednjem zagonu aplikacije Terminal."</string>
     <string name="settings_display_resolution_title" msgid="2299422750697419842">"Ločljivost zaslona"</string>
     <string name="settings_display_resolution_full" msgid="1934435847075952454">"Polna"</string>
@@ -156,6 +158,10 @@
     <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"Standardna temna (prednastavljeno)"</string>
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"Standardna svetla (prednastavljeno)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"Uvozi temo terminala"</string>
+    <!-- no translation found for settings_font_size_title (3864320418441448348) -->
+    <skip />
+    <!-- no translation found for settings_font_size_label (3951588460605735693) -->
+    <skip />
     <string name="error_title" msgid="405150657301906598">"Nepopravljiva napaka"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"Prijavi napako"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"Nastavitve"</string>

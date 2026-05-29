@@ -49,6 +49,8 @@
     <string name="terminal_dlg_title_close_tab" msgid="2050519010340063337">"ትር ይዘጋ?"</string>
     <string name="terminal_dlg_message_close_tab" msgid="1213619281725952067">"ይህን ትር ለመዝጋት እንደሚፈልጉ እርግጠኛ ነዎት?"</string>
     <string name="terminal_dlg_btn_close" msgid="4405346002372728095">"ዝጋ"</string>
+    <!-- no translation found for terminal_title_tab_list (878172633467972411) -->
+    <skip />
     <string name="dispctrl_hint_exit_zoom" msgid="7232909119093538640">"ከማጉላት/ማሸብለል ሁነታ ውጣ"</string>
     <string name="dispctrl_hint_enter_zoom" msgid="5027238651229217214">"ወደ የማጉላት/ማሸብለል ሁነታ ግባ"</string>
     <string name="dispctrl_hint_hide_keyboard" msgid="2504262077594922683">"የቁልፍ ሰሌዳን ደብቅ"</string>
@@ -81,16 +83,11 @@
     <string name="settings_advanced_title" msgid="1935607224859850897">"የላቀ"</string>
     <string name="settings_advanced_memory_title" msgid="8796464072611711320">"የማህደረ ትውስታ መጠን"</string>
     <string name="settings_advanced_memory_valid_range" msgid="5430734730161446612">"ተቀባይነት ያለው ክልል፦ <xliff:g id="MEMORY_RANGE">%1$s</xliff:g>"</string>
-    <!-- no translation found for settings_console_type_title (6436746841321565740) -->
-    <skip />
-    <!-- no translation found for settings_console_type_ttyd (6068245651961952764) -->
-    <skip />
-    <!-- no translation found for settings_console_type_virtio (2271510156648416670) -->
-    <skip />
-    <!-- no translation found for settings_console_type_disclaimer_title (3554642159917794369) -->
-    <skip />
-    <!-- no translation found for settings_console_type_disclaimer_message (1393292488389484519) -->
-    <skip />
+    <string name="settings_console_type_title" msgid="6436746841321565740">"የኮንሶል ዓይነት"</string>
+    <string name="settings_console_type_ttyd" msgid="6068245651961952764">"ttyd (ነባሪ)"</string>
+    <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
+    <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"virtio-console ይንቃ?"</string>
+    <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"virtio-consoleን ማንቃት በቀጥታ ከVM ኮንሶል ጋር ይገናኛል። በርካታ ትሮች እና ራስ-ሰር መግባት ይሰናከላሉ። በእጅ መግባት ይኖርብዎታል (ነባሪ የተጠቃሚ ስም/የይለፍ ቃል፦ droid / droid)። ለውጦች ተርሚናል መተግበሪያውን በሚጀምሩበት ቀጣዩ ጊዜ ላይ ተግባራዊ ይሆናሉ።"</string>
     <string name="settings_display_resolution_title" msgid="2299422750697419842">"የማሳያ ጥራት"</string>
     <string name="settings_display_resolution_full" msgid="1934435847075952454">"ሙሉ"</string>
     <string name="settings_display_resolution_half" msgid="8817295705374047791">"ግማሽ"</string>
@@ -161,6 +158,10 @@
     <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"መደበኛ ጨለማ (ቅድመ-ቅምጥ)"</string>
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"መደበኛ ብርሃን (ቅድመ-ቅምጥ)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"የተርሚናል ገጽታን አምጣ"</string>
+    <!-- no translation found for settings_font_size_title (3864320418441448348) -->
+    <skip />
+    <!-- no translation found for settings_font_size_label (3951588460605735693) -->
+    <skip />
     <string name="error_title" msgid="405150657301906598">"ሊመለስ የማይችል ስሕተት"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"ሳንካን ሪፖርት አድርግ"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"ቅንብሮች"</string>
