@@ -660,7 +660,7 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
             let AssignableDeviceSelector::ByPath(p) = s;
             let device = assignable_devices
                 .iter()
-                .find(|x| &x.node == p)
+                .find(|x| &x.sysfsPath == p)
                 .context(format!("device '{p}' is not assignable"))
                 .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT)?;
             devices_to_bind.push(device.clone());

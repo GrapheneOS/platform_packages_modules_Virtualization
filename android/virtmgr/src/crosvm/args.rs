@@ -975,8 +975,9 @@ impl CrosvmCommand {
             virtualmachine::global_service().unwrap().prepareAssignableDevices(devices)?;
 
         for device_guard in device_guards.iter() {
-            let I::AssignableDevice { node, dtbo_label, .. } = device_guard.getDeviceInfo()?;
-            self.arg(format!("--vfio={node},iommu=pkvm-iommu,dt-symbol={dtbo_label}"));
+            let I::AssignableDevice { sysfsPath: sysfs_path, dtboLabel: dtbo_label, .. } =
+                device_guard.getDeviceInfo()?;
+            self.arg(format!("--vfio={sysfs_path},iommu=pkvm-iommu,dt-symbol={dtbo_label}"));
         }
 
         if !device_guards.is_empty() {
