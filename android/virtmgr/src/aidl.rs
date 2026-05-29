@@ -72,3 +72,7 @@ pub use android_frameworks_stats::aidl::android::frameworks::stats::{
     IStats::{BnStats, BpStats, IStats},
     VendorAtom::VendorAtom,
 };
+pub use android_hardware_security_secureclock::aidl::android::hardware::security::secureclock::{
+    ISecureClock::{BnSecureClock, BpSecureClock, ISecureClock},
+    TimeStampToken::TimeStampToken,
+};
