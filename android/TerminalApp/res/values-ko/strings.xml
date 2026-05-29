@@ -49,6 +49,8 @@
     <string name="terminal_dlg_title_close_tab" msgid="2050519010340063337">"탭을 닫으시겠습니까?"</string>
     <string name="terminal_dlg_message_close_tab" msgid="1213619281725952067">"이 탭을 닫으시겠습니까?"</string>
     <string name="terminal_dlg_btn_close" msgid="4405346002372728095">"닫기"</string>
+    <!-- no translation found for terminal_title_tab_list (878172633467972411) -->
+    <skip />
     <string name="dispctrl_hint_exit_zoom" msgid="7232909119093538640">"확대/축소/화면 이동 모드 종료"</string>
     <string name="dispctrl_hint_enter_zoom" msgid="5027238651229217214">"확대/축소/화면 이동 모드 시작하기"</string>
     <string name="dispctrl_hint_hide_keyboard" msgid="2504262077594922683">"키보드 숨기기"</string>
@@ -156,6 +158,10 @@
     <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"표준 어두운 테마(미리 설정)"</string>
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"표준 밝은 테마(미리 설정)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"터미널 테마 가져오기"</string>
+    <!-- no translation found for settings_font_size_title (3864320418441448348) -->
+    <skip />
+    <!-- no translation found for settings_font_size_label (3951588460605735693) -->
+    <skip />
     <string name="error_title" msgid="405150657301906598">"복구 불가 오류"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"버그 신고"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"설정"</string>
