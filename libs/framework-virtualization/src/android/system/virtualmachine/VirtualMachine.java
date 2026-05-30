@@ -1733,6 +1733,7 @@ public class VirtualMachine implements AutoCloseable {
 
             IVirtualizationService service = mVirtualizationService.getBinder();
 
+            boolean success = false;
             try {
                 if (mConnectVmConsole) {
                     createPtyConsole();
@@ -1769,6 +1770,9 @@ public class VirtualMachine implements AutoCloseable {
                     consoleOutFd = mPtyFd;
                 } else if (mVmOutputCaptured) {
                     consoleOutFd = mConsoleOutWriter;
+                }
+                if (mInputEventExecutor != null) {
+                    mInputEventExecutor.shutdownNow();
                 }
                 mInputEventExecutor = Executors.newSingleThreadExecutor();
                 mInputEventExecutor.execute(
@@ -1869,6 +1873,7 @@ public class VirtualMachine implements AutoCloseable {
                 if (mConnectVmConsole) {
                     mVirtualMachine.setHostConsoleName(getHostConsoleName());
                 }
+                success = true;
             } catch (IOException e) {
                 throw new VirtualMachineException("failed to persist files", e);
                 } catch (IllegalStateException e) {
@@ -1881,6 +1886,11 @@ public class VirtualMachine implements AutoCloseable {
                 throw new VirtualMachineException(e);
             } catch (RemoteException e) {
                 throw e.rethrowAsRuntimeException();
+            } finally {
+                if (!success && mInputEventExecutor != null) {
+                    mInputEventExecutor.shutdownNow();
+                    mInputEventExecutor = null;
+                }
             }
         }
     }
@@ -2903,8 +2913,8 @@ public class VirtualMachine implements AutoCloseable {
             int translatedReason = getTranslatedReason(reason);
             executeCallback(
                     (cb, vm) -> {
-                        vm.handleStopped(translatedReason, cid);
-                        cb.onStopped(vm, reason);
+                        vm.handleStopped(cid, translatedReason);
+                        cb.onStopped(vm, translatedReason);
                     });
         }
 
