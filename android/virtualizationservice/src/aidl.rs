@@ -657,12 +657,17 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
 
         let mut devices_to_bind = Vec::new();
         for s in selectors {
-            let AssignableDeviceSelector::ByPath(p) = s;
-            let device = assignable_devices
-                .iter()
-                .find(|x| &x.sysfsPath == p)
-                .context(format!("device '{p}' is not assignable"))
-                .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT)?;
+            let device = match s {
+                AssignableDeviceSelector::ByPath(p) => assignable_devices
+                    .iter()
+                    .find(|x| &x.sysfsPath == p)
+                    .context(format!("device '{p}' is not assignable")),
+                AssignableDeviceSelector::ByLabel(l) => assignable_devices
+                    .iter()
+                    .find(|x| &x.dtboLabel == l)
+                    .context(format!("device with label '{l}' is not assignable")),
+            }
+            .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT)?;
             devices_to_bind.push(device.clone());
         }
 

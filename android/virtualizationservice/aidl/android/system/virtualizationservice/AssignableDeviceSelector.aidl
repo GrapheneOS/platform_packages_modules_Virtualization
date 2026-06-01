@@ -20,6 +20,9 @@ package android.system.virtualizationservice;
  */
 @RustDerive(Clone=true)
 union AssignableDeviceSelector {
+    /** DTBO label of the device, e.g. gpu */
+    String byLabel;
+
     /** Absolute sysfs path to the device, e.g. /sys/bus/platform/devices/1c00000.pinctrl */
     String byPath;
 }

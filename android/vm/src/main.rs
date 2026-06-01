@@ -159,6 +159,7 @@ impl DebugConfig {
 
 #[derive(Clone, Debug)]
 enum DeviceArg {
+    Label(String),
     Path(PathBuf),
 }
 
@@ -174,13 +175,23 @@ impl FromStr for DeviceArg {
             map.insert(key, value);
         }
 
-        let path = map.remove("path").context(format!("missing 'path' in device argument: {s}"))?;
+        let path = map.remove("path");
+        let label = map.remove("label");
+
+        let arg = match (path, label) {
+            (Some(p), None) => Self::Path(PathBuf::from(p)),
+            (None, Some(l)) => Self::Label(String::from(l)),
+            (Some(_), Some(_)) => {
+                bail!("cannot specify both 'path' and 'label' in device argument: {s}")
+            }
+            (None, None) => bail!("missing 'path' or 'label' in device argument: {s}"),
+        };
 
         if !map.is_empty() {
             bail!("unsupported keys in device argument: {:?}", map.keys());
         }
 
-        Ok(Self::Path(PathBuf::from(path)))
+        Ok(arg)
     }
 }
 
@@ -191,6 +202,7 @@ impl DeviceArg {
                 let path_str = path.to_str().context("Failed to convert path to string")?;
                 Ok(I::AssignableDeviceSelector::ByPath(String::from(path_str)))
             }
+            Self::Label(label) => Ok(I::AssignableDeviceSelector::ByLabel(label.clone())),
         }
     }
 }
