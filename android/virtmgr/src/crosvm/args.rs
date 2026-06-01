@@ -974,6 +974,7 @@ impl CrosvmCommand {
         let device_guards =
             virtualmachine::global_service().unwrap().prepareAssignableDevices(devices)?;
 
+        let mut select_symbols = Vec::new();
         let mut has_vfio = false;
         for device_guard in device_guards.iter() {
             let I::AssignableDevice { sysfsPath: sysfs_path, dtboLabel: dtbo_label, .. } =
@@ -983,7 +984,7 @@ impl CrosvmCommand {
                 has_vfio = true;
                 self.arg(format!("--vfio={p},iommu=pkvm-iommu,dt-symbol={dtbo_label}"));
             } else {
-                bail!("label-only devices are not supported yet"); // TODO(b/489704254)
+                select_symbols.push(dtbo_label.clone());
             }
         }
 
@@ -997,7 +998,16 @@ impl CrosvmCommand {
         let dtbo_fd =
             virtualmachine::global_service().unwrap().getDtboFile()?.as_ref().try_clone()?;
         let path = self.add_preserved_fd(dtbo_fd);
-        self.arg(format!("--device-tree-overlay={path},filter"));
+        let mut overlay_arg = format!("--device-tree-overlay={path}");
+        if has_vfio {
+            overlay_arg.push_str(",filter");
+        }
+        match select_symbols.len() {
+            0 => {}
+            1 => overlay_arg.push_str(&format!(",select-symbols={}", select_symbols[0])),
+            _ => overlay_arg.push_str(&format!(",select-symbols=[{}]", select_symbols.join(","))),
+        }
+        self.arg(overlay_arg);
 
         let cleaner = move |_: &CleanerContext| {
             drop(device_guards); // Cleanup devices.
