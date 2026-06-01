@@ -53,11 +53,13 @@ class VmService : LifecycleService() {
             override fun onStart(owner: LifecycleOwner) {
                 isAppInForeground = true
                 updateWakeLockState()
+                VmController.setMemoryBalloonPercent(0)
             }
 
             override fun onStop(owner: LifecycleOwner) {
                 isAppInForeground = false
                 updateWakeLockState()
+                VmController.setMemoryBalloonPercent(10)
             }
         }
 
