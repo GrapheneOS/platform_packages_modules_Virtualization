@@ -655,12 +655,13 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
             .map(AssignableDevice::from)
             .collect::<Vec<_>>();
 
+        let mut selected_devices = Vec::new();
         let mut devices_to_bind = Vec::new();
         for s in selectors {
             let device = match s {
                 AssignableDeviceSelector::ByPath(p) => assignable_devices
                     .iter()
-                    .find(|x| &x.sysfsPath == p)
+                    .find(|x| x.sysfsPath.as_ref() == Some(p))
                     .context(format!("device '{p}' is not assignable")),
                 AssignableDeviceSelector::ByLabel(l) => assignable_devices
                     .iter()
@@ -668,16 +669,25 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
                     .context(format!("device with label '{l}' is not assignable")),
             }
             .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT)?;
-            devices_to_bind.push(device.clone());
+            selected_devices.push(device.clone());
+            if device.sysfsPath.is_some() {
+                devices_to_bind.push(device.clone());
+            }
         }
 
-        let vfio_guards =
-            get_vfio_service()?.bindDevicesToVfioDriver(devices_to_bind.as_slice())?;
+        let vfio_guards = if devices_to_bind.is_empty() {
+            Vec::new()
+        } else {
+            get_vfio_service()?.bindDevicesToVfioDriver(devices_to_bind.as_slice())?
+        };
 
-        let devices = devices_to_bind
+        let mut vfio_guards_iter = vfio_guards.into_iter();
+        let devices = selected_devices
             .into_iter()
-            .zip(vfio_guards)
-            .map(|(device, guard)| AssignableDeviceGuard::new_binder(device, guard))
+            .map(|device| {
+                let guard = device.sysfsPath.is_some().then(|| vfio_guards_iter.next().unwrap());
+                AssignableDeviceGuard::new_binder(device, guard)
+            })
             .collect();
 
         Ok(devices)
@@ -855,13 +865,13 @@ fn split_x509_certificate_chain(cert_chain: &[u8]) -> Result<Vec<Certificate>> {
 
 struct AssignableDeviceGuard {
     device: AssignableDevice,
-    _guard: Strong<dyn IVfioBindingGuard>,
+    _guard: Option<Strong<dyn IVfioBindingGuard>>,
 }
 
 impl AssignableDeviceGuard {
     fn new_binder(
         device: AssignableDevice,
-        guard: Strong<dyn IVfioBindingGuard>,
+        guard: Option<Strong<dyn IVfioBindingGuard>>,
     ) -> Strong<dyn IAssignableDeviceGuard> {
         BnAssignableDeviceGuard::new_binder(
             Self { device, _guard: guard },

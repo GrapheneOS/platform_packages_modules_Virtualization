@@ -974,13 +974,20 @@ impl CrosvmCommand {
         let device_guards =
             virtualmachine::global_service().unwrap().prepareAssignableDevices(devices)?;
 
+        let mut has_vfio = false;
         for device_guard in device_guards.iter() {
             let I::AssignableDevice { sysfsPath: sysfs_path, dtboLabel: dtbo_label, .. } =
                 device_guard.getDeviceInfo()?;
-            self.arg(format!("--vfio={sysfs_path},iommu=pkvm-iommu,dt-symbol={dtbo_label}"));
+
+            if let Some(p) = sysfs_path {
+                has_vfio = true;
+                self.arg(format!("--vfio={p},iommu=pkvm-iommu,dt-symbol={dtbo_label}"));
+            } else {
+                bail!("label-only devices are not supported yet"); // TODO(b/489704254)
+            }
         }
 
-        if !device_guards.is_empty() {
+        if has_vfio {
             self.arg("--vfio-platform-pm");
             if context.config.protectedVm {
                 self.arg("--dev-pm=pkvm-hvc");
