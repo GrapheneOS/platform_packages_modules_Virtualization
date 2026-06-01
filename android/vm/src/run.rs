@@ -146,11 +146,7 @@ pub fn command_run_app(
             .microdroid
             .devices()
             .iter()
-            .map(|x| {
-                x.to_str()
-                    .map(|s| I::AssignableDeviceSelector::ByPath(String::from(s)))
-                    .ok_or(anyhow!("Failed to convert {x:?} to String"))
-            })
+            .map(|d| d.to_device_selector())
             .collect::<Result<Vec<_>, _>>()?,
         networkSupported: config.common.network_supported(),
         teeServices: config.common.tee_services,
