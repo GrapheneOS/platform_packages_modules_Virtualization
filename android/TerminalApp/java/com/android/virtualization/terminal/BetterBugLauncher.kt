@@ -138,6 +138,7 @@ class BetterBugLauncher {
 
         private val betterBugLauncher: BetterBugLauncher = BetterBugLauncher()
 
+        // Prefer Application.betterBugEnabled
         @MainThread
         public fun isBetterBugEnabled(context: Context): Boolean {
             val reportIntent = Intent(BUGREPORT_ACTION)
