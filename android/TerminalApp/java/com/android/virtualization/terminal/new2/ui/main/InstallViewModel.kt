@@ -20,6 +20,7 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.android.virtualization.terminal.Application
 import com.android.virtualization.terminal.BetterBugLauncher
 import com.android.virtualization.terminal.ImageArchive
 import com.android.virtualization.terminal.R
@@ -175,13 +176,16 @@ class InstallViewModel : ViewModel() {
                     ActionType.Retry,
                 )
             InstallState.ErrorCause.UninstallFailed,
-            InstallState.ErrorCause.DeleteBackupFailed ->
+            InstallState.ErrorCause.DeleteBackupFailed -> {
+                val actionLabelId =
+                    if (Application.betterBugEnabled) R.string.error_btn_report_bug else 0
                 InstallUiEvent.ShowSnackbar(
                     R.string.error_title,
-                    R.string.error_btn_report_bug,
+                    actionLabelId,
                     ActionType.ReportBug,
                     state.cause,
                 )
+            }
         }
     }
 

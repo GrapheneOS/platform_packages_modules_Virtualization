@@ -64,6 +64,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.android.virtualization.terminal.Application
 import com.android.virtualization.terminal.BetterBugLauncher
 import com.android.virtualization.terminal.R
 import com.android.virtualization.terminal.new2.core.InstallState
@@ -233,16 +234,21 @@ private suspend fun handleError(
     android.util.Log.i("MainScreen", "handleError called with: $handler")
     val (messageId, actionLabel, action) =
         when (handler) {
-            is MainUiState.ErrorHandler.ReportBug ->
+            is MainUiState.ErrorHandler.ReportBug -> {
+                val actionLabel =
+                    if (Application.betterBugEnabled)
+                        activity.getString(R.string.error_btn_report_bug)
+                    else null
                 Triple(
                     R.string.error_title,
-                    activity.getString(R.string.error_btn_report_bug),
+                    actionLabel,
                     {
                         val error = handler.error
                         val exception = error as? Exception ?: Exception(error)
                         BetterBugLauncher.launchBetterBugActivity(activity, exception)
                     },
                 )
+            }
             is MainUiState.ErrorHandler.OomError ->
                 Triple(
                     R.string.error_oom_message,

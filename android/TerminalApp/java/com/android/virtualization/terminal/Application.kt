@@ -25,9 +25,14 @@ import com.android.virtualization.terminal.new2.core.VmController
 public class Application : AndroidApplication() {
     override fun onCreate() {
         super.onCreate()
+        initialize()
         Installer.initialize(this)
         VmController.initialize(this)
         setupNotificationChannels()
+    }
+
+    private fun initialize() {
+        betterBugEnabled = BetterBugLauncher.isBetterBugEnabled(this)
     }
 
     private fun setupNotificationChannels() {
@@ -53,6 +58,10 @@ public class Application : AndroidApplication() {
     companion object {
         const val CHANNEL_LONG_RUNNING_ID = "long_running"
         const val CHANNEL_SYSTEM_EVENTS_ID = "system_events"
+
+        // Primitives can't be lazyinit. Provide default.
+        var betterBugEnabled: Boolean = false
+            private set
 
         fun getInstance(c: Context): Application = c.getApplicationContext() as Application
     }

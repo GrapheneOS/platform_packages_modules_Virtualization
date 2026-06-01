@@ -17,6 +17,6 @@
 package com.android.virtualization.terminal
 
 public object Constants {
-    public const val TAG: String = "VmTerminalApp"
-    public const val PREFIX: String = "com.android.virtualization.terminal."
+    const val TAG: String = "VmTerminalApp"
+    const val PREFIX: String = "com.android.virtualization.terminal."
 }

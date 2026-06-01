@@ -297,10 +297,13 @@ fun InstallErrorHandler(snackbarHostState: SnackbarHostState, viewModel: Install
         viewModel.uiEvents.collect { event ->
             when (event) {
                 is InstallViewModel.InstallUiEvent.ShowSnackbar -> {
+                    val actionLabel =
+                        if (event.actionLabelId != 0) activity.getString(event.actionLabelId)
+                        else null
                     val result =
                         snackbarHostState.showSnackbar(
                             message = activity.getString(event.messageId),
-                            actionLabel = activity.getString(event.actionLabelId),
+                            actionLabel = actionLabel,
                             duration = SnackbarDuration.Indefinite,
                         )
                     if (result == SnackbarResult.ActionPerformed) {
