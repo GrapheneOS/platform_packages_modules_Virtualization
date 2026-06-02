@@ -38,9 +38,10 @@ import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.os.PersistableBundle;
 import android.sysprop.HypervisorProperties;
-import android.system.virtualizationservice.AssignedDevices;
+import android.system.virtualizationservice.AssignableDeviceSelector;
 import android.system.virtualizationservice.CpuOptions;
 import android.system.virtualizationservice.CustomMemoryBackingFile;
+import android.system.virtualizationservice.DeviceAssignmentConfig;
 import android.system.virtualizationservice.DiskImage;
 import android.system.virtualizationservice.Partition;
 import android.system.virtualizationservice.SharedPath;
@@ -869,7 +870,8 @@ public final class VirtualMachineConfig {
                 break;
         }
         config.consoleInputDevice = mConsoleInputDevice;
-        config.devices = AssignedDevices.devices(EMPTY_STRING_ARRAY);
+        config.deviceAssignmentConfig = new DeviceAssignmentConfig();
+        config.deviceAssignmentConfig.devices = new AssignableDeviceSelector[0];
         config.platformVersion = "~1.0";
         config.audioConfig =
                 Optional.ofNullable(customImageConfig.getAudioConfig())
@@ -968,7 +970,7 @@ public final class VirtualMachineConfig {
         }
         VirtualMachineAppConfig.CustomConfig customConfig =
                 new VirtualMachineAppConfig.CustomConfig();
-        customConfig.devices = EMPTY_STRING_ARRAY;
+        customConfig.devices = new AssignableDeviceSelector[0];
         customConfig.extraKernelCmdlineParams = EMPTY_STRING_ARRAY;
         customConfig.teeServices = EMPTY_STRING_ARRAY;
 

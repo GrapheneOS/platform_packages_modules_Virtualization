@@ -377,9 +377,6 @@ impl CrosvmCommand {
 
     fn add_gunyah_specific_arg(&mut self, context: &RunContext) -> Result<()> {
         if !context.config.enableHypervisorSpecificAuthMethod {
-            if let I::AssignedDevices::Dtbo(Some(_)) = &context.config.devices {
-                bail!("Device tree overlay requires hypervisor specific auth method to be enabled");
-            }
             // Hypervisor-specific auth method disabled - nothing to do.
         } else if !hypervisor_props::is_gunyah()? {
             bail!("hypervisor specific auth method not supported for current hypervisor");
@@ -396,12 +393,6 @@ impl CrosvmCommand {
             // Put the FDT close to the payload (default is end of RAM) so that CMA can be used
             // without bloating memory usage.
             self.args(["--fdt-position", "after-payload"]);
-
-            if let I::AssignedDevices::Dtbo(Some(dtbo)) = &context.config.devices {
-                let fd = dtbo.as_ref().try_clone()?;
-                let path = self.add_preserved_fd(fd);
-                self.args(["--device-tree-overlay", &path.to_string()]);
-            }
         } else {
             bail!("hypervisor specific auth method only supported for protected VMs");
         }
@@ -973,9 +964,7 @@ impl CrosvmCommand {
     }
 
     fn add_assigned_devices_arg(&mut self, context: &RunContext) -> Result<()> {
-        let I::AssignedDevices::Devices(devices) = &context.config.devices else {
-            return Ok(());
-        };
+        let devices = &context.config.deviceAssignmentConfig.devices;
         if devices.is_empty() {
             return Ok(());
         }
@@ -983,8 +972,16 @@ impl CrosvmCommand {
             bail!("VFIO devices not supported for early VMs yet");
         }
 
+        let devices: Vec<String> = devices
+            .iter()
+            .map(|d| {
+                let I::AssignableDeviceSelector::ByPath(path) = d;
+                path.clone()
+            })
+            .collect();
+
         let vfio_devices =
-            virtualmachine::global_service().unwrap().bindDevicesToVfioDriver(devices)?;
+            virtualmachine::global_service().unwrap().bindDevicesToVfioDriver(&devices)?;
 
         for device in vfio_devices.iter() {
             let path = Path::new(&device.getSysfsPath()?).canonicalize()?;

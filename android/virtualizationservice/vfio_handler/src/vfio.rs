@@ -14,7 +14,10 @@
 
 //! Helper functions for VFIO operations.
 
+use crate::aidl as I;
 use anyhow::{Context, bail};
+use binder::{BinderFeatures, Interface, Strong};
+use log::error;
 use std::fs::{read_link, write};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
@@ -33,6 +36,31 @@ pub(crate) static IS_VFIO_SUPPORTED: LazyLock<bool> = LazyLock::new(|| {
     Path::new(DEV_VFIO_PATH).exists() && Path::new(VFIO_PLATFORM_DRIVER_PATH).exists()
 });
 
+pub(crate) struct VfioBindingGuard {
+    device_name: String,
+}
+
+impl VfioBindingGuard {
+    pub(crate) fn new_binder(
+        device_name: String,
+    ) -> anyhow::Result<Strong<dyn I::IVfioBindingGuard>> {
+        bind_device_to_vfio_driver(&device_name)?;
+        Ok(I::BnVfioBindingGuard::new_binder(Self { device_name }, BinderFeatures::default()))
+    }
+}
+
+impl Drop for VfioBindingGuard {
+    fn drop(&mut self) {
+        unbind_device_from_vfio_driver(&self.device_name).unwrap_or_else(|e| {
+            error!("did not restore {} driver: {}", self.device_name, e);
+        });
+    }
+}
+
+impl Interface for VfioBindingGuard {}
+
+impl I::IVfioBindingGuard for VfioBindingGuard {}
+
 pub(crate) fn get_vfio_device_name(path: &Path) -> anyhow::Result<String> {
     let path = path.canonicalize().with_context(|| format!("can't canonicalize {path:?}"))?;
 
@@ -50,7 +78,7 @@ pub(crate) fn get_vfio_device_name(path: &Path) -> anyhow::Result<String> {
     Ok(device_name)
 }
 
-pub(crate) fn get_vfio_device_path(device_name: &str) -> PathBuf {
+fn get_vfio_device_path(device_name: &str) -> PathBuf {
     Path::new(SYSFS_PLATFORM_DEVICES_PATH).join(device_name)
 }
 
@@ -99,7 +127,7 @@ fn try_bind_driver(device_name: &str, driver: &str) -> anyhow::Result<PathBuf> {
     Ok(path)
 }
 
-pub(crate) fn bind_device_to_vfio_driver(device_name: &str) -> anyhow::Result<()> {
+fn bind_device_to_vfio_driver(device_name: &str) -> anyhow::Result<()> {
     let path = try_bind_driver(device_name, VFIO_PLATFORM_DRIVER_NAME)?;
 
     if get_device_iommu_group(&path).is_none() {
@@ -109,7 +137,7 @@ pub(crate) fn bind_device_to_vfio_driver(device_name: &str) -> anyhow::Result<()
     Ok(())
 }
 
-pub(crate) fn unbind_device_from_vfio_driver(device_name: &str) -> anyhow::Result<()> {
+fn unbind_device_from_vfio_driver(device_name: &str) -> anyhow::Result<()> {
     let path = try_bind_driver(device_name, DEFAULT_DRIVER)?;
 
     if Some(VFIO_PLATFORM_DRIVER_NAME) == current_driver(&path).as_deref() {

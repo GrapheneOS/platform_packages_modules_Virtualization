@@ -15,9 +15,10 @@
 //! AIDL interfaces used by `vm`.
 
 pub use android_system_virtualizationservice::aidl::android::system::virtualizationservice::{
-    AssignableDevice::AssignableDevice, CpuOptions::CpuOptions,
-    CpuOptions::CpuTopology::CpuTopology, IVirtualizationService::IVirtualizationService,
-    PartitionType::PartitionType, VirtualMachineAppConfig::CustomConfig::CustomConfig,
+    AssignableDevice::AssignableDevice, AssignableDeviceSelector::AssignableDeviceSelector,
+    CpuOptions::CpuOptions, CpuOptions::CpuTopology::CpuTopology,
+    IVirtualizationService::IVirtualizationService, PartitionType::PartitionType,
+    VirtualMachineAppConfig::CustomConfig::CustomConfig,
     VirtualMachineAppConfig::DebugLevel::DebugLevel, VirtualMachineAppConfig::Payload::Payload,
     VirtualMachineAppConfig::VirtualMachineAppConfig, VirtualMachineConfig::VirtualMachineConfig,
     VirtualMachinePayloadConfig::VirtualMachinePayloadConfig,

@@ -28,6 +28,8 @@ use android_system_virtualizationservice_internal as android_vs_internal;
 use android_system_virtualmachineservice::aidl::android::system::virtualmachineservice;
 use android_system_vmtethering::aidl::android::system::vmtethering;
 use android_vs_internal::aidl::android::system::virtualizationservice_internal;
+use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IBoundDevice::{IBoundDevice, BnBoundDevice};
+use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IVfioBindingGuard::IVfioBindingGuard;
 use anyhow::{anyhow, ensure, Context, Result};
 use avflog::LogResult;
 use binder::binder_impl::IBinderInternal;
@@ -73,7 +75,6 @@ use virtualizationservice::{
     VirtualMachineDebugInfo::VirtualMachineDebugInfo,
 };
 use virtualizationservice_internal::{
-    IBoundDevice::IBoundDevice,
     IVfioHandler::{BpVfioHandler, IVfioHandler},
     IVirtualizationServiceInternal::IVirtualizationServiceInternal,
     IVirtualizationServiceInternal::VmContext::VmContext,
@@ -663,7 +664,16 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
             devices_to_bind.push(device.clone());
         }
 
-        get_vfio_service()?.bindDevicesToVfioDriver(devices_to_bind.as_slice())
+        let vfio_guards =
+            get_vfio_service()?.bindDevicesToVfioDriver(devices_to_bind.as_slice())?;
+
+        let devices = devices_to_bind
+            .into_iter()
+            .zip(vfio_guards)
+            .map(|(device, guard)| BoundDevice::new_binder(device, guard))
+            .collect();
+
+        Ok(devices)
     }
 
     fn getDtboFile(&self) -> binder::Result<ParcelFileDescriptor> {
@@ -834,6 +844,32 @@ fn split_x509_certificate_chain(cert_chain: &[u8]) -> Result<Vec<Certificate>> {
         out.push(Certificate { encodedCertificate: certificate.to_vec() });
     }
     Ok(out)
+}
+
+struct BoundDevice {
+    device: AssignableDevice,
+    _guard: Strong<dyn IVfioBindingGuard>,
+}
+
+impl BoundDevice {
+    fn new_binder(
+        device: AssignableDevice,
+        guard: Strong<dyn IVfioBindingGuard>,
+    ) -> Strong<dyn IBoundDevice> {
+        BnBoundDevice::new_binder(Self { device, _guard: guard }, binder::BinderFeatures::default())
+    }
+}
+
+impl Interface for BoundDevice {}
+
+impl IBoundDevice for BoundDevice {
+    fn getSysfsPath(&self) -> binder::Result<String> {
+        Ok(self.device.node.clone())
+    }
+
+    fn getDtboLabel(&self) -> binder::Result<String> {
+        Ok(self.device.dtbo_label.clone())
+    }
 }
 
 /// The mutable state of the VirtualizationServiceInternal. There should only be one instance

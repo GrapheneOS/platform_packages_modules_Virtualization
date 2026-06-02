@@ -373,6 +373,19 @@ pub(crate) fn create_vm_internal(
         device_tree_overlays.push(dt_overlay);
     }
 
+    if let I::VirtualMachineConfig::RawConfig(c) = config {
+        if let Some(dtbo) = &c.deviceTreeOverlay {
+            if !c.enableHypervisorSpecificAuthMethod {
+                return Err(anyhow!(
+                    "Device tree overlay requires hypervisor specific auth method to be enabled"
+                ))
+                .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT);
+            }
+            let file = clone_file(dtbo)?;
+            device_tree_overlays.push(file);
+        }
+    }
+
     let (is_app_config, config) = match config {
         I::VirtualMachineConfig::RawConfig(config) => (false, BorrowedOrOwned::Borrowed(config)),
         I::VirtualMachineConfig::AppConfig(config) => {

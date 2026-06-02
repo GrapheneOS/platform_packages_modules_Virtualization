@@ -18,6 +18,7 @@ package android.system.virtualizationservice_internal;
 import android.system.virtualizationservice.AssignableDevice;
 import android.system.virtualizationservice_internal.IBoundDevice;
 import android.system.virtualizationservice_internal.IGlobalVmContext;
+import android.system.virtualizationservice_internal.IVfioBindingGuard;
 
 /** VFIO related methods which should be done as root. */
 interface IVfioHandler {
@@ -25,9 +26,9 @@ interface IVfioHandler {
      * Bind given devices to vfio driver.
      *
      * @param devices a list of pairs (sysfs path, DTBO node label) for devices.
-     * @return IBoundDevice list representing a VFIO bound devices.
+     * @return a list of IVfioBindingGuard representing held bindings.
      */
-    IBoundDevice[] bindDevicesToVfioDriver(in AssignableDevice[] devices);
+    IVfioBindingGuard[] bindDevicesToVfioDriver(in AssignableDevice[] devices);
 
     /**
      * Store VM DTBO via the file descriptor.

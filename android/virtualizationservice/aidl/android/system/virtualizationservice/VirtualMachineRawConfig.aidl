@@ -15,10 +15,10 @@
  */
 package android.system.virtualizationservice;
 
-import android.system.virtualizationservice.AssignedDevices;
 import android.system.virtualizationservice.AudioConfig;
 import android.system.virtualizationservice.CpuOptions;
 import android.system.virtualizationservice.CustomMemoryBackingFile;
+import android.system.virtualizationservice.DeviceAssignmentConfig;
 import android.system.virtualizationservice.DiskImage;
 import android.system.virtualizationservice.DisplayConfig;
 import android.system.virtualizationservice.GpuConfig;
@@ -104,8 +104,8 @@ parcelable VirtualMachineRawConfig {
      */
     boolean hugePages;
 
-    /** Assigned devices */
-    AssignedDevices devices;
+    /** Configuration for device assignment. */
+    DeviceAssignmentConfig deviceAssignmentConfig;
 
     @nullable DisplayConfig displayConfig;
 
@@ -145,6 +145,12 @@ parcelable VirtualMachineRawConfig {
      * VMs.
      */
     boolean enableHypervisorSpecificAuthMethod;
+
+    /**
+     * Custom client-provided DTBO, applied to the guest device tree
+     * @deprecated Reserved for hypervisor-specific VMs, should NOT be used.
+     */
+    @nullable ParcelFileDescriptor deviceTreeOverlay;
 
     /** Custom memfds for a subset of guest memory */
     CustomMemoryBackingFile[] customMemoryBackingFiles;
