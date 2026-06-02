@@ -28,7 +28,7 @@ use std::path::Path;
 #[derive(Debug, Deserialize, PartialEq)]
 pub(crate) struct AssignableDeviceXml {
     pub(crate) dtbo_label: String,
-    pub(crate) sysfs_path: String,
+    pub(crate) sysfs_path: Option<String>,
 }
 
 #[cfg(any(not(test), target_os = "android"))]
@@ -56,9 +56,11 @@ pub(crate) fn get_assignable_devices() -> anyhow::Result<Vec<AssignableDeviceXml
     let mut devices = parse_assignable_devices(file)?;
 
     devices.retain(|device| {
-        if !Path::new(&device.sysfs_path).exists() {
-            warn!("assignable device {device:?} doesn't exist; ignoring...");
-            return false;
+        if let Some(ref sysfs_path) = device.sysfs_path {
+            if !Path::new(sysfs_path).exists() {
+                warn!("assignable device {device:?} doesn't exist; ignoring...");
+                return false;
+            }
         }
         true
     });
@@ -71,22 +73,25 @@ fn parse_assignable_devices<R: Read>(reader: R) -> anyhow::Result<Vec<Assignable
         serde_xml_rs::from_reader(reader).context("can't parse assignable_devices.xml")?;
 
     for device in &xml.device {
-        ensure!(
-            Path::new(&device.sysfs_path).is_absolute(),
-            "sysfs_path must be absolute: {}",
-            device.sysfs_path
-        );
+        if let Some(ref sysfs_path) = device.sysfs_path {
+            ensure!(
+                Path::new(sysfs_path).is_absolute(),
+                "sysfs_path must be absolute: {sysfs_path}",
+            );
+        }
     }
 
     let mut device_set = HashSet::new();
     let mut devices = xml.device;
     devices.retain(move |device| {
-        if device_set.contains(&device.sysfs_path) {
-            warn!("duplicated assignable device {device:?}; ignoring...");
-            return false;
-        }
+        if let Some(ref sysfs_path) = device.sysfs_path {
+            if device_set.contains(sysfs_path) {
+                warn!("duplicated assignable device {device:?}; ignoring...");
+                return false;
+            }
 
-        device_set.insert(device.sysfs_path.clone());
+            device_set.insert(sysfs_path.clone());
+        }
         true
     });
     Ok(devices)
@@ -125,7 +130,7 @@ mod tests {
             devices,
             &[AssignableDeviceXml {
                 dtbo_label: "pinctrl".to_string(),
-                sysfs_path: "/sys/bus/platform/devices/1c00000.pinctrl".to_string(),
+                sysfs_path: Some("/sys/bus/platform/devices/1c00000.pinctrl".to_string()),
             }]
         );
     }
@@ -150,11 +155,11 @@ mod tests {
             &[
                 AssignableDeviceXml {
                     dtbo_label: "pinctrl".to_string(),
-                    sysfs_path: "/sys/bus/platform/devices/1c00000.pinctrl".to_string(),
+                    sysfs_path: Some("/sys/bus/platform/devices/1c00000.pinctrl".to_string()),
                 },
                 AssignableDeviceXml {
                     dtbo_label: "ethernet".to_string(),
-                    sysfs_path: "/sys/bus/platform/devices/1c20000.ethernet".to_string(),
+                    sysfs_path: Some("/sys/bus/platform/devices/1c20000.ethernet".to_string()),
                 }
             ]
         );
@@ -175,7 +180,7 @@ mod tests {
             devices,
             &[AssignableDeviceXml {
                 dtbo_label: "".to_string(),
-                sysfs_path: "/sys/bus/platform/devices/1c00000.pinctrl".to_string(),
+                sysfs_path: Some("/sys/bus/platform/devices/1c00000.pinctrl".to_string()),
             }]
         );
     }
@@ -216,8 +221,11 @@ mod tests {
                 </device>
             </devices>
         "#;
-        let result = parse_assignable_devices(xml.as_bytes());
-        assert!(result.is_err());
+        let devices = parse_assignable_devices(xml.as_bytes()).unwrap();
+        assert_eq!(
+            devices,
+            &[AssignableDeviceXml { dtbo_label: "label1".to_string(), sysfs_path: None }]
+        );
     }
 
     #[test]
@@ -249,7 +257,7 @@ mod tests {
             devices,
             &[AssignableDeviceXml {
                 dtbo_label: "pinctrl".to_string(),
-                sysfs_path: "/sys/bus/platform/devices/1c00000.pinctrl".to_string(),
+                sysfs_path: Some("/sys/bus/platform/devices/1c00000.pinctrl".to_string()),
             }]
         );
     }
@@ -303,7 +311,7 @@ mod tests {
             devices,
             &[AssignableDeviceXml {
                 dtbo_label: "pinctrl".to_string(),
-                sysfs_path: "/sys/bus/platform/devices/1c00000.pinctrl".to_string(),
+                sysfs_path: Some("/sys/bus/platform/devices/1c00000.pinctrl".to_string()),
             }]
         );
     }
@@ -328,11 +336,11 @@ mod tests {
             &[
                 AssignableDeviceXml {
                     dtbo_label: "devices".to_string(),
-                    sysfs_path: "/sys/bus/platform/devices/1c00000.pinctrl".to_string(),
+                    sysfs_path: Some("/sys/bus/platform/devices/1c00000.pinctrl".to_string()),
                 },
                 AssignableDeviceXml {
                     dtbo_label: "devices".to_string(),
-                    sysfs_path: "/sys/bus/platform/devices/1c20000.ethernet".to_string(),
+                    sysfs_path: Some("/sys/bus/platform/devices/1c20000.ethernet".to_string()),
                 }
             ]
         );

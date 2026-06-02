@@ -50,7 +50,11 @@ impl IVfioHandler for VfioHandler {
         let mut set = HashSet::new();
         let mut vfio_guards = Vec::new();
         for AssignableDevice { sysfsPath: sysfs_path, .. } in devices {
-            let device_name = get_vfio_device_name(Path::new(&sysfs_path))
+            let path_str = sysfs_path
+                .as_ref()
+                .context("missing sysfsPath")
+                .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT)?;
+            let device_name = get_vfio_device_name(Path::new(path_str))
                 .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT)?;
             if !set.insert(device_name.clone()) {
                 return Err(anyhow!("duplicated device {sysfs_path:?}"))
