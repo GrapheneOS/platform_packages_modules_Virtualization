@@ -39,7 +39,10 @@ pub struct AssignableDeviceSerializer<'a>(
 
 #[derive(Serialize)]
 #[serde(remote = "AssignableDevice")]
+#[allow(non_snake_case)]
 struct AssignableDeviceSerializerInner {
-    pub node: String,
-    pub dtbo_label: String,
+    #[serde(rename = "node")]
+    pub sysfsPath: String,
+    #[serde(rename = "dtbo_label")]
+    pub dtboLabel: String,
 }

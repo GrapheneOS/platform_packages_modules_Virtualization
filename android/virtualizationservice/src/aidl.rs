@@ -28,7 +28,8 @@ use android_system_virtualizationservice_internal as android_vs_internal;
 use android_system_virtualmachineservice::aidl::android::system::virtualmachineservice;
 use android_system_vmtethering::aidl::android::system::vmtethering;
 use android_vs_internal::aidl::android::system::virtualizationservice_internal;
-use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IBoundDevice::{IBoundDevice, BnBoundDevice};
+use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IAssignableDeviceGuard::{IAssignableDeviceGuard, BnAssignableDeviceGuard};
+use android_system_virtualizationservice::aidl::android::system::virtualizationservice::AssignableDeviceSelector::AssignableDeviceSelector;
 use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IVfioBindingGuard::IVfioBindingGuard;
 use anyhow::{anyhow, ensure, Context, Result};
 use avflog::LogResult;
@@ -641,10 +642,10 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
         Ok(devices.into_iter().map(Into::into).collect())
     }
 
-    fn bindDevicesToVfioDriver(
+    fn prepareAssignableDevices(
         &self,
-        device_paths: &[String],
-    ) -> binder::Result<Vec<Strong<dyn IBoundDevice>>> {
+        selectors: &[AssignableDeviceSelector],
+    ) -> binder::Result<Vec<Strong<dyn IAssignableDeviceGuard>>> {
         check_use_custom_virtual_machine()?;
 
         let assignable_devices = get_assignable_devices()
@@ -653,14 +654,20 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
             .into_iter()
             .map(AssignableDevice::from)
             .collect::<Vec<_>>();
-        let mut devices_to_bind = Vec::new();
-        for p in device_paths {
-            let device = assignable_devices
-                .iter()
-                .find(|x| &x.node == p)
-                .context(format!("device '{p}' is not assignable"))
-                .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT)?;
 
+        let mut devices_to_bind = Vec::new();
+        for s in selectors {
+            let device = match s {
+                AssignableDeviceSelector::ByPath(p) => assignable_devices
+                    .iter()
+                    .find(|x| &x.sysfsPath == p)
+                    .context(format!("device '{p}' is not assignable")),
+                AssignableDeviceSelector::ByLabel(l) => assignable_devices
+                    .iter()
+                    .find(|x| &x.dtboLabel == l)
+                    .context(format!("device with label '{l}' is not assignable")),
+            }
+            .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT)?;
             devices_to_bind.push(device.clone());
         }
 
@@ -670,7 +677,7 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
         let devices = devices_to_bind
             .into_iter()
             .zip(vfio_guards)
-            .map(|(device, guard)| BoundDevice::new_binder(device, guard))
+            .map(|(device, guard)| AssignableDeviceGuard::new_binder(device, guard))
             .collect();
 
         Ok(devices)
@@ -846,29 +853,28 @@ fn split_x509_certificate_chain(cert_chain: &[u8]) -> Result<Vec<Certificate>> {
     Ok(out)
 }
 
-struct BoundDevice {
+struct AssignableDeviceGuard {
     device: AssignableDevice,
     _guard: Strong<dyn IVfioBindingGuard>,
 }
 
-impl BoundDevice {
+impl AssignableDeviceGuard {
     fn new_binder(
         device: AssignableDevice,
         guard: Strong<dyn IVfioBindingGuard>,
-    ) -> Strong<dyn IBoundDevice> {
-        BnBoundDevice::new_binder(Self { device, _guard: guard }, binder::BinderFeatures::default())
+    ) -> Strong<dyn IAssignableDeviceGuard> {
+        BnAssignableDeviceGuard::new_binder(
+            Self { device, _guard: guard },
+            binder::BinderFeatures::default(),
+        )
     }
 }
 
-impl Interface for BoundDevice {}
+impl Interface for AssignableDeviceGuard {}
 
-impl IBoundDevice for BoundDevice {
-    fn getSysfsPath(&self) -> binder::Result<String> {
-        Ok(self.device.node.clone())
-    }
-
-    fn getDtboLabel(&self) -> binder::Result<String> {
-        Ok(self.device.dtbo_label.clone())
+impl IAssignableDeviceGuard for AssignableDeviceGuard {
+    fn getDeviceInfo(&self) -> binder::Result<AssignableDevice> {
+        Ok(self.device.clone())
     }
 }
 

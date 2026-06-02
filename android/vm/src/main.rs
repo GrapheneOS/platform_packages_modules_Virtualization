@@ -22,14 +22,16 @@ mod run;
 use crate::aidl as I;
 use anyhow::{Context, Error, bail};
 use binder::ProcessState;
-use clap::{Args, Parser};
+use clap::{Args, Parser, value_parser};
 use create_idsig::command_create_idsig;
 use create_partition::command_create_partition;
 use run::{command_run, command_run_app, command_run_microdroid};
+use std::collections::HashMap;
 use std::io::{self, IsTerminal};
 use std::num::NonZeroU16;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
+
 use vmclient::VirtualizationService;
 
 #[derive(Args, Default)]
@@ -155,6 +157,56 @@ impl DebugConfig {
     }
 }
 
+#[derive(Clone, Debug)]
+enum DeviceArg {
+    Label(String),
+    Path(PathBuf),
+}
+
+impl FromStr for DeviceArg {
+    type Err = anyhow::Error;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let mut map = HashMap::new();
+        for part in s.split(',') {
+            let mut kv = part.splitn(2, '=');
+            let key = kv.next().context(format!("invalid part: {part}"))?;
+            let value = kv.next().context(format!("missing value for key: {key}"))?;
+            map.insert(key, value);
+        }
+
+        let path = map.remove("path");
+        let label = map.remove("label");
+
+        let arg = match (path, label) {
+            (Some(p), None) => Self::Path(PathBuf::from(p)),
+            (None, Some(l)) => Self::Label(String::from(l)),
+            (Some(_), Some(_)) => {
+                bail!("cannot specify both 'path' and 'label' in device argument: {s}")
+            }
+            (None, None) => bail!("missing 'path' or 'label' in device argument: {s}"),
+        };
+
+        if !map.is_empty() {
+            bail!("unsupported keys in device argument: {:?}", map.keys());
+        }
+
+        Ok(arg)
+    }
+}
+
+impl DeviceArg {
+    pub fn to_device_selector(&self) -> anyhow::Result<I::AssignableDeviceSelector> {
+        match self {
+            Self::Path(path) => {
+                let path_str = path.to_str().context("Failed to convert path to string")?;
+                Ok(I::AssignableDeviceSelector::ByPath(String::from(path_str)))
+            }
+            Self::Label(label) => Ok(I::AssignableDeviceSelector::ByLabel(label.clone())),
+        }
+    }
+}
+
 #[derive(Args, Default)]
 /// Collection of flags that are Microdroid specific
 pub struct MicrodroidConfig {
@@ -171,6 +223,11 @@ pub struct MicrodroidConfig {
     #[cfg(device_assignment)]
     #[arg(long)]
     devices: Vec<PathBuf>,
+
+    /// Devices to assign to VM (format: path=X)
+    #[cfg(device_assignment)]
+    #[arg(long, value_parser = value_parser!(DeviceArg))]
+    device: Vec<DeviceArg>,
 
     /// Version of OS to use. If not set, defaults to microdroid.
     /// You can list all available OSes via `vm info` command.
@@ -197,12 +254,14 @@ impl MicrodroidConfig {
         }
     }
 
-    fn devices(&self) -> &[PathBuf] {
+    fn devices(&self) -> Vec<DeviceArg> {
         cfg_if::cfg_if! {
             if #[cfg(device_assignment)] {
-                &self.devices
+                let mut args = self.devices.iter().map(|p| DeviceArg::Path(p.clone())).collect::<Vec<_>>();
+                args.extend(self.device.clone());
+                args
             } else {
-                &[]
+                Vec::new()
             }
         }
     }

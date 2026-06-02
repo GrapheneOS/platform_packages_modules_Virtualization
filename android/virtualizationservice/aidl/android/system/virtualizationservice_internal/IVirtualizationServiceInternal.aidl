@@ -18,9 +18,10 @@ package android.system.virtualizationservice_internal;
 import android.system.virtualizationcommon.Atom;
 import android.system.virtualizationcommon.Certificate;
 import android.system.virtualizationservice.AssignableDevice;
+import android.system.virtualizationservice.AssignableDeviceSelector;
 import android.system.virtualizationservice.IVirtualMachine;
 import android.system.virtualizationservice.VirtualMachineDebugInfo;
-import android.system.virtualizationservice_internal.IBoundDevice;
+import android.system.virtualizationservice_internal.IAssignableDeviceGuard;
 import android.system.virtualizationservice_internal.IGlobalVmContext;
 
 interface IVirtualizationServiceInternal {
@@ -93,12 +94,12 @@ interface IVirtualizationServiceInternal {
     AssignableDevice[] getAssignableDevices();
 
     /**
-     * Bind given devices to vfio driver.
+     * Prepare given devices for assignment.
      *
-     * @param devices paths of sysfs nodes of devices to assign.
-     * @return a list of IBoundDevices representing VFIO bound devices.
+     * @param devices selectors of devices to prepare.
+     * @return a list of IAssignableDeviceGuard.
      */
-    IBoundDevice[] bindDevicesToVfioDriver(in String[] devices);
+    IAssignableDeviceGuard[] prepareAssignableDevices(in AssignableDeviceSelector[] devices);
 
     /** Returns a read-only file descriptor of the VM DTBO file. */
     ParcelFileDescriptor getDtboFile();

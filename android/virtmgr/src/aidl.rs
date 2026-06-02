@@ -28,7 +28,6 @@ pub use android_system_virtualizationcommon::aidl::android::system::virtualizati
 };
 pub use android_system_virtualizationservice::aidl::android::system::virtualizationservice::{
     AssignableDevice::AssignableDevice,
-    AssignableDeviceSelector::AssignableDeviceSelector,
     DeviceAssignmentConfig::DeviceAssignmentConfig,
     CpuOptions::CpuOptions,
     CpuOptions::CpuTopology::CpuTopology,

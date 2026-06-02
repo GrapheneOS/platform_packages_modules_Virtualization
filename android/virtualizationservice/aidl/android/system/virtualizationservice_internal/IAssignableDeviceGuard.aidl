@@ -15,11 +15,10 @@
  */
 package android.system.virtualizationservice_internal;
 
-/** A device bound to VFIO driver. */
-interface IBoundDevice {
-    /** Path to SysFS node of the device. */
-    String getSysfsPath();
+import android.system.virtualizationservice.AssignableDevice;
 
-    /** DTBO label of the device. */
-    String getDtboLabel();
+/** A handle that tracks the lifetime of the assignment of the device. */
+interface IAssignableDeviceGuard {
+    /** Get the details of the assignable device. */
+    AssignableDevice getDeviceInfo();
 }

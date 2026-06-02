@@ -34,7 +34,7 @@ pub(crate) struct AssignableDeviceXml {
 #[cfg(any(not(test), target_os = "android"))]
 impl From<AssignableDeviceXml> for I::AssignableDevice {
     fn from(xml: AssignableDeviceXml) -> Self {
-        Self { node: xml.sysfs_path, dtbo_label: xml.dtbo_label }
+        Self { sysfsPath: xml.sysfs_path, dtboLabel: xml.dtbo_label }
     }
 }
 
