@@ -133,6 +133,16 @@ object VmController {
         _guestAgentController.value?.shutdownVm()
     }
 
+    fun setMemoryBalloonPercent(percent: Int) {
+        val vm = virtualMachine ?: return
+        try {
+            Log.d(TAG, "Setting memory balloon to $percent%")
+            vm.setMemoryBalloonByPercent(percent)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to set memory balloon to $percent%", e)
+        }
+    }
+
     fun pullClipboardFromGuest() {
         _guestAgentController.value?.pullClipboardFromGuest()
     }
