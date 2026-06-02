@@ -51,6 +51,9 @@ pub fn get_service_connection_info(name: &str, cid: u32) -> binder::Result<Vsock
         <I::BpAuthGraphKeyExchange as I::IAuthGraphKeyExchange>::get_descriptor().to_owned()
             + "/face";
 
+    let secure_clock_service_instance =
+        <I::BpSecureClock as I::ISecureClock>::get_descriptor().to_owned() + "/toscana";
+
     let service_binder = match name {
         name if name == stats_service_instance => {
             create_delegator_binder::<dyn I::IStats>(name, |delegate| {
@@ -62,6 +65,15 @@ pub fn get_service_connection_info(name: &str, cid: u32) -> binder::Result<Vsock
             create_delegator_binder::<dyn I::IAuthGraphKeyExchange>(name, |delegate| {
                 I::BnAuthGraphKeyExchange::new_binder(
                     AuthGraphKeyExchangeDelegator { delegate },
+                    BinderFeatures::default(),
+                )
+                .as_binder()
+            })?
+        }
+        name if name == secure_clock_service_instance => {
+            create_delegator_binder::<dyn I::ISecureClock>(name, |delegate| {
+                I::BnSecureClock::new_binder(
+                    SecureClockDelegator { delegate },
                     BinderFeatures::default(),
                 )
                 .as_binder()
@@ -135,6 +147,18 @@ impl I::IAuthGraphKeyExchange for AuthGraphKeyExchangeDelegator {
         shared_keys: &[I::Arc; 2],
     ) -> binder::Result<[I::Arc; 2]> {
         self.delegate.authenticationComplete(peer_signature, shared_keys)
+    }
+}
+
+struct SecureClockDelegator {
+    delegate: Strong<dyn I::ISecureClock>,
+}
+
+impl Interface for SecureClockDelegator {}
+
+impl I::ISecureClock for SecureClockDelegator {
+    fn generateTimeStamp(&self, challenge: i64) -> binder::Result<I::TimeStampToken> {
+        self.delegate.generateTimeStamp(challenge)
     }
 }
 
