@@ -15,12 +15,18 @@
  */
 package com.android.virtualization.terminal.new2.ui
 
+import android.content.Context
+import android.content.Intent
 import android.icu.number.NumberFormatter
 import android.icu.number.NumberRangeFormatter
 import android.icu.number.Precision
 import android.icu.text.MeasureFormat
 import android.icu.util.MeasureUnit
+import android.net.Uri
+import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,7 +48,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DisplaySettings
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Palette
@@ -96,6 +104,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -103,9 +112,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.android.system.virtualmachine.flags.Flags
 import com.android.virtualization.terminal.GraphicsManager
 import com.android.virtualization.terminal.R
 import com.android.virtualization.terminal.new2.core.OpenPort
+import com.android.virtualization.terminal.new2.core.SafUriResolver
 import com.android.virtualization.terminal.new2.core.VmController
 import com.android.virtualization.terminal.new2.ui.main.DisplayResolution
 import com.android.virtualization.terminal.new2.ui.main.MainViewModel
@@ -115,9 +126,12 @@ import java.util.Locale
 import kotlin.math.log2
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class SettingsDestination(val title: Int, val icon: ImageVector) {
+    SharedFolders(R.string.settings_shared_folders_title, Icons.Default.Folder),
     Theming(R.string.settings_theming_title, Icons.Default.Palette),
     Shortcuts(R.string.shortcut_settings_title, Icons.Default.Keyboard),
     Security(R.string.settings_security_title, Icons.Default.Security),
@@ -154,7 +168,11 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: MainViewModel = viewModel()) {
     val settingsViewModel: SettingsViewModel = viewModel()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val destinations = remember { SettingsDestination.values().toList() }
+    val destinations = remember {
+        SettingsDestination.values().filter {
+            it != SettingsDestination.SharedFolders || Flags.selectiveHostFileSharing()
+        }
+    }
 
     LaunchedEffect(settingsRequest, isMobileMode) {
         if (settingsRequest != null) {
@@ -393,6 +411,7 @@ fun SettingsDetailPane(
         Box(modifier = Modifier.weight(1f)) {
             when (destination) {
                 SettingsDestination.Security -> PortControlPage()
+                SettingsDestination.SharedFolders -> SharedFoldersPage()
                 SettingsDestination.Theming -> ThemingPage(snackbarHostState)
                 SettingsDestination.Advanced -> AdvancedPage(onCloseSettings)
                 SettingsDestination.Shortcuts -> ShortcutSettingsPage()
@@ -1231,4 +1250,184 @@ fun SettingsPaneTitle(title: String, modifier: Modifier = Modifier) {
         style = MaterialTheme.typography.titleLarge,
         modifier = modifier.padding(start = 16.dp, top = 0.dp, bottom = 8.dp),
     )
+}
+
+@Composable
+fun SharedFoldersPage() {
+    val context = LocalContext.current
+    val sharedFolders by VmController.sharedFolders.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+
+    val openDocumentTreeLauncher =
+        rememberLauncherForActivityResult(
+            contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
+        ) { uri ->
+            if (uri != null) {
+                val takeFlags: Int =
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                scope.launch {
+                    val path =
+                        withContext(Dispatchers.IO) {
+                            SafUriResolver.resolveUriToPathWithFallback(context, uri)
+                        }
+                    try {
+                        context.contentResolver.takePersistableUriPermission(uri, takeFlags)
+                        val result = VmController.shareDirectory(uri)
+                        result.onFailure { e ->
+                            showToast(
+                                context,
+                                context.getString(
+                                    R.string.failed_to_share_folder,
+                                    path,
+                                    e.getReason(),
+                                ),
+                            )
+                            try {
+                                context.contentResolver.releasePersistableUriPermission(
+                                    uri,
+                                    takeFlags,
+                                )
+                            } catch (ex: Exception) {
+                                Log.w(
+                                    "SharedFoldersPage",
+                                    "Failed to release persistable URI permission",
+                                    ex,
+                                )
+                            }
+                        }
+                    } catch (e: SecurityException) {
+                        Log.e(
+                            "SharedFoldersPage",
+                            "Failed to take persistable URI permission (limit reached?)",
+                            e,
+                        )
+                        showToast(
+                            context,
+                            context.getString(R.string.failed_to_share_folder_permission_error),
+                        )
+                    } catch (e: Exception) {
+                        Log.e(
+                            "SharedFoldersPage",
+                            "Failed to take pointer permission or share directory",
+                            e,
+                        )
+                        showToast(
+                            context,
+                            context.getString(
+                                R.string.failed_to_grant_permission,
+                                path,
+                                e.getReason(),
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+
+    Scaffold(
+        containerColor = Color.Transparent,
+        floatingActionButton = {
+            FloatingActionButton(onClick = { openDocumentTreeLauncher.launch(null) }) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = stringResource(R.string.settings_shared_folders_btn_add),
+                )
+            }
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 16.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.settings_shared_folders_note),
+                modifier = Modifier.padding(vertical = 16.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (sharedFolders.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize().weight(1f),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(stringResource(R.string.settings_shared_folders_empty))
+                }
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxSize().weight(1f)) {
+                    item {
+                        SettingsCard {
+                            Column {
+                                sharedFolders.forEachIndexed { index, uriStr ->
+                                    SharedFolderItem(uriStr = uriStr)
+                                    if (index < sharedFolders.size - 1) {
+                                        HorizontalDivider()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SharedFolderItem(uriStr: String) {
+    val context = LocalContext.current
+    val uri = Uri.parse(uriStr)
+    val path = SafUriResolver.resolveUriToPathWithFallback(context, uri)
+    val displayPath = SafUriResolver.getDisplayPath(context, path)
+    val scope = rememberCoroutineScope()
+    SettingsListItem(
+        headlineContent = { Text(displayPath) },
+        trailingContent = {
+            IconButton(
+                onClick = {
+                    scope.launch {
+                        val result = VmController.unshareDirectory(uri)
+                        result.onFailure { e ->
+                            showToast(
+                                context,
+                                context.getString(
+                                    R.string.failed_to_unshare_folder,
+                                    path,
+                                    e.getReason(),
+                                ),
+                            )
+                        }
+                        result.onSuccess {
+                            try {
+                                val releaseFlags: Int =
+                                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                                context.contentResolver.releasePersistableUriPermission(
+                                    uri,
+                                    releaseFlags,
+                                )
+                            } catch (e: Exception) {
+                                Log.w(
+                                    "SharedFoldersPage",
+                                    "Failed to release persistable URI permission",
+                                    e,
+                                )
+                            }
+                        }
+                    }
+                }
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_close),
+                    contentDescription = stringResource(R.string.settings_shared_folders_btn_remove),
+                )
+            }
+        },
+    )
+}
+
+private fun showToast(context: Context, text: String) {
+    Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+}
+
+private fun Throwable.getReason(): String {
+    return this.localizedMessage ?: this.message ?: "Unknown error"
 }
