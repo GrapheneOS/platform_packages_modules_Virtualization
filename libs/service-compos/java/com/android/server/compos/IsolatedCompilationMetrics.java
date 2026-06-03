@@ -16,6 +16,7 @@
 
 package com.android.server.compos;
 
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.app.job.JobParameters;
 import android.os.SystemClock;
@@ -28,9 +29,8 @@ import java.lang.annotation.RetentionPolicy;
 
 /**
  * A class that handles reporting metrics relating to Isolated Compilation to statsd.
- *
- * @hide
  */
+@Hide
 class IsolatedCompilationMetrics {
     private static final String TAG = IsolatedCompilationMetrics.class.getSimpleName();
 

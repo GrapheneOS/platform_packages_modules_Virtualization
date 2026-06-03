@@ -16,6 +16,7 @@
 
 package android.system.virtualmachine;
 
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.SuppressLint;
@@ -31,7 +32,8 @@ import java.lang.annotation.RetentionPolicy;
 @SystemApi
 @SuppressLint("CallbackInterface") // Guidance has changed, lint is out of date (b/245552641)
 public interface VirtualMachineCallback {
-    /** @hide */
+
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(
             prefix = "ERROR_",
@@ -61,7 +63,7 @@ public interface VirtualMachineCallback {
     /** Error code indicating that the payload config is invalid. */
     int ERROR_PAYLOAD_INVALID_CONFIG = 3;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(
             prefix = "STOP_REASON_",
@@ -163,8 +165,7 @@ public interface VirtualMachineCallback {
 
     /**
      * Called when guest agent is registered.
-     *
-     * @hide
      */
+    @Hide
     default void onGuestAgentRegistered(@NonNull VirtualMachine vm, int port) {}
 }

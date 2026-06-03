@@ -23,6 +23,7 @@ import static android.os.ParcelFileDescriptor.MODE_READ_WRITE;
 import static java.util.Objects.requireNonNull;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -112,7 +113,7 @@ public final class VirtualMachineConfig {
     private static final String KEY_ENCRYPTED_STORE_MODE = "encryptedStoreMode";
     private static final String KEY_IS_RAMDUMP_ENABLED = "isRamdumpEnabled";
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(
             prefix = "DEBUG_LEVEL_",
@@ -131,7 +132,7 @@ public final class VirtualMachineConfig {
      */
     @SystemApi public static final int DEBUG_LEVEL_FULL = 1;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(
             prefix = "CPU_TOPOLOGY_",
@@ -235,17 +236,15 @@ public final class VirtualMachineConfig {
 
     /**
      * Default mode of encrypted store used by most of the VMs.
-     *
-     * @hide
      */
+    @Hide
     public static final int ENCRYPTED_STORE_MODE_DEFAULT = 0;
 
     /**
      * A mode of encrypted store where the KEK used for the set up is stored on the CE storage of
      * the app.
-     *
-     * @hide
      */
+    @Hide
     public static final int ENCRYPTED_STORE_MODE_KEK_ON_CE = 1;
 
     @Retention(RetentionPolicy.SOURCE)
@@ -540,9 +539,8 @@ public final class VirtualMachineConfig {
 
     /**
      * Returns the custom image config to launch the custom VM.
-     *
-     * @hide
      */
+    @Hide
     @Nullable
     public VirtualMachineCustomImageConfig getCustomImageConfig() {
         return mCustomImageConfig;
@@ -604,9 +602,8 @@ public final class VirtualMachineConfig {
 
     /**
      * Returns mode encrypted store is set up with
-     *
-     * @hide
      */
+    @Hide
     @EncryptedStoreMode
     public int getEncryptedStoreMode() {
         return mEncryptedStoreMode;
@@ -647,8 +644,8 @@ public final class VirtualMachineConfig {
      * Returns whether to connect the VM console to a host console.
      *
      * @see Builder#setConnectVmConsole
-     * @hide
      */
+    @Hide
     public boolean isConnectVmConsole() {
         return mConnectVmConsole;
     }
@@ -680,9 +677,8 @@ public final class VirtualMachineConfig {
      * Returns whether ramdump is enabled for the VM.
      *
      * <p>Note: The actual behavior depends on the debug level and debug policy.
-     *
-     * @hide
      */
+    @Hide
     public boolean isRamdumpEnabled() {
         return mRamdumpEnabled;
     }
@@ -1216,9 +1212,8 @@ public final class VirtualMachineConfig {
 
         /**
          * Sets the custom config file to launch the custom VM.
-         *
-         * @hide
          */
+        @Hide
         @RequiresPermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION)
         @NonNull
         public Builder setCustomImageConfig(
@@ -1339,8 +1334,8 @@ public final class VirtualMachineConfig {
          * Sets the serial device for VM console input.
          *
          * @see android.system.virtualizationservice.ConsoleInputDevice
-         * @hide
          */
+        @Hide
         public Builder setConsoleInputDevice(@Nullable String consoleInputDevice) {
             mConsoleInputDevice = consoleInputDevice;
             return this;
@@ -1418,9 +1413,8 @@ public final class VirtualMachineConfig {
          *
          * <p>The {@linkplain #setDebugLevel debug level} must be {@link #DEBUG_LEVEL_FULL} to be
          * set as true.
-         *
-         * @hide
          */
+        @Hide
         @NonNull
         public Builder setConnectVmConsole(boolean supported) {
             mConnectVmConsole = supported;
@@ -1466,7 +1460,7 @@ public final class VirtualMachineConfig {
             return this;
         }
 
-        /** @hide */
+        @Hide
         public Builder setShouldBoostUclamp(boolean shouldBoostUclamp) {
             mShouldBoostUclamp = shouldBoostUclamp;
             return this;
@@ -1479,9 +1473,8 @@ public final class VirtualMachineConfig {
          * debuggable VMs and does not affect VMs if their debug level is NONE.
          *
          * <p>By default, ramdump is enabled.
-         *
-         * @hide
          */
+        @Hide
         @NonNull
         public Builder setEnableRamdump(boolean enableRamdump) {
             mRamdumpEnabled = enableRamdump;

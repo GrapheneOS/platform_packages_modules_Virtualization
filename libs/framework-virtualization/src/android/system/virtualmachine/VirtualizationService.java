@@ -16,6 +16,7 @@
 
 package android.system.virtualmachine;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
@@ -124,7 +125,7 @@ class VirtualizationService {
         return service;
     }
 
-    /** @hide */
+    @Hide
     static void testOnlyDeregisterService() {
         synchronized (VirtualMachineManager.sCreateLock) {
             if (sInstance != null) {

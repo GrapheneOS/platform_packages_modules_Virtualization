@@ -19,6 +19,7 @@ package android.system.virtualmachine;
 import static java.util.Objects.requireNonNull;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -73,7 +74,7 @@ public class VirtualMachineManager {
 
     @NonNull private final Context mContext;
 
-    /** @hide */
+    @Hide
     public VirtualMachineManager(@NonNull Context context) {
         mContext = requireNonNull(context);
     }
@@ -106,9 +107,8 @@ public class VirtualMachineManager {
 
     /**
      * Capabilities of the virtual machine implementation.
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(
             prefix = "CAPABILITY_",
@@ -134,9 +134,8 @@ public class VirtualMachineManager {
 
     /**
      * Features provided by {@link VirtualMachineManager}.
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @StringDef(
             prefix = "FEATURE_",

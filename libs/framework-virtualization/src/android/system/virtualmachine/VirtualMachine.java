@@ -43,6 +43,7 @@ import static android.system.virtualmachine.VirtualMachineCallback.STOP_REASON_V
 import static java.util.Objects.requireNonNull;
 
 import android.annotation.CallbackExecutor;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -193,9 +194,8 @@ public class VirtualMachine implements AutoCloseable {
 
     /**
      * Status of a virtual machine
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(
             prefix = "STATUS_",
@@ -877,9 +877,8 @@ public class VirtualMachine implements AutoCloseable {
 
     /**
      * Returns the cid of this VM
-     *
-     * @hide
      */
+    @Hide
     public int getCid() {
         synchronized (mLock) {
             return mCid;
@@ -1114,7 +1113,7 @@ public class VirtualMachine implements AutoCloseable {
 
     private static record InputEvent(short type, short code, int value) {}
 
-    /** @hide */
+    @Hide
     public boolean sendKeyEvent(short hardwareKeyCode, boolean down) {
         if (mKeySock == null) {
             Log.d(TAG, "mKeySock == null");
@@ -1132,7 +1131,7 @@ public class VirtualMachine implements AutoCloseable {
                         new InputEvent(EV_SYN, SYN_REPORT, 0)));
     }
 
-    /** @hide */
+    @Hide
     public boolean sendMouseEvent(MotionEvent event) {
         try {
             if (mInputEventExecutor == null) {
@@ -1147,7 +1146,7 @@ public class VirtualMachine implements AutoCloseable {
         }
     }
 
-    /** @hide */
+    @Hide
     private boolean sendMouseEventInternal(MotionEvent event) {
         if (mMouseSock == null) {
             Log.d(TAG, "mMouseSock == null");
@@ -1235,7 +1234,7 @@ public class VirtualMachine implements AutoCloseable {
         }
     }
 
-    /** @hide */
+    @Hide
     public boolean sendMultiTouchEvent(MotionEvent event) {
         try {
             if (mInputEventExecutor == null) {
@@ -1250,7 +1249,7 @@ public class VirtualMachine implements AutoCloseable {
         }
     }
 
-    /** @hide */
+    @Hide
     private boolean sendMultiTouchEventInternal(MotionEvent event) {
         if (mTouchSock == null) {
             Log.d(TAG, "mTouchSock == null");
@@ -1317,7 +1316,7 @@ public class VirtualMachine implements AutoCloseable {
                         new InputEvent(EV_SYN, SYN_REPORT, 0)));
     }
 
-    /** @hide */
+    @Hide
     public boolean sendLidEvent(boolean close) {
         if (mSwitchesSock == null) {
             Log.d(TAG, "mSwitcheSock == null");
@@ -1336,7 +1335,7 @@ public class VirtualMachine implements AutoCloseable {
                         new InputEvent(EV_SYN, SYN_REPORT, 0)));
     }
 
-    /** @hide */
+    @Hide
     public boolean sendTabletModeEvent(boolean tabletMode) {
         if (mSwitchesSock == null) {
             Log.d(TAG, "mSwitcheSock == null");
@@ -1355,7 +1354,7 @@ public class VirtualMachine implements AutoCloseable {
                         new InputEvent(EV_SYN, SYN_REPORT, 0)));
     }
 
-    /** @hide */
+    @Hide
     public boolean sendTrackpadEvent(MotionEvent event) {
         try {
             if (mInputEventExecutor == null) {
@@ -1370,7 +1369,7 @@ public class VirtualMachine implements AutoCloseable {
         }
     }
 
-    /** @hide */
+    @Hide
     private boolean sendTrackpadEventInternal(MotionEvent event) {
         if (mTrackpadSock == null) {
             Log.d(TAG, "mTrackpadSock == null");
@@ -1507,7 +1506,7 @@ public class VirtualMachine implements AutoCloseable {
                         new InputEvent(EV_SYN, SYN_REPORT, 0)));
     }
 
-    /** @hide */
+    @Hide
     public long getActualMemoryBalloonBytes() {
         long bytes = 0;
 
@@ -1529,7 +1528,7 @@ public class VirtualMachine implements AutoCloseable {
         return bytes;
     }
 
-    /** @hide */
+    @Hide
     public void setMemoryBalloon(long bytes) {
         if (mMemoryManagementCallbacks != null) {
             Log.d(TAG, "Auto balloon enabled in setMemoryBalloon");
@@ -1552,8 +1551,8 @@ public class VirtualMachine implements AutoCloseable {
      *
      * @param config The configuration for the new display.
      * @throws VirtualMachineException if the display could not be added.
-     * @hide
      */
+    @Hide
     public void addDisplay(@NonNull DisplayConfig config) throws VirtualMachineException {
         synchronized (mLock) {
             if (mVirtualMachine == null) {
@@ -1572,8 +1571,8 @@ public class VirtualMachine implements AutoCloseable {
      *
      * @param displayId The ID of the display to remove.
      * @throws VirtualMachineException if the display could not be removed.
-     * @hide
      */
+    @Hide
     public void removeDisplay(int displayId) throws VirtualMachineException {
         synchronized (mLock) {
             if (mVirtualMachine == null) {
@@ -1592,8 +1591,8 @@ public class VirtualMachine implements AutoCloseable {
      *
      * @return A list of {@link VirtualMachineDisplay} objects.
      * @throws VirtualMachineException if the displays could not be retrieved.
-     * @hide
      */
+    @Hide
     @NonNull
     public List<VirtualMachineDisplay> getDisplays() throws VirtualMachineException {
         synchronized (mLock) {
@@ -1608,7 +1607,7 @@ public class VirtualMachine implements AutoCloseable {
         }
     }
 
-    /** @hide */
+    @Hide
     public void setMemoryBalloonByPercent(int percent) {
         if (percent < 0 || percent > 100) {
             Log.e(TAG, String.format("Invalid percent value: %d", percent));
@@ -2015,8 +2014,8 @@ public class VirtualMachine implements AutoCloseable {
      *
      * @throws VirtualMachineException if the host pseudoterminal could not be created, or
      *     connecting to the VM console is not enabled.
-     * @hide
      */
+    @Hide
     @NonNull
     private String getHostConsoleName() throws VirtualMachineException {
         if (!mConnectVmConsole) {
@@ -2146,7 +2145,7 @@ public class VirtualMachine implements AutoCloseable {
                 "VM is not running", VirtualMachineException.CODE_VIRTUAL_MACHINE_STOPPED);
     }
 
-    /** @hide */
+    @Hide
     public void suspend() throws VirtualMachineException {
         synchronized (mLock) {
             if (mVirtualMachine == null) {
@@ -2163,7 +2162,7 @@ public class VirtualMachine implements AutoCloseable {
         }
     }
 
-    /** @hide */
+    @Hide
     public void resume() throws VirtualMachineException {
         synchronized (mLock) {
             if (mVirtualMachine == null) {
@@ -2359,9 +2358,8 @@ public class VirtualMachine implements AutoCloseable {
 
     /**
      * Class to make it easy to use JNI, without needing PFD and other classes.
-     *
-     * @hide
      */
+    @Hide
     private static class NativeProviderWrapper {
         private VsockConnectionProvider mProvider = null;
 
@@ -3073,7 +3071,7 @@ public class VirtualMachine implements AutoCloseable {
         }
     }
 
-    /** @hide */
+    @Hide
     public void setTouchScale(Float touchScale) {
         this.touchScale = touchScale;
     }
