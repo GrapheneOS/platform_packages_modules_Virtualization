@@ -76,3 +76,10 @@ flag {
   description: "Flag for usb support in terminal"
   bug: "328311989"
 }
+
+flag {
+  name: "vhost_user_network"
+  namespace: "virtualization"
+  description: "Flag for using vhost-user net device instead of tap device in terminal"
+  bug: "511902487"
+}
