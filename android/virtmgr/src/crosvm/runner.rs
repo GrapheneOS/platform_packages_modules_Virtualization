@@ -14,6 +14,7 @@
 
 //! This module is responsible for spawning and managing the lifecycle of crosvm processes.
 
+use super::utils::{shared_dir_for_user, uid_to_user_id};
 use super::{CrosvmCommand, CrosvmConfig};
 use anyhow::{Error, Result, bail};
 use command_fds::CommandFdExt;
@@ -119,48 +120,111 @@ pub(crate) fn exit_signal(result: &Result<ExitStatus, io::Error>) -> Option<i32>
     }
 }
 
-pub(crate) fn run_virtiofs(config: &CrosvmConfig) -> io::Result<Vec<SharedChild>> {
+pub(crate) fn run_virtiofs(
+    config: &CrosvmConfig,
+    requester_uid: u32,
+    temporary_directory: &std::path::Path,
+) -> io::Result<(Vec<SharedChild>, Vec<(std::path::PathBuf, std::path::PathBuf)>)> {
     let mut devices = Vec::new();
-    for shared_path in &config.shared_paths {
-        let ugid_map_value = format!(
-            "{} {} {} {} {} /; {} {} {} {} {} /Android",
-            shared_path.guest_uid,
-            shared_path.guest_gid,
-            shared_path.host_uid,
-            shared_path.host_gid,
-            shared_path.mask,
-            0,
-            0,
-            0,
-            0,
-            0o777,
-        );
+    let mut control_sockets = Vec::new();
 
-        let mut cfg_arg = format!("ugid_map='{ugid_map_value}'");
-        if config.protected {
-            cfg_arg.push_str(",unmap_guest_memory_on_fork=true");
+    if avf_aconfig::selective_host_file_sharing() {
+        let user_id = uid_to_user_id(requester_uid);
+        let shared_dir = shared_dir_for_user(user_id);
+        let shared_dir_str = shared_dir.to_string_lossy();
+        for (i, shared_path) in config.shared_paths.iter().enumerate() {
+            let ugid_map_value = format!(
+                "{} {} {} {} {} /",
+                shared_path.guest_uid,
+                shared_path.guest_gid,
+                shared_path.host_uid,
+                shared_path.host_gid,
+                shared_path.mask,
+            );
+
+            let mut cfg_arg = format!("ugid_map='{ugid_map_value}'");
+            if config.protected {
+                cfg_arg.push_str(",unmap_guest_memory_on_fork=true");
+            }
+
+            let socket_name = format!("allowlist_fs_{}.sock", i);
+            let socket_path = temporary_directory.join(socket_name);
+
+            let shared_dir_path = std::path::PathBuf::from(if shared_path.tag == "android" {
+                &shared_dir
+            } else {
+                std::path::Path::new(&shared_path.path)
+            });
+
+            let mut command = Command::new(CROSVM_VU_FS_PATH);
+            command
+                .arg("device")
+                .arg("fs")
+                .arg(format!("--socket-path={}", &shared_path.socket_path))
+                .arg(format!("--tag={}", &shared_path.tag))
+                .arg(format!(
+                    "--shared-dir={}",
+                    if shared_path.tag == "android" {
+                        shared_dir_str.as_ref()
+                    } else {
+                        shared_path.path.as_str()
+                    }
+                ))
+                .arg(format!("--allowlist-socket-path={}", socket_path.to_string_lossy()))
+                .arg("--cfg")
+                .arg(cfg_arg.as_str())
+                .arg("--disable-sandbox")
+                .arg("--skip-pivot-root=true");
+
+            print_crosvm_args(&command);
+
+            let result = SharedChild::spawn(&mut command)?;
+            info!("Spawned virtiofs crosvm_vu_fs({})", result.id());
+            devices.push(result);
+            control_sockets.push((socket_path, shared_dir_path));
         }
+    } else {
+        for shared_path in &config.shared_paths {
+            let ugid_map_value = format!(
+                "{} {} {} {} {} /; {} {} {} {} {} /Android",
+                shared_path.guest_uid,
+                shared_path.guest_gid,
+                shared_path.host_uid,
+                shared_path.host_gid,
+                shared_path.mask,
+                0,
+                0,
+                0,
+                0,
+                0o777,
+            );
 
-        let mut command = Command::new(CROSVM_VU_FS_PATH);
-        command
-            .arg("device")
-            .arg("fs")
-            .arg(format!("--socket-path={}", &shared_path.socket_path))
-            .arg(format!("--tag={}", &shared_path.tag))
-            .arg(format!("--shared-dir={}", &shared_path.path))
-            .arg("--cfg")
-            .arg(cfg_arg.as_str())
-            .arg("--disable-sandbox")
-            .arg("--skip-pivot-root=true");
+            let mut cfg_arg = format!("ugid_map='{ugid_map_value}'");
+            if config.protected {
+                cfg_arg.push_str(",unmap_guest_memory_on_fork=true");
+            }
 
-        print_crosvm_args(&command);
+            let mut command = Command::new(CROSVM_VU_FS_PATH);
+            command
+                .arg("device")
+                .arg("fs")
+                .arg(format!("--socket-path={}", &shared_path.socket_path))
+                .arg(format!("--tag={}", &shared_path.tag))
+                .arg(format!("--shared-dir={}", &shared_path.path))
+                .arg("--cfg")
+                .arg(cfg_arg.as_str())
+                .arg("--disable-sandbox")
+                .arg("--skip-pivot-root=true");
 
-        let result = SharedChild::spawn(&mut command)?;
-        info!("Spawned virtiofs crosvm_vu_fs({})", result.id());
-        devices.push(result);
+            print_crosvm_args(&command);
+
+            let result = SharedChild::spawn(&mut command)?;
+            info!("Spawned virtiofs crosvm_vu_fs({})", result.id());
+            devices.push(result);
+        }
     }
 
-    Ok(devices)
+    Ok((devices, control_sockets))
 }
 
 pub(crate) fn maybe_run_virtiosnd(config: &CrosvmConfig) -> io::Result<Option<SharedChild>> {
