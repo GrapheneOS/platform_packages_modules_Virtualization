@@ -25,6 +25,14 @@
     <string name="app_name">Terminal</string>
     <!-- Action bar icon name for the settings view CHAR LIMIT=none] -->
     <string name="action_settings">Settings</string>
+    <!-- Content description for the 'More options' overflow menu button [CHAR LIMIT=none] -->
+    <string name="more_options">More options</string>
+    <!-- Action bar icon name for opening a new window [CHAR LIMIT=none] -->
+    <string name="action_new_window">New Window</string>
+    <!-- Content description for font size decrease button [CHAR LIMIT=none] -->
+    <string name="font_decrease">Decrease</string>
+    <!-- Content description for font size increase button [CHAR LIMIT=none] -->
+    <string name="font_increase">Increase</string>
 
 
     <!-- ================================================================= -->
@@ -435,4 +443,6 @@
     <string name="upgrade_btn_upgrade">Upgrade</string>
     <!-- Hint for mouse lock release -->
     <string name="mouse_lock_release_hint">Press Ctrl+Alt to release mouse lock</string>
+    <!-- Label for new window menu item [CHAR LIMIT=none] -->
+    <string name="menu_new_window">New Window</string>
 </resources>

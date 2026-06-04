@@ -87,6 +87,10 @@ internal data class ConfigJson(
         return boot_timeout_secs ?: DEFAULT_BOOT_TIMEOUT_SECS
     }
 
+    fun disableHugepages(): ConfigJson {
+        return this.copy(hugepages = false)
+    }
+
     /** Converts this parsed JSON into VirtualMachineConfig Builder */
     fun toConfigBuilder(context: Context): VirtualMachineConfig.Builder {
         return VirtualMachineConfig.Builder(context)

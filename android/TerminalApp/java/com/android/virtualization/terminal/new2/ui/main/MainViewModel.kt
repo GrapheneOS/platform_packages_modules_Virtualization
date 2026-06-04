@@ -40,6 +40,7 @@ import com.android.virtualization.terminal.new2.core.VmState
 import com.android.virtualization.terminal.new2.ui.MainActivity
 import com.android.virtualization.terminal.new2.ui.PERMISSIONS
 import com.android.virtualization.terminal.new2.ui.SettingsDestination
+import java.util.UUID
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -83,12 +84,24 @@ sealed interface DisplayState {
 
 class MainViewModel(application: Application, savedStateHandle: SavedStateHandle) :
     AndroidViewModel(application) {
+    val windowId: String =
+        savedStateHandle["window_id"]
+            ?: UUID.randomUUID()
+                .toString()
+                .also { savedStateHandle["window_id"] = it }
+                .also { Log.d("MainViewModel", "windowId initialized/restored: $it") }
+
     var hasVmEverStarted = false
     private var customConfigPath: String? =
         if (Build.isDebuggable()) savedStateHandle[MainActivity.EXTRA_CONFIG_PATH] else null
 
-    val tabs: StateFlow<List<TerminalSession>> = TerminalSessionRepository.sessions
-    val selectedTabId: StateFlow<String> = TerminalSessionRepository.selectedSessionId
+    val tabs: StateFlow<List<TerminalSession>> =
+        TerminalSessionRepository.sessions
+            .map { list -> list.filter { it.windowId == windowId } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _selectedTabId = MutableStateFlow<String?>(null)
+    val selectedTabId: StateFlow<String?> = _selectedTabId.asStateFlow()
 
     private val _displayState = MutableStateFlow<DisplayState>(DisplayState.Hidden)
     val displayState: StateFlow<DisplayState> = _displayState.asStateFlow()
@@ -246,7 +259,19 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
     }
 
     fun addTab() {
-        TerminalSessionRepository.addSession()
+        val newId = TerminalSessionRepository.addSession(windowId)
+        _selectedTabId.value = newId
+    }
+
+    fun createNewWindow() {
+        val context = getApplication<Application>()
+        val intent =
+            Intent(context, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
+                addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        context.startActivity(intent)
     }
 
     fun closeTab(id: String) {
@@ -254,8 +279,10 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
     }
 
     fun selectTab(id: String) {
-        TerminalSessionRepository.selectSession(id)
-        _displayState.value = DisplayState.Hidden
+        if (tabs.value.any { it.id == id }) {
+            _selectedTabId.value = id
+            _displayState.value = DisplayState.Hidden
+        }
     }
 
     val uiState: StateFlow<MainUiState> =
@@ -305,6 +332,12 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
         if (!hasMandatoryPermissions.value) {
             return
         }
+        val currentState = VmController.vmState.value
+        Log.d("MainViewModel", "startVm called, currentState=$currentState")
+        if (currentState != VmState.Ready && currentState != VmState.Stopped) {
+            Log.d("MainViewModel", "startVm ignored: VM is not in Ready/Stopped state")
+            return
+        }
         _permissionRequired.value = false
         viewModelScope.launch { VmController.start(customConfigPath) }
     }
@@ -325,7 +358,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
 
     fun restartVm() {
         hasVmEverStarted = false
-        TerminalSessionRepository.reset()
+        TerminalSessionRepository.reset(windowId)
         if (VmController.vmState.value is VmState.Rebooting) {
             VmController.reset()
         } else {
@@ -340,6 +373,26 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
 
     init {
         VmController.reset()
+
+        val hasSession = TerminalSessionRepository.sessions.value.any { it.windowId == windowId }
+        Log.d("MainViewModel", "init: windowId=$windowId, hasSession=$hasSession")
+        if (!hasSession) {
+            Log.d("MainViewModel", "init: No session for window $windowId, creating one.")
+            TerminalSessionRepository.addSession(windowId)
+        }
+
+        viewModelScope.launch {
+            tabs.collect { currentTabs ->
+                if (currentTabs.isEmpty()) {
+                    _selectedTabId.value = null
+                } else if (
+                    _selectedTabId.value == null ||
+                        currentTabs.none { it.id == _selectedTabId.value }
+                ) {
+                    _selectedTabId.value = currentTabs.first().id
+                }
+            }
+        }
 
         val context = getApplication<Application>()
         _permissionRequired.value =
@@ -431,7 +484,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
                         Installer.installState.collectLatest { installState ->
                             if (installState is InstallState.Installed) {
                                 // Reset sessions to start fresh upon installation completion.
-                                TerminalSessionRepository.reset()
+                                TerminalSessionRepository.reset(windowId)
 
                                 // Once installed, start observing UI state and trigger VM startup
                                 // whenever it returns to a Ready state.
