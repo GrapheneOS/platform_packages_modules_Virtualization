@@ -203,7 +203,7 @@ Here's example.
 * `<dtbo_label>`: Label in the VM DTBO (i.e. symbol in `__symbols__`). Must be
   non-empty and unique in the XML.
 * `<sysfs_path>`: Sysfs path of the device in host, used to bind to the VFIO
-  driver. Must be non-empty and unique in the XML.
+  driver. Optional, but if provided must be unique in the XML.
 
 ### List support assignable devices
 

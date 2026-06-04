@@ -219,12 +219,13 @@ pub struct MicrodroidConfig {
     #[arg(long)]
     vendor: Option<PathBuf>,
 
-    /// SysFS nodes of devices to assign to VM
+    /// SysFS paths of devices to assign.
+    /// `--devices A,B` is equivalent to `--device path=A --device path=B`
     #[cfg(device_assignment)]
     #[arg(long)]
     devices: Vec<PathBuf>,
 
-    /// Devices to assign to VM (format: path=X)
+    /// Devices to assign, may be repeated (format: `path=X` or `label=Y`)
     #[cfg(device_assignment)]
     #[arg(long, value_parser = value_parser!(DeviceArg))]
     device: Vec<DeviceArg>,
