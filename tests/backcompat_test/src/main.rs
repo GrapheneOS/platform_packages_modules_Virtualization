@@ -42,12 +42,20 @@ const GOLDEN_DEVICE_TREE_PROTECTED: &str = "./goldens/dt_dump_protected_golden.d
 /// Runs an unprotected VM and validates it against a golden device tree.
 #[test]
 fn test_device_tree_compat() -> Result<(), Error> {
+    if !hypervisor_props::is_vm_supported()? {
+        info!("VMs are not supported on device. skipping test");
+        return Ok(());
+    }
     run_test(false, GOLDEN_DEVICE_TREE)
 }
 
 /// Runs a protected VM and validates it against a golden device tree.
 #[test]
 fn test_device_tree_protected_compat() -> Result<()> {
+    if !hypervisor_props::is_protected_vm_supported()? {
+        info!("Protected VMs are not supported on device. skipping test");
+        return Ok(());
+    }
     run_test(true, GOLDEN_DEVICE_TREE_PROTECTED)
 }
 
