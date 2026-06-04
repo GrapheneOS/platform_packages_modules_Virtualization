@@ -18,6 +18,7 @@ package com.android.server.compos;
 
 import static java.util.Objects.requireNonNull;
 
+import android.annotation.Hide;
 import android.app.job.JobInfo;
 import android.app.job.JobParameters;
 import android.app.job.JobScheduler;
@@ -39,9 +40,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * A job scheduler service responsible for performing Isolated Compilation when scheduled.
- *
- * @hide
  */
+@Hide
 public class IsolatedCompilationJobService extends JobService {
     private static final String TAG = IsolatedCompilationJobService.class.getName();
     private static final int STAGED_APEX_JOB_ID = 5132251;

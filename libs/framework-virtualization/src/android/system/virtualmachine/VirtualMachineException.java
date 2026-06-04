@@ -17,6 +17,7 @@
 package android.system.virtualmachine;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.Nullable;
 import android.annotation.SystemApi;
@@ -31,7 +32,8 @@ import java.lang.annotation.RetentionPolicy;
  */
 @SystemApi
 public class VirtualMachineException extends Exception {
-    /** @hide */
+
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(
             prefix = "CODE_",

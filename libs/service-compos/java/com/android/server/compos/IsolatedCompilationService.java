@@ -18,6 +18,7 @@ package com.android.server.compos;
 
 import static android.os.Build.isDebuggable;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.app.job.JobScheduler;
 import android.content.Context;
@@ -35,9 +36,8 @@ import com.android.server.SystemService;
 /**
  * A system service responsible for performing Isolated Compilation (compiling boot & system server
  * classpath JARs in a protected VM) when appropriate.
- *
- * @hide
  */
+@Hide
 public class IsolatedCompilationService extends SystemService {
     private static final String TAG = IsolatedCompilationService.class.getName();
 
