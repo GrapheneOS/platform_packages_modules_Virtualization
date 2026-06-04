@@ -99,6 +99,12 @@ const ROOT_OF_TRUST_PROP_HOST_PREFIX: &str = "host.";
 const SECURITY_VM_INSTANCE_ID: &[u8; 64] =
     include_bytes!(concat!(env!("OUT_DIR"), "/security_vm_instance_id"));
 
+const DESKTOP_SECURITY_VM_INSTANCE_ID: &[u8; 64] =
+    include_bytes!(concat!(env!("OUT_DIR"), "/desktop_security_vm_instance_id"));
+
+const ALL_SECURITY_VM_INSTANCE_IDS: &[&[u8; 64]; 2] =
+    &[SECURITY_VM_INSTANCE_ID, DESKTOP_SECURITY_VM_INSTANCE_ID];
+
 /// Socket that will be created to communicate between a vhost-user audio backend process and the
 /// main crosvm process. Does not need to be a full path.
 const AUDIO_CTRL_SOCKET: &str = "vhost_user_snd";
@@ -677,7 +683,7 @@ fn maybe_create_reference_dt_overlay(
     let mut android_firmware_props_owned = Vec::new();
 
     // Populate the root of trust properties for Keymint.
-    if cfg!(forward_rot) && extract_instance_id(config) == *SECURITY_VM_INSTANCE_ID {
+    if cfg!(forward_rot) && ALL_SECURITY_VM_INSTANCE_IDS.contains(&&extract_instance_id(config)) {
         for prop_name in ROOT_OF_TRUST_PROPS {
             if let Some(prop_value) = system_properties::read(prop_name)
                 .map_err(|e| anyhow!("Failed to read system property, {e:?}"))
