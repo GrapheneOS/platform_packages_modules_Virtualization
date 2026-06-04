@@ -43,6 +43,8 @@ sealed interface TerminalUiState {
     data object Ready : TerminalUiState
 
     data object Disconnected : TerminalUiState
+
+    data object Error : TerminalUiState
 }
 
 class TerminalViewModel(application: Application) : AndroidViewModel(application) {
@@ -98,6 +100,7 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
                     onTerminalDisconnected = { _uiState.value = TerminalUiState.Disconnected }
                     onSessionDiscard = { VmController.requestSessionDiscard(sessionId) }
                     onTitleChanged = { title -> _title.value = title }
+                    showError = { _uiState.value = TerminalUiState.Error }
                     onFontSizeChanged = { preferredSize ->
                         sharedSettingsViewModel.setFontSize(preferredSize, isManual = true)
                     }

@@ -21,7 +21,6 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.IBinder
 import android.os.StatFs
-import android.os.SystemProperties
 import android.system.virtualizationcommon.IGuestAgent
 import android.system.virtualizationservice.DisplayConfig
 import android.system.virtualmachine.VirtualMachine
@@ -36,6 +35,7 @@ import com.android.virtualization.terminal.AndroidToVmBridge
 import com.android.virtualization.terminal.CertificateUtils
 import com.android.virtualization.terminal.ConfigJson
 import com.android.virtualization.terminal.Constants
+import com.android.virtualization.terminal.Constants.adjustTimeout
 import com.android.virtualization.terminal.GraphicsManager
 import com.android.virtualization.terminal.InstalledImage
 import com.android.virtualization.terminal.InstalledImage.Companion.roundUp
@@ -320,7 +320,11 @@ object VmController {
 
                     if (canUseTtydOverVsock()) {
                         Log.i(TAG, "Connect to ttyd using vsock")
-                        val bridge = AndroidToVmBridge(virtualMachine!!.cid)
+                        val bridge =
+                            AndroidToVmBridge(
+                                vmCid = virtualMachine!!.cid,
+                                errorCallback = { message -> _vmState.value = VmState.Error(message) },
+                            )
                         val bridgePort = bridge.start()
                         if (bridgePort == null) {
                             Log.e(TAG, "Failed to start bridge")
@@ -334,13 +338,12 @@ object VmController {
                         }
                     }
 
-                    val timeout = json.getBootTimeoutSecs() ?: 60
-                    val effectiveTimeout = if (IS_EMULATOR) (timeout * 10) else timeout
+                    val timeoutSec = adjustTimeout(json.getBootTimeoutSecs()?.toLong() ?: 60L)
 
                     if (_vmState.value !is VmState.Running) {
                         if (context.resources.getBoolean(R.bool.soong_generated_cidata)) {
                             repositoryScope.launch {
-                                delay(TimeUnit.SECONDS.toMillis(effectiveTimeout.toLong()))
+                                delay(TimeUnit.SECONDS.toMillis(timeoutSec.toLong()))
                                 if (_vmState.value == VmState.Starting) {
                                     _vmState.value =
                                         VmState.Error(
@@ -351,7 +354,7 @@ object VmController {
                                 }
                             }
                         } else {
-                            startTtydDiscovery(effectiveTimeout.toLong())
+                            startTtydDiscovery(timeoutSec.toLong())
                         }
                     }
                 } catch (e: Exception) {
@@ -518,15 +521,6 @@ object VmController {
     }
 
     private const val GUEST_SPARSE_DISK_SIZE_PERCENTAGE = 95
-
-    private val IS_EMULATOR: Boolean =
-        {
-            val deviceName = SystemProperties.get("ro.product.vendor.device", "")
-            val cuttlefish = deviceName.startsWith("vsoc_")
-            val goldfish = deviceName.startsWith("emu64")
-
-            cuttlefish || goldfish
-        }()
 }
 
 private class VmCallback(

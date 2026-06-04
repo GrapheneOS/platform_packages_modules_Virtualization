@@ -37,6 +37,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.android.virtualization.terminal.CertificateUtils
+import com.android.virtualization.terminal.Constants
 import com.android.virtualization.terminal.TerminalView
 import java.net.MalformedURLException
 import java.net.URL
@@ -50,6 +51,7 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
     var onTerminalReady: (() -> Unit)? = null
     var onTerminalDisconnected: (() -> Unit)? = null
     var onSessionDiscard: (() -> Unit)? = null
+    var showError: (() -> Unit)? = null
     var onTitleChanged: ((String) -> Unit)? = null
     override var onKeyProcessed: (() -> Unit)? = null
     var onFontSizeChanged: ((Int) -> Unit)? = null
@@ -114,7 +116,7 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
 
                 @android.webkit.JavascriptInterface
                 fun showError() {
-                    // TODO: UI for showing connection error
+                    this@TtydView.showError!!.invoke()
                 }
             },
             "TerminalApp",
@@ -357,7 +359,9 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
             applyTerminalDisconnectCallback()
             view.evaluateJavascript(JS_GLOBAL_KEY_HANDLER, null)
 
-            // TODO: explain reason for this
+            // This connects almost immediately.
+            val maxRetries = 50
+            val retryDelay = Constants.adjustTimeout(100)
             val js =
                 """
                 (function() {
@@ -365,14 +369,19 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
                         window.term.focus();
                         window.TerminalApp.onTerminalReady();
                     };
+                    var retryCount = $maxRetries;
                     var check = function() {
                         var xterm = document.querySelector('.terminal.xterm');
                         if (window.term && xterm) {
                             console.log("xterm found");
                             setTimeout(notifyReady, 500);
+                        } else if (retryCount <= 0) {
+                            console.log("xterm not found")
+                            window.TerminalApp.showError();
                         } else {
-                            console.log("xterm not found. waiting...");
-                            setTimeout(check, 100);
+                            retryCount--;
+                            console.log("waiting for xterm... remaining retries " + retryCount);
+                            setTimeout(check, $retryDelay);
                         }
                     };
                     check();

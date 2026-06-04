@@ -36,6 +36,7 @@ import kotlin.concurrent.thread
 
 class AndroidToVmBridge(
     private val vmCid: Int,
+    private val errorCallback: (String) -> Unit,
     private val vmPort: Int = 7681,
     public val secretKey: String = UUID.randomUUID().toString(),
 ) {
@@ -131,6 +132,8 @@ class AndroidToVmBridge(
                 return
             }
 
+            Log.d(TAG, "Client connected")
+
             // 3. Forward buffered headers first
             val vmOut = FileOutputStream(vsockFd)
             val vmIn = FileInputStream(vsockFd)
@@ -165,6 +168,8 @@ class AndroidToVmBridge(
 
             t1.join()
             t2.join()
+
+            Log.d(TAG, "Client disconnected")
         } catch (e: Exception) {
             Log.d(TAG, "Session ended: ${e.message}")
         } finally {
@@ -203,18 +208,16 @@ class AndroidToVmBridge(
                     } catch (_: Exception) {}
                 }
 
-                if (i == MAX_RETRIES) {
-                    Log.e(TAG, "VM connection failed after $MAX_RETRIES attempts")
-                    return null
-                }
                 try {
-                    Thread.sleep(RETRY_DELAY_MS)
+                    Thread.sleep(Constants.adjustTimeout(RETRY_DELAY_MS))
                 } catch (_: InterruptedException) {}
             } catch (e: Exception) {
                 Log.e(TAG, "Unexpected error in connectWithRetry", e)
                 return null
             }
         }
+        Log.e(TAG, "VM connection failed after $MAX_RETRIES attempts")
+        errorCallback("VM connection failed")
         return null
     }
 

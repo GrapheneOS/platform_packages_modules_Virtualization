@@ -18,6 +18,7 @@ package com.android.virtualization.terminal.tests
 
 import android.app.Instrumentation
 import android.content.Context
+import android.os.Build
 import android.os.Environment
 import android.os.SystemClock
 import android.util.Log
@@ -58,13 +59,18 @@ private const val TAG = "TerminalTestHelper"
 const val PACKAGE_NAME = "com.android.virtualization.terminal"
 const val SHELL_PROMPT = "droid@debian: ~"
 
-val INSTALL_TIMEOUT_MS = TimeUnit.MINUTES.toMillis(20)
-val BOOT_TIMEOUT_MS = TimeUnit.MINUTES.toMillis(5)
-val UI_UPDATE_TIMEOUT_MS = TimeUnit.MINUTES.toMillis(1)
-val CHECK_INTERVAL_MS = TimeUnit.SECONDS.toMillis(5)
-
 abstract class TerminalTestBase {
     @get:Rule val rule = createEmptyComposeRule()
+
+    private fun scaledTimeout(baseMs: Long): Long {
+        val isVirtualDevice = Build.DEVICE.startsWith("vsoc_") || Build.DEVICE.startsWith("emu")
+        return baseMs * if (isVirtualDevice) 4 else 1
+    }
+
+    val INSTALL_TIMEOUT_MS: Long = scaledTimeout(TimeUnit.MINUTES.toMillis(10))
+    val BOOT_TIMEOUT_MS: Long = scaledTimeout(TimeUnit.MINUTES.toMillis(5))
+    val UI_UPDATE_TIMEOUT_MS: Long = scaledTimeout(TimeUnit.MINUTES.toMillis(1))
+    val CHECK_INTERVAL_MS: Long = scaledTimeout(TimeUnit.SECONDS.toMillis(5))
 
     lateinit var instrumentation: Instrumentation
     lateinit var context: Context
@@ -229,6 +235,7 @@ abstract class TerminalTestBase {
                 SystemClock.sleep(CHECK_INTERVAL_MS)
                 rule.mainClock.advanceTimeBy(CHECK_INTERVAL_MS)
             }
+            takeScreenshot("boot-failed")
             assertWithMessage("Failed to boot within timeout").fail()
         } finally {
             rule.mainClock.autoAdvance = true
