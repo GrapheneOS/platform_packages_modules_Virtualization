@@ -775,9 +775,10 @@ private fun formatDisplayResolution(resolution: DisplayResolution): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PortControlPage() {
+fun PortControlPage(settingsViewModel: SettingsViewModel = viewModel()) {
     val ports by VmController.ports.collectAsState()
     var showAddDialog by remember { mutableStateOf(false) }
+    val autoForwardEnabled by settingsViewModel.autoForwardAllPorts.collectAsStateWithLifecycle()
 
     val activePorts = ports.filter { !it.isSaved() }
     val savedPorts = ports.filter { it.isSaved() }
@@ -803,15 +804,35 @@ fun PortControlPage() {
             }
         }
     ) { innerPadding ->
-        if (ports.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize().padding(innerPadding),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(stringResource(R.string.settings_port_message_empty))
+        LazyColumn(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            item {
+                ListItem(
+                    headlineContent = {
+                        Text(stringResource(R.string.settings_port_auto_forward_title))
+                    },
+                    supportingContent = {
+                        Text(stringResource(R.string.settings_port_auto_forward_summary))
+                    },
+                    trailingContent = {
+                        Switch(
+                            checked = autoForwardEnabled,
+                            onCheckedChange = { settingsViewModel.setAutoForwardAllPorts(it) },
+                        )
+                    },
+                )
+                HorizontalDivider()
             }
-        } else {
-            LazyColumn(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+
+            if (ports.isEmpty()) {
+                item {
+                    Box(
+                        modifier = Modifier.fillParentMaxHeight(0.8f).fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(stringResource(R.string.settings_port_message_empty))
+                    }
+                }
+            } else {
                 if (activePorts.isNotEmpty()) {
                     item {
                         Text(

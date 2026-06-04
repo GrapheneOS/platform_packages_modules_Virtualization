@@ -59,13 +59,15 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         MutableStateFlow(sharedPref.getString(KEY_CONSOLE_TYPE, DEFAULT_CONSOLE_TYPE)!!)
     val consoleType: StateFlow<String> = _consoleType.asStateFlow()
 
-    private val _fontSize =
-        MutableStateFlow(sharedPref.getInt(KEY_FONT_SIZE, DEFAULT_FONT_SIZE))
+    private val _fontSize = MutableStateFlow(sharedPref.getInt(KEY_FONT_SIZE, DEFAULT_FONT_SIZE))
     val fontSize: StateFlow<Int> = _fontSize.asStateFlow()
 
-    private val _isManualZoom =
-        MutableStateFlow(sharedPref.getBoolean(KEY_IS_MANUAL_ZOOM, false))
+    private val _isManualZoom = MutableStateFlow(sharedPref.getBoolean(KEY_IS_MANUAL_ZOOM, false))
     val isManualZoom: StateFlow<Boolean> = _isManualZoom.asStateFlow()
+
+    private val _autoForwardAllPorts =
+        MutableStateFlow(sharedPref.getBoolean(KEY_AUTO_FORWARD_ALL_PORTS, false))
+    val autoForwardAllPorts: StateFlow<Boolean> = _autoForwardAllPorts.asStateFlow()
 
     private val sharedPrefListener =
         SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -89,6 +91,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 }
                 KEY_IS_MANUAL_ZOOM -> {
                     _isManualZoom.value = sharedPref.getBoolean(KEY_IS_MANUAL_ZOOM, false)
+                }
+                KEY_AUTO_FORWARD_ALL_PORTS -> {
+                    _autoForwardAllPorts.value =
+                        sharedPref.getBoolean(KEY_AUTO_FORWARD_ALL_PORTS, false)
                 }
             }
         }
@@ -147,7 +153,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun setFontSize(size: Int, isManual: Boolean) {
         val coerced = size.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE)
         if (coerced != _fontSize.value || isManual != _isManualZoom.value) {
-            sharedPref.edit()
+            sharedPref
+                .edit()
                 .putInt(KEY_FONT_SIZE, coerced)
                 .putBoolean(KEY_IS_MANUAL_ZOOM, isManual)
                 .apply()
@@ -158,6 +165,13 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun resetFontSize() {
         setFontSize(DEFAULT_FONT_SIZE, isManual = false)
+    }
+
+    fun setAutoForwardAllPorts(enabled: Boolean) {
+        if (enabled != _autoForwardAllPorts.value) {
+            sharedPref.edit().putBoolean(KEY_AUTO_FORWARD_ALL_PORTS, enabled).apply()
+            _autoForwardAllPorts.value = enabled
+        }
     }
 
     fun setShowKeepAwakeDialog(show: Boolean) {
@@ -211,6 +225,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         internal const val KEY_CONSOLE_TYPE = "console_type"
         internal const val KEY_FONT_SIZE = "font_size"
         internal const val KEY_IS_MANUAL_ZOOM = "is_manual_zoom"
+        internal const val KEY_AUTO_FORWARD_ALL_PORTS = "auto_forward_all_ports"
         const val DEFAULT_MEMORY_MIB = 1024
         const val MIN_MEMORY_MIB = 200
         const val DEFAULT_CONSOLE_TYPE = "ttyd"
