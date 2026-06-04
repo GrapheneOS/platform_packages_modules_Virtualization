@@ -47,6 +47,7 @@ class VmService : LifecycleService() {
     private var wakeLockTimeoutJob: Job? = null
     private var isAppInForeground = true
     private var lastUpdateProgress = -1L
+    private lateinit var portNotificationHelper: PortNotificationHelper
 
     private val appLifecycleObserver =
         object : DefaultLifecycleObserver {
@@ -77,6 +78,7 @@ class VmService : LifecycleService() {
 
     override fun onCreate() {
         super.onCreate()
+        portNotificationHelper = PortNotificationHelper(this, lifecycleScope)
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, createRunNotification(VmState.Ready))
 
@@ -158,91 +160,10 @@ class VmService : LifecycleService() {
         lifecycleScope.launch {
             var previousPorts = emptySet<Int>()
             VmController.ports.collect { currentPorts ->
-                val currentPortSet = currentPorts.map { it.port }.toSet()
-                val newPorts = currentPorts.filter { it.port !in previousPorts }
-
-                newPorts.forEach { port ->
-                    if (!port.isForwarded) {
-                        val notification = createPortNotification(port)
-                        getSystemService(NotificationManager::class.java)
-                            .notify(port.port, notification)
-                    }
-                }
-
-                val closedPorts = previousPorts - currentPortSet
-                closedPorts.forEach { portId ->
-                    getSystemService(NotificationManager::class.java).cancel(portId)
-                }
-
-                previousPorts = currentPortSet
+                portNotificationHelper.onPortsChanged(currentPorts, previousPorts)
+                previousPorts = currentPorts.map { it.port }.toSet()
             }
         }
-    }
-
-    private fun createPortNotification(port: OpenPort): Notification {
-        val intent =
-            Intent(this, MainActivity::class.java).apply {
-                action = MainActivity.ACTION_OPEN_SETTINGS_PORT
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            }
-        val pendingIntent =
-            PendingIntent.getActivity(
-                this,
-                port.port,
-                intent,
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-
-        val acceptIntent =
-            Intent(this, VmService::class.java).apply {
-                action = ACTION_PORT_FORWARD
-                putExtra(EXTRA_PORT, port.port)
-                putExtra(EXTRA_ENABLE, true)
-            }
-        val acceptPending =
-            PendingIntent.getService(
-                this,
-                port.port * 2,
-                acceptIntent,
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-
-        val denyIntent =
-            Intent(this, VmService::class.java).apply {
-                action = ACTION_PORT_FORWARD
-                putExtra(EXTRA_PORT, port.port)
-                putExtra(EXTRA_ENABLE, false)
-            }
-        val denyPending =
-            PendingIntent.getService(
-                this,
-                port.port * 2 + 1,
-                denyIntent,
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-
-        return Notification.Builder(this, PORT_CHANNEL_ID)
-            .setContentTitle(getString(R.string.notif_port_title_request))
-            .setContentText(getString(R.string.notif_port_content_request, port.port, port.name))
-            .setSmallIcon(R.drawable.ic_terminal)
-            .setContentIntent(pendingIntent)
-            .addAction(
-                Notification.Action.Builder(
-                        null,
-                        getString(R.string.notif_port_action_accept),
-                        acceptPending,
-                    )
-                    .build()
-            )
-            .addAction(
-                Notification.Action.Builder(
-                        null,
-                        getString(R.string.notif_port_action_deny),
-                        denyPending,
-                    )
-                    .build()
-            )
-            .build()
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -314,6 +235,15 @@ class VmService : LifecycleService() {
                     getSystemService(NotificationManager::class.java).cancel(port)
                 }
             }
+            ACTION_PORT_FORWARD_MULTIPLE -> {
+                val ports = intent.getIntArrayExtra(EXTRA_PORTS)
+                val enable = intent.getBooleanExtra(EXTRA_ENABLE, false)
+                portNotificationHelper.handlePortForwardMultiple(ports, enable)
+            }
+            ACTION_PORT_AUTO_FORWARD_ENABLE -> {
+                val ports = intent.getIntArrayExtra(EXTRA_PORTS)
+                portNotificationHelper.handleAutoForwardEnable(ports)
+            }
         }
         super.onStartCommand(intent, flags, startId)
         return START_NOT_STICKY
@@ -339,7 +269,7 @@ class VmService : LifecycleService() {
 
         val portChannel =
             NotificationChannel(
-                PORT_CHANNEL_ID,
+                PortNotificationHelper.PORT_CHANNEL_ID,
                 getString(R.string.notif_port_forwarding_channel_id),
                 NotificationManager.IMPORTANCE_HIGH,
             )
@@ -494,11 +424,14 @@ class VmService : LifecycleService() {
         const val ACTION_TURN_OFF_KEEP_AWAKE = "ACTION_TURN_OFF_KEEP_AWAKE"
         private const val ACTION_CANCEL_INSTALL = "ACTION_CANCEL_INSTALL"
         private const val ACTION_STOP_VM = "ACTION_STOP_VM"
-        private const val ACTION_PORT_FORWARD = "ACTION_PORT_FORWARD"
-        private const val EXTRA_PORT = "EXTRA_PORT"
-        private const val EXTRA_ENABLE = "EXTRA_ENABLE"
+        internal const val ACTION_PORT_FORWARD = "ACTION_PORT_FORWARD"
+        internal const val ACTION_PORT_FORWARD_MULTIPLE = "ACTION_PORT_FORWARD_MULTIPLE"
+        internal const val ACTION_PORT_AUTO_FORWARD_ENABLE = "ACTION_PORT_AUTO_FORWARD_ENABLE"
+        internal const val EXTRA_PORT = "EXTRA_PORT"
+        internal const val EXTRA_PORTS = "EXTRA_PORTS"
+        internal const val EXTRA_ENABLE = "EXTRA_ENABLE"
         private const val CHANNEL_ID = "vm_service_channel"
+
         private const val KEEP_AWAKE_CHANNEL_ID = "vm_keep_awake_channel"
-        private const val PORT_CHANNEL_ID = "vm_port_channel"
     }
 }
