@@ -38,11 +38,11 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.android.virtualization.terminal.CertificateUtils
 import com.android.virtualization.terminal.TerminalView
+import com.android.virtualization.terminal.new2.ui.main.SettingsViewModel
 import java.net.MalformedURLException
 import java.net.URL
 import java.security.cert.X509Certificate
 import kotlin.math.roundToInt
-import com.android.virtualization.terminal.new2.ui.main.SettingsViewModel
 
 class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
     TerminalView(context, attrs) {
@@ -140,11 +140,12 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         val displayScale = getDisplayScaleFactor()
-        val newFontSize = if (isManualZoom) {
-            (preferredFontSize * displayScale).toInt()
-        } else {
-            (preferredFontSize * newConfig.fontScale * displayScale).toInt()
-        }
+        val newFontSize =
+            if (isManualZoom) {
+                (preferredFontSize * displayScale).toInt()
+            } else {
+                (preferredFontSize * newConfig.fontScale * displayScale).toInt()
+            }
         if (fontSize != newFontSize) {
             fontSize = newFontSize
             updateFontSize()
@@ -186,18 +187,20 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
     }
 
     fun setPreferredFontSize(preferredSize: Int, isManualZoom: Boolean) {
-        val coerced = preferredSize.coerceIn(SettingsViewModel.MIN_FONT_SIZE, SettingsViewModel.MAX_FONT_SIZE)
+        val coerced =
+            preferredSize.coerceIn(SettingsViewModel.MIN_FONT_SIZE, SettingsViewModel.MAX_FONT_SIZE)
         this.preferredFontSize = coerced
         this.isManualZoom = isManualZoom
         val displayScale = getDisplayScaleFactor()
-        
-        val newFontSize = if (isManualZoom) {
-            (coerced * displayScale).toInt()
-        } else {
-            val fontScale = context.resources.configuration.fontScale
-            (coerced * fontScale * displayScale).toInt()
-        }
-        
+
+        val newFontSize =
+            if (isManualZoom) {
+                (coerced * displayScale).toInt()
+            } else {
+                val fontScale = context.resources.configuration.fontScale
+                (coerced * fontScale * displayScale).toInt()
+            }
+
         if (this.fontSize != newFontSize) {
             this.fontSize = newFontSize
             updateFontSize()
@@ -255,6 +258,7 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
                 "&screenReaderMode=" +
                 a11yManager.isEnabled +
                 "&disableResizeOverlay=true" +
+                "&fontFamily=monospace" +
                 // Use DOM renderer to ensure sharp text and proper anti-aliasing on all displays,
                 // especially on external monitors where the default canvas renderer might produce
                 // blurry output due to scaling or density mismatches.

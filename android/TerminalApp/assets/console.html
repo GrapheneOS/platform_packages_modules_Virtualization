@@ -36,7 +36,8 @@
       const term = new Terminal({
           theme: { background: '#000000' },
           convertEol: true,
-          cursorBlink: true
+          cursorBlink: true,
+          fontFamily: 'monospace'
       });
       const fitAddon = new FitAddon.FitAddon();
       term.loadAddon(fitAddon);
