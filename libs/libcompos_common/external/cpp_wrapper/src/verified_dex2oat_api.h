@@ -22,17 +22,20 @@
 #define __INTRODUCED_IN(api_level)
 #endif
 
+#include "verified_dex2oat/manifest_verification.h"
 #include "verified_dex2oat/verified_dex2oat_compilation.h"
 
 namespace compos {
 
 class SecureCompilationContext;
+class SecureVerificationContext;
 
 class VerifiedDex2OatApi {
 private:
     static android::base::Result<const VerifiedDex2OatApi*> GetApi();
 
     friend class SecureCompilationContext;
+    friend class SecureVerificationContext;
 
 public:
     VerifiedDex2OatApi(const VerifiedDex2OatApi&) = delete;

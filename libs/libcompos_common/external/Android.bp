@@ -135,6 +135,7 @@ cc_library_static {
     srcs: [
         "cpp_wrapper/src/verified_dex2oat_api.cc",
         "cpp_wrapper/src/verified_dex2oat_compilation_wrapper.cc",
+        "cpp_wrapper/src/verified_dex2oat_verification_wrapper.cc",
     ],
     local_include_dirs: [
         "cpp_wrapper/include",
