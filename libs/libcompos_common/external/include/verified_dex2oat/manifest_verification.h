@@ -66,7 +66,7 @@ typedef enum AVerifiedDex2Oat_Verifier_Status : int32_t {
     AVERIFIED_DEX2OAT_VERIFIER_FILE_MISMATCHED_FS_VERITY_DIGEST = -5,
 
     /**
-     * Failure, file failed provenance check due to missing fs-verity
+     * Failure, file failed provenance check because it's missing an fs-verity
      * digest.
      * Introduced in API Level 38.
      */
@@ -76,25 +76,25 @@ typedef enum AVerifiedDex2Oat_Verifier_Status : int32_t {
      * Failure, compiler argument exact match failed.
      * Introduced in API Level 38.
      */
-    AVERIFIED_DEX2OAT_VERIFIER_EXACT_MATCH_FAILED = -9,
+    AVERIFIED_DEX2OAT_VERIFIER_EXACT_MATCH_FAILED = -7,
 
     /**
      * Failure, compiler argument prohibited argument failed.
      * Introduced in API Level 38.
      */
-    AVERIFIED_DEX2OAT_VERIFIER_PROHIBITED_ARGUMENT = -10,
+    AVERIFIED_DEX2OAT_VERIFIER_PROHIBITED_ARGUMENT = -8,
 
     /**
      * Failure, one or more arguments provided were invalid.
      * Introduced in API Level 38.
      */
-    AVERIFIED_DEX2OAT_VERIFIER_BAD_ARGS = -11,
+    AVERIFIED_DEX2OAT_VERIFIER_BAD_ARGS = -9,
 
     /**
      * Failure, expectation context is in an invalid state for the operation.
      * Introduced in API Level 38.
      */
-    AVERIFIED_DEX2OAT_VERIFIER_INVALID_STATE = -12,
+    AVERIFIED_DEX2OAT_VERIFIER_INVALID_STATE = -10,
 
     /**
      * Failure, General Failure.

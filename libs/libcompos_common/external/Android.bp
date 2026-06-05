@@ -24,18 +24,62 @@ rust_defaults {
         "libparking_lot",
         "libscopeguard",
         "librustix",
+        "librustutils",
         "libprotobuf",
         "libbssl_crypto",
+        "libserde",
+        "libserde_json",
+        "libzip",
+        "libglob",
         "compos_aidl_interface-rust",
         "libcompos_common",
         "libcompos_wrappers",
     ],
 }
 
-rust_ffi {
-    name: "libcom_android_compos_ffi_c",
-    crate_name: "com_android_compos_ffi_c",
+rust_ffi_static {
+    name: "libcom_android_compos_rust_internal",
+    crate_name: "com_android_compos_rust",
     defaults: ["libcomposd_c_common_defaults"],
+    visibility: [
+        "//packages/modules/Virtualization:__subpackages__",
+        "//system/security/ondevice-signing:__subpackages__",
+    ],
+    apex_available: [
+        "com.android.compos",
+    ],
+}
+
+rust_ffi_static {
+    name: "libcom_android_compos_rust_test_internal",
+    crate_name: "com_android_compos_rust",
+    defaults: ["libcomposd_c_common_defaults"],
+    cfgs: ["compos_key_cache_test"],
+    rustlibs: ["libcompos_wrappers_with_mocks"],
+    visibility: [
+        "//packages/modules/Virtualization:__subpackages__",
+        "//system/security/ondevice-signing:__subpackages__",
+    ],
+    apex_available: [
+        "com.android.compos",
+    ],
+}
+
+cc_library {
+    name: "libcom_android_compos_ffi_c",
+    visibility: [
+        "//packages/modules/Virtualization:__subpackages__",
+        "//system/security/ondevice-signing:__subpackages__",
+    ],
+    whole_static_libs: [
+        "libcom_android_compos_rust_internal",
+    ],
+    shared_libs: [
+        "libbinder_ndk",
+        "libcrypto",
+        "libfsverity",
+        "liblog",
+    ],
     export_include_dirs: ["include"],
     version_script: "libcom_android_compos_ffi_c.map.txt",
     stubs: {
@@ -44,8 +88,28 @@ rust_ffi {
     },
     apex_available: [
         "com.android.compos",
-        "com.android.art",
-        "com.android.art.debug",
+    ],
+}
+
+cc_library_static {
+    name: "libcom_android_compos_ffi_c_test_lib",
+    whole_static_libs: [
+        "libcom_android_compos_rust_test_internal",
+    ],
+    shared_libs: [
+        "libbinder_ndk",
+        "libcrypto",
+        "libfsverity",
+        "liblog",
+    ],
+    export_include_dirs: ["include"],
+}
+
+cc_library_headers {
+    name: "libcom_android_compos_ffi_c_headers",
+    export_include_dirs: ["include"],
+    apex_available: [
+        "com.android.compos",
     ],
 }
 
@@ -54,6 +118,7 @@ rust_bindgen {
     crate_name: "compos_bindgen",
     wrapper_src: "include/verified_dex2oat.h",
     source_stem: "c_bindings",
+    header_libs: ["libcom_android_compos_ffi_c_headers"],
     bindgen_flags: [
         "--verbose",
         "--with-derive-partialeq",
