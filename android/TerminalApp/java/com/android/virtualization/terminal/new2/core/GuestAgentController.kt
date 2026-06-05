@@ -25,14 +25,26 @@ import com.android.virtualization.terminal.DebianServiceBase
 import com.android.virtualization.terminal.PortsStateManager
 import com.android.virtualization.terminal.StorageBalloonWorker
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 
 data class OpenPort(val port: Int, val name: String, val isForwarded: Boolean) {
     fun isSaved() = name.isEmpty() || port == -1
 }
 
+/**
+ * Manages guest agent connections, port forwarding, and clipboard syncing.
+ *
+ * <p>Architectural note:
+ * <ul>
+ * <li>Single threaded event loop instead of locking/mutexes, inherited from VmController.
+ * <li>Blocking IPC calls or disk I/O are offloaded to an IO dispatcher to prevent blocking the
+ *   control thread.
+ * </ul>
+ */
 class GuestAgentController(
     private val context: Context,
     private val aidlGuestAgent: Boolean,
@@ -52,54 +64,61 @@ class GuestAgentController(
             }
         }
 
-    @Synchronized
-    fun start(cid: Int, guestAgent: IGuestAgent, service: IDebianService) {
+    suspend fun start(cid: Int, guestAgent: IGuestAgent, service: IDebianService) {
         Log.d(TAG, "Starting guest agent controller with AIDL")
 
         if (!aidlGuestAgent) {
             Log.w(TAG, "Ignoring AIDL setup. soong generated CIDATA is required")
             return
         }
-        if (debianService != null) {
+        val old = debianService
+        if (old != null) {
             Log.w(TAG, "GuestAgentController is started again. It might had been crashed.")
-            stop() // Safely stop existing before recreating
+            cleanupLocked()
         }
-        debianService = DebianService(context, scope, cid, guestAgent, service)
-        debianService?.startStreamingLogs("journald")
-        debianService?.startStreamingLogs("syslog")
-        debianService?.startStreamingLogs("dmesg")
+        debianService =
+            DebianService(context, scope, cid, guestAgent, service).also {
+                it.startStreamingLogs("journald")
+                it.startStreamingLogs("syslog")
+                it.startStreamingLogs("dmesg")
+                StorageBalloonWorker.start(context, it)
+            }
         clipboardController = ClipboardController(context, service)
         portsStateManager.registerListener(portsListener)
         updatePortsState()
-        StorageBalloonWorker.start(context, debianService!!)
+
+        old?.let { withContext(Dispatchers.IO) { it.stop() } }
     }
 
-    @Synchronized
-    fun stop() {
+    suspend fun stop() {
         clearTransientAppPorts()
+        val service = cleanupLocked()
+        service?.let { withContext(Dispatchers.IO) { it.stop() } }
+    }
+
+    private fun cleanupLocked(): DebianServiceBase? {
         portsStateManager.unregisterListener(portsListener)
         clipboardController?.onDestroy()
         clipboardController = null
-        stopDebianServer()
+        val service = debianService
+        debianService = null
+        return service
     }
 
     fun clearTransientAppPorts() {
         portsStateManager.clearTransientAppPorts()
     }
 
-    @Synchronized
-    fun pullClipboardFromGuest() {
-        clipboardController?.pullFromGuest()
+    suspend fun pullClipboardFromGuest() {
+        clipboardController?.let { withContext(Dispatchers.IO) { it.pullFromGuest() } }
     }
 
-    @Synchronized
-    fun pushClipboardToGuest() {
-        clipboardController?.pushToGuestIfNeeded()
+    suspend fun pushClipboardToGuest() {
+        clipboardController?.let { withContext(Dispatchers.IO) { it.pushToGuestIfNeeded() } }
     }
 
-    @Synchronized
-    fun shutdownVm() {
-        debianService?.shutdownDebian()
+    suspend fun shutdownVm() {
+        debianService?.let { withContext(Dispatchers.IO) { it.shutdownDebian() } }
     }
 
     fun enablePortForwarding(port: Int, enable: Boolean) {
@@ -142,11 +161,6 @@ class GuestAgentController(
             openPorts.add(OpenPort(-1, app, true))
         }
         _ports.value = openPorts
-    }
-
-    private fun stopDebianServer() {
-        debianService?.stop()
-        debianService = null
     }
 
     companion object {

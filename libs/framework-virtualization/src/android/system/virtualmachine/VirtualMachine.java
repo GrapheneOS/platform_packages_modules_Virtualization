@@ -2132,13 +2132,17 @@ public class VirtualMachine implements AutoCloseable {
             if (getStatus() == STATUS_RUNNING) {
                 try {
                     mVirtualMachine.stop();
-                    dropVm();
-                    return;
                 } catch (RemoteException e) {
                     throw e.rethrowAsRuntimeException();
                 } catch (ServiceSpecificException e) {
                     throw new VirtualMachineException(e);
+                } finally {
+                    // Ensure local resource cleanup (unlinking death recipients, clearing
+                    // callbacks) occurs even if the binder call to the remote VM failed
+                    // (e.g. if the VM was already stopping or stopped).
+                    dropVm();
                 }
+                return;
             }
         }
         throw new VirtualMachineException(

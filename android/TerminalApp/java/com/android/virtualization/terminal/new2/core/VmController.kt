@@ -19,7 +19,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
-import android.os.IBinder
 import android.os.StatFs
 import android.system.virtualizationcommon.IGuestAgent
 import android.system.virtualizationservice.DisplayConfig
@@ -49,7 +48,10 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,19 +60,32 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
+/**
+ * VmController is the singleton orchestrator that handles VM lifecycle events.
+ *
+ * <p>Architectural note:
+ * <ul>
+ * <li>Single threaded event loop instead of locking/mutexes.
+ * <li>Blocking IPC calls or disk I/O are offloaded to an IO dispatcher to prevent blocking the
+ *   control thread.
+ * <li>Re-verify instance pointers after resuming from an offloaded IO coroutine.
+ * </ul>
+ */
 object VmController {
     private const val TAG = Constants.TAG
 
     private lateinit var context: Context
-    private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val mutex = Mutex()
+    private val vmExecutor = Executors.newSingleThreadExecutor()
+    private val vmDispatcher = vmExecutor.asCoroutineDispatcher()
+    // Internal visibility allows VmCallback listener to queue callback events onto this dispatcher.
+    internal val repositoryScope = CoroutineScope(SupervisorJob() + vmDispatcher)
     private val _vmState = LoggingMutableStateFlow<VmState>(MutableStateFlow(VmState.Ready), TAG)
     val vmState: StateFlow<VmState> = _vmState.asStateFlow()
 
@@ -79,7 +94,7 @@ object VmController {
     private val _sessionDiscarded = MutableSharedFlow<String>()
     val sessionDiscarded: SharedFlow<String> = _sessionDiscarded.asSharedFlow()
 
-    private val _guestAgentController = MutableStateFlow<GuestAgentController?>(null)
+    internal val _guestAgentController = MutableStateFlow<GuestAgentController?>(null)
     private val _useVirtioConsole = MutableStateFlow(false)
     val useVirtioConsole: StateFlow<Boolean> = _useVirtioConsole.asStateFlow()
 
@@ -96,8 +111,14 @@ object VmController {
                 initialValue = emptyList(),
             )
 
+    @Volatile
     var virtualMachine: VirtualMachine? = null
         private set
+
+    // Active reference to the network discovery countdown coroutine.
+    // Explicitly cancelled on clean VM teardown or successful boot to prevent trailing timeout
+    // errors.
+    private var discoveryTimeoutJob: Job? = null
 
     fun initialize(context: Context) {
         this.context = context.applicationContext
@@ -116,19 +137,22 @@ object VmController {
     }
 
     fun enablePortForwarding(port: Int, enable: Boolean) {
-        _guestAgentController.value?.enablePortForwarding(port, enable)
+        repositoryScope.launch { _guestAgentController.value?.enablePortForwarding(port, enable) }
     }
 
     fun enableTransientAppPorts(comm: String, ports: IntArray?) {
-        _guestAgentController.value?.enableTransientAppPorts(comm, ports)
+        repositoryScope.launch { _guestAgentController.value?.enableTransientAppPorts(comm, ports) }
     }
 
+    // Executes synchronously on the caller's thread because callers require an immediate Int
+    // return.
+    // Safe because underlying PortsStateManager is thread-safe on its own.
     fun enablePersistedApp(comm: String): Int {
         return _guestAgentController.value?.enablePersistedApp(comm) ?: 0
     }
 
     fun updateEnabledApp(comm: String, enabled: Boolean) {
-        _guestAgentController.value?.updateEnabledApp(comm, enabled)
+        repositoryScope.launch { _guestAgentController.value?.updateEnabledApp(comm, enabled) }
     }
 
     val graphicsAccelerationType: GraphicsManager.AccelerationType
@@ -142,25 +166,27 @@ object VmController {
     }
 
     fun shutdownVm() {
-        _guestAgentController.value?.shutdownVm()
+        repositoryScope.launch { _guestAgentController.value?.shutdownVm() }
     }
 
     fun setMemoryBalloonPercent(percent: Int) {
-        val vm = virtualMachine ?: return
-        try {
-            Log.d(TAG, "Setting memory balloon to $percent%")
-            vm.setMemoryBalloonByPercent(percent)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to set memory balloon to $percent%", e)
+        repositoryScope.launch {
+            val vm = virtualMachine ?: return@launch
+            try {
+                Log.d(TAG, "Setting memory balloon to $percent%")
+                withContext(Dispatchers.IO) { vm.setMemoryBalloonByPercent(percent) }
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to set memory balloon to $percent%", e)
+            }
         }
     }
 
     fun pullClipboardFromGuest() {
-        _guestAgentController.value?.pullClipboardFromGuest()
+        repositoryScope.launch { _guestAgentController.value?.pullClipboardFromGuest() }
     }
 
     fun pushClipboardToGuest() {
-        _guestAgentController.value?.pushClipboardToGuest()
+        repositoryScope.launch { _guestAgentController.value?.pushClipboardToGuest() }
     }
 
     fun requestSessionDiscard(sessionId: String) {
@@ -169,32 +195,48 @@ object VmController {
 
     // It should add and then remove a display to reflect the change.
     fun resizeDisplay(width: Int, height: Int, dpi: Int, refreshRate: Int) {
-        val vm = virtualMachine ?: return
-        try {
-            val displays = vm.getDisplays()
-            if (displays.isNotEmpty()) {
-                val oldDisplay = displays[0]
-                if (
-                    oldDisplay.config.width == width &&
-                        oldDisplay.config.height == height &&
-                        oldDisplay.config.refreshRate == refreshRate
-                ) {
-                    return
+        repositoryScope.launch {
+            val vm = virtualMachine ?: return@launch
+            try {
+                // vm.getDisplays performs a synchronous Binder IPC. Offload to IO to not block our
+                // control thread.
+                val displays = withContext(Dispatchers.IO) { vm.getDisplays() }
+                if (displays.isNotEmpty()) {
+                    val oldDisplay = displays[0]
+                    if (
+                        oldDisplay.config.width == width &&
+                            oldDisplay.config.height == height &&
+                            oldDisplay.config.refreshRate == refreshRate
+                    ) {
+                        return@launch
+                    }
                 }
+                val config = DisplayConfig()
+                config.width = width
+                config.height = height
+                config.horizontalDpi = dpi
+                config.verticalDpi = dpi
+                config.refreshRate = refreshRate
+                // vm.addDisplay and removeDisplay perform synchronous Binder IPCs. Offload to IO to
+                // not block our control thread.
+                withContext(Dispatchers.IO) {
+                    vm.addDisplay(config)
+                    if (displays.isNotEmpty()) {
+                        val oldDisplay = displays[0]
+                        vm.removeDisplay(oldDisplay.id)
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to resize display", e)
             }
-            val config = DisplayConfig()
-            config.width = width
-            config.height = height
-            config.horizontalDpi = dpi
-            config.verticalDpi = dpi
-            config.refreshRate = refreshRate
-            vm.addDisplay(config)
-            if (displays.isNotEmpty()) {
-                val oldDisplay = displays[0]
-                vm.removeDisplay(oldDisplay.id)
+        }
+    }
+
+    private fun onBridgeError(vm: VirtualMachine, message: String) {
+        repositoryScope.launch {
+            if (vm == virtualMachine) {
+                handleVmError(vm, message)
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to resize display", e)
         }
     }
 
@@ -212,160 +254,165 @@ object VmController {
         val intent = Intent(context, VmService::class.java)
         context.startForegroundService(intent)
         repositoryScope.launch {
-            mutex.withLock {
-                if (_vmState.value is VmState.Running || _vmState.value is VmState.Starting)
-                    return@launch
+            if (_vmState.value == VmState.Stopping) {
+                Log.d(TAG, "Waiting for previous VM to stop...")
+                _vmState.first { it == VmState.Stopped || it is VmState.Error }
+                Log.d(TAG, "Previous VM stopped. Proceeding with start.")
+            }
+            if (_vmState.value is VmState.Running || _vmState.value is VmState.Starting)
+                return@launch
 
-                _vmState.value = VmState.Starting
-                try {
-                    val image = InstalledImage.getDefault(context)
-                    val configPath =
-                        if (customConfigPath != null) java.nio.file.Paths.get(customConfigPath)
-                        else image.configPath
-                    // TODO(b/519937376): Investigate VM hang during split-screen when hugepages is
-                    // enabled.
-                    // Force disable hugepages to prevent VM hang during split screen.
-                    // 1. Symptom: Entering split-screen mode triggers 'khugepaged' thread inside
-                    // guest kernel
-                    //    to consume 100% CPU, freezing the VM and locking console access.
-                    // 2. Reason for overriding in code: To support backward compatibility with
-                    // already
-                    //    deployed guest images that might still have hugepages enabled in their
-                    // vm_config.json.
-                    val json = ConfigJson.from(context, configPath).disableHugepages()
-                    val effectiveUseVirtioConsole =
-                        json.use_virtio_console
-                            ?: (consoleType == SettingsViewModel.CONSOLE_TYPE_VIRTIO_CONSOLE)
-                    _useVirtioConsole.value = effectiveUseVirtioConsole
-                    val configBuilder = json.toConfigBuilder(context)
-                    if (effectiveUseVirtioConsole) {
-                        configBuilder.setVmConsoleInputSupported(true)
-                    }
-                    val customImageConfigBuilder = json.toCustomImageConfigBuilder(context)
+            _vmState.value = VmState.Starting
+            // Clear any references to a previously running VM immediately when starting a
+            // new VM. This ensures we do not process older callbacks for this new run.
+            virtualMachine = null
+            try {
+                val image = InstalledImage.getDefault(context)
+                val configPath =
+                    if (customConfigPath != null) java.nio.file.Paths.get(customConfigPath)
+                    else image.configPath
+                // TODO(b/519937376): Investigate VM hang during split-screen when hugepages is
+                // enabled.
+                // Force disable hugepages to prevent VM hang during split screen.
+                // 1. Symptom: Entering split-screen mode triggers 'khugepaged' thread inside
+                // guest kernel
+                //    to consume 100% CPU, freezing the VM and locking console access.
+                // 2. Reason for overriding in code: To support backward compatibility with
+                // already
+                //    deployed guest images that might still have hugepages enabled in their
+                // vm_config.json.
+                val json = ConfigJson.from(context, configPath).disableHugepages()
+                val effectiveUseVirtioConsole =
+                    json.use_virtio_console
+                        ?: (consoleType == SettingsViewModel.CONSOLE_TYPE_VIRTIO_CONSOLE)
+                _useVirtioConsole.value = effectiveUseVirtioConsole
+                val configBuilder = json.toConfigBuilder(context)
+                if (effectiveUseVirtioConsole) {
+                    configBuilder.setVmConsoleInputSupported(true)
+                }
+                val customImageConfigBuilder = json.toCustomImageConfigBuilder(context)
 
-                    _guestAgentController.value =
-                        GuestAgentController(context, image.isAidlGuestAgent(), repositoryScope)
+                _guestAgentController.value?.stop()
+                _guestAgentController.value =
+                    GuestAgentController(context, image.isAidlGuestAgent(), repositoryScope)
 
-                    if (customConfigPath == null) {
-                        val sharedPref =
-                            context.getSharedPreferences(
-                                SettingsViewModel.PREFS_NAME,
-                                Context.MODE_PRIVATE,
-                            )
-                        val memoryMib =
-                            sharedPref.getInt(
-                                SettingsViewModel.KEY_MEMORY_MIB,
-                                SettingsViewModel.DEFAULT_MEMORY_MIB,
-                            )
-                        configBuilder.setMemoryBytes(memoryMib.toLong() * 1024 * 1024)
-
-                        // Convert rootfs disk into a sparse file for storage ballooning.
-                        truncateDiskIfNecessary(image)
-
-                        if (image.hasBackup()) {
-                            customImageConfigBuilder.addDisk(
-                                VirtualMachineCustomImageConfig.Disk.RWDisk(
-                                    image.backupFile.toString()
-                                )
-                            )
-                        }
-
-                        // Override config for Display
-                        setDisplayConfig(customImageConfigBuilder)
-                        setGpuConfig(context, customImageConfigBuilder)
-                        customImageConfigBuilder.setAudioConfig(
-                            VirtualMachineCustomImageConfig.AudioConfig.Builder()
-                                .setUseSpeaker(true)
-                                .setUseMicrophone(true)
-                                .build()
+                if (customConfigPath == null) {
+                    val sharedPref =
+                        context.getSharedPreferences(
+                            SettingsViewModel.PREFS_NAME,
+                            Context.MODE_PRIVATE,
                         )
-                    } else {
-                        Log.i(
-                            TAG,
-                            "Custom config provided; skipping default memory, disk, and UI overrides.",
+                    val memoryMib =
+                        sharedPref.getInt(
+                            SettingsViewModel.KEY_MEMORY_MIB,
+                            SettingsViewModel.DEFAULT_MEMORY_MIB,
                         )
-                        // Ensure console logging is enabled even if not in JSON
-                        configBuilder.setVmOutputCaptured(true)
-                        val currentParams = json.params
-                        if (currentParams == null || !currentParams.contains("console=")) {
-                            customImageConfigBuilder.addParam("console=ttyS0")
-                            Log.i(TAG, "Injected console=ttyS0 for guest logging.")
-                        }
-                        if (currentParams == null || !currentParams.contains("earlycon")) {
-                            customImageConfigBuilder.addParam("earlycon")
-                            Log.i(TAG, "Injected earlycon for guest logging.")
-                        }
+                    configBuilder.setMemoryBytes(memoryMib.toLong() * 1024 * 1024)
+
+                    // Convert rootfs disk into a sparse file for storage ballooning.
+                    withContext(Dispatchers.IO) { truncateDiskIfNecessary(image) }
+
+                    if (image.hasBackup()) {
+                        customImageConfigBuilder.addDisk(
+                            VirtualMachineCustomImageConfig.Disk.RWDisk(image.backupFile.toString())
+                        )
                     }
-                    configBuilder.setCustomImageConfig(customImageConfigBuilder.build())
 
-                    val config = configBuilder.build()
-                    Log.d(TAG, "VM Config: $config")
+                    // Override config for Display
+                    setDisplayConfig(customImageConfigBuilder)
+                    setGpuConfig(context, customImageConfigBuilder)
+                    customImageConfigBuilder.setAudioConfig(
+                        VirtualMachineCustomImageConfig.AudioConfig.Builder()
+                            .setUseSpeaker(true)
+                            .setUseMicrophone(true)
+                            .build()
+                    )
+                } else {
+                    Log.i(
+                        TAG,
+                        "Custom config provided; skipping default memory, disk, and UI overrides.",
+                    )
+                    // Ensure console logging is enabled even if not in JSON
+                    configBuilder.setVmOutputCaptured(true)
+                    val currentParams = json.params
+                    if (currentParams == null || !currentParams.contains("console=")) {
+                        customImageConfigBuilder.addParam("console=ttyS0")
+                        Log.i(TAG, "Injected console=ttyS0 for guest logging.")
+                    }
+                    if (currentParams == null || !currentParams.contains("earlycon")) {
+                        customImageConfigBuilder.addParam("earlycon")
+                        Log.i(TAG, "Injected earlycon for guest logging.")
+                    }
+                }
+                configBuilder.setCustomImageConfig(customImageConfigBuilder.build())
 
-                    val vmm = context.getSystemService(VirtualMachineManager::class.java)!!
-                    val vmName = config.customImageConfig!!.name!!
+                val config = configBuilder.build()
+                Log.d(TAG, "VM Config: $config")
 
-                    // We must unconditionally delete the VM directory before calling create().
-                    // vmm.get() can fail (throwing VirtualMachineException) if the VM directory
-                    // exists but its contents are corrupted or incomplete (e.g., missing
-                    // instance_id
-                    // due to an interrupted creation in a previous run). If we only rely on get()
-                    // to trigger deletion, these orphaned directories will be left behind, causing
-                    // vmm.create() to fail with a "VirtualMachineException: virtual machine already
-                    // exists".
-                    // Thus, we stop it if running, ignore any get() errors, and always call
-                    // delete().
-                    try {
-                        vmm.get(vmName)?.let {
-                            if (it.status != VirtualMachine.STATUS_STOPPED) {
-                                Log.i(TAG, "Stopping existing VM: $vmName")
-                                it.stop()
+                val vmm = context.getSystemService(VirtualMachineManager::class.java)!!
+                val vmName = config.customImageConfig!!.name!!
+
+                // We must unconditionally delete the VM directory before calling create().
+                // vmm.get() can fail (throwing VirtualMachineException) if the VM directory
+                // exists but its contents are corrupted or incomplete (e.g., missing instance_id
+                // due to an interrupted creation in a previous run). If we only rely on get()
+                // to trigger deletion, these orphaned directories will be left behind, causing
+                // vmm.create() to fail with a "VirtualMachineException: virtual machine already
+                // exists".
+                // Thus, we stop it if running, ignore any get() errors, and always call delete().
+                val vm =
+                    withContext(Dispatchers.IO) {
+                        try {
+                            vmm.get(vmName)?.let {
+                                if (it.status != VirtualMachine.STATUS_STOPPED) {
+                                    Log.i(TAG, "Stopping existing VM: $vmName")
+                                    it.stop()
+                                }
                             }
+                        } catch (e: VirtualMachineException) {
+                            /* ignore */
                         }
-                    } catch (e: VirtualMachineException) {
-                        /* ignore */
+                        try {
+                            vmm.delete(vmName)
+                        } catch (e: VirtualMachineException) {
+                            /* ignore */
+                        }
+                        vmm.create(vmName, config)
                     }
-                    try {
-                        vmm.delete(vmName)
-                    } catch (e: VirtualMachineException) {
-                        /* ignore */
-                    }
+                virtualMachine = vm
+                Logger.setup(context, vm, Executors.newFixedThreadPool(2))
 
-                    val vm = vmm.create(vmName, config)
-                    virtualMachine = vm
-                    Logger.setup(context, vm, Executors.newFixedThreadPool(2))
+                val callback = VmCallback(context, vmName)
 
-                    val callback = VmCallback(context, vmName, _vmState, _guestAgentController)
+                vm.setCallback(vmExecutor, callback)
+                vm.run()
+                Log.i(TAG, "VM is running (CID: ${vm.cid})")
 
-                    vm.setCallback(Executors.newSingleThreadExecutor(), callback)
-                    vm.run()
-                    Log.i(TAG, "VM is running (CID: ${vm.cid})")
-
-                    if (canUseTtydOverVsock()) {
-                        Log.i(TAG, "Connect to ttyd using vsock")
-                        val bridge =
-                            AndroidToVmBridge(
-                                vmCid = virtualMachine!!.cid,
-                                errorCallback = { message ->
-                                    _vmState.value = VmState.Error(message)
-                                },
+                if (canUseTtydOverVsock()) {
+                    Log.i(TAG, "Connect to ttyd using vsock")
+                    val bridge =
+                        AndroidToVmBridge(
+                            vmCid = virtualMachine!!.cid,
+                            errorCallback = { message -> onBridgeError(vm, message) },
+                        )
+                    val bridgePort = bridge.start()
+                    if (bridgePort == null) {
+                        Log.e(TAG, "Failed to start bridge")
+                        _vmState.value = VmState.Error("Failed to start bridge")
+                    } else {
+                        Log.i(TAG, "vsock bridge started on localhost:$bridgePort")
+                        _vmState.value =
+                            VmState.Running(
+                                TerminalAddress("localhost", bridgePort, bridge.secretKey)
                             )
-                        val bridgePort = bridge.start()
-                        if (bridgePort == null) {
-                            Log.e(TAG, "Failed to start bridge")
-                            _vmState.value = VmState.Error("Failed to start bridge")
-                        } else {
-                            Log.i(TAG, "vsock bridge started on localhost:$bridgePort")
-                            _vmState.value =
-                                VmState.Running(
-                                    TerminalAddress("localhost", bridgePort, bridge.secretKey)
-                                )
-                        }
                     }
+                }
 
-                    val timeoutSec = adjustTimeout(json.getBootTimeoutSecs()?.toLong() ?: 60L)
+                val timeoutSec = adjustTimeout(json.getBootTimeoutSecs()?.toLong() ?: 60L)
 
-                    if (_vmState.value !is VmState.Running) {
-                        if (context.resources.getBoolean(R.bool.soong_generated_cidata)) {
+                if (_vmState.value !is VmState.Running) {
+                    if (context.resources.getBoolean(R.bool.soong_generated_cidata)) {
+                        discoveryTimeoutJob =
                             repositoryScope.launch {
                                 delay(TimeUnit.SECONDS.toMillis(timeoutSec.toLong()))
                                 if (_vmState.value == VmState.Starting) {
@@ -377,15 +424,12 @@ object VmController {
                                         )
                                 }
                             }
-                        } else {
-                            startTtydDiscovery(timeoutSec.toLong())
-                        }
+                    } else {
+                        startTtydDiscovery(vm, timeoutSec.toLong())
                     }
-                } catch (e: Exception) {
-                    Log.e(TAG, "Failed to start VM", e)
-                    _vmState.value = VmState.Error(e)
-                    _guestAgentController.value?.stop()
                 }
+            } catch (e: Exception) {
+                handleVmError(virtualMachine, "Failed to start VM", e)
             }
         }
     }
@@ -430,7 +474,7 @@ object VmController {
             .useTrackpad(true)
     }
 
-    private fun startTtydDiscovery(timeoutSecs: Long) {
+    private fun startTtydDiscovery(vm: VirtualMachine, timeoutSecs: Long) {
         val executor = Executors.newSingleThreadExecutor()
         val nsdManager = context.getSystemService<NsdManager>(NsdManager::class.java)!!
         val queryInfo = NsdServiceInfo()
@@ -469,27 +513,42 @@ object VmController {
                                 .hostAddress!!
                         val port = info.port
 
-                        _vmState.value = VmState.Running(TerminalAddress(ipAddress, port))
+                        repositoryScope.launch {
+                            if (vm == virtualMachine && _vmState.value == VmState.Starting) {
+                                discoveryTimeoutJob?.cancel()
+                                _vmState.value = VmState.Running(TerminalAddress(ipAddress, port))
+                            }
+                        }
                     }
                 }
             }
 
         nsdManager.registerServiceInfoCallback(queryInfo, executor, callback)
 
-        repositoryScope.launch {
-            delay(TimeUnit.SECONDS.toMillis(timeoutSecs))
-            if (!isDiscovered) {
+        discoveryTimeoutJob =
+            repositoryScope.launch {
                 try {
-                    nsdManager.unregisterServiceInfoCallback(callback)
-                } catch (e: IllegalArgumentException) {
-                    // Ignore if already unregistered
-                }
-                if (_vmState.value !is VmState.Running) {
-                    _vmState.value =
-                        VmState.Error(RuntimeException("Timed out waiting for terminal service"))
+                    delay(TimeUnit.SECONDS.toMillis(timeoutSecs))
+                    if (!isDiscovered) {
+                        if (_vmState.value !is VmState.Running) {
+                            _vmState.value =
+                                VmState.Error(
+                                    RuntimeException("Timed out waiting for terminal service")
+                                )
+                        }
+                    }
+                } finally {
+                    // Ensures NsdManager callback is reliably unregistered even if this coroutine
+                    // is cancelled mid-execution upon early VM teardown or successful connection.
+                    withContext(NonCancellable) {
+                        try {
+                            nsdManager.unregisterServiceInfoCallback(callback)
+                        } catch (e: IllegalArgumentException) {
+                            // Ignore if already unregistered
+                        }
+                    }
                 }
             }
-        }
     }
 
     private fun canUseTtydOverVsock(): Boolean {
@@ -499,22 +558,51 @@ object VmController {
             buildId >= FIRST_VERSION_SUPPORTS_TTYD_VSOCK
     }
 
+    internal fun isStoppingOrStopped(vm: VirtualMachine): Boolean {
+        return vm != virtualMachine ||
+            _vmState.value == VmState.Stopping ||
+            _vmState.value == VmState.Stopped
+    }
+
     fun stop() {
         if (_vmState.value == VmState.Stopped || _vmState.value == VmState.Stopping) return
 
         repositoryScope.launch {
-            mutex.withLock {
-                if (_vmState.value == VmState.Stopped || _vmState.value == VmState.Stopping)
-                    return@launch
+            if (_vmState.value == VmState.Stopped || _vmState.value == VmState.Stopping)
+                return@launch
 
-                _vmState.value = VmState.Stopping
+            _vmState.value = VmState.Stopping
+            val vm = virtualMachine
+            if (vm != null) {
                 try {
-                    virtualMachine?.stop()
+                    withContext(Dispatchers.IO) { vm.stop() }
                 } catch (e: VirtualMachineException) {
-                    Log.w(TAG, "Failed to stop VM", e)
+                    Log.w(TAG, "Failed to stop VM, forcing stopped state", e)
+                    handleVmStopped(vm, VmState.Stopped)
                 }
+            } else {
                 _vmState.value = VmState.Stopped
             }
+        }
+    }
+
+    internal suspend fun handleVmStopped(vm: VirtualMachine, targetState: VmState) {
+        if (vm == virtualMachine) {
+            discoveryTimeoutJob?.cancel()
+            _guestAgentController.value?.stop()
+            virtualMachine = null
+            _vmState.value = targetState
+        }
+    }
+
+    internal suspend fun handleVmError(
+        vm: VirtualMachine?,
+        message: String,
+        exception: Exception? = null,
+    ) {
+        if (vm == virtualMachine) {
+            _vmState.value = exception?.let { VmState.Error(message, it) } ?: VmState.Error(message)
+            _guestAgentController.value?.stop()
         }
     }
 
@@ -547,12 +635,8 @@ object VmController {
     private const val GUEST_SPARSE_DISK_SIZE_PERCENTAGE = 95
 }
 
-private class VmCallback(
-    private val context: Context,
-    private val vmName: String,
-    private val vmState: MutableStateFlow<VmState>,
-    private val guestAgentController: MutableStateFlow<GuestAgentController?>,
-) : VirtualMachineCallback {
+private class VmCallback(private val context: Context, private val vmName: String) :
+    VirtualMachineCallback {
     private val TAG = Constants.TAG
 
     override fun onPayloadStarted(vm: VirtualMachine) {}
@@ -562,66 +646,99 @@ private class VmCallback(
     override fun onPayloadFinished(vm: VirtualMachine, exitCode: Int) {}
 
     override fun onError(vm: VirtualMachine, errorCode: Int, message: String) {
-        Log.e(TAG, "VM error: $message ($errorCode)")
-        vmState.value = VmState.Error("VM error: $message")
-        guestAgentController.value?.stop()
+        if (vm != VmController.virtualMachine) return
+
+        VmController.repositoryScope.launch {
+            if (vm != VmController.virtualMachine) return@launch
+            Log.e(TAG, "VM error: $message ($errorCode)")
+            VmController.handleVmError(vm, "VM error: $message")
+        }
     }
 
     override fun onStopped(vm: VirtualMachine, reason: Int) {
-        Log.i(TAG, "VM stopped. reason: $reason")
-        // Give some time for Logger to catch up with the latest console output.
-        Logger.waitForLoggingToFinish()
-        val isExpectedStop = vmState.value == VmState.Stopping || vmState.value == VmState.Stopped
-        if (
-            reason == VirtualMachineCallback.STOP_REASON_SHUTDOWN ||
-                (reason == VirtualMachineCallback.STOP_REASON_KILLED && isExpectedStop)
-        ) {
-            vmState.value = VmState.Stopped
-        } else if (reason == VirtualMachineCallback.STOP_REASON_REBOOT) {
-            if (Logger.isOomDetected(context, vmName)) {
-                vmState.value = VmState.Error(VmController.OomException())
-            } else {
-                vmState.value = VmState.Rebooting
+        if (vm != VmController.virtualMachine) return
+
+        VmController.repositoryScope.launch {
+            if (vm != VmController.virtualMachine) return@launch
+
+            Log.i(TAG, "VM stopped. reason: $reason")
+            val oomDetected =
+                withContext(Dispatchers.IO) {
+                    Logger.waitForLoggingToFinish()
+                    Logger.isOomDetected(context, vmName)
+                }
+
+            if (vm != VmController.virtualMachine) {
+                Log.d(TAG, "Ignoring onStopped for old VM instance after logging sync")
+                return@launch
             }
-        } else {
-            Log.e(TAG, "VM stopped unexpectedly. reason: $reason")
-            if (Logger.isOomDetected(context, vmName)) {
-                vmState.value = VmState.Error(VmController.OomException())
-            } else {
-                vmState.value = VmState.Error("VM stopped unexpectedly: $reason")
-            }
+
+            val isExpectedStop =
+                VmController.vmState.value == VmState.Stopping ||
+                    VmController.vmState.value == VmState.Stopped
+            val targetState =
+                if (
+                    reason == VirtualMachineCallback.STOP_REASON_SHUTDOWN ||
+                        (reason == VirtualMachineCallback.STOP_REASON_KILLED && isExpectedStop)
+                ) {
+                    VmState.Stopped
+                } else if (reason == VirtualMachineCallback.STOP_REASON_REBOOT) {
+                    if (oomDetected) {
+                        VmController.OomException()
+                        VmState.Error(VmController.OomException())
+                    } else {
+                        VmState.Rebooting
+                    }
+                } else {
+                    Log.e(TAG, "VM stopped unexpectedly. reason: $reason")
+                    if (oomDetected) {
+                        VmState.Error(VmController.OomException())
+                    } else {
+                        VmState.Error("VM stopped unexpectedly: $reason")
+                    }
+                }
+            VmController.handleVmStopped(vm, targetState)
         }
-        guestAgentController.value?.stop()
     }
 
     override fun onGuestAgentRegistered(vm: VirtualMachine, port: Int) {
-        Log.d(TAG, "Guest agent registered on port $port. Imply AIDL connection")
+        if (vm != VmController.virtualMachine) return
 
-        var guestAgentBinder: IBinder? = null
-        try {
-            guestAgentBinder = vm.connectToVsockServer(port.toLong())
-        } catch (e: Exception) {
-            vmState.value = VmState.Error("Failed to connect to guest agent", e)
-            return
+        VmController.repositoryScope.launch {
+            if (VmController.isStoppingOrStopped(vm)) return@launch
+
+            Log.d(TAG, "Guest agent registered on port $port. Imply AIDL connection")
+
+            val result =
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                            val guestAgentBinder = vm.connectToVsockServer(port.toLong())
+                            val guestAgent = IGuestAgent.Stub.asInterface(guestAgentBinder)
+                            val binder = guestAgent.getAgentExtension(IDebianService.DESCRIPTOR)
+                            if (binder == null) {
+                                throw RuntimeException("getAgentExtension() shouldn't return null")
+                            }
+                            val debianService = IDebianService.Stub.asInterface(binder)
+                            Triple(guestAgent, debianService, vm.cid)
+                        }
+                        .onFailure { e -> Log.w(TAG, "Failed to setup guest agent connection", e) }
+                }
+
+            if (VmController.isStoppingOrStopped(vm)) return@launch
+
+            val exception = result.exceptionOrNull()
+            if (exception != null) {
+                VmController.handleVmError(
+                    vm,
+                    "Failed to connect to guest agent",
+                    exception as? Exception,
+                )
+                return@launch
+            }
+
+            val (guestAgent, debianService, cid) = result.getOrThrow()
+            VmController._guestAgentController.value?.start(cid, guestAgent, debianService)
+            Log.d(TAG, "Guest agent ready")
         }
-        val guestAgent = IGuestAgent.Stub.asInterface(guestAgentBinder)
-
-        var binder: IBinder? = null
-        try {
-            binder = guestAgent.getAgentExtension(IDebianService.DESCRIPTOR)
-        } catch (e: Exception) {
-            vmState.value = VmState.Error("Failed to get extension from guest agent", e)
-            return
-        }
-        if (binder == null) {
-            vmState.value = VmState.Error("getAgentExtension() shouldn't return null")
-            return
-        }
-        val debian_service = IDebianService.Stub.asInterface(binder)
-
-        val cid = vm.cid
-        guestAgentController.value?.start(cid, guestAgent, debian_service)
-
-        Log.d(TAG, "Guest agent ready")
     }
 }
