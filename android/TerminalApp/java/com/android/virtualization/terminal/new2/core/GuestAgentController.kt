@@ -30,7 +30,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 data class OpenPort(val port: Int, val name: String, val isForwarded: Boolean) {
-    fun isSaved() = name.isEmpty()
+    fun isSaved() = name.isEmpty() || port == -1
 }
 
 class GuestAgentController(
@@ -76,10 +76,15 @@ class GuestAgentController(
 
     @Synchronized
     fun stop() {
+        clearTransientAppPorts()
         portsStateManager.unregisterListener(portsListener)
         clipboardController?.onDestroy()
         clipboardController = null
         stopDebianServer()
+    }
+
+    fun clearTransientAppPorts() {
+        portsStateManager.clearTransientAppPorts()
     }
 
     @Synchronized
@@ -101,20 +106,40 @@ class GuestAgentController(
         portsStateManager.updateEnabledPort(port, enable)
     }
 
+    fun enableTransientAppPorts(comm: String, ports: IntArray?) {
+        portsStateManager.enableTransientAppPorts(comm, ports)
+    }
+
+    fun enablePersistedApp(comm: String): Int {
+        return portsStateManager.enablePersistedApp(comm)
+    }
+
+    fun updateEnabledApp(comm: String, enabled: Boolean) {
+        portsStateManager.updateEnabledApp(comm, enabled)
+    }
+
     private fun updatePortsState() {
         val activePorts = portsStateManager.getActivePorts()
         val enabledPorts = portsStateManager.getEnabledPorts()
+        val enabledApps = portsStateManager.getEnabledApps()
         val openPorts =
             activePorts
                 .mapNotNull { port ->
                     portsStateManager.getActivePortInfo(port)?.let {
-                        OpenPort(it.port, it.comm, enabledPorts.contains(port))
+                        OpenPort(
+                            it.port,
+                            it.comm,
+                            portsStateManager.isPortAllowed(it.port, it.comm),
+                        )
                     }
                 }
                 .toMutableList()
         val savedPorts = enabledPorts.subtract(activePorts)
         for (port in savedPorts) {
             openPorts.add(OpenPort(port, "", true))
+        }
+        for (app in enabledApps) {
+            openPorts.add(OpenPort(-1, app, true))
         }
         _ports.value = openPorts
     }

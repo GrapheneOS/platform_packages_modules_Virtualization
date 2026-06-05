@@ -135,6 +135,9 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
     private val _showSettings = MutableStateFlow(false)
     val showSettings: StateFlow<Boolean> = _showSettings.asStateFlow()
 
+    private val _showGlobalForwardingDialog = MutableStateFlow(false)
+    val showGlobalForwardingDialog: StateFlow<Boolean> = _showGlobalForwardingDialog.asStateFlow()
+
     private val _isFontAdjustMode = MutableStateFlow(false)
     val isFontAdjustMode: StateFlow<Boolean> = _isFontAdjustMode.asStateFlow()
 
@@ -198,7 +201,25 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
                 intent.data = null
                 intent.action = null
             }
+        } else if (intent.action == MainActivity.ACTION_PROMPT_GLOBAL_PORT_FORWARDING) {
+            _showGlobalForwardingDialog.value = true
         }
+    }
+
+    fun setGlobalForwardingDialog(show: Boolean) {
+        _showGlobalForwardingDialog.value = show
+    }
+
+    fun enableGlobalAutoForwarding() {
+        val sharedPref =
+            getApplication<Application>()
+                .getSharedPreferences(
+                    SettingsViewModel.PREFS_NAME,
+                    android.content.Context.MODE_PRIVATE,
+                )
+        sharedPref.edit().putBoolean(SettingsViewModel.KEY_AUTO_FORWARD_ALL_PORTS, true).apply()
+        _showGlobalForwardingDialog.value = false
+        openSettings(SettingsDestination.PortControl)
     }
 
     fun openSettings(destination: SettingsDestination) {

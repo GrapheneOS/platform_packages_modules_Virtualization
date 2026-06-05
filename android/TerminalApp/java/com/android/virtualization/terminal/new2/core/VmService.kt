@@ -244,6 +244,16 @@ class VmService : LifecycleService() {
                 val ports = intent.getIntArrayExtra(EXTRA_PORTS)
                 portNotificationHelper.handleAutoForwardEnable(ports)
             }
+            ACTION_PORT_FORWARD_APP_TRANSIENT -> {
+                val comm = intent.getStringExtra(EXTRA_COMM) ?: ""
+                val ports = intent.getIntArrayExtra(EXTRA_PORTS)
+                portNotificationHelper.handleAppForwardTransient(comm, ports)
+            }
+            ACTION_PORT_FORWARD_APP_PERSISTED -> {
+                val comm = intent.getStringExtra(EXTRA_COMM) ?: ""
+                val ports = intent.getIntArrayExtra(EXTRA_PORTS)
+                portNotificationHelper.handleAppForwardPersisted(comm, ports)
+            }
         }
         super.onStartCommand(intent, flags, startId)
         return START_NOT_STICKY
@@ -427,8 +437,11 @@ class VmService : LifecycleService() {
         internal const val ACTION_PORT_FORWARD = "ACTION_PORT_FORWARD"
         internal const val ACTION_PORT_FORWARD_MULTIPLE = "ACTION_PORT_FORWARD_MULTIPLE"
         internal const val ACTION_PORT_AUTO_FORWARD_ENABLE = "ACTION_PORT_AUTO_FORWARD_ENABLE"
+        internal const val ACTION_PORT_FORWARD_APP_TRANSIENT = "ACTION_PORT_FORWARD_APP_TRANSIENT"
+        internal const val ACTION_PORT_FORWARD_APP_PERSISTED = "ACTION_PORT_FORWARD_APP_PERSISTED"
         internal const val EXTRA_PORT = "EXTRA_PORT"
         internal const val EXTRA_PORTS = "EXTRA_PORTS"
+        internal const val EXTRA_COMM = "EXTRA_COMM"
         internal const val EXTRA_ENABLE = "EXTRA_ENABLE"
         private const val CHANNEL_ID = "vm_service_channel"
 

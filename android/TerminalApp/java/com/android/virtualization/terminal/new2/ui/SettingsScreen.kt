@@ -780,8 +780,12 @@ fun PortControlPage(settingsViewModel: SettingsViewModel = viewModel()) {
     var showAddDialog by remember { mutableStateOf(false) }
     val autoForwardEnabled by settingsViewModel.autoForwardAllPorts.collectAsStateWithLifecycle()
 
-    val activePorts = ports.filter { !it.isSaved() }
-    val savedPorts = ports.filter { it.isSaved() }
+    val activePorts =
+        ports
+            .filter { !it.isSaved() }
+            .sortedWith(compareBy<OpenPort> { it.name }.thenBy { it.port })
+    val savedPorts =
+        ports.filter { it.isSaved() }.sortedWith(compareBy<OpenPort> { it.name }.thenBy { it.port })
 
     if (showAddDialog) {
         AddPortDialog(
@@ -842,8 +846,9 @@ fun PortControlPage(settingsViewModel: SettingsViewModel = viewModel()) {
                         )
                     }
                     items(activePorts) { port ->
+                        val appName = if (port.name.isEmpty()) "unknown" else port.name
                         ListItem(
-                            headlineContent = { Text("${port.port} (${port.name})") },
+                            headlineContent = { Text("$appName (${port.port})") },
                             trailingContent = {
                                 Switch(
                                     checked = port.isForwarded,
@@ -865,12 +870,20 @@ fun PortControlPage(settingsViewModel: SettingsViewModel = viewModel()) {
                         )
                     }
                     items(savedPorts) { port ->
+                        val appName = if (port.name.isEmpty()) "unknown" else port.name
+                        val label =
+                            if (port.port == -1) "$appName (any port)"
+                            else "$appName (${port.port})"
                         ListItem(
-                            headlineContent = { Text(port.port.toString()) },
+                            headlineContent = { Text(label) },
                             trailingContent = {
                                 IconButton(
                                     onClick = {
-                                        VmController.enablePortForwarding(port.port, false)
+                                        if (port.port == -1) {
+                                            VmController.updateEnabledApp(port.name, false)
+                                        } else {
+                                            VmController.enablePortForwarding(port.port, false)
+                                        }
                                     }
                                 ) {
                                     Icon(

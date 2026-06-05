@@ -110,62 +110,111 @@ class PortNotificationHelper(
     }
 
     private fun showPortNotification(ports: List<OpenPort>) {
-        if (ports.size == 1) {
-            val port = ports[0]
-            val notification = createPortNotification(port)
-            nm.notify(port.port, notification)
-        } else if (ports.size > 1) {
-            val notification = createCombinedPortNotification(ports)
-            nm.notify(COMBINED_PORT_NOTIFICATION_ID, notification)
+        val groupedByApp = ports.groupBy { it.name }
+        groupedByApp.forEach { (appName, appPorts) ->
+            val comm = if (appName.isEmpty()) "unknown" else appName
+            val notification = createAppPortNotification(comm, appPorts)
+            val notifId = if (appPorts.isNotEmpty()) appPorts[0].port else comm.hashCode()
+            nm.notify(notifId, notification)
         }
     }
 
-    private fun createPortNotification(port: OpenPort): Notification {
-        val pendingIntent = getPortSettingsPendingIntent(port.port)
+    fun handleAppForwardTransient(comm: String, ports: IntArray?) {
+        VmController.enableTransientAppPorts(comm, ports)
+        ports?.forEach { nm.cancel(it) }
+    }
 
-        val acceptIntent =
-            Intent(context, VmService::class.java).apply {
-                action = VmService.ACTION_PORT_FORWARD
-                putExtra(VmService.EXTRA_PORT, port.port)
-                putExtra(VmService.EXTRA_ENABLE, true)
+    fun handleAppForwardPersisted(comm: String, ports: IntArray?) {
+        val count = VmController.enablePersistedApp(comm)
+        ports?.forEach { nm.cancel(it) }
+
+        if (count >= 2) {
+            val intent =
+                Intent(context, MainActivity::class.java).apply {
+                    action = MainActivity.ACTION_PROMPT_GLOBAL_PORT_FORWARDING
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                }
+            try {
+                PendingIntent.getActivity(
+                        context,
+                        0,
+                        intent,
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                    )
+                    .send()
+            } catch (e: Exception) {
+                context.startActivity(intent)
             }
-        val acceptPending =
+        }
+    }
+
+    private fun createAppPortNotification(comm: String, ports: List<OpenPort>): Notification {
+        val firstPort = if (ports.isNotEmpty()) ports[0].port else comm.hashCode()
+        val pendingIntent = getPortSettingsPendingIntent(firstPort)
+
+        val portNumbers = ports.map { it.port }.toIntArray()
+        val portsString = ports.joinToString(", ") { "${it.port}" }
+
+        val allowOnceIntent =
+            Intent(context, VmService::class.java).apply {
+                action = VmService.ACTION_PORT_FORWARD_APP_TRANSIENT
+                putExtra(VmService.EXTRA_COMM, comm)
+                putExtra(VmService.EXTRA_PORTS, portNumbers)
+            }
+        val allowOncePending =
             PendingIntent.getService(
                 context,
-                port.port * 2,
-                acceptIntent,
+                firstPort * 2,
+                allowOnceIntent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+
+        val alwaysAllowAppIntent =
+            Intent(context, VmService::class.java).apply {
+                action = VmService.ACTION_PORT_FORWARD_APP_PERSISTED
+                putExtra(VmService.EXTRA_COMM, comm)
+                putExtra(VmService.EXTRA_PORTS, portNumbers)
+            }
+        val alwaysAllowAppPending =
+            PendingIntent.getService(
+                context,
+                firstPort * 2 + 1,
+                alwaysAllowAppIntent,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
 
         val denyIntent =
             Intent(context, VmService::class.java).apply {
-                action = VmService.ACTION_PORT_FORWARD
-                putExtra(VmService.EXTRA_PORT, port.port)
+                action = VmService.ACTION_PORT_FORWARD_MULTIPLE
+                putExtra(VmService.EXTRA_PORTS, portNumbers)
                 putExtra(VmService.EXTRA_ENABLE, false)
             }
         val denyPending =
             PendingIntent.getService(
                 context,
-                port.port * 2 + 1,
+                firstPort * 2 + 2,
                 denyIntent,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
 
-        val alwaysAllowPending =
-            getAlwaysAllowPendingIntent(intArrayOf(port.port), port.port * 2 + 2)
-
         return Notification.Builder(context, PORT_CHANNEL_ID)
-            .setContentTitle(context.getString(R.string.notif_port_title_request))
-            .setContentText(
-                context.getString(R.string.notif_port_content_request, port.port, port.name)
-            )
+            .setContentTitle(context.getString(R.string.notif_app_port_title))
+            .setContentText(context.getString(R.string.notif_app_port_content, comm, portsString))
             .setSmallIcon(R.drawable.ic_terminal)
             .setContentIntent(pendingIntent)
             .addAction(
                 Notification.Action.Builder(
                         null,
-                        context.getString(R.string.notif_port_action_accept),
-                        acceptPending,
+                        context.getString(R.string.notif_port_action_allow_once),
+                        allowOncePending,
+                    )
+                    .build()
+            )
+            .addAction(
+                Notification.Action.Builder(
+                        null,
+                        context.getString(R.string.notif_port_action_always_allow_app),
+                        alwaysAllowAppPending,
                     )
                     .build()
             )
@@ -174,84 +223,6 @@ class PortNotificationHelper(
                         null,
                         context.getString(R.string.notif_port_action_deny),
                         denyPending,
-                    )
-                    .build()
-            )
-            .addAction(
-                Notification.Action.Builder(
-                        null,
-                        context.getString(R.string.notif_port_action_always_allow),
-                        alwaysAllowPending,
-                    )
-                    .build()
-            )
-            .build()
-    }
-
-    private fun createCombinedPortNotification(ports: List<OpenPort>): Notification {
-        val pendingIntent = getPortSettingsPendingIntent(COMBINED_PORT_NOTIFICATION_ID)
-
-        val portNumbers = ports.map { it.port }.toIntArray()
-        val portsString = ports.joinToString(", ") { "${it.port} (${it.name})" }
-
-        val acceptIntent =
-            Intent(context, VmService::class.java).apply {
-                action = VmService.ACTION_PORT_FORWARD_MULTIPLE
-                putExtra(VmService.EXTRA_PORTS, portNumbers)
-                putExtra(VmService.EXTRA_ENABLE, true)
-            }
-        val acceptPending =
-            PendingIntent.getService(
-                context,
-                1001,
-                acceptIntent,
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-
-        val denyIntent =
-            Intent(context, VmService::class.java).apply {
-                action = VmService.ACTION_PORT_FORWARD_MULTIPLE
-                putExtra(VmService.EXTRA_PORTS, portNumbers)
-                putExtra(VmService.EXTRA_ENABLE, false)
-            }
-        val denyPending =
-            PendingIntent.getService(
-                context,
-                1002,
-                denyIntent,
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-
-        val alwaysAllowPending = getAlwaysAllowPendingIntent(portNumbers, 1003)
-
-        return Notification.Builder(context, PORT_CHANNEL_ID)
-            .setContentTitle(context.getString(R.string.notif_port_title_request_multiple))
-            .setContentText(
-                context.getString(R.string.notif_port_content_request_multiple, portsString)
-            )
-            .setSmallIcon(R.drawable.ic_terminal)
-            .setContentIntent(pendingIntent)
-            .addAction(
-                Notification.Action.Builder(
-                        null,
-                        context.getString(R.string.notif_port_action_accept_all),
-                        acceptPending,
-                    )
-                    .build()
-            )
-            .addAction(
-                Notification.Action.Builder(
-                        null,
-                        context.getString(R.string.notif_port_action_deny_all),
-                        denyPending,
-                    )
-                    .build()
-            )
-            .addAction(
-                Notification.Action.Builder(
-                        null,
-                        context.getString(R.string.notif_port_action_always_allow),
-                        alwaysAllowPending,
                     )
                     .build()
             )
@@ -268,20 +239,6 @@ class PortNotificationHelper(
             context,
             requestCode,
             intent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-    }
-
-    private fun getAlwaysAllowPendingIntent(ports: IntArray, requestCode: Int): PendingIntent {
-        val alwaysAllowIntent =
-            Intent(context, VmService::class.java).apply {
-                action = VmService.ACTION_PORT_AUTO_FORWARD_ENABLE
-                putExtra(VmService.EXTRA_PORTS, ports)
-            }
-        return PendingIntent.getService(
-            context,
-            requestCode,
-            alwaysAllowIntent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
     }
