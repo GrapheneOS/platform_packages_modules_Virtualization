@@ -123,6 +123,8 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        const val ACTION_NEW_WINDOW = "android.virtualization.terminal.action.NEW_WINDOW"
+        const val ACTION_OPEN_SETTINGS = "android.virtualization.terminal.action.OPEN_SETTINGS"
         const val ACTION_OPEN_SETTINGS_PORT =
             "android.virtualization.terminal.action.OPEN_SETTINGS_PORT"
         const val ACTION_OPEN_SETTINGS_KEEP_AWAKE =

@@ -84,6 +84,9 @@
                 <data android:mimeType="application/toml" />
                 <data android:pathSuffix=".toml" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
         <property
             android:name="android.window.PROPERTY_ACTIVITY_EMBEDDING_SPLITS_ENABLED"

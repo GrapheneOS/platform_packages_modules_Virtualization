@@ -445,4 +445,8 @@
     <string name="mouse_lock_release_hint">Press Ctrl+Alt to release mouse lock</string>
     <!-- Label for new window menu item [CHAR LIMIT=none] -->
     <string name="menu_new_window">New Window</string>
+    <!-- Shortcut label for New Window [CHAR LIMIT=30] -->
+    <string name="shortcut_new_window">New Window</string>
+    <!-- Shortcut label for Settings [CHAR LIMIT=30] -->
+    <string name="shortcut_settings">Settings</string>
 </resources>
