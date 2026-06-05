@@ -129,4 +129,23 @@ interface IVirtualMachine {
      * Returns the list of currently active displays.
      */
     VirtualMachineDisplay[] getDisplays();
+
+    /**
+     * Dynamically shares a host directory with the guest VM at runtime.
+     *
+     * @param path The absolute path on the host to share.
+     * @return true if the path was successfully added to the allowlist.
+     *         false if the path is invalid (e.g. not absolute).
+     */
+    boolean shareDirectory(in @utf8InCpp String path);
+
+    /**
+     * Dynamically unshares a host directory with the guest VM at runtime.
+     *
+     * @param path The absolute path on the host to unshare (e.g.
+     *         /storage/emulated/0/Download/Music).
+     * @return true if the path was explicitly shared and is now removed.
+     *         false if the path was not explicitly shared.
+     */
+    boolean unshareDirectory(in @utf8InCpp String path);
 }
