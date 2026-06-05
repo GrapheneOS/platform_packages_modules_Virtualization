@@ -1002,10 +1002,8 @@ impl CrosvmCommand {
         if has_vfio {
             overlay_arg.push_str(",filter");
         }
-        match select_symbols.len() {
-            0 => {}
-            1 => overlay_arg.push_str(&format!(",select-symbols={}", select_symbols[0])),
-            _ => overlay_arg.push_str(&format!(",select-symbols=[{}]", select_symbols.join(","))),
+        if !select_symbols.is_empty() {
+            overlay_arg.push_str(&format!(",select-symbols=[{}]", select_symbols.join(",")));
         }
         self.arg(overlay_arg);
 
