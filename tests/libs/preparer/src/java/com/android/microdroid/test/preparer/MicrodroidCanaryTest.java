@@ -24,11 +24,16 @@ import com.android.tradefed.device.TestDevice;
 import com.android.tradefed.device.TestDevice.MicrodroidBuilder;
 import com.android.tradefed.invoker.TestInformation;
 import com.android.tradefed.log.LogUtil.CLog;
+import com.android.tradefed.result.InputStreamSource;
 import com.android.tradefed.targetprep.BaseTargetPreparer;
 import com.android.tradefed.targetprep.TargetSetupError;
 import com.android.tradefed.util.CommandResult;
 import com.android.tradefed.util.CommandStatus;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 
@@ -94,6 +99,8 @@ public class MicrodroidCanaryTest extends BaseTargetPreparer {
     public void ensureMicrodroidBoot(
             TestDevice device, String apkPath, String os, boolean protectedVm)
             throws DeviceNotAvailableException, TargetSetupError {
+        long startTime = device.getDeviceDate();
+
         try {
             if (!device.supportsMicrodroid(protectedVm)) {
                 CLog.d(
@@ -133,6 +140,27 @@ public class MicrodroidCanaryTest extends BaseTargetPreparer {
             // Note: MicrodroidBuilder#build() checks this, but just in case.
             microdroid.waitForBootComplete(timeoutMs);
         } catch (Exception e) {
+            InputStreamSource logcat = device.getLogcatSince(startTime);
+            if (logcat == null) {
+                CLog.e("logcat was null");
+            } else {
+                try {
+                    try (BufferedReader reader =
+                            new BufferedReader(
+                                    new InputStreamReader(
+                                            logcat.createInputStream(),
+                                            StandardCharsets.UTF_8))) {
+                        String line;
+                        while ((line = reader.readLine()) != null) {
+                            CLog.e("logcat: " + line);
+                        }
+                    } finally {
+                        logcat.close();
+                    }
+                } catch (IOException ioe) {
+                    CLog.e("Failed to read logcat: " + ioe.getMessage());
+                }
+            }
             throw new RuntimeException(errorMessage, e);
         } finally {
             if (microdroid != null) {
