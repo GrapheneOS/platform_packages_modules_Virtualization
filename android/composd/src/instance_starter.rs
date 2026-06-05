@@ -126,7 +126,17 @@ impl InstanceStarter {
         &self,
         virtualization_service: &dyn IVirtualizationService,
     ) -> Result<CompOsInstance> {
-        info!("Creating {} CompOs instance", self.instance_name);
+        match self.vm_parameters.compos_type {
+            CompOsType::OdRefresh => self.start_odrefresh_instance(virtualization_service),
+            CompOsType::Dex2Oat => self.start_dex2oat_instance(virtualization_service),
+        }
+    }
+
+    fn start_odrefresh_instance(
+        &self,
+        virtualization_service: &dyn IVirtualizationService,
+    ) -> Result<CompOsInstance> {
+        info!("Creating {} CompOs instance (OdRefresh)", self.instance_name);
 
         fs::create_dir_all(&self.instance_root)?;
         // Overwrite any existing instance - it's unlikely to be valid with the current set
@@ -152,6 +162,32 @@ impl InstanceStarter {
             fs::write(self.instance_root.join("bcc"), bcc).context("Writing BCC")?;
         }
         Ok(instance)
+    }
+
+    fn start_dex2oat_instance(
+        &self,
+        virtualization_service: &dyn IVirtualizationService,
+    ) -> Result<CompOsInstance> {
+        info!("Creating {} CompOs instance (Dex2Oat)", self.instance_name);
+
+        fs::create_dir_all(&self.instance_root)?;
+
+        // For Dex2Oat, preserve the existing instance image so the VM
+        // instance secret remains consistent with odsign.
+        if !self.instance_image.exists() {
+            self.create_instance_image(virtualization_service)?;
+            // Delete existing idsig files when creating a new instance image so they are
+            // regenerated.
+            let _ignored1 = fs::remove_file(&self.idsig);
+            let _ignored2 = fs::remove_file(&self.idsig_manifest_apk);
+            let _ignored3 = fs::remove_file(&self.idsig_manifest_ext_apk);
+        }
+
+        if cfg!(llpvm_changes) && !self.instance_id_file.exists() {
+            self.allocate_instance_id(virtualization_service)?;
+        }
+
+        self.start_vm(virtualization_service)
     }
 
     fn start_vm(
@@ -336,5 +372,161 @@ mod test {
         };
         let instance_starter = InstanceStarter::new(INSTANCE_NAME, expected_vm_params);
         let _instance = instance_starter.start_new_instance(&virt_svc);
+    }
+
+    #[test]
+    pub fn dex2oat_instance_new() {
+        static ROOT_DIR: Lazy<TempDir> = Lazy::new(|| tempdir().unwrap());
+        let root_rebase_ctx = mock_paths::root_rebase_context();
+        root_rebase_ctx
+            .expect()
+            .withf(|frag: &str| frag.starts_with("/"))
+            .returning(|frag: &str| ROOT_DIR.path().join(frag.strip_prefix("/").unwrap_or(frag)));
+
+        let expected_vm_params = VmParameters {
+            name: "test".to_string(),
+            base_os: "microdroid".to_string(),
+            cpu_topology: VmCpuTopology::MatchHost,
+            memory_mib: Some(800),
+            prefer_staged: false,
+            compos_type: CompOsType::Dex2Oat,
+            debug_mode: false,
+        };
+        const INSTANCE_NAME: &str = "DEX2OAT_INSTANCE_NEW";
+        const IMAGE_CONTENT: &[u8] = b"DEX2OAT_INSTANCE_IMAGE";
+        const INSTANCE_ID: &[u8; 64] =
+            b"DEX2OAT_INSTANCE_ID?????????????????????????????????????????????";
+
+        let virt_svc = {
+            let mut mock = MockIVirtualizationService::new();
+            mock.expect_initializeWritablePartition()
+                .with(
+                    /* imageFd :&ParcelFd */
+                    func(|image_fd: &ParcelFd| parcel::is_rw(image_fd)),
+                    /* sizeBytes */ gt(0),
+                    eq(PartitionType::ANDROID_VM_INSTANCE),
+                )
+                .return_once(|image_fd: &ParcelFd, _, _| {
+                    to_binder_result(parcel::write(image_fd, IMAGE_CONTENT))
+                });
+            mock.expect_allocateInstanceId().return_once(|| Ok(*INSTANCE_ID));
+            mock
+        };
+
+        let mut lazy_service_guard_mock = wrappers::binder::MockLazyServiceGuard::default();
+        let compos_client_mock = {
+            let mut mock = MockComposClient::new();
+            mock.expect_shutdown()
+                .withf(|s| matches!(s, CompOsService::Dex2Oat(_)))
+                .return_const(());
+            lazy_service_guard_mock.expect_drop().times(1).return_const(());
+            mock
+        };
+
+        let lazy_service_guard_new_ctx = wrappers::binder::MockLazyServiceGuard::new_context();
+
+        let _compos_client_start_ctx = {
+            lazy_service_guard_new_ctx.expect().return_once(|| lazy_service_guard_mock);
+            let ctx = MockComposClient::start_context();
+            ctx.expect()
+                .with(
+                    /* service: &dyn IVirtualizationService */ any(),
+                    /* instance_id */ eq(INSTANCE_ID),
+                    /* instance_image: &File */
+                    func(|file: &fs::File| file::contents_equals(file, IMAGE_CONTENT)),
+                    /* idsig path: &Path */ any(),
+                    /* idsig_manifest_apk path: &Path */ any(),
+                    /* idsig_manifest_ext_apk: &Path */ any(),
+                    /* parameters: &VmParameters */
+                    eq(expected_vm_params.clone()),
+                )
+                .return_once(move |_, _, _, _, _, _, _| Ok(compos_client_mock));
+            ctx
+        };
+        let instance_starter = InstanceStarter::new(INSTANCE_NAME, expected_vm_params);
+
+        assert!(!instance_starter.instance_image.exists());
+
+        let _instance = instance_starter.start_new_instance(&virt_svc).unwrap();
+
+        assert!(instance_starter.instance_image.exists());
+    }
+
+    #[test]
+    pub fn dex2oat_instance_existing() {
+        static ROOT_DIR: Lazy<TempDir> = Lazy::new(|| tempdir().unwrap());
+        let root_rebase_ctx = mock_paths::root_rebase_context();
+        root_rebase_ctx
+            .expect()
+            .withf(|frag: &str| frag.starts_with("/"))
+            .returning(|frag: &str| ROOT_DIR.path().join(frag.strip_prefix("/").unwrap_or(frag)));
+
+        let expected_vm_params = VmParameters {
+            name: "test".to_string(),
+            base_os: "microdroid".to_string(),
+            cpu_topology: VmCpuTopology::MatchHost,
+            memory_mib: Some(800),
+            prefer_staged: false,
+            compos_type: CompOsType::Dex2Oat,
+            debug_mode: false,
+        };
+        const INSTANCE_NAME: &str = "DEX2OAT_INSTANCE_EXISTING";
+        const IMAGE_CONTENT: &[u8] = b"EXISTING_IMAGE";
+        const INSTANCE_ID: &[u8; 64] =
+            b"EXISTING_INSTANCE_ID????????????????????????????????????????????";
+
+        let instance_starter = InstanceStarter::new(INSTANCE_NAME, expected_vm_params);
+
+        fs::create_dir_all(&instance_starter.instance_root).unwrap();
+        fs::write(&instance_starter.instance_image, IMAGE_CONTENT).unwrap();
+        fs::write(&instance_starter.instance_id_file, INSTANCE_ID).unwrap();
+
+        fs::write(&instance_starter.idsig, b"idsig").unwrap();
+        fs::write(&instance_starter.idsig_manifest_apk, b"apk").unwrap();
+        fs::write(&instance_starter.idsig_manifest_ext_apk, b"ext").unwrap();
+
+        let virt_svc = {
+            let mut mock = MockIVirtualizationService::new();
+            mock.expect_initializeWritablePartition().times(0);
+            mock.expect_allocateInstanceId().times(0);
+            mock
+        };
+
+        let mut lazy_service_guard_mock = wrappers::binder::MockLazyServiceGuard::default();
+        let compos_client_mock = {
+            let mut mock = MockComposClient::new();
+            mock.expect_shutdown()
+                .withf(|s| matches!(s, CompOsService::Dex2Oat(_)))
+                .return_const(());
+            lazy_service_guard_mock.expect_drop().times(1).return_const(());
+            mock
+        };
+
+        let lazy_service_guard_new_ctx = wrappers::binder::MockLazyServiceGuard::new_context();
+
+        let _compos_client_start_ctx = {
+            lazy_service_guard_new_ctx.expect().return_once(|| lazy_service_guard_mock);
+            let ctx = MockComposClient::start_context();
+            ctx.expect()
+                .with(
+                    /* service: &dyn IVirtualizationService */ any(),
+                    /* instance_id */ eq(INSTANCE_ID),
+                    /* instance_image: &File */
+                    func(|file: &fs::File| file::contents_equals(file, IMAGE_CONTENT)),
+                    /* idsig path: &Path */ any(),
+                    /* idsig_manifest_apk path: &Path */ any(),
+                    /* idsig_manifest_ext_apk: &Path */ any(),
+                    /* parameters: &VmParameters */
+                    eq(instance_starter.vm_parameters.clone()),
+                )
+                .return_once(move |_, _, _, _, _, _, _| Ok(compos_client_mock));
+            ctx
+        };
+
+        let _instance = instance_starter.start_new_instance(&virt_svc).unwrap();
+
+        assert!(instance_starter.idsig.exists());
+        assert!(instance_starter.idsig_manifest_apk.exists());
+        assert!(instance_starter.idsig_manifest_ext_apk.exists());
     }
 }
