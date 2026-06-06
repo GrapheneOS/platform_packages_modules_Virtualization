@@ -43,6 +43,8 @@ use zerocopy::IntoBytes;
 
 /// Exposes DmCryptTarget & related builder
 pub mod crypt;
+/// Exposes DmDefaultKeyTarget & related builder
+pub mod defaultkey;
 /// Expose util functions
 pub mod util;
 /// Exposes the DmVerityTarget & related builder
@@ -52,6 +54,7 @@ pub mod loopdevice;
 
 mod sys;
 use crypt::DmCryptTarget;
+use defaultkey::DmDefaultKeyTarget;
 use sys::*;
 use util::*;
 use verity::DmVerityTarget;
@@ -158,6 +161,16 @@ impl DeviceMapper {
         self.create_device(name, target.as_slice(), uuid("crypto".as_bytes())?, true)
     }
 
+    /// Creates a (defaultkey) device and configure it according to the `target` specification.
+    /// The path to the generated device is "/dev/mapper/<name>".
+    pub fn create_default_key_device(
+        &self,
+        name: &str,
+        target: &DmDefaultKeyTarget,
+    ) -> Result<PathBuf> {
+        self.create_device(name, target.as_slice(), uuid("defkey".as_bytes())?, true)
+    }
+
     /// Creates a (verity) device and configure it according to the `target` specification.
     /// The path to the generated device is "/dev/mapper/<name>".
     pub fn create_verity_device(&self, name: &str, target: &DmVerityTarget) -> Result<PathBuf> {
@@ -219,8 +232,8 @@ impl DeviceMapper {
 /// Used to derive a UUID that uniquely identifies a device mapper device when creating it.
 fn uuid(node_id: &[u8]) -> Result<String> {
     use std::time::{SystemTime, UNIX_EPOCH};
-    use uuid::v1::{Context, Timestamp};
     use uuid::Uuid;
+    use uuid::v1::{Context, Timestamp};
 
     let context = Context::new(0);
     let now = SystemTime::now().duration_since(UNIX_EPOCH)?;
@@ -234,8 +247,8 @@ mod tests {
     use super::*;
     use crate::loopdevice::LoopConfigOptions;
     use crypt::{CipherType, DmCryptTargetBuilder};
-    use rustutils::system_properties;
-    use std::fs::{read, File, OpenOptions};
+    use rustutils::android::system_properties;
+    use std::fs::{File, OpenOptions, read};
     use std::io::Write;
 
     // Just a logical set of keys to make testing easy. This has no real meaning.

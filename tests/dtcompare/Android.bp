@@ -7,12 +7,18 @@ rust_binary {
     crate_root: "src/main.rs",
     srcs: ["src/main.rs"],
     edition: "2021",
+    prefer_rlib: true,
     rustlibs: [
         "libanyhow",
         "libclap",
-        "libhex_nostd",
-        "liblibfdt_nostd",
+        "libhex",
+        "liblibfdt",
         "liblog_rust",
     ],
+    static_executable: true,
+    installable: false, // test only
+    sanitize: {
+        hwaddress: false,
+    },
     visibility: ["//packages/modules/Virtualization:__subpackages__"],
 }

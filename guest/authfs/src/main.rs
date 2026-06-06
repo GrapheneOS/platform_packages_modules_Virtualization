@@ -32,7 +32,7 @@
 //! (untrusted) storage. The file/directory integrity is maintained in memory in the VM. Currently,
 //! the state is not persistent, thus only new file/directory are supported.
 
-use anyhow::{anyhow, bail, Result};
+use anyhow::{Result, anyhow, bail};
 use clap::Parser;
 use log::error;
 use protobuf::Message;
@@ -305,7 +305,7 @@ fn try_main() -> Result<()> {
     fusefs::mount_and_enter_message_loop(
         authfs,
         &args.mount_point,
-        &args.extra_options,
+        args.extra_options.as_ref(),
         args.thread_number,
     )?;
     bail!("Unexpected exit after the handler loop")

@@ -21,13 +21,13 @@ use hwtrust::{
     dice,
     session::{Options, Session},
 };
+use jni::JNIEnv;
 use jni::objects::{JByteArray, JClass};
 use jni::sys::jboolean;
-use jni::JNIEnv;
 use log::{debug, error, info};
 
 /// Validates the given DICE chain.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_microdroid_test_HwTrustJni_validateDiceChain(
     env: JNIEnv,
     _class: JClass,
@@ -65,6 +65,11 @@ fn validate_dice_chain(
             ..Default::default()
         },
     };
-    let _chain = dice::Chain::from_cbor(&session, &dice_chain)?;
+    let chain = dice::Chain::from_cbor(&session, &dice_chain)?;
+    assert!(
+        chain.payloads().len() >= 3,
+        "VM DICE chain requires at least 3 payloads (pvmfw, kernel, payload); found {}",
+        chain.payloads().len()
+    );
     Ok(())
 }

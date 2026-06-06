@@ -23,9 +23,9 @@ use ciborium::{cbor, value::Value};
 use core::result;
 use coset::CborSerializable;
 use diced_open_dice::{
-    hash, retry_bcc_format_config_descriptor, retry_bcc_main_flow, Config, DiceArtifacts,
-    DiceConfigValues, DiceError, DiceMode, InputValues, OwnedDiceArtifacts, Result, HASH_SIZE,
-    HIDDEN_SIZE,
+    Config, DiceArtifacts, DiceConfigValues, DiceError, DiceMode, HASH_SIZE, HIDDEN_SIZE,
+    InputValues, OwnedDiceArtifacts, Result, hash, retry_bcc_format_config_descriptor,
+    retry_bcc_main_flow,
 };
 use log::error;
 use microdroid_kernel_hashes::OS_HASHES;
@@ -98,7 +98,7 @@ pub fn fake_client_vm_dice_artifacts() -> Result<OwnedDiceArtifacts> {
         component_name: Some(c"vm_entry"),
         component_version: Some(12),
         resettable: true,
-        security_version: Some(13),
+        security_version: Some(platform_security_patch_timestamp::TIMESTAMP),
         ..Default::default()
     };
     let config_descriptor = retry_bcc_format_config_descriptor(&config_values)?;
@@ -154,6 +154,9 @@ fn fake_microdroid_payload_config_descriptor() -> CborResult<Vec<u8>> {
     let components =
         fake_sub_components().iter().map(|c| c.to_value()).collect::<CborResult<_>>()?;
     map.push((cbor!(-71002)?, Value::Array(components)));
+    let tenant_components: Vec<_> =
+        fake_sub_components().iter().map(|c| c.to_value()).collect::<CborResult<_>>()?;
+    map.push((cbor!(-71004)?, Value::Array(tenant_components)));
     Ok(Value::Map(map).to_vec().unwrap())
 }
 

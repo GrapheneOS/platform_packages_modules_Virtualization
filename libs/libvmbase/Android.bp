@@ -20,6 +20,11 @@ rust_defaults {
     prefer_rlib: true,
     host_supported: false,
     enabled: false,
+    flags: [
+        // Optimize aggressively to reduce likeliness of going over the static
+        // partition size; see b/475830028.
+        "-C opt-level=z",
+    ],
     target: {
         android: {
             // Some users set host_supported, where libcore isn't available.
@@ -47,7 +52,10 @@ rust_defaults {
 // Used by extra cc_library_static linked into the final ELF.
 cc_defaults {
     name: "vmbase_cc_defaults",
-    defaults: ["avf_build_flags_cc"],
+    defaults: [
+        "avf_build_flags_cc",
+        "no_bti",
+    ],
     nocrt: true,
     no_libcrt: true,
     system_shared_libs: [],
@@ -71,6 +79,30 @@ cc_defaults {
 }
 
 // Used by cc_binary when producing the ELF of a vmbase-based binary.
+//  ... with a load address at 0x7fc00000.
+cc_defaults {
+    name: "vmbase_elf_0x7fc00000_defaults",
+    defaults: ["vmbase_elf_defaults"],
+    asflags: ["-DVMBASE_IMAGE_LOAD_ADDR=0x7fc00000"],
+    ldflags: ["-Wl,--defsym,_VMBASE_IMAGE_LOAD_ADDR=0x7fc00000"],
+}
+
+//  ... with a load address at 0x80000000.
+cc_defaults {
+    name: "vmbase_elf_0x80000000_defaults",
+    defaults: ["vmbase_elf_defaults"],
+    asflags: ["-DVMBASE_IMAGE_LOAD_ADDR=0x80000000"],
+    ldflags: ["-Wl,--defsym,_VMBASE_IMAGE_LOAD_ADDR=0x80000000"],
+}
+
+//  ... with a load address at 0x80200000.
+cc_defaults {
+    name: "vmbase_elf_0x80200000_defaults",
+    defaults: ["vmbase_elf_defaults"],
+    asflags: ["-DVMBASE_IMAGE_LOAD_ADDR=0x80200000"],
+    ldflags: ["-Wl,--defsym,_VMBASE_IMAGE_LOAD_ADDR=0x80200000"],
+}
+
 cc_defaults {
     name: "vmbase_elf_defaults",
     defaults: ["vmbase_cc_defaults"],
@@ -78,6 +110,9 @@ cc_defaults {
     static_libs: [
         "libvmbase_entry",
     ],
+    srcs: [":vmbase_idmap_S"],
+    linker_scripts: [":vmbase_sections"],
+    visibility: ["//visibility:private"],
 }
 
 rust_library_rlib {
@@ -86,21 +121,22 @@ rust_library_rlib {
     crate_name: "vmbase",
     srcs: ["src/lib.rs"],
     rustlibs: [
+        "libacpi",
         "libbuddy_system_allocator",
         "libcfg_if",
         "libhypervisor_backends",
-        "liblibfdt_nostd",
-        "liblog_rust_nostd",
-        "libonce_cell_nostd",
+        "liblibfdt",
+        "liblog_rust",
+        "libonce_cell",
         "libsafe_mmio",
-        "libspin_nostd",
+        "libspin",
         "libstatic_assertions",
-        "libthiserror_nostd",
-        "libtinyvec_nostd",
-        "libuuid_nostd",
+        "libthiserror",
+        "libtinyvec",
+        "libuuid",
         "libvirtio_drivers",
-        "libzerocopy_nostd",
-        "libzeroize_nostd",
+        "libzerocopy",
+        "libzeroize",
     ],
     whole_static_libs: [
         "librust_baremetal",
@@ -115,6 +151,11 @@ rust_library_rlib {
             features: [
                 "compat_android_13",
                 "cpu_feat_hafdbs",
+            ],
+        },
+        android_x86_64: {
+            rustlibs: [
+                "libx86_64_rust_nostd",
             ],
         },
     },

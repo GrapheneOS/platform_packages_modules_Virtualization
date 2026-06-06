@@ -14,35 +14,41 @@
 
 //! Support for guest-specific rollback protection (RBP).
 
+use crate::PUBLIC_KEY;
+use crate::config::RollbackConfig;
+use crate::config::RollbackConfigEntry;
+use crate::config::RollbackConfigKeyId;
+use crate::config::RollbackConfigPolicy;
 use crate::dice::PartialInputs;
 use crate::entry::RebootReason;
 use crate::fdt::read_defer_rollback_protection;
 use crate::instance::EntryBody;
 use crate::instance::Error as InstanceError;
 use crate::instance::{get_recorded_entry, record_instance_entry};
-use crate::PUBLIC_KEY;
+use bssl_crypto::digest::Sha512;
 use diced_open_dice::Hidden;
 use libfdt::Fdt;
-use log::{error, info};
+use log::{error, info, warn};
 use pvmfw_avb::Capability;
 use pvmfw_avb::Digest;
 use pvmfw_avb::VerifiedBootData;
 use virtio_drivers::transport::pci::bus::{ConfigurationAccess, PciRoot};
-use vmbase::fdt::{pci::PciInfo, SwiotlbInfo};
-use vmbase::memory::init_shared_pool;
+#[cfg(target_arch = "x86_64")]
+use vmbase::acpi::pci::initialize_from_acpi;
+#[cfg(target_arch = "aarch64")]
+use vmbase::fdt::pci::initialize_from_fdt;
 use vmbase::rand;
-use vmbase::virtio::pci;
 
 /// Criteria hard-coded into pvmfw, to perform fixed image verification.
-enum FixedRollbackCriterion {
-    #[cfg_attr(not(platform_has_desktop_trusty), allow(dead_code))]
-    /// Image must match the exact AVB digest (incl. image hash, rollback index, or public key).
-    AvbDigest { digest: Digest },
+pub(crate) enum FixedRollbackCriterion<'a> {
+    #[cfg_attr(not(feature = "platform_has_desktop_trusty"), allow(dead_code))]
+    /// Image must match the exact kernel hash.
+    KernelHash { digests: &'a [Digest] },
     /// Image must match the exact rollback index and have been signed with the given public key.
-    RollbackIndexPublicKey { index: u64, public_key: &'static [u8] },
-    #[cfg_attr(platform_has_desktop_trusty, allow(dead_code))]
+    RollbackIndexPublicKey { index: u64, public_key: &'a [u8] },
+    #[cfg_attr(feature = "platform_has_desktop_trusty", allow(dead_code))]
     /// Image identifier is reserved but not supported on this platform so must be rejected.
-    Reserved { name: &'static str },
+    Reserved { name: &'a str },
 }
 
 /// Performs RBP based on the input payload, current DICE chain, and host-controlled platform.
@@ -51,14 +57,18 @@ enum FixedRollbackCriterion {
 /// - `new_instance`: true if the legacy instance.img solution was used and a new entry created;
 /// - `salt`: the salt representing the instance, to be used during DICE derivation;
 /// - `defer_rollback_protection`: if RBP is being deferred.
-pub fn perform_rollback_protection(
+pub fn perform_rollback_protection<'a>(
     fdt: &Fdt,
     verified_boot_data: &VerifiedBootData,
     dice_inputs: &PartialInputs,
     cdi_seal: &[u8],
+    rollback_config: Option<&RollbackConfig<'a>>,
+    extra_keys: &[&'a [u8]],
 ) -> Result<(bool, Hidden, bool), RebootReason> {
     let instance_hash = dice_inputs.instance_hash;
-    if let Some(fixed) = get_fixed_rollback_protection(verified_boot_data) {
+    if let Some(fixed) =
+        get_fixed_rollback_protection(verified_boot_data, rollback_config, extra_keys)
+    {
         // Prevent attackers from impersonating well-known images.
         perform_fixed_rollback_protection(verified_boot_data, fixed)?;
         Ok((false, instance_hash.unwrap(), false))
@@ -69,7 +79,16 @@ pub fn perform_rollback_protection(
         perform_deferred_rollback_protection(verified_boot_data)?;
         Ok((false, instance_hash.unwrap(), true))
     } else if cfg!(feature = "instance-img") {
-        perform_legacy_rollback_protection(fdt, dice_inputs, cdi_seal, instance_hash)
+        #[cfg(target_arch = "aarch64")]
+        let pci_root = initialize_from_fdt(fdt);
+        #[cfg(target_arch = "x86_64")]
+        let pci_root = initialize_from_acpi();
+
+        let pci_root = pci_root.map_err(|e| {
+            error!("Failed to initialize PCI: {:?}", e);
+            RebootReason::InternalError
+        })?;
+        perform_legacy_rollback_protection(pci_root, dice_inputs, cdi_seal)
     } else {
         force_new_instance()
     }
@@ -89,29 +108,78 @@ fn perform_deferred_rollback_protection(
     }
 }
 
-fn get_fixed_rollback_protection(
+fn get_fixed_rollback_protection<'a>(
     verified_boot_data: &VerifiedBootData,
-) -> Option<FixedRollbackCriterion> {
+    rollback_config: Option<&'a RollbackConfig<'a>>,
+    extra_keys: &[&'a [u8]],
+) -> Option<FixedRollbackCriterion<'a>> {
     match verified_boot_data.name.as_deref()? {
         VerifiedBootData::RKP_VM_NAME => Some(FixedRollbackCriterion::RollbackIndexPublicKey {
-            index: service_vm_version::VERSION,
+            index: platform_security_patch_timestamp::TIMESTAMP,
             public_key: PUBLIC_KEY,
         }),
         VerifiedBootData::DESKTOP_TRUSTY_VM_NAME => {
             cfg_if::cfg_if! {
-                if #[cfg(platform_has_desktop_trusty)] {
-                    let digest = include_bytes!(
-                        concat!(env!("OUT_DIR"), "/desktop_trusty.vbmetadigest")
-                    ).try_into().unwrap();
-                    Some(FixedRollbackCriterion::AvbDigest { digest })
+                if #[cfg(feature = "platform_has_desktop_trusty")] {
+                    const MAIN_DIGEST: &Digest = include_bytes!(
+                        concat!(env!("OUT_DIR"), "/desktop_trusty.kernelhash")
+                    );
+                    const ALT_DIGEST: &Digest = include_bytes!(
+                        concat!(env!("OUT_DIR"), "/desktop_trusty_ext_boot.kernelhash")
+                    );
+                    static ALLOWED_DIGESTS: &[Digest] = &[*MAIN_DIGEST, *ALT_DIGEST];
+
+                    static_assertions::const_assert!(MAIN_DIGEST.len() == pvmfw_avb::DIGEST_LEN);
+                    static_assertions::const_assert!(ALT_DIGEST.len() == pvmfw_avb::DIGEST_LEN);
+
+                    Some(FixedRollbackCriterion::KernelHash { digests: ALLOWED_DIGESTS })
                 } else {
                     let name = VerifiedBootData::DESKTOP_TRUSTY_VM_NAME;
                     Some(FixedRollbackCriterion::Reserved { name })
                 }
             }
         }
-        _ => None,
+        name => {
+            if let Some(config) = rollback_config {
+                for entry in config.entries() {
+                    let criterion = criterion_for_vm_from_config_entry(name, entry, extra_keys);
+                    if criterion.is_some() {
+                        return criterion;
+                    }
+                }
+            }
+            None
+        }
     }
+}
+
+fn criterion_for_vm_from_config_entry<'a>(
+    vm_name: &str,
+    entry: &RollbackConfigEntry<'a>,
+    extra_keys: &[&'a [u8]],
+) -> Option<FixedRollbackCriterion<'a>> {
+    if entry.vm_name != vm_name {
+        return None;
+    }
+    let criterion = match entry.rollback_policy {
+        RollbackConfigPolicy::Reserved => FixedRollbackCriterion::Reserved { name: entry.vm_name },
+        RollbackConfigPolicy::MinimumRollbackIndex(
+            index,
+            RollbackConfigKeyId::EmbeddedPublicKey,
+        ) => FixedRollbackCriterion::RollbackIndexPublicKey { index, public_key: PUBLIC_KEY },
+        RollbackConfigPolicy::MinimumRollbackIndex(
+            _index,
+            RollbackConfigKeyId::ExtraTrustedKey { n },
+        ) if extra_keys.get(n).is_none() => {
+            error!("Invalid key ID {n}: rejecting payload");
+            FixedRollbackCriterion::Reserved { name: entry.vm_name }
+        }
+        RollbackConfigPolicy::MinimumRollbackIndex(
+            index,
+            RollbackConfigKeyId::ExtraTrustedKey { n },
+        ) => FixedRollbackCriterion::RollbackIndexPublicKey { index, public_key: extra_keys[n] },
+    };
+    Some(criterion)
 }
 
 fn perform_fixed_rollback_protection(
@@ -136,10 +204,10 @@ fn perform_fixed_rollback_protection(
                 Ok(())
             }
         }
-        FixedRollbackCriterion::AvbDigest { digest: expected_digest } => {
-            let digest = verified_boot_data.vbmeta_digest;
-            if digest != expected_digest {
-                error!("Digest mismatch: expected {expected_digest:x?}, found {digest:x?}");
+        FixedRollbackCriterion::KernelHash { digests } => {
+            let digest = verified_boot_data.kernel_digest;
+            if !digests.contains(&digest) {
+                error!("Kernel hash mismatch: expected one of {digests:x?}, found {digest:x?}");
                 Err(RebootReason::InvalidPayload)
             } else {
                 Ok(())
@@ -154,29 +222,27 @@ fn perform_fixed_rollback_protection(
 
 /// Performs RBP using instance.img where updates require clearing old entries, causing new CDIs.
 fn perform_legacy_rollback_protection(
-    fdt: &Fdt,
+    mut pci_root: PciRoot<impl ConfigurationAccess>,
     dice_inputs: &PartialInputs,
     cdi_seal: &[u8],
-    instance_hash: Option<Hidden>,
 ) -> Result<(bool, Hidden, bool), RebootReason> {
     info!("Fallback to instance.img based rollback checks");
-    let mut pci_root = initialize_instance_img_device(fdt)?;
-    let (recorded_entry, mut instance_img, header_index) =
-        get_recorded_entry(&mut pci_root, cdi_seal).map_err(|e| {
-            error!("Failed to get entry from instance.img: {e}");
-            RebootReason::InternalError
-        })?;
+    let result = get_recorded_entry(&mut pci_root, cdi_seal);
+    if matches!(result, Err(InstanceError::MissingInstanceImage)) {
+        warn!("instance.img is missing. Falling back to force_new_instance");
+        return force_new_instance();
+    }
+    let (recorded_entry, mut instance_img, header_index) = result.map_err(|e| {
+        error!("Failed to get entry from instance.img: {e}");
+        RebootReason::InternalError
+    })?;
+
     let (new_instance, salt) = if let Some(entry) = recorded_entry {
         check_dice_measurements_match_entry(dice_inputs, &entry)?;
-        let salt = instance_hash.unwrap_or(entry.salt);
+        let salt = entry.salt;
         (false, salt)
     } else {
-        // New instance!
-        let salt = instance_hash.map_or_else(rand::random_array, Ok).map_err(|e| {
-            error!("Failed to generated instance.img salt: {e}");
-            RebootReason::InternalError
-        })?;
-
+        let salt = random_hidden_input()?;
         let entry = EntryBody::new(dice_inputs, &salt);
         record_instance_entry(&entry, cdi_seal, &mut instance_img, header_index).map_err(|e| {
             error!("Failed to get recorded entry in instance.img: {e}");
@@ -184,17 +250,25 @@ fn perform_legacy_rollback_protection(
         })?;
         (true, salt)
     };
-    Ok((new_instance, salt, false))
+
+    const HIDDEN_INPUT_MECHANISM_RNG_BASED: &[u8] = b"RNG_BASED";
+    let mut hasher = Sha512::new();
+    hasher.update(HIDDEN_INPUT_MECHANISM_RNG_BASED);
+    hasher.update(&salt);
+    let salt_for_dice_hidden_input = hasher.digest();
+    Ok((new_instance, salt_for_dice_hidden_input, false))
 }
 
 fn force_new_instance() -> Result<(bool, Hidden, bool), RebootReason> {
     info!("No rollback protection mechanism available: generating a new instance");
-    let salt = rand::random_array().map_err(|e| {
+    Ok((true, random_hidden_input()?, false))
+}
+
+fn random_hidden_input() -> Result<Hidden, RebootReason> {
+    rand::random_array().map_err(|e| {
         error!("Failed to generate salt: {e}");
         RebootReason::InternalError
-    })?;
-
-    Ok((true, salt, false))
+    })
 }
 
 fn check_dice_measurements_match_entry(
@@ -233,31 +307,4 @@ fn should_defer_rollback_protection(fdt: &Fdt) -> Result<bool, RebootReason> {
         RebootReason::InvalidFdt
     })?;
     Ok(defer_rbp.is_some())
-}
-
-/// Set up PCI bus and VirtIO-blk device containing the instance.img partition.
-fn initialize_instance_img_device(
-    fdt: &Fdt,
-) -> Result<PciRoot<impl ConfigurationAccess>, RebootReason> {
-    let pci_info = PciInfo::from_fdt(fdt).map_err(|e| {
-        error!("Failed to detect PCI from DT: {e}");
-        RebootReason::InvalidFdt
-    })?;
-    let swiotlb_range = SwiotlbInfo::new_from_fdt(fdt)
-        .map_err(|e| {
-            error!("Failed to detect swiotlb from DT: {e}");
-            RebootReason::InvalidFdt
-        })?
-        .and_then(|info| info.fixed_range());
-
-    let pci_root = pci::initialize(pci_info).map_err(|e| {
-        error!("Failed to initialize PCI: {e}");
-        RebootReason::InternalError
-    })?;
-    init_shared_pool(swiotlb_range).map_err(|e| {
-        error!("Failed to initialize shared pool: {e}");
-        RebootReason::InternalError
-    })?;
-
-    Ok(pci_root)
 }

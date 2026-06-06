@@ -26,10 +26,7 @@ rust_binary {
         "libservice_vm_manager",
         "libvmclient",
     ],
-    cfgs: select(release_flag("RELEASE_AVF_ENABLE_EARLY_VM"), {
-        true: ["early_vm_enabled"],
-        default: [],
-    }),
+    cfgs: ["early_vm_enabled"],
     prefer_rlib: true,
     system_ext_specific: true,
     compile_multilib: "first",

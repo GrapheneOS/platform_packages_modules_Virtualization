@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<configuration description="Runs libcom_android_compos_ffi_cpp_wrapper_test with SELinux permissive and composd active">
+  <target_preparer class="com.android.tradefed.targetprep.DisableSELinuxTargetPreparer"/>
+  <target_preparer class="com.android.tradefed.targetprep.PushFilePreparer">
+    <option name="cleanup" value="true"/>
+    <option name="push" value="libcom_android_compos_ffi_cpp_wrapper_test-&gt;/data/local/tmp/libcom_android_compos_ffi_cpp_wrapper_test"/>
+  </target_preparer>
+  <test class="com.android.tradefed.testtype.GTest">
+    <option name="native-test-device-path" value="/data/local/tmp"/>
+    <option name="module-name" value="libcom_android_compos_ffi_cpp_wrapper_test"/>
+  </test>
+</configuration>

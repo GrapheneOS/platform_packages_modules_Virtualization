@@ -19,7 +19,7 @@
 
 use crate::instance_starter::{InstanceStarter, MicrofuchsiaInstance};
 use android_system_virtualizationservice::aidl::android::system::virtualizationservice;
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use binder::Strong;
 use virtualizationservice::IVirtualizationService::IVirtualizationService;
 

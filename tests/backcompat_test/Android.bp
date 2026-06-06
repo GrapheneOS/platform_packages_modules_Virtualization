@@ -12,6 +12,7 @@ rust_test {
         "android.system.virtualizationservice-rust",
         "libandroid_logger",
         "libanyhow",
+        "libhypervisor_props",
         "liblibc",
         "libnix",
         "librustutils",

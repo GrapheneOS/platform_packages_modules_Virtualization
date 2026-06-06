@@ -65,6 +65,10 @@ impl ITestService for TestService {
         exit(0)
     }
 
+    fn consumeMemory(&self, _size_bytes: i32) -> BinderResult<()> {
+        unimplemented()
+    }
+
     fn addInteger(&self, a: i32, b: i32) -> BinderResult<i32> {
         a.checked_add(b).ok_or_else(|| Status::new_exception(ExceptionCode::ILLEGAL_ARGUMENT, None))
     }
@@ -124,6 +128,9 @@ impl ITestService for TestService {
     fn getPageSize(&self) -> BinderResult<i32> {
         unimplemented()
     }
+    fn getNumCpus(&self) -> BinderResult<i32> {
+        unimplemented()
+    }
     fn requestCallback(&self, _: &Strong<dyn IAppCallback + 'static>) -> BinderResult<()> {
         unimplemented()
     }
@@ -143,6 +150,27 @@ impl ITestService for TestService {
         unimplemented()
     }
     fn requestEncryptedStoreSetup(&self) -> BinderResult<()> {
+        unimplemented()
+    }
+    fn getHostname(&self) -> BinderResult<String> {
+        unimplemented()
+    }
+    fn mountEncryptedAssets(&self, _: &str) -> BinderResult<String> {
+        unimplemented()
+    }
+    fn getselinuxdomain(&self) -> BinderResult<String> {
+        unimplemented()
+    }
+    fn startUdsServerWithData(&self, _: &str) -> BinderResult<()> {
+        unimplemented()
+    }
+    fn startUdsClientAndGetData(&self) -> BinderResult<String> {
+        unimplemented()
+    }
+    fn getPerUserEncryptedStoragePath(&self, _user_id: i32) -> BinderResult<String> {
+        unimplemented()
+    }
+    fn waitForStorageState(&self, _target_state: i32) -> BinderResult<()> {
         unimplemented()
     }
 }

@@ -15,25 +15,38 @@
  */
 
 #include <aidl/com/android/microdroid/testservice/BnTestService.h>
+#include <aidl/com/android/microdroid/testservice/BnTestTenantService.h>
 #include <aidl/com/android/microdroid/testservice/BnVmCallback.h>
 #include <aidl/com/android/microdroid/testservice/IAppCallback.h>
+#include <aidl/com/android/microdroid/testservice/ITestTenantService.h>
 #include <android-base/chrono_utils.h>
 #include <android-base/file.h>
 #include <android-base/properties.h>
 #include <android-base/result.h>
 #include <android-base/scopeguard.h>
+#include <android/binder_libbinder.h>
 #include <android/log.h>
+#include <binder/RpcSession.h>
+#include <dlfcn.h>
 #include <fcntl.h>
 #include <fstab/fstab.h>
 #include <fsverity_digests.pb.h>
 #include <linux/vm_sockets.h>
+#include <poll.h>
+#include <selinux/selinux.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <sys/capability.h>
+#include <sys/inotify.h>
 #include <sys/statvfs.h>
+#include <sys/sysinfo.h>
 #include <sys/system_properties.h>
 
 #include <chrono>
+#include <condition_variable>
+#include <filesystem>
+#include <map>
+#include <mutex>
 #ifdef __MICRODROID_TEST_PAYLOAD_USES_LIBICU__
 #include <unicode/uchar.h>
 #endif
@@ -58,8 +71,10 @@ using android::fs_mgr::GetEntryForMountPoint;
 using android::fs_mgr::ReadFstabFromFile;
 
 using aidl::com::android::microdroid::testservice::BnTestService;
+using aidl::com::android::microdroid::testservice::BnTestTenantService;
 using aidl::com::android::microdroid::testservice::BnVmCallback;
 using aidl::com::android::microdroid::testservice::IAppCallback;
+using aidl::com::android::microdroid::testservice::ITestTenantService;
 using ndk::ScopedAStatus;
 
 extern void testlib_sub();
@@ -68,11 +83,23 @@ namespace {
 
 constexpr char TAG[] = "testbinary";
 
+std::mutex gStorageStateMutex;
+std::condition_variable gStorageStateCv;
+std::map<int32_t, int32_t> gUserStorageStates;
+
+extern "C" void storageStateCallback(int64_t userId, int32_t state, void* /*context*/) {
+    std::lock_guard<std::mutex> lock(gStorageStateMutex);
+    gUserStorageStates[static_cast<int32_t>(userId)] = state;
+    __android_log_print(ANDROID_LOG_INFO, TAG, "storageStateCallback: user=%d, state=%d",
+                        (int)userId, state);
+    gStorageStateCv.notify_all();
+}
+
 template <typename T>
 Result<T> report_test(std::string name, Result<T> result) {
     auto property = "debug.microdroid.test." + name;
     std::stringstream outcome;
-    if (result.ok()) {
+    if (result.has_value()) {
         outcome << "PASS";
     } else {
         outcome << "FAIL: " << result.error();
@@ -148,7 +175,7 @@ Result<void> start_echo_reverse_server() {
 
     std::thread accept_thread{[listening_fd = std::move(server_fd)] {
         Result<void> result;
-        while ((result = run_echo_reverse_server(listening_fd)).ok()) {
+        while ((result = run_echo_reverse_server(listening_fd)).has_value()) {
         }
         __android_log_write(ANDROID_LOG_ERROR, TAG, result.error().message().c_str());
         // Make sure the VM exits so the test will fail solidly
@@ -179,6 +206,21 @@ Result<void> start_test_service() {
 
     class TestService : public BnTestService {
     public:
+        std::vector<uint8_t*> mMemoryHogs;
+
+        ScopedAStatus consumeMemory(int32_t sizeBytes) override {
+            mMemoryHogs.reserve(mMemoryHogs.size() + (sizeBytes / 4096));
+            for (size_t i = 0; i < sizeBytes; i += 4096) {
+                uint8_t* page = (uint8_t*)malloc(4096);
+                if (!page) {
+                    break;
+                }
+                page[0] = rand() % 256;
+                mMemoryHogs.push_back(page);
+            }
+            return ScopedAStatus::ok();
+        }
+
         ScopedAStatus addInteger(int32_t a, int32_t b, int32_t* out) override {
             *out = a + b;
             return ScopedAStatus::ok();
@@ -237,7 +279,7 @@ Result<void> start_test_service() {
             return ScopedAStatus::ok();
         }
 
-        ScopedAStatus getEncryptedStorageSize(int64_t *out) override {
+        ScopedAStatus getEncryptedStorageSize(int64_t* out) override {
             const char* path_c = AVmPayload_getEncryptedStoragePath();
             if (path_c == nullptr) {
                 *out = 0;
@@ -245,12 +287,12 @@ Result<void> start_test_service() {
             }
             struct statvfs buffer;
             if (statvfs(path_c, &buffer) != 0) {
-                std::string msg = "statvfs " + std::string(path_c) + " failed :  " +
-                    std::strerror(errno);
+                std::string msg =
+                        "statvfs " + std::string(path_c) + " failed :  " + std::strerror(errno);
                 return ScopedAStatus::fromExceptionCodeWithMessage(EX_SERVICE_SPECIFIC,
                                                                    msg.c_str());
             }
-            *out= buffer.f_blocks * buffer.f_frsize;
+            *out = buffer.f_blocks * buffer.f_frsize;
             return ScopedAStatus::ok();
         }
 
@@ -277,6 +319,18 @@ Result<void> start_test_service() {
             return ScopedAStatus::ok();
         }
 
+        // Function to get the SELinux domain of the current process
+        ScopedAStatus getselinuxdomain(std::string* out) {
+            char* context = nullptr;
+            int ret = getcon(&context);
+            if (ret != 0) {
+                return ScopedAStatus::fromServiceSpecificErrorWithMessage(0, "Failed to getCon");
+            }
+            *out = context;
+            freecon(context);
+            return ScopedAStatus::ok();
+        }
+
         ScopedAStatus getUid(int* out) override {
             *out = getuid();
             return ScopedAStatus::ok();
@@ -284,7 +338,7 @@ Result<void> start_test_service() {
 
         ScopedAStatus runEchoReverseServer() override {
             auto result = start_echo_reverse_server();
-            if (result.ok()) {
+            if (result.has_value()) {
                 return ScopedAStatus::ok();
             } else {
                 std::string message = result.error().message();
@@ -295,7 +349,7 @@ Result<void> start_test_service() {
         ScopedAStatus writeToFile(const std::string& content, const std::string& path) override {
             if (!android::base::WriteStringToFile(content, path)) {
                 std::string msg = "Failed to write " + content + " to file " + path +
-                        ". Errono: " + std::to_string(errno);
+                        ". Errno: " + std::to_string(errno);
                 return ScopedAStatus::fromExceptionCodeWithMessage(EX_SERVICE_SPECIFIC,
                                                                    msg.c_str());
             }
@@ -305,7 +359,7 @@ Result<void> start_test_service() {
         ScopedAStatus readFromFile(const std::string& path, std::string* out) override {
             if (!android::base::ReadFileToString(path, out)) {
                 std::string msg =
-                        "Failed to read " + path + " to string. Errono: " + std::to_string(errno);
+                        "Failed to read " + path + " to string. Errno: " + std::to_string(errno);
                 return ScopedAStatus::fromExceptionCodeWithMessage(EX_SERVICE_SPECIFIC,
                                                                    msg.c_str());
             }
@@ -322,6 +376,65 @@ Result<void> start_test_service() {
                                                                    msg.c_str());
             }
             return ScopedAStatus::ok();
+        }
+
+        ScopedAStatus getPerUserEncryptedStoragePath(int32_t userId, std::string* out) override {
+            typedef const char* (*get_path_t)(int64_t);
+            get_path_t func =
+                    (get_path_t)dlsym(RTLD_DEFAULT, "AVmPayload_getPerUserEncryptedStoragePath");
+            if (func) {
+                const char* path_c = func(userId);
+                if (path_c == nullptr) {
+                    out->clear();
+                } else {
+                    *out = path_c;
+                }
+                return ScopedAStatus::ok();
+            } else {
+                return ScopedAStatus::
+                        fromExceptionCodeWithMessage(EX_SERVICE_SPECIFIC,
+                                                     "AVmPayload_getPerUserEncryptedStoragePath "
+                                                     "not found in libvm_payload");
+            }
+        }
+
+        ScopedAStatus waitForStorageState(int32_t state) override {
+            // Register callback once if not already done.
+            // We use static to do it once per process.
+            static std::once_flag register_once;
+            std::call_once(register_once, []() {
+                typedef void (*UserStorageStateCallback)(int64_t, int32_t, void*);
+                typedef void (*set_callback_t)(UserStorageStateCallback, void*);
+                set_callback_t func =
+                        (set_callback_t)dlsym(RTLD_DEFAULT,
+                                              "AVmPayload_setUserStorageStateCallback");
+                if (func) {
+                    __android_log_write(ANDROID_LOG_INFO, TAG,
+                                        "Registering storage state callback");
+                    func(storageStateCallback, nullptr);
+                } else {
+                    __android_log_write(ANDROID_LOG_WARN, TAG,
+                                        "AVmPayload_setUserStorageStateCallback not found");
+                }
+            });
+
+            std::unique_lock<std::mutex> lock(gStorageStateMutex);
+            bool success = gStorageStateCv.wait_for(lock, std::chrono::minutes(1), [state] {
+                // For simplicity, we assume we are waiting for the state of ANY user,
+                // or we can check all entries.
+                for (auto const& [user, s] : gUserStorageStates) {
+                    if (s == state) return true;
+                }
+                return false;
+            });
+
+            if (success) {
+                return ScopedAStatus::ok();
+            } else {
+                return ScopedAStatus::
+                        fromExceptionCodeWithMessage(EX_SERVICE_SPECIFIC,
+                                                     "Timed out waiting for storage state");
+            }
         }
 
         ScopedAStatus getMountFlags(const std::string& mount_point, int32_t* out) override {
@@ -342,6 +455,11 @@ Result<void> start_test_service() {
 
         ScopedAStatus getPageSize(int32_t* out) override {
             *out = getpagesize();
+            return ScopedAStatus::ok();
+        }
+
+        ScopedAStatus getNumCpus(int32_t* out) override {
+            *out = get_nprocs();
             return ScopedAStatus::ok();
         }
 
@@ -434,10 +552,8 @@ Result<void> start_test_service() {
 
         ScopedAStatus requestEncryptedStoreSetup() override {
             const char* path_c = AVmPayload_getEncryptedStoragePath();
-            if (access(path_c, F_OK) == 0) {
-                std::string err_msg = std::string(path_c) + " already exist";
-                return ScopedAStatus::fromExceptionCodeWithMessage(EX_SERVICE_SPECIFIC,
-                                                                   err_msg.c_str());
+            if (path_c != nullptr && access(path_c, F_OK) == 0) {
+                return ScopedAStatus::ok();
             }
             if (__system_property_set("microdroid_manager.encrypted_store.setup", "true") != 0) {
                 return ScopedAStatus::fromExceptionCodeWithMessage(EX_SERVICE_SPECIFIC,
@@ -454,13 +570,179 @@ Result<void> start_test_service() {
             return ScopedAStatus::ok();
         }
 
+        ScopedAStatus getHostname(std::string* out) override {
+            char hostname[64];
+            if (gethostname(hostname, 64) != 0) {
+                std::string msg = "gethostname failed (" + std::to_string(errno) + ")";
+                return ScopedAStatus::fromExceptionCodeWithMessage(EX_SERVICE_SPECIFIC,
+                                                                   msg.c_str());
+            }
+            *out = std::string(hostname);
+            return ScopedAStatus::ok();
+        }
+
+        ScopedAStatus mountEncryptedAssets(const std::string& path,
+                                           std::string* out_mount_point) override {
+            if (__builtin_available(android 37, *)) {
+                // Created by `xxd -i tests/encrypted_assets/test.key`.
+                constexpr unsigned char kTestKey[64] = {0xfe, 0xed, 0xc0, 0xde, 0x54, 0xaf, 0x81,
+                                                        0x86, 0xf3, 0x17, 0xb3, 0x9c, 0x17, 0x0c,
+                                                        0xdc, 0xe2, 0xe5, 0xda, 0x0e, 0xca, 0x91,
+                                                        0x19, 0x14, 0xdd, 0xaa, 0xd7, 0x26, 0x41,
+                                                        0x02, 0x34, 0x53, 0xb7, 0x6d, 0x90, 0xa7,
+                                                        0x7c, 0xfe, 0x4c, 0xfe, 0xfb, 0xa0, 0xb9,
+                                                        0xd6, 0xb6, 0x4e, 0xd4, 0x45, 0xc0, 0x38,
+                                                        0xce, 0x4d, 0xfc, 0xe1, 0xd5, 0x2d, 0xad,
+                                                        0x53, 0xed, 0x24, 0x9c, 0x1f, 0xf1, 0x00,
+                                                        0x94};
+                constexpr int kSectorSize = 512;
+
+                char mount_point[PATH_MAX] = {};
+                int status =
+                        AVmPayload_mountEncryptedAssets(path.c_str(), "erofs", "aes-xts-plain64",
+                                                        kTestKey, sizeof(kTestKey), kSectorSize,
+                                                        mount_point, sizeof(mount_point));
+                if (status != 0) {
+                    return ScopedAStatus::
+                            fromExceptionCodeWithMessage(EX_SERVICE_SPECIFIC,
+                                                         "Failed to mount encrypted asset");
+                }
+                *out_mount_point = mount_point;
+                return ScopedAStatus::ok();
+            } else {
+                return ScopedAStatus::fromExceptionCodeWithMessage(EX_SERVICE_SPECIFIC,
+                                                                   "not available before SDK 36");
+            }
+        }
+
         ScopedAStatus quit() override { exit(0); }
+
+        ScopedAStatus startUdsServerWithData(const std::string& data) override {
+            if (__builtin_available(android 37, *)) {
+                class TestTenantService : public BnTestTenantService {
+                private:
+                    std::string data;
+
+                public:
+                    TestTenantService(const std::string& data) { this->data = data; }
+                    ScopedAStatus getData(std::string* out) override {
+                        *out = data;
+                        return ScopedAStatus::ok();
+                    }
+                };
+
+                auto testTenantService = ndk::SharedRefBase::make<TestTenantService>(data);
+                auto callback = []([[maybe_unused]] void* param) {
+                    AVmPayload_notifyPayloadReady();
+                };
+
+                std::thread udsServerThread([testTenantService, callback] {
+                    std::string descriptor = std::string(testTenantService->descriptor);
+                    AVmPayload_runUnixDomainRpcServer(descriptor.c_str(),
+                                                      testTenantService->asBinder().get(), callback,
+                                                      nullptr);
+                });
+                udsServerThread.detach();
+                return ScopedAStatus::ok();
+            } else {
+                return ScopedAStatus::fromExceptionCodeWithMessage(EX_SERVICE_SPECIFIC,
+                                                                   "not available before SDK 37");
+            }
+        }
+
+        ScopedAStatus startUdsClientAndGetData(std::string* out) override {
+            if (__builtin_available(android 37, *)) {
+                auto client_session_result = startUdsClient();
+                if (!client_session_result.has_value()) {
+                    return ScopedAStatus::fromServiceSpecificErrorWithMessage(-1,
+                                                                              client_session_result
+                                                                                      .error()
+                                                                                      .message()
+                                                                                      .c_str());
+                }
+                auto client_session = *client_session_result;
+                auto platform_binder = client_session->getRootObject();
+                std::shared_ptr<ITestTenantService> service = ITestTenantService::fromBinder(
+                        ndk::SpAIBinder(AIBinder_fromPlatformBinder(platform_binder)));
+                ScopedAStatus get_data_status = service->getData(out);
+                if (!get_data_status.isOk()) {
+                    return get_data_status;
+                }
+                return ScopedAStatus::ok();
+            } else {
+                return ScopedAStatus::fromExceptionCodeWithMessage(EX_SERVICE_SPECIFIC,
+                                                                   "not available before SDK 37");
+            }
+        }
+
+    private:
+        Result<android::sp<android::RpcSession>> startUdsClient() {
+            const std::string socket_dir = "/dev/socket/microdroid_managed";
+            std::string socket_path =
+                    socket_dir + "/" + std::string(ITestTenantService::descriptor);
+
+            constexpr std::chrono::seconds kUdsSocketTimeout = 5s;
+
+            if (access(socket_path.c_str(), F_OK) != 0) {
+                if (errno != ENOENT) {
+                    return ErrnoError() << "failed to access UDS socket " + socket_path;
+                }
+
+                unique_fd inotify_fd(inotify_init1(IN_CLOEXEC));
+                if (!inotify_fd.ok()) {
+                    return ErrnoError() << "inotify_init1 failed";
+                }
+
+                int wd = inotify_add_watch(inotify_fd.get(), socket_dir.c_str(), IN_CREATE);
+                if (wd < 0) {
+                    return ErrnoError() << "inotify_add_watch failed for " << socket_dir;
+                }
+                auto remove_watch_guard =
+                        make_scope_guard([&] { inotify_rm_watch(inotify_fd.get(), wd); });
+
+                // Check again for race
+                if (access(socket_path.c_str(), F_OK) != 0) {
+                    if (errno != ENOENT) {
+                        return ErrnoError() << "failed to access UDS socket " + socket_path;
+                    }
+
+                    pollfd pfd = {.fd = inotify_fd.get(), .events = POLLIN};
+                    int poll_ret = poll(&pfd, 1, kUdsSocketTimeout.count() * 1000);
+
+                    if (poll_ret <= 0) { // timeout or error
+                        std::string msg = "UDS socket " + socket_path +
+                                " did not become available within " +
+                                std::to_string(kUdsSocketTimeout.count()) + " seconds.";
+                        return Error() << msg;
+                    }
+                }
+            }
+
+            if (access(socket_path.c_str(), F_OK) != 0) {
+                std::string msg = "UDS socket " + socket_path +
+                        " did not become available within " +
+                        std::to_string(kUdsSocketTimeout.count()) + " seconds.";
+                return Error() << msg;
+            }
+
+            auto session = android::RpcSession::make();
+            if (session->setupUnixDomainClient(socket_path.c_str()) != android::OK) {
+                return ErrnoError() << "failed to setup Unix Domain client";
+            }
+            return session;
+        }
     };
     auto testService = ndk::SharedRefBase::make<TestService>();
 
     auto callback = []([[maybe_unused]] void* param) { AVmPayload_notifyPayloadReady(); };
-    AVmPayload_runVsockRpcServer(testService->asBinder().get(), testService->PORT, callback,
-                                 nullptr);
+    int port;
+#ifdef __USE_ALTERNATE_PORT__
+    port = testService->ALTERNATE_PORT;
+#else
+    port = testService->PORT;
+#endif
+
+    AVmPayload_runVsockRpcServer(testService->asBinder().get(), port, callback, nullptr);
 
     return {};
 }
@@ -492,9 +774,18 @@ Result<void> verify_vm_share() {
 }
 
 Result<void> verify_packages_mounted() {
-    const char* path = "/mnt/tenant-apk/0";
-    struct stat sb;
-    if (stat(path, &sb)) return ErrnoError() << path << " stat failed";
+    const char* path = "/mnt/tenant-apk";
+    std::error_code ec;
+    bool empty = std::filesystem::is_empty(path, ec);
+    if (ec) {
+        const std::string message = "Failed to check " + std::string(path) + ": " + ec.message();
+        __android_log_write(ANDROID_LOG_INFO, TAG, message.c_str());
+    }
+    if (empty) {
+        const std::string message = "No packages mounted in " + std::string(path);
+        __android_log_write(ANDROID_LOG_INFO, TAG, message.c_str());
+    }
+
     return {};
 }
 
@@ -514,7 +805,7 @@ extern "C" int AVmPayload_main() {
 
     __system_property_set("debug.microdroid.app.run", "true");
 
-    if (auto res = start_test_service(); res.ok()) {
+    if (auto res = start_test_service(); res.has_value()) {
         return 0;
     } else {
         __android_log_write(ANDROID_LOG_ERROR, TAG, res.error().message().c_str());

@@ -16,18 +16,18 @@
 
 //! Utility functions used by API tests.
 
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use avb_bindgen::{
-    avb_footer_validate_and_byteswap, avb_vbmeta_image_header_to_host_byte_order, AvbFooter,
-    AvbVBMetaImageHeader,
+    AvbFooter, AvbVBMetaImageHeader, avb_footer_validate_and_byteswap,
+    avb_vbmeta_image_header_to_host_byte_order,
 };
-use openssl::sha;
+use bssl_crypto::digest::Sha256;
 use pvmfw_avb::{
-    verify_payload, Capability, DebugLevel, Digest, PvmfwVerifyError, VerifiedBootData,
+    Capability, DebugLevel, Digest, PvmfwVerifyError, VerifiedBootData, verify_payload,
 };
 use std::{
     fs,
-    mem::{size_of, transmute, MaybeUninit},
+    mem::{MaybeUninit, size_of, transmute},
     string::String,
 };
 
@@ -42,19 +42,19 @@ pub const PUBLIC_KEY_RSA2048_PATH: &str = "data/testkey_rsa2048_pub.bin";
 pub fn assert_payload_verification_with_initrd_fails(
     kernel: &[u8],
     initrd: &[u8],
-    trusted_public_key: &[u8],
+    trusted_public_keys: &[&[u8]],
     expected_error: PvmfwVerifyError,
 ) -> Result<()> {
-    assert_payload_verification_fails(kernel, Some(initrd), trusted_public_key, expected_error)
+    assert_payload_verification_fails(kernel, Some(initrd), trusted_public_keys, expected_error)
 }
 
 pub fn assert_payload_verification_fails(
     kernel: &[u8],
     initrd: Option<&[u8]>,
-    trusted_public_key: &[u8],
+    trusted_public_keys: &[&[u8]],
     expected_error: PvmfwVerifyError,
 ) -> Result<()> {
-    assert_eq!(expected_error, verify_payload(kernel, initrd, trusted_public_key).unwrap_err());
+    assert_eq!(expected_error, verify_payload(kernel, initrd, trusted_public_keys).unwrap_err());
     Ok(())
 }
 
@@ -131,7 +131,7 @@ pub fn assert_latest_payload_verification_passes(
 ) -> Result<()> {
     let public_key = load_trusted_public_key()?;
     let kernel = load_latest_signed_kernel()?;
-    let verified_boot_data = verify_payload(&kernel, Some(initrd), &public_key)
+    let verified_boot_data = verify_payload(&kernel, Some(initrd), &[&public_key])
         .map_err(|e| anyhow!("Verification failed. Error: {}", e))?;
 
     let footer = extract_avb_footer(&kernel)?;
@@ -147,9 +147,7 @@ pub fn assert_latest_payload_verification_passes(
         public_key: &public_key,
         vbmeta_digest,
         capabilities,
-        // TODO(b/392081737): Capture expected rollback_index from build variables as we
-        // intend on auto-syncing rollback_index with security patch timestamps
-        rollback_index: 2,
+        rollback_index: platform_security_patch_timestamp::TIMESTAMP,
         page_size,
         name: None,
     };
@@ -170,7 +168,7 @@ pub fn assert_payload_without_initrd_passes_verification(
     let verified_boot_data = verify_payload(
         kernel,
         None, // initrd
-        &public_key,
+        &[&public_key],
     )
     .map_err(|e| anyhow!("Verification failed. Error: {}", e))?;
 
@@ -199,7 +197,7 @@ pub fn read_name(kernel: &[u8]) -> Result<Option<String>, PvmfwVerifyError> {
     let verified_boot_data = verify_payload(
         kernel,
         None, // initrd
-        &public_key,
+        &[&public_key],
     )?;
     Ok(verified_boot_data.name)
 }
@@ -209,13 +207,13 @@ pub fn read_page_size(kernel: &[u8]) -> Result<Option<usize>, PvmfwVerifyError> 
     let verified_boot_data = verify_payload(
         kernel,
         None, // initrd
-        &public_key,
+        &[&public_key],
     )?;
     Ok(verified_boot_data.page_size)
 }
 
 pub fn hash(inputs: &[&[u8]]) -> Digest {
-    let mut digester = sha::Sha256::new();
+    let mut digester = Sha256::new();
     inputs.iter().for_each(|input| digester.update(input));
-    digester.finish()
+    digester.digest()
 }

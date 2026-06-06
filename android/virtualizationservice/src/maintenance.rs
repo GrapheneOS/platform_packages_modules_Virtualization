@@ -16,7 +16,7 @@ use android_hardware_security_secretkeeper::aidl::android::hardware::security::s
     ISecretkeeper::ISecretkeeper, SecretId::SecretId,
 };
 use android_system_virtualizationmaintenance::aidl::android::system::virtualizationmaintenance;
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result, anyhow};
 use binder::Strong;
 use log::{error, info, warn};
 use virtualizationmaintenance::IVirtualizationReconciliationCallback::IVirtualizationReconciliationCallback;
@@ -72,6 +72,11 @@ impl State {
             self.inner = Some(InnerState::new()?);
         }
         Ok(self.inner.as_mut().unwrap())
+    }
+
+    /// Return all of the `(vm_id, user_id, app_id)` present in the database.
+    pub fn get_all_vms(&mut self) -> Result<Vec<(VmId, i32, i32)>> {
+        self.get_inner()?.vm_id_db.get_all_vms()
     }
 
     /// Record a new VM ID.  If there is an existing owner (user_id, app_id) for the VM ID,
@@ -234,7 +239,7 @@ impl InnerState {
             return Err(anyhow!("unexpected number of results from callback"));
         }
 
-        for (user_id, present) in users.into_iter().zip(users_exist.into_iter()) {
+        for (user_id, present) in users.into_iter().zip(users_exist) {
             if present {
                 // User is still present, but are all of the associated apps?
                 let mut apps: Vec<i32> = owners
@@ -258,7 +263,7 @@ impl InnerState {
 
                 let missing_apps: Vec<i32> = apps
                     .iter()
-                    .zip(apps_exist.into_iter())
+                    .zip(apps_exist)
                     .filter_map(|(app_id, present)| if present { None } else { Some(*app_id) })
                     .collect();
 

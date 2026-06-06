@@ -19,7 +19,7 @@
 /// struct which is then given to `DeviceMapper` to create a mapper device.
 use crate::DmTargetSpec;
 
-use anyhow::{ensure, Context, Result};
+use anyhow::{Context, Result, ensure};
 use std::io::Write;
 use std::mem::size_of;
 use std::path::Path;
@@ -44,7 +44,7 @@ pub enum CipherType {
     AES256XTS,
 }
 impl CipherType {
-    fn get_kernel_crypto_name(&self) -> &str {
+    pub fn get_kernel_crypto_name(&self) -> &str {
         match *self {
             // We use "plain64" as the IV/nonce generation algorithm -
             // which basically is the sector number.
@@ -53,7 +53,7 @@ impl CipherType {
         }
     }
 
-    fn get_required_key_size(&self) -> usize {
+    pub fn get_required_key_size(&self) -> usize {
         match *self {
             // AES-256-HCTR2 takes a 32-byte key
             CipherType::AES256HCTR2 => 32,
@@ -63,7 +63,7 @@ impl CipherType {
         }
     }
 
-    fn validata_key_size(&self, key_size: usize) -> bool {
+    pub fn validata_key_size(&self, key_size: usize) -> bool {
         key_size == self.get_required_key_size()
     }
 }

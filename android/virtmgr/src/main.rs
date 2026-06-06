@@ -17,6 +17,7 @@
 mod aidl;
 mod atom;
 mod composite;
+mod cpu_utils;
 mod crosvm;
 mod debug_config;
 mod dt_overlay;
@@ -24,16 +25,19 @@ mod host_services;
 mod payload;
 mod secretkeeper;
 mod selinux;
+mod virtualization_service;
 mod virtualmachine;
+mod vm_profiles;
 
-use crate::virtualmachine::VirtualizationService;
-use anyhow::{bail, Result};
+use crate::virtualization_service::VirtualizationService;
+use anyhow::{Result, bail};
 use binder::{BinderFeatures, ProcessState};
 use clap::Parser;
-use log::{error, info, LevelFilter};
-use nix::unistd::{setpgid, write, Pid, Uid};
+use command_fds::inherited::{init_inherited_fds, take_fd_ownership};
+use log::{LevelFilter, error, info};
+use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, sigaction};
+use nix::unistd::{Pid, Uid, setpgid, write};
 use rpcbinder::{FileDescriptorTransportMode, RpcServer};
-use rustutils::inherited_fd::take_fd_ownership;
 use std::os::unix::io::{AsFd, RawFd};
 use std::os::unix::raw::{pid_t, uid_t};
 use std::sync::LazyLock;
@@ -84,8 +88,7 @@ fn check_vm_support() -> Result<()> {
 fn main() {
     // SAFETY: This is very early in the process. Nobody has taken ownership of the inherited FDs
     // yet.
-    unsafe { rustutils::inherited_fd::init_once() }
-        .expect("Failed to take ownership of inherited FDs");
+    unsafe { init_inherited_fds() }.expect("Failed to take ownership of inherited FDs");
 
     android_logger::init_once(
         android_logger::Config::default()
@@ -133,21 +136,42 @@ fn main() {
         .expect("Failed to start RpcServer");
     server.set_supported_file_descriptor_transport_modes(&[FileDescriptorTransportMode::Unix]);
 
+    let server = std::sync::Arc::new(server);
+
+    // Give a weak reference of the server to the service so that it can shut down the server.
+    use binder::binder_impl::Binder;
+    let binder: Binder<aidl::BnVirtualizationService> =
+        service.as_binder().clone().try_into().unwrap();
+    let service_impl: &VirtualizationService = binder.downcast_binder().unwrap();
+    service_impl.set_server(std::sync::Arc::downgrade(&server));
+
     info!("Started VirtualizationService RpcServer. Ready to accept connections");
 
     // Signal readiness to the caller by closing our end of the pipe.
-    write(ready_fd.as_fd(), "o".as_bytes())
-        .expect("Failed to write a single character through ready_fd");
+    if let Err(e) = write(ready_fd.as_fd(), "o".as_bytes()) {
+        error!(
+            "Failed to signal to the VM client that virtmgr is ready. Is the client dead?: {:#}",
+            e
+        );
+        std::process::exit(1);
+    }
     drop(ready_fd);
+
+    let sa_flags = SaFlags::empty();
+    let sa_mask = SigSet::empty();
+    let sa = SigAction::new(SigHandler::SigIgn, sa_flags, sa_mask);
+    // Ignore SIGTERM in virtmgr and crosvm to allow the VM to shutdown gracefully.
+    // As part of the shutdown sequence, processes receive SIGTERM, which leads to
+    // Virtualizationservice requesting a shutdown of the VM. However, virtmgr and crosvm also
+    // receive SIGTERM which then leads to those processes dying.
+    // SAFETY: we don't do anything in the handler
+    unsafe { sigaction(Signal::SIGTERM, &sa) }.expect("failed to set sigaction for SIGTERM");
 
     server.join();
     info!("Shutting down VirtualizationService RpcServer");
 
     // Do all the standard cleanup we can, mainly to make sure we join logging threads.
-    use binder::binder_impl::Binder;
-    let binder: Binder<aidl::BnVirtualizationService> = service.as_binder().try_into().unwrap();
-    let service: &VirtualizationService = binder.downcast_binder().unwrap();
-    service.get_vms().iter().for_each(|vm| {
+    service_impl.get_vms().iter().for_each(|vm| {
         if let Err(e) = vm.kill() {
             error!("VM (cid: {}) did not die when I tried to kill it: {:#}", vm.cid, e);
         }

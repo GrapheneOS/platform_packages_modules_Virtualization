@@ -23,12 +23,11 @@ use std::ffi::CString;
 use std::fs;
 use std::ops::Range;
 
-const TEST_TREE_WITH_ONE_MEMORY_RANGE_PATH: &str = "data/test_tree_one_memory_range.dtb";
-const TEST_TREE_WITH_MULTIPLE_MEMORY_RANGES_PATH: &str =
-    "data/test_tree_multiple_memory_ranges.dtb";
-const TEST_TREE_WITH_EMPTY_MEMORY_RANGE_PATH: &str = "data/test_tree_empty_memory_range.dtb";
-const TEST_TREE_WITH_NO_MEMORY_NODE_PATH: &str = "data/test_tree_no_memory_node.dtb";
-const TEST_TREE_PHANDLE_PATH: &str = "data/test_tree_phandle.dtb";
+const TEST_TREE_WITH_ONE_MEMORY_RANGE_PATH: &str = "test_tree_one_memory_range.dtb";
+const TEST_TREE_WITH_MULTIPLE_MEMORY_RANGES_PATH: &str = "test_tree_multiple_memory_ranges.dtb";
+const TEST_TREE_WITH_EMPTY_MEMORY_RANGE_PATH: &str = "test_tree_empty_memory_range.dtb";
+const TEST_TREE_WITH_NO_MEMORY_NODE_PATH: &str = "test_tree_no_memory_node.dtb";
+const TEST_TREE_PHANDLE_PATH: &str = "test_tree_phandle.dtb";
 
 #[test]
 fn retrieving_memory_from_fdt_with_one_memory_range_succeeds() {
@@ -251,7 +250,7 @@ fn node_nop() {
 }
 
 #[test]
-fn node_add_subnode_with_namelen() {
+fn node_add_subnode_raw() {
     let mut data = fs::read(TEST_TREE_PHANDLE_PATH).unwrap();
     data.resize(data.len() * 2, 0_u8);
 
@@ -264,13 +263,13 @@ fn node_add_subnode_with_namelen() {
     for len in 0..subnode_name.to_bytes().len() {
         let name = &subnode_name.to_bytes()[0..len];
         let node = fdt.node(node_path).unwrap().unwrap();
-        assert_eq!(Ok(None), node.subnode_with_name_bytes(name));
+        assert_eq!(Ok(None), node.subnode_raw(name));
 
         let node = fdt.node_mut(node_path).unwrap().unwrap();
-        let _ = node.add_subnode_with_namelen(subnode_name, len).unwrap();
+        let _ = node.add_subnode_raw(name).unwrap();
 
         let node = fdt.node(node_path).unwrap().unwrap();
-        assert_ne!(Ok(None), node.subnode_with_name_bytes(name));
+        assert_ne!(Ok(None), node.subnode_raw(name));
     }
 
     let node_path = node_path.to_str().unwrap();
@@ -304,7 +303,7 @@ fn node_subnode_with_name_bytes() {
 
     let name = b"node_aaaaa";
     let root = fdt.root();
-    let node = root.subnode_with_name_bytes(&name[0..6]).unwrap();
+    let node = root.subnode_raw(&name[0..6]).unwrap();
     assert_ne!(None, node);
     let node = node.unwrap();
 
@@ -533,4 +532,43 @@ fn node_descendants_lifetime() {
         // Make first_descendant to be dropped
     };
     assert_eq!(Ok(c"node_a"), first_descendant_name);
+}
+
+#[test]
+fn node_mut_find_or_add_subnode_mut() {
+    let mut data = fs::read(TEST_TREE_PHANDLE_PATH).unwrap();
+    data.resize(data.len() * 2, 0);
+
+    let fdt = Fdt::from_mut_slice(&mut data).unwrap();
+    fdt.unpack().unwrap();
+
+    let path = c"/node_z/node_zz/node_zza";
+
+    let node = path
+        .to_bytes()
+        .split(|c| *c == b'/')
+        .filter(|&component| !component.is_empty())
+        .try_fold(fdt.root_mut(), |node, name| node.find_or_add_subnode_raw(name))
+        .unwrap();
+    assert_eq!(Ok(c"node_zza"), node.as_node().name());
+
+    let node = fdt.node(path).unwrap().unwrap();
+    assert_eq!(Ok(c"node_zza"), node.name());
+}
+
+#[test]
+fn fdt_find_or_add_node_mut() {
+    let mut data = fs::read(TEST_TREE_PHANDLE_PATH).unwrap();
+    data.resize(data.len() * 2, 0);
+
+    let fdt = Fdt::from_mut_slice(&mut data).unwrap();
+    fdt.unpack().unwrap();
+
+    let path = c"/node_z/node_zz/node_zza";
+    assert_eq!(Ok(None), fdt.node(path));
+    let node = fdt.find_or_add_node_mut(path).unwrap();
+    assert_eq!(Ok(c"node_zza"), node.as_node().name());
+
+    let node = fdt.node(path).unwrap().unwrap();
+    assert_eq!(Ok(c"node_zza"), node.name());
 }

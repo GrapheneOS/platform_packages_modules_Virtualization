@@ -21,13 +21,13 @@ use alloc::vec;
 use alloc::vec::Vec;
 use ciborium::value::Value;
 use coset::{
-    iana::{self, EnumI64},
     Algorithm, AsCborValue, CborSerializable, CoseKey, KeyOperation, KeyType, Label,
+    iana::{self, EnumI64},
 };
 use diced_open_dice::{
-    derive_cdi_private_key_seed, keypair_from_seed, retry_bcc_format_config_descriptor,
-    retry_bcc_main_flow, retry_dice_main_flow, CdiValues, Config, DiceConfigValues, DiceError,
-    DiceMode, InputValues, OwnedDiceArtifacts, Result, CDI_SIZE, HASH_SIZE, HIDDEN_SIZE,
+    CDI_SIZE, CdiValues, Config, DiceConfigValues, DiceError, DiceMode, HASH_SIZE, HIDDEN_SIZE,
+    InputValues, OwnedDiceArtifacts, Result, derive_cdi_private_key_seed, keypair_from_seed,
+    retry_bcc_format_config_descriptor, retry_bcc_main_flow, retry_dice_main_flow,
 };
 use log::error;
 
@@ -104,7 +104,7 @@ pub(crate) fn fake_dice_artifacts_up_to_pvmfw() -> Result<(CdiValues, Vec<u8>)> 
     })?;
 
     // Gets the root public key in DICE chain.
-    let (public_key, _) = keypair_from_seed(private_key_seed.as_array()).map_err(|e| {
+    let (public_key, _) = keypair_from_seed(None, private_key_seed.as_array()).map_err(|e| {
         error!("Failed to generate key pair: {e}");
         e
     })?;
@@ -159,7 +159,7 @@ pub fn fake_service_vm_dice_artifacts() -> Result<OwnedDiceArtifacts> {
         component_version: Some(12),
         resettable: true,
         rkp_vm_marker: true,
-        security_version: Some(10),
+        security_version: Some(platform_security_patch_timestamp::TIMESTAMP),
     };
     let config_descriptor = retry_bcc_format_config_descriptor(&config_values)?;
     let input_values = InputValues::new(

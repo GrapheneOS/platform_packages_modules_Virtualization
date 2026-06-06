@@ -45,7 +45,7 @@ Result<Ed25519KeyPair> getSigningKey() {
 
 int write_public_key() {
     auto key_pair = getSigningKey();
-    if (!key_pair.ok()) {
+    if (!key_pair.has_value()) {
         LOG(ERROR) << key_pair.error();
         return 1;
     }
@@ -77,7 +77,7 @@ int sign_input() {
     }
 
     auto key_pair = getSigningKey();
-    if (!key_pair.ok()) {
+    if (!key_pair.has_value()) {
         LOG(ERROR) << key_pair.error();
         return 1;
     }
@@ -85,7 +85,7 @@ int sign_input() {
     auto signature =
             compos_key::sign(key_pair->private_key,
                              reinterpret_cast<const uint8_t*>(to_sign.data()), to_sign.size());
-    if (!signature.ok()) {
+    if (!signature.has_value()) {
         LOG(ERROR) << signature.error();
         return 1;
     }

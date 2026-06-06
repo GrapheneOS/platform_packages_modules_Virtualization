@@ -19,11 +19,20 @@ import android.app.Application as AndroidApplication
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import com.android.virtualization.terminal.new2.core.Installer
+import com.android.virtualization.terminal.new2.core.VmController
 
 public class Application : AndroidApplication() {
     override fun onCreate() {
         super.onCreate()
+        initialize()
+        Installer.initialize(this)
+        VmController.initialize(this)
         setupNotificationChannels()
+    }
+
+    private fun initialize() {
+        betterBugEnabled = BetterBugLauncher.isBetterBugEnabled(this)
     }
 
     private fun setupNotificationChannels() {
@@ -32,7 +41,7 @@ public class Application : AndroidApplication() {
         nm.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_LONG_RUNNING_ID,
-                getString(R.string.notification_channel_long_running_name),
+                getString(R.string.notif_channel_long_running),
                 NotificationManager.IMPORTANCE_DEFAULT,
             )
         )
@@ -40,7 +49,7 @@ public class Application : AndroidApplication() {
         nm.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_SYSTEM_EVENTS_ID,
-                getString(R.string.notification_channel_system_events_name),
+                getString(R.string.notif_channel_system_events),
                 NotificationManager.IMPORTANCE_HIGH,
             )
         )
@@ -49,6 +58,10 @@ public class Application : AndroidApplication() {
     companion object {
         const val CHANNEL_LONG_RUNNING_ID = "long_running"
         const val CHANNEL_SYSTEM_EVENTS_ID = "system_events"
+
+        // Primitives can't be lazyinit. Provide default.
+        var betterBugEnabled: Boolean = false
+            private set
 
         fun getInstance(c: Context): Application = c.getApplicationContext() as Application
     }

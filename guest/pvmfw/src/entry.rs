@@ -18,14 +18,14 @@ use crate::arch::payload::jump_to_payload;
 use crate::config;
 use crate::memory::MemorySlices;
 use core::slice;
+use log::LevelFilter;
 use log::error;
 use log::warn;
-use log::LevelFilter;
 use vmbase::{
     bzimage, configure_heap, console_writeln, limit_stack_size, main,
     memory::{
-        flush, map_image_footer, unshare_all_memory, unshare_all_mmio_except_uart, unshare_uart,
-        MemoryTrackerError, SIZE_256KB, SIZE_4KB,
+        MemoryTrackerError, SIZE_4KB, SIZE_640KB, flush, map_image_footer, unshare_all_memory,
+        unshare_all_mmio_except_uart, unshare_uart,
     },
     power::reboot,
 };
@@ -67,7 +67,7 @@ impl RebootReason {
 }
 
 main!(start);
-configure_heap!(SIZE_256KB);
+configure_heap!(SIZE_640KB);
 limit_stack_size!(SIZE_4KB * 12);
 
 #[derive(Debug)]
@@ -165,25 +165,18 @@ fn main_wrapper<'a>(argv: &[usize]) -> Result<(NextStage, MemorySlices<'a>), Reb
         RebootReason::InvalidConfig
     })?;
 
-    let config_entries = appended.get_entries();
+    let mut config_entries = appended.get_entries();
 
     let mut slices = MemorySlices::new(boot_args)?;
 
     // This wrapper allows main() to be blissfully ignorant of platform details.
-    let (preserved_memory, debuggable_payload) = crate::main(
-        slices.fdt,
-        slices.kernel,
-        slices.ramdisk,
-        config_entries.dice_handover.as_deref(),
-        config_entries.debug_policy,
-        config_entries.vm_dtbo,
-        config_entries.vm_ref_dt,
-        config_entries.reserved_mem.as_deref(),
-    )?;
+    let (preserved_memory, debuggable_payload) =
+        crate::main(slices.fdt, slices.kernel, slices.ramdisk, &mut config_entries)?;
     if !preserved_memory.is_empty() {
         flush(preserved_memory);
         slices.add_preserved_memory(preserved_memory);
 
+        // Add the DICE reserved memory region to the E820 map
         if let Some(boot_params) = slices.boot_params.as_mut() {
             boot_params.push_e820_entry(
                 preserved_memory.as_ptr() as usize as u64,

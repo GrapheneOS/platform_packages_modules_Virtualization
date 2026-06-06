@@ -12,17 +12,19 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-
-ifeq ($(findstring enabled, $(TRUSTY_SYSTEM_VM)),enabled)
-
 # This is the default set of packages to load the trusty system vm.
 # It can be overridden by device-specific configuration.
 TRUSTY_SYSTEM_VM_PRODUCT_PACKAGES ?= trusty_security_vm.elf \
 	trusty_security_vm_launcher \
 	trusty_security_vm_launcher.rc \
-	trusty_security_vm_rpc_services.json \
+	trusty_security_vm_instance_id \
+	trusty_security_vm_rpc_services-base.json \
 	early_vms.xml \
 
-PRODUCT_PACKAGES += $(TRUSTY_SYSTEM_VM_PRODUCT_PACKAGES)
-
+ifeq ($(TRUSTY_SYSTEM_VM), enabled_with_placeholder_trusted_hal)
+TRUSTY_SYSTEM_VM_PRODUCT_PACKAGES += trusty_security_vm_rpc_services-with_placeholders_thal.json
 endif
+
+PRODUCT_PACKAGES += \
+	keymint_provisioning_tool \
+	$(TRUSTY_SYSTEM_VM_PRODUCT_PACKAGES) \

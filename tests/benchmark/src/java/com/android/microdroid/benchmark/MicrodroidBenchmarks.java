@@ -99,7 +99,7 @@ public class MicrodroidBenchmarks extends MicrodroidDeviceTestBase {
     private static final double SIZE_MB = 1024.0 * 1024.0;
     private static final double NANO_TO_MILLI = 1_000_000.0;
     private static final double NANO_TO_MICRO = 1_000.0;
-    private static final String MICRODROID_IMG_PREFIX = "microdroid_";
+    private static final String MICRODROID_IMG_PREFIX = "microdroid";
     private static final String MICRODROID_IMG_SUFFIX = ".img";
     static final long ENCRYPTED_STORE_SIZE = 1_073_741_824; // 1G
 
@@ -156,29 +156,39 @@ public class MicrodroidBenchmarks extends MicrodroidDeviceTestBase {
 
     @After
     public void tearDown() throws IOException {
+        deleteAllExistingVMsByApp();
         if (mTeardownDebugfs) {
             executeCommand("umount /sys/kernel/debug");
         }
     }
 
-    private boolean canBootMicrodroidWithMemory(int mem)
+    // This method must always return in bounded time.
+    // Payload-start failure (e.g. due to insufficient RAM) is expected
+    // and must be reported via Optional.empty(), not by blocking or retrying
+    private OptionalLong canBootMicrodroidWithMemory(int mem)
             throws VirtualMachineException, InterruptedException, IOException {
         VirtualMachineConfig normalConfig =
-                newVmConfigBuilderWithPayloadBinary("MicrodroidIdleNativeLib.so")
+                newVmConfigBuilderWithPayloadConfig("assets/vm_config_io.json")
                         .setDebugLevel(DEBUG_LEVEL_NONE)
                         .setMemoryBytes(mem * ONE_MEBI)
                         .setShouldUseHugepages(true)
                         .build();
+        // Create a fresh VM for this attempt
+        forceCreateNewVirtualMachine("test_vm_minimum_memory", normalConfig);
+        VirtualMachine vm = getVirtualMachineManager().get("test_vm_minimum_memory");
+        MemoryUsageListener listener = new MemoryUsageListener(this::executeCommand);
+        BenchmarkVmListener vmListener = BenchmarkVmListener.create(listener);
 
-        // returns true if succeeded at least once.
-        final int trialCount = 5;
-        for (int i = 0; i < trialCount; i++) {
-            forceCreateNewVirtualMachine("test_vm_minimum_memory", normalConfig);
+        // IMPORTANT:
+        // - true  -> payload successfully started
+        // - false -> payload did not start (expected for low RAM)
+        boolean finished = vmListener.tryRunToFinish(TAG, vm);
 
-            if (tryBootVm(TAG, "test_vm_minimum_memory").payloadStarted) return true;
+        if (finished && listener.mCrosvm != null) {
+            // Success case: payload started, RSS is valid
+            return OptionalLong.of(listener.mCrosvm.mGuestRss / 1024);
         }
-
-        return false;
+        return OptionalLong.empty();
     }
 
     @Test
@@ -186,14 +196,18 @@ public class MicrodroidBenchmarks extends MicrodroidDeviceTestBase {
             throws VirtualMachineException, InterruptedException, IOException {
         assume().withMessage("Skip on CF; too slow").that(isCuttlefish()).isFalse();
 
-        int lo = 16, hi = 512, minimum = 0;
+        setupDebugfs();
+
+        int lo = 16, hi = 512;
+        long minimumRss = 0;
         boolean found = false;
 
         while (lo <= hi) {
             int mid = (lo + hi) / 2;
-            if (canBootMicrodroidWithMemory(mid)) {
+            OptionalLong rss = canBootMicrodroidWithMemory(mid);
+            if (rss.isPresent()) {
                 found = true;
-                minimum = mid;
+                minimumRss = rss.getAsLong();
                 hi = mid - 1;
             } else {
                 lo = mid + 1;
@@ -203,7 +217,7 @@ public class MicrodroidBenchmarks extends MicrodroidDeviceTestBase {
         assertThat(found).isTrue();
 
         Bundle bundle = new Bundle();
-        bundle.putInt(METRIC_NAME_PREFIX + "minimum_required_memory", minimum);
+        bundle.putLong(METRIC_NAME_PREFIX + "minimum_required_memory", minimumRss);
         mInstrumentation.sendStatus(0, bundle);
     }
 
@@ -343,6 +357,12 @@ public class MicrodroidBenchmarks extends MicrodroidDeviceTestBase {
                     name.substring(
                             MICRODROID_IMG_PREFIX.length(),
                             name.length() - MICRODROID_IMG_SUFFIX.length());
+            if (base.startsWith("_")) {
+                base = base.substring(1);
+            }
+            if (base.length() == 0) {
+                base = "system";
+            }
             String metric = METRIC_NAME_PREFIX + "img_size_" + base + "_MB";
             double size = Files.size(file.toPath()) / SIZE_MB;
             bundle.putDouble(metric, size);
@@ -380,6 +400,10 @@ public class MicrodroidBenchmarks extends MicrodroidDeviceTestBase {
     }
 
     private void testVirtioBlkReadRate(boolean isRand) throws Exception {
+        assume().withMessage("VirtIO block devices benchmarks work only on debuggable builds")
+                .that(android.os.Build.isDebuggable())
+                .isTrue();
+
         VirtualMachineConfig config =
                 newVmConfigBuilderWithPayloadConfig("assets/vm_config_io.json")
                         .setDebugLevel(DEBUG_LEVEL_NONE)
@@ -413,7 +437,7 @@ public class MicrodroidBenchmarks extends MicrodroidDeviceTestBase {
     }
 
     private static class VirtioBlkListener implements BenchmarkVmListener.InnerListener {
-        private static final String FILENAME = APEX_ETC_FS + "microdroid_super.img";
+        private static final String FILENAME = "/dev/block/by-name/system_a";
 
         private final List<Double> mReadRates;
         private final boolean mIsRand;
@@ -603,7 +627,7 @@ public class MicrodroidBenchmarks extends MicrodroidDeviceTestBase {
         @Override
         public void onPayloadReady(VirtualMachine vm, IBenchmarkService service)
                 throws RemoteException {
-            int vmPid = ProcessUtil.getCrosvmPid(Os.getpid(), "test_vm_mem_usage", mShellExecutor);
+            int vmPid = ProcessUtil.getCrosvmPid(Os.getpid(), vm.getName(), mShellExecutor);
 
             mMemTotal = service.getMemInfoEntry("MemTotal");
             mMemFree = service.getMemInfoEntry("MemFree");
@@ -1141,7 +1165,7 @@ public class MicrodroidBenchmarks extends MicrodroidDeviceTestBase {
                         () -> {
                             try {
                                 List<Double> writeThroughput = new ArrayList<>();
-                                BenchmarkVmListener.create(
+                                BenchmarkVmListener.createIgnoreErrors(
                                                 new EncryptedstoreBenchmarkListener(
                                                         writeThroughput,
                                                         /* measureWrite */ true,
@@ -1160,7 +1184,7 @@ public class MicrodroidBenchmarks extends MicrodroidDeviceTestBase {
                         () -> {
                             try {
                                 List<Double> readThroughput = new ArrayList<>(1);
-                                BenchmarkVmListener.create(
+                                BenchmarkVmListener.createIgnoreErrors(
                                                 new EncryptedstoreBenchmarkListener(
                                                         readThroughput, /* measureWrite */ false))
                                         .runToFinish(TAG, vm);

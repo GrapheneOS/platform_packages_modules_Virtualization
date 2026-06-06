@@ -74,12 +74,6 @@ import com.android.microdroid.testservice.IVmCallback;
 import com.android.system.virtualmachine.flags.Flags;
 import com.android.virt.vm_attestation.testservice.IAttestationService.AttestationStatus;
 import com.android.virt.vm_attestation.testservice.IAttestationService.SigningResult;
-import com.android.virt.vm_attestation.util.X509Utils;
-
-import co.nstant.in.cbor.CborDecoder;
-import co.nstant.in.cbor.model.Array;
-import co.nstant.in.cbor.model.DataItem;
-import co.nstant.in.cbor.model.MajorType;
 
 import com.google.common.base.Strings;
 import com.google.common.truth.BooleanSubject;
@@ -94,7 +88,6 @@ import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
 
 import java.io.BufferedReader;
-import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -107,7 +100,6 @@ import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.security.cert.X509Certificate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -130,6 +122,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     private static final String TAG = "MicrodroidTests";
     private static final String TEST_APP_PACKAGE_NAME = "com.android.microdroid.test";
     private static final String VM_ATTESTATION_PAYLOAD_PATH = "libvm_attestation_test_payload.so";
+
     private static final String VM_ATTESTATION_MESSAGE = "Hello RKP from AVF!";
     private static final long TOLERANCE_BYTES = 400_000;
     private static final int ENCRYPTED_STORAGE_BYTES = 4_000_000;
@@ -139,6 +132,11 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
 
     private static final String ENCRYPTED_STORE_KEK_ON_CE_TEST_PACKAGE_NAME =
             "com.android.microdroid.test_enc_store_kek_on_ce";
+
+    private static final String TEST_FILE_PATH = "/mnt/encryptedstore/test.txt";
+    private static final String MICRODROID_APK_PATH = "/mnt/apk";
+    private static final String MICRODROID_APK_IDSIG_PATH =
+            "/dev/block/by-name/microdroid-apk-idsig";
 
     @Rule public Timeout globalTimeout = Timeout.seconds(300);
 
@@ -177,10 +175,36 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
 
     @After
     public void tearDown() {
+        for (VirtualMachine vm : mCreatedVms) {
+            try {
+                vm.close();
+            } catch (Exception ignored) {
+            }
+        }
+        mCreatedVms.clear();
+        VirtualMachineManager vmm = getVirtualMachineManager();
+        if (vmm != null) {
+            try {
+                vmm.testOnlyDeregisterService();
+            } catch (NoSuchMethodError e) {
+                Log.w(TAG, "testOnlyDeregisterService is not available on this APEX module", e);
+            }
+        }
+        deleteAllExistingVMsByApp();
         revokePermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION);
         // Some tests might install additional apks, so we need to clean them up here.
         uninstallApp(RELAXED_ROLLBACK_PROTECTION_SCHEME_TEST_PACKAGE_NAME);
         uninstallApp(ENCRYPTED_STORE_KEK_ON_CE_TEST_PACKAGE_NAME);
+    }
+
+    private final List<VirtualMachine> mCreatedVms = new ArrayList<>();
+
+    @Override
+    public VirtualMachine forceCreateNewVirtualMachine(String name, VirtualMachineConfig config)
+            throws VirtualMachineException {
+        VirtualMachine vm = super.forceCreateNewVirtualMachine(name, config);
+        mCreatedVms.add(vm);
+        return vm;
     }
 
     private static final String EXAMPLE_STRING = "Literally any string!! :)";
@@ -224,6 +248,102 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
+    @CddTest(requirements = {"3.1/C-0-1"})
+    @GmsTest(requirements = {"GMS-3-7.1-001.002"})
+    public void testMicrodroidBoots() throws Exception {
+        assumeSupportedDevice();
+        grantPermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION);
+
+        VirtualMachineConfig.Builder builder =
+                newVmConfigBuilderWithPayloadConfig("assets/vm_config.json")
+                        .setDebugLevel(DEBUG_LEVEL_FULL)
+                        .setMemoryBytes(minMemoryRequired())
+                        .setCpuTopology(CPU_TOPOLOGY_MATCH_HOST)
+                        .setVmOutputCaptured(true);
+
+        testMicrodroidBootsWithBuilder("test_microdroid_boots", builder);
+    }
+
+    private void testMicrodroidBootsWithBuilder(String name, VirtualMachineConfig.Builder builder)
+            throws Exception {
+        VirtualMachineConfig config = builder.build();
+        VirtualMachine vm = forceCreateNewVirtualMachine(name, config);
+
+        CompletableFuture<Boolean> testCompleted = new CompletableFuture<>();
+
+        VmEventListener listener =
+                new VmEventListener() {
+                    @Override
+                    public void onPayloadReady(VirtualMachine vm) {
+                        try {
+                            ITestService testService =
+                                    ITestService.Stub.asInterface(
+                                            vm.connectToVsockServer(ITestService.PORT));
+
+                            // Check if the APK & its idsig partitions exist
+                            int apkMode = testService.getFilePermissions(MICRODROID_APK_PATH);
+                            assertThat(apkMode & OsConstants.S_IFMT).isEqualTo(OsConstants.S_IFDIR);
+                            assertThat(apkMode & 0777).isEqualTo(getExpectedApkPermissions());
+
+                            String buildType = SystemProperties.get("ro.build.type");
+                            boolean nonUserBuild =
+                                    !buildType.isEmpty() && !"user".equals(buildType);
+                            if (nonUserBuild) {
+                                int idsigMode =
+                                        testService.getFilePermissions(MICRODROID_APK_IDSIG_PATH);
+                                assertThat(idsigMode & OsConstants.S_IFMT)
+                                        .isEqualTo(OsConstants.S_IFBLK);
+                                assertThat(idsigMode & 0777).isAnyOf(0660, 0600);
+                            }
+
+                            // Check if the native library in the APK has correct filesystem info
+                            String abilist = testService.readProperty("ro.product.cpu.abilist");
+                            String[] abis = abilist.split(",");
+                            assertWithMessage("Incorrect ABI list").that(abis).hasLength(1);
+
+                            // Check cpu topology
+                            int numCpus = testService.getNumCpus();
+                            int hostCpus = Runtime.getRuntime().availableProcessors();
+                            assertThat(numCpus).isEqualTo(hostCpus);
+
+                            // Verify SELinux Domain (extracted helper)
+                            verifyPayloadSelinuxDomain(testService);
+
+                            UiAutomation uiAutomation =
+                                    InstrumentationRegistry.getInstrumentation().getUiAutomation();
+                            String vmList =
+                                    runInShell(
+                                            TAG,
+                                            uiAutomation,
+                                            "/apex/com.android.virt/bin/vm list");
+                            assertThat(vmList)
+                                    .contains("requesterUid: " + android.os.Process.myUid());
+
+                            testCompleted.complete(true);
+                        } catch (Throwable e) {
+                            testCompleted.completeExceptionally(e);
+                        } finally {
+                            forceStop(vm);
+                        }
+                    }
+                };
+
+        listener.runToFinish(TAG, vm);
+
+        if (!testCompleted.getNow(false)) {
+            try {
+                testCompleted.get();
+            } catch (Exception e) {
+                throw new RuntimeException(
+                        "Test failed with exception. Log output: " + listener.getLogOutput(), e);
+            }
+        }
+
+        // Verify logs for unexpected denials (extracted helper)
+        verifyNoUnexpectedSelinuxDenials(listener.getConsoleOutput(), listener.getLogOutput());
+    }
+
+    @Test
     public void createTwice() throws Exception {
         VirtualMachineManager vmm = getVirtualMachineManager();
         VirtualMachineConfig config =
@@ -233,18 +353,72 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         String name = "test_vm_createTwice";
         deleteVirtualMachineIfExists(name);
         try (VirtualMachine vm = vmm.create(name, config)) {
-            assertThrows(VirtualMachineException.class, () -> vmm.create(name, config));
+            assertThrowsVmException(
+                    () -> vmm.create(name, config),
+                    VirtualMachineException.CODE_NAME_ALREADY_EXISTS,
+                    null);
         }
     }
 
     @Test
-    @CddTest
+    public void checkMicrodroidSystemIsErofs() throws Exception {
+        assumeSupportedDevice();
+
+        VirtualMachineConfig config =
+                newVmConfigBuilderWithPayloadBinary("MicrodroidTestNativeLib.so")
+                        .setMemoryBytes(minMemoryRequired())
+                        .setDebugLevel(DEBUG_LEVEL_FULL)
+                        .build();
+        VirtualMachine vm = forceCreateNewVirtualMachine("test_vm_erofs", config);
+
+        TestResults testResults =
+                runVmTestService(
+                        TAG,
+                        vm,
+                        (ts, tr) -> {
+                            tr.mFileContent = ts.readFromFile("/proc/self/mounts");
+                        });
+        testResults.assertNoException();
+        // check for /system partition mounted as erofs.
+        // In Microdroid, /system is mounted as root (/)
+        assertThat(testResults.mFileContent).matches("(?s).*\\s/\\serofs\\s.*");
+    }
+
+    @Test
+    @CddTest(requirements = {"3.1/C-0-1"})
+    public void checkBuildIdentityInjection() throws Exception {
+        assumeSupportedDevice();
+
+        VirtualMachineConfig config =
+                newVmConfigBuilderWithPayloadBinary("MicrodroidTestNativeLib.so")
+                        .setMemoryBytes(minMemoryRequired())
+                        .setDebugLevel(DEBUG_LEVEL_FULL)
+                        .build();
+        VirtualMachine vm = forceCreateNewVirtualMachine("test_vm_build_id", config);
+
+        TestResults testResults =
+                runVmTestService(
+                        TAG,
+                        vm,
+                        (ts, tr) -> {
+                            tr.mBuildId = ts.readProperty("ro.build.id");
+                            tr.mBuildVersionIncremental =
+                                    ts.readProperty("ro.build.version.incremental");
+                        });
+        testResults.assertNoException();
+        assertThat(testResults.mBuildId).isEqualTo(android.os.Build.ID);
+        assertThat(testResults.mBuildVersionIncremental)
+                .isEqualTo(android.os.Build.VERSION.INCREMENTAL);
+    }
+
+    @Test
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void createAndConnectToVm() throws Exception {
         createAndConnectToVmHelper(CPU_TOPOLOGY_ONE_CPU, /* shouldUseHugepages= */ false);
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void createAndConnectToVm_HostCpuTopology() throws Exception {
         createAndConnectToVmHelper(CPU_TOPOLOGY_MATCH_HOST, /* shouldUseHugepages= */ false);
     }
@@ -270,7 +444,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     @VsrTest(requirements = {"VSR-7.1-001.006"})
     @GmsTest(requirements = {"GMS-VSR-7.1-001.005"})
     public void vmAttestationWhenRemoteAttestationIsNotSupported() throws Exception {
@@ -299,12 +473,11 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     @VsrTest(requirements = {"VSR-7.1-001.006"})
     @GmsTest(requirements = {"GMS-VSR-7.1-001.005"})
-    public void vmAttestationWithVendorPartitionWhenSupported() throws Exception {
-        // pVM remote attestation is only supported on protected VMs.
-        assumeProtectedVM();
+    public void vmAttestationWithVendorPartitionSucceedsWithInternet() throws Exception {
+        assumeVmAttestationSupportedWithInternet();
         assume().withMessage("Test needs Remote Attestation support")
                 .that(isRemoteAttestationSupported())
                 .isTrue();
@@ -314,14 +487,16 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                 buildVmConfigWithVendor(vendorDiskImage, VM_ATTESTATION_PAYLOAD_PATH);
         VirtualMachine vm =
                 forceCreateNewVirtualMachine("cts_attestation_with_vendor_module", config);
-        checkVmAttestationWithValidChallenge(vm);
+
+        runAndVerifyVmAttestationSucceeds(
+                vm, "" /* tenantPackageName */, TEST_APP_PACKAGE_NAME, VM_ATTESTATION_MESSAGE);
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     @VsrTest(requirements = {"VSR-7.1-001.006"})
     @GmsTest(requirements = {"GMS-VSR-7.1-001.005"})
-    public void vmAttestationWhenRemoteAttestationIsSupported() throws Exception {
+    public void vmAttestationCompletesWithOrWithoutInternet() throws Exception {
         // pVM remote attestation is only supported on protected VMs.
         assumeProtectedVM();
         ensureVmAttestationSupported();
@@ -346,6 +521,24 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         checkVmAttestationWithValidChallenge(vm);
     }
 
+    @Test
+    @CddTest(requirements = {"3.1/C-0-1"})
+    @VsrTest(requirements = {"VSR-7.1-001.006"})
+    @GmsTest(requirements = {"GMS-VSR-7.1-001.005"})
+    public void vmAttestationSucceedsWithInternet() throws Exception {
+        assumeVmAttestationSupportedWithInternet();
+
+        VirtualMachineConfig config =
+                newVmConfigBuilderWithPayloadBinary(VM_ATTESTATION_PAYLOAD_PATH)
+                        .setProtectedVm(mProtectedVm)
+                        .setDebugLevel(DEBUG_LEVEL_FULL)
+                        .build();
+        VirtualMachine vm = forceCreateNewVirtualMachine("cts_attestation_with_internet", config);
+
+        runAndVerifyVmAttestationSucceeds(
+                vm, "" /* tenantPackageName */, TEST_APP_PACKAGE_NAME, VM_ATTESTATION_MESSAGE);
+    }
+
     private void checkVmAttestationWithValidChallenge(VirtualMachine vm) throws Exception {
         byte[] challenge = new byte[32];
         Arrays.fill(challenge, (byte) 0xac);
@@ -356,16 +549,19 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                 .that(signingResult.status)
                 .isAnyOf(AttestationStatus.OK, AttestationStatus.ERROR_ATTESTATION_FAILED);
         if (signingResult.status == AttestationStatus.OK) {
-            X509Certificate[] certs =
-                    X509Utils.validateAndParseX509CertChain(signingResult.certificateChain);
-            X509Utils.verifyAvfRelatedCerts(certs, challenge, TEST_APP_PACKAGE_NAME);
-            X509Utils.verifySignature(
-                    certs[0], VM_ATTESTATION_MESSAGE.getBytes(), signingResult.signature);
+            verifyAttestationResult(
+                    signingResult,
+                    challenge,
+                    new String[] {},
+                    TEST_APP_PACKAGE_NAME,
+                    VM_ATTESTATION_MESSAGE.getBytes());
         }
     }
 
+
+
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void createAndRunNoDebugVm() throws Exception {
         assumeSupportedDevice();
 
@@ -386,7 +582,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void autoCloseVm() throws Exception {
         assumeSupportedDevice();
 
@@ -416,7 +612,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void autoCloseVmDescriptor() throws Exception {
         VirtualMachineConfig config =
                 newVmConfigBuilderWithPayloadBinary("MicrodroidTestNativeLib.so")
@@ -447,7 +643,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void vmDescriptorClosedOnImport() throws Exception {
         VirtualMachineConfig config =
                 newVmConfigBuilderWithPayloadBinary("MicrodroidTestNativeLib.so")
@@ -482,13 +678,35 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         try (VirtualMachine vm = forceCreateNewVirtualMachine(name, config)) {
             descriptor = vm.toDescriptor();
 
-            assertThrows(
-                    VirtualMachineException.class,
-                    () -> getVirtualMachineManager().importFromDescriptor(name, descriptor));
+            assertThrowsVmException(
+                    () -> getVirtualMachineManager().importFromDescriptor(name, descriptor),
+                    VirtualMachineException.CODE_NAME_ALREADY_EXISTS,
+                    null);
         }
     }
 
-    @CddTest
+    @Test
+    @CddTest(requirements = {"3.1/C-0-1"})
+    public void preconnectedBinderException() throws Exception {
+        assumeSupportedDevice();
+
+        VirtualMachineConfig config =
+                newVmConfigBuilderWithPayloadBinary("MicrodroidTestNativeLib.so")
+                        .setMemoryBytes(minMemoryRequired())
+                        .setDebugLevel(DEBUG_LEVEL_FULL)
+                        .build();
+        VirtualMachine vm = forceCreateNewVirtualMachine("test_vm", config);
+        assertThrows(
+                RuntimeException.class,
+                () -> {
+                    vm.binderFromPreconnectedClient(
+                            () -> {
+                                throw new RuntimeException(); /* oops! */
+                            });
+                });
+    }
+
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void vmLifecycleChecks() throws Exception {
         assumeSupportedDevice();
 
@@ -502,21 +720,35 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         assertThat(vm.getStatus()).isEqualTo(STATUS_STOPPED);
 
         // These methods require a running VM
-        assertThrowsVmExceptionContaining(
-                () -> vm.connectVsock(VirtualMachine.MIN_VSOCK_PORT), "not in running state");
-        assertThrowsVmExceptionContaining(
+        assertThrowsVmException(
+                () -> vm.connectVsock(VirtualMachine.MIN_VSOCK_PORT),
+                VirtualMachineException.CODE_VIRTUAL_MACHINE_STOPPED,
+                "not in running state");
+        assertThrowsVmException(
                 () -> vm.connectToVsockServer(VirtualMachine.MIN_VSOCK_PORT),
+                VirtualMachineException.CODE_VIRTUAL_MACHINE_STOPPED,
                 "not in running state");
 
         vm.run();
         assertThat(vm.getStatus()).isEqualTo(STATUS_RUNNING);
 
         // These methods require a stopped VM
-        assertThrowsVmExceptionContaining(() -> vm.run(), "not in stopped state");
-        assertThrowsVmExceptionContaining(() -> vm.setConfig(config), "not in stopped state");
-        assertThrowsVmExceptionContaining(() -> vm.toDescriptor(), "not in stopped state");
-        assertThrowsVmExceptionContaining(
-                () -> getVirtualMachineManager().delete("test_vm"), "not in stopped state");
+        assertThrowsVmException(
+                () -> vm.run(),
+                VirtualMachineException.CODE_VIRTUAL_MACHINE_RUNNING,
+                "not in stopped state");
+        assertThrowsVmException(
+                () -> vm.setConfig(config),
+                VirtualMachineException.CODE_VIRTUAL_MACHINE_RUNNING,
+                "not in stopped state");
+        assertThrowsVmException(
+                () -> vm.toDescriptor(),
+                VirtualMachineException.CODE_VIRTUAL_MACHINE_RUNNING,
+                "not in stopped state");
+        assertThrowsVmException(
+                () -> getVirtualMachineManager().delete("test_vm"),
+                VirtualMachineException.CODE_VIRTUAL_MACHINE_RUNNING,
+                "not in stopped state");
 
         vm.stop();
 
@@ -526,13 +758,24 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         assertThat(vm.getStatus()).isEqualTo(STATUS_DELETED);
 
         // None of these should work for a deleted VM
-        assertThrowsVmExceptionContaining(
-                () -> vm.connectVsock(VirtualMachine.MIN_VSOCK_PORT), "deleted");
-        assertThrowsVmExceptionContaining(
-                () -> vm.connectToVsockServer(VirtualMachine.MIN_VSOCK_PORT), "deleted");
-        assertThrowsVmExceptionContaining(() -> vm.run(), "deleted");
-        assertThrowsVmExceptionContaining(() -> vm.setConfig(config), "deleted");
-        assertThrowsVmExceptionContaining(() -> vm.toDescriptor(), "deleted");
+        assertThrowsVmException(
+                () -> vm.connectVsock(VirtualMachine.MIN_VSOCK_PORT),
+                VirtualMachineException.CODE_VIRTUAL_MACHINE_DELETED,
+                "deleted");
+        assertThrowsVmException(
+                () -> vm.connectToVsockServer(VirtualMachine.MIN_VSOCK_PORT),
+                VirtualMachineException.CODE_VIRTUAL_MACHINE_DELETED,
+                "deleted");
+        assertThrowsVmException(
+                () -> vm.run(), VirtualMachineException.CODE_VIRTUAL_MACHINE_DELETED, "deleted");
+        assertThrowsVmException(
+                () -> vm.setConfig(config),
+                VirtualMachineException.CODE_VIRTUAL_MACHINE_DELETED,
+                "deleted");
+        assertThrowsVmException(
+                () -> vm.toDescriptor(),
+                VirtualMachineException.CODE_VIRTUAL_MACHINE_DELETED,
+                "deleted");
         // This is indistinguishable from the VM having never existed, so the message
         // is non-specific.
         assertThrowsVmException(() -> getVirtualMachineManager().delete("test_vm"));
@@ -591,7 +834,10 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
             // Let globalTimeout to handle timeout.
             beforeCrash.stopped.await();
             assertThat(vm.getStatus()).isEqualTo(STATUS_STOPPED);
-            assertThrowsVmExceptionContaining(() -> vm.stop(), "not running");
+            assertThrowsVmException(
+                    () -> vm.stop(),
+                    VirtualMachineException.CODE_VIRTUAL_MACHINE_STOPPED,
+                    "not running");
 
             // Try run again. It should recover virtmgr and run VM.
             SimpleVirtualMachineCallback afterCrash = new SimpleVirtualMachineCallback();
@@ -615,7 +861,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void connectVsock() throws Exception {
         assumeSupportedDevice();
 
@@ -653,7 +899,98 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    public void testTenantCgroupMemoryReclaim() throws Exception {
+        assumeSupportedDevice();
+        assumeTrue("MultiTenancy feature not supported", isFeatureMultiTenantSupported());
+
+        grantPermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION);
+        VirtualMachineConfig config =
+                newVmConfigBuilderWithPayloadConfig("assets/vm_config_tenant_cgroup.json")
+                        .setMemoryBytes(minMemoryRequired())
+                        .setDebugLevel(DEBUG_LEVEL_FULL)
+                        .setVmOutputCaptured(true)
+                        .build();
+        VirtualMachine vm = forceCreateNewVirtualMachine("test_vm_tenant_cgroup", config);
+
+        CompletableFuture<Boolean> testCompleted = new CompletableFuture<>();
+        VmEventListener listener =
+                new VmEventListener() {
+                    @Override
+                    public void onPayloadReady(VirtualMachine vm) {
+                        try {
+                            // The tenant task (MicrodroidCgroupTenantNativeLib) automatically
+                            // consumes memory on startup and hits the limit.
+                            // When onPayloadReady is called, the allocations are done, just set the
+                            // test to completed.
+                            testCompleted.complete(true);
+                        } catch (Exception e) {
+                            testCompleted.completeExceptionally(e);
+                        } finally {
+                            forceStop(vm);
+                        }
+                    }
+                };
+        listener.runToFinish(TAG, vm);
+
+        if (!testCompleted.getNow(false)) {
+            try {
+                testCompleted.get();
+            } catch (Exception e) {
+                throw new RuntimeException(
+                        "Test failed with exception. Log output: " + listener.getLogOutput(), e);
+            }
+        }
+        assertThat(listener.getConsoleOutput() + listener.getLogOutput())
+                .contains("memory.high breach event detected");
+    }
+
+    @Test
+    public void testCgroupMemoryReclaim() throws Exception {
+        assumeSupportedDevice();
+
+        grantPermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION);
+        VirtualMachineConfig config =
+                newVmConfigBuilderWithPayloadConfig("assets/vm_config_cgroup.json")
+                        .setMemoryBytes(minMemoryRequired())
+                        .setDebugLevel(DEBUG_LEVEL_FULL)
+                        .setVmOutputCaptured(true)
+                        .build();
+        VirtualMachine vm = forceCreateNewVirtualMachine("test_vm_cgroup", config);
+
+        CompletableFuture<Boolean> testCompleted = new CompletableFuture<>();
+        VmEventListener listener =
+                new VmEventListener() {
+                    @Override
+                    public void onPayloadReady(VirtualMachine vm) {
+                        try {
+                            ITestService mTestService =
+                                    ITestService.Stub.asInterface(
+                                            vm.connectToVsockServer(ITestService.PORT));
+                            mTestService.consumeMemory(85 * 1024 * 1024);
+                            testCompleted.complete(true);
+                        } catch (Exception e) {
+                            testCompleted.completeExceptionally(e);
+                        } finally {
+                            forceStop(vm);
+                        }
+                    }
+                };
+        listener.runToFinish(TAG, vm);
+
+        if (!testCompleted.getNow(false)) {
+            try {
+                testCompleted.get();
+            } catch (Exception e) {
+                throw new RuntimeException(
+                        "Test failed with exception. Log output: " + listener.getLogOutput(), e);
+            }
+        }
+        assertThat(listener.getConsoleOutput() + listener.getLogOutput())
+                .contains("memory.high breach event detected");
+    }
+
+    @Test
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void binderCallbacksWork() throws Exception {
         assumeSupportedDevice();
 
@@ -705,7 +1042,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void vmConfigGetAndSetTests() {
         // Minimal has as little as specified as possible; everything that can be is defaulted.
         VirtualMachineConfig.Builder minimalBuilder =
@@ -774,7 +1111,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void vmConfigBuilderValidationTests() {
         VirtualMachineConfig.Builder builder =
                 new VirtualMachineConfig.Builder(getContext()).setProtectedVm(mProtectedVm);
@@ -808,13 +1145,6 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         e = assertThrows(IllegalStateException.class, () -> protectedNotSet.build());
         assertThat(e).hasMessageThat().contains("setProtectedVm must be called");
 
-        VirtualMachineConfig.Builder captureOutputOnNonDebuggable =
-                newVmConfigBuilderWithPayloadBinary("binary.so")
-                        .setDebugLevel(VirtualMachineConfig.DEBUG_LEVEL_NONE)
-                        .setVmOutputCaptured(true);
-        e = assertThrows(IllegalStateException.class, () -> captureOutputOnNonDebuggable.build());
-        assertThat(e).hasMessageThat().contains("debug level must be FULL to capture output");
-
         VirtualMachineConfig.Builder captureInputOnNonDebuggable =
                 newVmConfigBuilderWithPayloadBinary("binary.so")
                         .setDebugLevel(VirtualMachineConfig.DEBUG_LEVEL_NONE)
@@ -824,7 +1154,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void compatibleConfigTests() {
         VirtualMachineConfig baseline = newBaselineBuilder().build();
 
@@ -906,7 +1236,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void vmUnitTests() throws Exception {
         VirtualMachineConfig.Builder builder = newVmConfigBuilderWithPayloadBinary("binary.so");
         VirtualMachineConfig config = builder.build();
@@ -927,7 +1257,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testAvfRequiresUpdatableApex() throws Exception {
         assertWithMessage("Devices that support AVF must also support updatable APEX")
                 .that(SystemProperties.getBoolean("ro.apex.updatable", false))
@@ -935,7 +1265,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void vmmGetAndCreate() throws Exception {
         assumeSupportedDevice();
 
@@ -982,7 +1312,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void vmFilesStoredInDeDirWhenCreatedFromDEContext() throws Exception {
         final Context ctx = getContext().createDeviceProtectedStorageContext();
         final int userId = ctx.getUserId();
@@ -999,8 +1329,26 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         }
     }
 
+    // b/441586847 - There was once a bug where the VM dir was malformed for DE
+    // context only. Check for a regression by forcing the VM to be loaded from
+    // disk.
     @Test
-    @CddTest
+    public void loadVmFilesStoredInDeDir() throws Exception {
+        final Context ctx = getContext().createDeviceProtectedStorageContext();
+        final VirtualMachineManager vmm = ctx.getSystemService(VirtualMachineManager.class);
+        VirtualMachineConfig config = newVmConfigBuilderWithPayloadBinary("binary.so").build();
+        try {
+            VirtualMachine vm = vmm.create("vm-name", config);
+            vm.close();
+            vmm.testOnlyClearCache();
+            assertThat(vmm.get("vm-name")).isNotNull();
+        } finally {
+            vmm.delete("vm-name");
+        }
+    }
+
+    @Test
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void vmFilesStoredInCeDirWhenCreatedFromCEContext() throws Exception {
         final Context ctx = getContext().createCredentialProtectedStorageContext();
         final int userId = ctx.getUserId();
@@ -1017,7 +1365,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void differentManagersForDifferentContexts() throws Exception {
         final Context ceCtx = getContext().createCredentialProtectedStorageContext();
         final Context deCtx = getContext().createDeviceProtectedStorageContext();
@@ -1026,7 +1374,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void createVmWithConfigRequiresPermission() throws Exception {
         assumeSupportedDevice();
         revokePermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION);
@@ -1048,7 +1396,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void deleteVm() throws Exception {
         assumeSupportedDevice();
 
@@ -1072,7 +1420,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void deleteVmFiles() throws Exception {
         assumeSupportedDevice();
 
@@ -1102,7 +1450,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void validApkPathIsAccepted() throws Exception {
         assumeSupportedDevice();
 
@@ -1127,7 +1475,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void invalidVmNameIsRejected() {
         VirtualMachineManager vmm = getVirtualMachineManager();
         assertThrows(IllegalArgumentException.class, () -> vmm.get("../foo"));
@@ -1135,7 +1483,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void extraApk() throws Exception {
         assumeSupportedDevice();
 
@@ -1159,33 +1507,10 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         assertThat(testResults.mExtraApkTestProp).isEqualTo("PASS");
     }
 
-    @Test
-    @CddTest
-    public void tenantApk() throws Exception {
-        assumeSupportedDevice();
 
-        grantPermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION);
-        VirtualMachineConfig config =
-                newVmConfigBuilderWithPayloadConfig("assets/vm_config_apk_tenant.json")
-                        .setMemoryBytes(minMemoryRequired())
-                        .setDebugLevel(DEBUG_LEVEL_FULL)
-                        .build();
-        VirtualMachine vm = forceCreateNewVirtualMachine("test_vm_tenant_apk", config);
-
-        TestResults testResults =
-                runVmTestService(
-                        TAG,
-                        vm,
-                        (ts, tr) -> {
-                            tr.mExtraApkTestProp =
-                                    ts.readProperty(
-                                            "debug.microdroid.test.tenant_packages_mounted");
-                        });
-        assertThat(testResults.mExtraApkTestProp).isEqualTo("PASS");
-    }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void extraApkInVmConfig() throws Exception {
         assumeSupportedDevice();
 
@@ -1244,7 +1569,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void changingNonDebuggableVmDebuggableInvalidatesVmIdentity() throws Exception {
         // Debuggability changes initrd which is verified by pvmfw.
         // Therefore, skip this on non-protected VM.
@@ -1298,7 +1623,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void changingDebuggableVmNonDebuggableInvalidatesVmIdentity() throws Exception {
         // Debuggability changes initrd which is verified by pvmfw.
         // Therefore, skip this on non-protected VM.
@@ -1379,7 +1704,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     @GmsTest(requirements = {"GMS-3-7.1-011"})
     public void instancesOfSameVmHaveDifferentCdis() throws Exception {
         assumeSupportedDevice();
@@ -1407,7 +1732,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     @GmsTest(requirements = {"GMS-3-7.1-011"})
     public void sameInstanceKeepsSameCdis() throws Exception {
         assumeSupportedDevice();
@@ -1426,53 +1751,6 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         assertThat(first_boot_cdis.instanceSecret).isNotNull();
         assertThat(second_boot_cdis.instanceSecret).isNotNull();
         assertThat(first_boot_cdis.instanceSecret).isEqualTo(second_boot_cdis.instanceSecret);
-    }
-
-    @Test
-    @CddTest
-    @VsrTest(requirements = {"VSR-7.1-001.005"})
-    @GmsTest(requirements = {"GMS-VSR-7.1-001.004"})
-    public void bccIsSuperficiallyWellFormed() throws Exception {
-        assumeSupportedDevice();
-
-        grantPermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION);
-        VirtualMachineConfig normalConfig =
-                newVmConfigBuilderWithPayloadConfig("assets/vm_config.json")
-                        .setDebugLevel(DEBUG_LEVEL_FULL)
-                        .build();
-        VirtualMachine vm = forceCreateNewVirtualMachine("bcc_vm", normalConfig);
-        TestResults testResults =
-                runVmTestService(
-                        TAG,
-                        vm,
-                        (service, results) -> {
-                            results.mBcc = service.getBcc();
-                        });
-        testResults.assertNoException();
-        byte[] bccBytes = testResults.mBcc;
-        assertThat(bccBytes).isNotNull();
-
-        ByteArrayInputStream bais = new ByteArrayInputStream(bccBytes);
-        List<DataItem> dataItems = new CborDecoder(bais).decode();
-        assertThat(dataItems.size()).isEqualTo(1);
-        assertThat(dataItems.get(0).getMajorType()).isEqualTo(MajorType.ARRAY);
-        List<DataItem> rootArrayItems = ((Array) dataItems.get(0)).getDataItems();
-        int diceChainSize = rootArrayItems.size();
-        assertThat(diceChainSize).isAtLeast(2); // Root public key and one certificate
-        if (mProtectedVm) {
-            if (isFeatureEnabled(VirtualMachineManager.FEATURE_DICE_CHANGES)) {
-                // We expect the root public key, at least one entry for the boot before pvmfw,
-                // then pvmfw, vm_entry (Microdroid kernel) and Microdroid payload entries.
-                // Before Android V we did not require that vendor code contain any DICE entries
-                // preceding pvmfw, so the minimum is one less.
-                int minDiceChainSize = getVendorApiLevel() > 202404 ? 5 : 4;
-                assertThat(diceChainSize).isAtLeast(minDiceChainSize);
-            } else {
-                // pvmfw truncates the DICE chain it gets, so we expect exactly entries for
-                // public key, vm_entry (Microdroid kernel) and Microdroid payload.
-                assertThat(diceChainSize).isEqualTo(3);
-            }
-        }
     }
 
     @Test
@@ -1511,7 +1789,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void accessToCdisIsRestricted() throws Exception {
         assumeSupportedDevice();
 
@@ -1556,10 +1834,21 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     private RandomAccessFile prepareInstanceImage(String vmName) throws Exception {
-        VirtualMachineConfig config =
+        VirtualMachineConfig.Builder builder =
                 newVmConfigBuilderWithPayloadBinary("MicrodroidTestNativeLib.so")
-                        .setDebugLevel(DEBUG_LEVEL_FULL)
-                        .build();
+                        .setDebugLevel(DEBUG_LEVEL_FULL);
+
+        if (isUpdatableVmSupported()) {
+            // If updatability is supported, then forcing AVF to fallback to use instance.img
+            // requires `setDisableUpdatability`.
+            if (!isApiLevel37Supported()) {
+                throw new UnsupportedOperationException(
+                        "`setDisableUpdatability` API is only supported on API level 37+");
+            }
+            builder.setDisableUpdatability();
+        }
+
+        VirtualMachineConfig config = builder.build();
 
         assertThat(tryBootVmWithConfig(config, vmName).payloadStarted).isTrue();
         File instanceImgPath = getVmFile(vmName, "instance.img");
@@ -1590,16 +1879,26 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     @Test
     @GmsTest(requirements = {"GMS-3-7.1-006"})
     public void bootFailsWhenMicrodroidDataIsCompromised() throws Exception {
-        // If Updatable VM is supported => No instance.img required
-        assumeNoUpdatableVmSupport();
+        if (isUpdatableVmSupported()) {
+            assumeTrue(
+                    "`setDisableUpdatability` API is only supported on API level 37+. Test does not"
+                        + " apply",
+                    isApiLevel37Supported());
+        }
+        grantPermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION);
         assertThatBootFailsAfterCompromisingPartition(MICRODROID_PARTITION_UUID);
     }
 
     @Test
     @GmsTest(requirements = {"GMS-3-7.1-006"})
     public void bootFailsWhenPvmFwDataIsCompromised() throws Exception {
-        // If Updatable VM is supported => No instance.img required
-        assumeNoUpdatableVmSupport();
+        if (isUpdatableVmSupported()) {
+            assumeTrue(
+                    "`setDisableUpdatability` API is only supported on API level 37+. Test does not"
+                        + " apply",
+                    isApiLevel37Supported());
+        }
+        grantPermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION);
         if (mProtectedVm) {
             assertThatBootFailsAfterCompromisingPartition(PVM_FW_PARTITION_UUID);
         } else {
@@ -1646,8 +1945,9 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                         .setApkPath("/does/not/exist")
                         .build();
 
-        assertThrowsVmExceptionContaining(
+        assertThrowsVmException(
                 () -> tryBootVmWithConfig(config, "test_vm_invalid_apk_path"),
+                VirtualMachineException.CODE_PAYLOAD_CONFIG_MALFORMED,
                 "Failed to open APK");
     }
 
@@ -1659,16 +1959,10 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                         .setDebugLevel(DEBUG_LEVEL_FULL)
                         .addExtraApk("com.example.nosuch.package")
                         .build();
-        assertThrowsVmExceptionContaining(
+        assertThrowsVmException(
                 () -> tryBootVmWithConfig(config, "test_vm_invalid_extra_apk_package"),
+                VirtualMachineException.CODE_PAYLOAD_CONFIG_MALFORMED,
                 "Extra APK package not found");
-    }
-
-    private BootResult tryBootVmWithConfig(VirtualMachineConfig config, String vmName)
-            throws Exception {
-        try (VirtualMachine ignored = forceCreateNewVirtualMachine(vmName, config)) {
-            return tryBootVm(TAG, vmName);
-        }
     }
 
     // Checks whether microdroid_launcher started but payload failed. reason must be recorded in the
@@ -1722,7 +2016,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void sameInstancesShareTheSameVmObject() throws Exception {
         VirtualMachineConfig config =
                 newVmConfigBuilderWithPayloadBinary("MicrodroidTestNativeLib.so").build();
@@ -1736,6 +2030,62 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         assertThat(newVm).isEqualTo(newVm2);
 
         assertThat(vm).isNotEqualTo(newVm);
+    }
+
+    @Test
+    @CddTest
+    public void vmNotUpdatableWithLegacyRpMechanism() throws Exception {
+        // Legacy secret management (which involves storing code hashes in instance.img) is expected
+        // to decline VM run with different code, which includes updated code hash.
+        // Failure to comply may indicate broken rollback protection.
+        // b/466130991 - The fix (and the test API) was introduced in API 37.
+        assumeTrue(isApiLevel37Supported());
+        assumeSupportedDevice();
+        assumeProtectedVM();
+        grantPermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION);
+        installApp("MicrodroidTestHelperAppRelaxedRollbackProtection_V5.apk", "-d");
+
+        Context testHelperAppCtx =
+                getContext()
+                        .createPackageContext(
+                                RELAXED_ROLLBACK_PROTECTION_SCHEME_TEST_PACKAGE_NAME, 0);
+        VirtualMachineConfig config =
+                new VirtualMachineConfig.Builder(testHelperAppCtx)
+                        .setDisableUpdatability()
+                        .setDebugLevel(DEBUG_LEVEL_FULL)
+                        .setPayloadBinaryName("MicrodroidTestNativeLib.so")
+                        .setProtectedVm(isProtectedVm())
+                        .setOs(os())
+                        .setEncryptedStorageBytes(1 * 1024 * 1024)
+                        .build();
+        VirtualMachine vm = forceCreateNewVirtualMachine("legacy_rp_update", config);
+
+        Path vmInstance = getVmFile("legacy_rp_update", "instance.img").toPath();
+        Path vmInstanceBackup = File.createTempFile("instance", ".img").toPath();
+        Files.copy(vmInstance, vmInstanceBackup, REPLACE_EXISTING);
+
+        TestResults testResults =
+                runVmTestService(
+                        TAG,
+                        vm,
+                        (ts, tr) -> {
+                            ts.writeToFile(
+                                    /* content= */ EXAMPLE_STRING,
+                                    /* path= */ "/mnt/encryptedstore/test_file");
+                        });
+        testResults.assertNoException();
+
+        // Reset the instance img that tracks the code hashes across VM boot - an attempt to test
+        // the code hash checks is intact.
+        Files.copy(vmInstanceBackup, vmInstance, REPLACE_EXISTING);
+
+        // Install an updated payload!
+        installApp(
+                "MicrodroidTestHelperAppRelaxedRollbackProtection_V7_inc_rollback_version.apk",
+                "-d");
+        // Now pVM shouldn't boot.
+        BootResult bootResult = tryBootVm(TAG, vm);
+        assertThat(bootResult.payloadStarted).isFalse();
     }
 
     @Test
@@ -1835,7 +2185,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void encryptedStorageAvailable() throws Exception {
         assumeSupportedDevice();
 
@@ -1858,7 +2208,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void encryptedStorageIsInaccessibleToDifferentVm() throws Exception {
         assumeSupportedDevice();
         // TODO(b/325094712): VMs on CF with same payload have the same secret. This is because
@@ -1923,7 +2273,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void microdroidLauncherHasEmptyCapabilities() throws Exception {
         assumeSupportedDevice();
 
@@ -1947,7 +2297,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     @GmsTest(requirements = {"GMS-3-7.1-005"})
     public void payloadIsNotRoot() throws Exception {
         assumeSupportedDevice();
@@ -1970,7 +2320,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void encryptedStorageIsPersistent() throws Exception {
         assumeSupportedDevice();
 
@@ -2006,7 +2356,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void encryptedStorageSupportsExpansion() throws Exception {
         assumeSupportedDevice();
 
@@ -2051,7 +2401,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void encryptedStorageExpansionIsPersistent() throws Exception {
         assumeSupportedDevice();
 
@@ -2091,7 +2441,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void encryptedStorageSizeUnchanged() throws Exception {
         assumeSupportedDevice();
 
@@ -2136,7 +2486,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void encryptedStorageShrinkFails() throws Exception {
         assumeSupportedDevice();
 
@@ -2164,8 +2514,10 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
             newVmConfigBuilderWithPayloadBinary("MicrodroidTestNativeLib.so")
                     .setEncryptedStorageBytes(ENCRYPTED_STORAGE_BYTES / 2)
                     .build();
-        assertThrowsVmExceptionContaining(
-            () -> vm.setConfig(newConfig), "incompatible config");
+        assertThrowsVmException(
+                () -> vm.setConfig(newConfig),
+                VirtualMachineException.CODE_CONFIG_INCOMPATIBLE,
+                "incompatible config");
     }
 
     private boolean deviceCapableOfProtectedVm() {
@@ -2177,7 +2529,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void rollbackProtectedDataOfPayload() throws Exception {
         assumeSupportedDevice();
         // Rollback protected data is only possible if Updatable VMs is supported -
@@ -2295,7 +2647,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void isNewInstanceTest() throws Exception {
         assumeSupportedDevice();
 
@@ -2357,7 +2709,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void outputShouldBeExplicitlyCaptured() throws Exception {
         assumeSupportedDevice();
 
@@ -2370,17 +2722,21 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         vm.run();
 
         try {
-            assertThrowsVmExceptionContaining(
-                    () -> vm.getConsoleOutput(), "Capturing vm outputs is turned off");
-            assertThrowsVmExceptionContaining(
-                    () -> vm.getLogOutput(), "Capturing vm outputs is turned off");
+            assertThrowsVmException(
+                    () -> vm.getConsoleOutput(),
+                    VirtualMachineException.CODE_FEATURE_DISABLED,
+                    "Capturing vm outputs is turned off");
+            assertThrowsVmException(
+                    () -> vm.getLogOutput(),
+                    VirtualMachineException.CODE_FEATURE_DISABLED,
+                    "Capturing vm outputs is turned off");
         } finally {
             vm.stop();
         }
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void inputShouldBeExplicitlyAllowed() throws Exception {
         assumeSupportedDevice();
 
@@ -2393,8 +2749,10 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         vm.run();
 
         try {
-            assertThrowsVmExceptionContaining(
-                    () -> vm.getConsoleInput(), "VM console input is not supported");
+            assertThrowsVmException(
+                    () -> vm.getConsoleInput(),
+                    VirtualMachineException.CODE_FEATURE_DISABLED,
+                    "VM console input is not supported");
         } finally {
             vm.stop();
         }
@@ -2432,7 +2790,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void outputIsRedirectedToLogcatIfNotCaptured() throws Exception {
         assumeSupportedDevice();
 
@@ -2457,7 +2815,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void outputIsNotRedirectedToLogcatIfNotDebuggable() throws Exception {
         assumeSupportedDevice();
 
@@ -2468,7 +2826,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testConsoleInputSupported() throws Exception {
         assumeSupportedDevice();
         assumeFalse("Not supported on GKI kernels", mOs.startsWith("microdroid_gki-"));
@@ -2498,7 +2856,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testStartVmWithPayloadOfAnotherApp() throws Exception {
         assumeSupportedDevice();
 
@@ -2528,7 +2886,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testVmDescriptorParcelUnparcel_noTrustedStorage() throws Exception {
         assumeSupportedDevice();
 
@@ -2562,7 +2920,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testVmDescriptorParcelUnparcel_withTrustedStorage() throws Exception {
         assumeSupportedDevice();
 
@@ -2616,7 +2974,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testShareVmWithAnotherApp() throws Exception {
         assumeSupportedDevice();
 
@@ -2662,7 +3020,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testShareVmWithAnotherApp_encryptedStorage() throws Exception {
         assumeSupportedDevice();
 
@@ -2732,7 +3090,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     @GmsTest(requirements = {"GMS-3-7.1-005"})
     public void testFileUnderBinHasExecutePermission() throws Exception {
         assumeSupportedDevice();
@@ -2827,7 +3185,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void createAndRunRustVm() throws Exception {
         // This test is here mostly to exercise the Rust wrapper around the VM Payload API.
         // We're testing the same functionality as in other tests, the only difference is
@@ -2910,7 +3268,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     @GmsTest(requirements = {"GMS-VSR-7.1-001.007"})
     @VsrTest(requirements = {"VSR-7.1-001.008"})
     public void configuringVendorDiskImageRequiresCustomPermission() throws Exception {
@@ -2930,7 +3288,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     @GmsTest(requirements = {"GMS-VSR-7.1-001.007"})
     @VsrTest(requirements = {"VSR-7.1-001.008"})
     public void bootsWithVendorPartition() throws Exception {
@@ -2952,7 +3310,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     @GmsTest(requirements = {"GMS-VSR-7.1-001.007"})
     @VsrTest(requirements = {"VSR-7.1-001.008"})
     public void bootsWithCustomVendorPartitionForNonPvm() throws Exception {
@@ -2976,7 +3334,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     @GmsTest(requirements = {"GMS-VSR-7.1-001.007"})
     @VsrTest(requirements = {"VSR-7.1-001.008"})
     public void bootFailsWithCustomVendorPartitionForPvm() throws Exception {
@@ -2991,7 +3349,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     @GmsTest(requirements = {"GMS-VSR-7.1-001.007"})
     @VsrTest(requirements = {"VSR-7.1-001.008"})
     public void creationFailsWithUnsignedVendorPartition() throws Exception {
@@ -3106,7 +3464,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         assumeSupportedDevice();
 
         // This test requires additional test apk.
-        installApp("MicrodroidTestHelperAppRelaxedRollbackProtection_no_permission.apk");
+        installApp("MicrodroidTestHelperAppRelaxedRollbackProtection_no_permission.apk", "-d");
 
         Context otherAppCtx =
                 getContext()
@@ -3137,7 +3495,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         assumeSupportedDevice();
 
         // This test requires additional test apk.
-        installApp("MicrodroidTestHelperAppRelaxedRollbackProtection_no_rollback_index.apk");
+        installApp("MicrodroidTestHelperAppRelaxedRollbackProtection_no_rollback_index.apk", "-d");
 
         Context otherAppCtx =
                 getContext()
@@ -3168,7 +3526,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         // Relaxed rollback protection scheme only makes sense if VM updates are supported.
         assumeTrue("Missing Updatable VM support", isUpdatableVmSupported());
 
-        installApp("MicrodroidTestHelperAppRelaxedRollbackProtection_V6.apk");
+        installApp("MicrodroidTestHelperAppRelaxedRollbackProtection_V6.apk", "-d");
 
         Context testHelperAppCtx =
                 getContext()
@@ -3218,7 +3576,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         assumeTrue("Missing Updatable VM support", isUpdatableVmSupported());
         assumeProtectedVM();
 
-        installApp("MicrodroidTestHelperAppRelaxedRollbackProtection_V5.apk");
+        installApp("MicrodroidTestHelperAppRelaxedRollbackProtection_V5.apk", "-d");
 
         Context testHelperAppCtx =
                 getContext()
@@ -3247,7 +3605,9 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                         });
         testResults.assertNoException();
 
-        installApp("MicrodroidTestHelperAppRelaxedRollbackProtection_V7_inc_rollback_version.apk");
+        installApp(
+                "MicrodroidTestHelperAppRelaxedRollbackProtection_V7_inc_rollback_version.apk",
+                "-d");
 
         testResults =
                 runVmTestService(
@@ -3300,28 +3660,24 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     @Test
     public void encryptedStoreKekOnCe_vmIsOnDe() throws Exception {
         assumeSupportedDevice();
-        installApp("MicrodroidTestHelperEncStoreKEKOnCE_V6.apk");
-        Context testHelperAppCtx =
-                getContext()
-                        .createPackageContext(ENCRYPTED_STORE_KEK_ON_CE_TEST_PACKAGE_NAME, 0)
-                        .createDeviceProtectedStorageContext();
-        encryptedStoreKEKTest(testHelperAppCtx, "test_vm_enc_store_kek_on_ce_vm_on_de");
+        installApp("MicrodroidTestHelperEncStoreKEKOnCE_V6.apk", "-d");
+        Context ctx = getContext().createDeviceProtectedStorageContext();
+        encryptedStoreKEKTest(ctx, "test_vm_enc_store_kek_on_ce_vm_on_de");
     }
 
     @Test
     public void encryptedStoreKekOnCe_vmIsOnCe() throws Exception {
         assumeSupportedDevice();
-        installApp("MicrodroidTestHelperEncStoreKEKOnCE_V6.apk");
-        Context testHelperAppCtx =
-                getContext()
-                        .createPackageContext(ENCRYPTED_STORE_KEK_ON_CE_TEST_PACKAGE_NAME, 0)
-                        .createCredentialProtectedStorageContext();
-        encryptedStoreKEKTest(testHelperAppCtx, "test_vm_enc_store_kek_on_ce_vm_on_ce");
+        installApp("MicrodroidTestHelperEncStoreKEKOnCE_V6.apk", "-d");
+        Context ctx = getContext().createCredentialProtectedStorageContext();
+        encryptedStoreKEKTest(ctx, "test_vm_enc_store_kek_on_ce_vm_on_ce");
     }
 
     private void encryptedStoreKEKTest(Context context, String testName) throws Exception {
+        Context testHelperAppCtx =
+                getContext().createPackageContext(ENCRYPTED_STORE_KEK_ON_CE_TEST_PACKAGE_NAME, 0);
         VirtualMachineConfig config =
-                new VirtualMachineConfig.Builder(context)
+                new VirtualMachineConfig.Builder(testHelperAppCtx)
                         .setDebugLevel(DEBUG_LEVEL_FULL)
                         .setPayloadBinaryName("MicrodroidTestNativeLib.so")
                         .setProtectedVm(isProtectedVm())
@@ -3330,7 +3686,17 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                         .setMemoryBytes(minMemoryRequired())
                         .build();
 
-        VirtualMachine vm = forceCreateNewVirtualMachine(testName, config);
+        VirtualMachineManager vmm = context.getSystemService(VirtualMachineManager.class);
+        try {
+            if (vmm.get(testName) != null) {
+                vmm.delete(testName);
+            }
+        } catch (VirtualMachineException e) {
+            // VirtualMachineManager#get might throw VirtualMachineException, which means that VM
+            // exist but didn't load successfully, delete it.
+            vmm.delete(testName);
+        }
+        VirtualMachine vm = vmm.create(testName, config);
 
         TestResults testResults =
                 runVmTestService(
@@ -3356,6 +3722,28 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                         });
         testResults.assertNoException();
         assertThat(testResults.mFileContent).isEqualTo("Hello!");
+
+        // Check that VM files are created in the expected location.
+        File vmDir = new File(new File(context.getDataDir(), "vm"), testName);
+        assertWithMessage(vmDir.getAbsolutePath() + " does not exist")
+                .that(vmDir.exists())
+                .isTrue();
+        File instanceImg = new File(vmDir, "instance.img");
+        assertWithMessage(instanceImg.getAbsolutePath() + " does not exist")
+                .that(instanceImg.exists())
+                .isTrue();
+        File encStoreImg = new File(vmDir, "storage.img");
+        assertWithMessage(encStoreImg.getAbsolutePath() + " doest no exist")
+                .that(encStoreImg.exists())
+                .isTrue();
+        // The KEK file is always stored on CE directory.
+        Context ceContext = context.createCredentialProtectedStorageContext();
+        File ceVmDir = new File(new File(ceContext.getDataDir(), "vm"), testName);
+        assertWithMessage(ceVmDir.getAbsolutePath() + " does not exist")
+                .that(ceVmDir.exists())
+                .isTrue();
+        File kek = new File(ceVmDir, "encrypted_store_kek.bin");
+        assertWithMessage(kek.getAbsolutePath() + " does not exist").that(kek.exists()).isTrue();
     }
 
     /**
@@ -3370,7 +3758,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     public void changingEncryptedStoreModeOnUpdateTests() throws Exception {
         assumeSupportedDevice();
 
-        installApp("MicrodroidTestHelperEncStoreKEKOnCE_V5.apk");
+        installApp("MicrodroidTestHelperEncStoreKEKOnCE_V5.apk", "-d");
         Context context =
                 getContext()
                         .createPackageContext(ENCRYPTED_STORE_KEK_ON_CE_TEST_PACKAGE_NAME, 0)
@@ -3387,7 +3775,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                         .build();
 
         // Simulate update that changes the encrypted store mode.
-        installApp("MicrodroidTestHelperEncStoreKEKOnCE_V6.apk");
+        installApp("MicrodroidTestHelperEncStoreKEKOnCE_V6.apk", "-d");
 
         // The encrypted store mode is read from the AndroidManifest.xml of the app represented by
         // the context object passed to the builder c-tor. The V6 update installed above has the
@@ -3403,6 +3791,37 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                         .build();
 
         assertThat(config1.isCompatibleWith(config2)).isFalse();
+    }
+
+    /**
+     * Tests the end-to-end flow of mounting encrypted assets within the VM.
+     *
+     * <p>This test verifies that the payload can request to mount an encrypted image bundled in the
+     * APK assets, and that the content of the decrypted filesystem is accessible at the expected
+     * mount point.
+     */
+    @Test
+    public void mountEncryptedAssets() throws Exception {
+        assumeSupportedDevice();
+
+        VirtualMachineConfig config =
+                newVmConfigBuilderWithPayloadBinary("MicrodroidTestNativeLib.so").build();
+        VirtualMachine vm = forceCreateNewVirtualMachine("test_vm_encrypted_asset", config);
+
+        TestResults testResults =
+                runVmTestService(
+                        TAG,
+                        vm,
+                        (ts, tr) -> {
+                            tr.mEncryptedAssetsPath =
+                                    ts.mountEncryptedAssets("/mnt/apk/assets/encrypted_assets.bin");
+                            tr.mFileContent =
+                                    ts.readFromFile(tr.mEncryptedAssetsPath + "/file.txt");
+                        });
+        testResults.assertNoException();
+
+        assertThat(testResults.mEncryptedAssetsPath).isEqualTo("/mnt/encrypted_assets");
+        assertThat(testResults.mFileContent).isEqualTo("Top secret in encrypted assets!\n");
     }
 
     private static class VmShareServiceConnection implements ServiceConnection {
@@ -3543,6 +3962,87 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         }
     }
 
+    @Test
+    public void vmNameIsHostname() throws Exception {
+        assumeSupportedDevice();
+        assumeTrue("MultiTenancy feature not supported", isFeatureMultiTenantSupported());
+        VirtualMachineConfig config =
+                newVmConfigBuilderWithPayloadBinary("MicrodroidTestNativeLib.so")
+                        .setMemoryBytes(minMemoryRequired())
+                        // Run a non-debuggable pVM to also cover pvmfw filtering logic in this
+                        // test.
+                        .setDebugLevel(DEBUG_LEVEL_NONE)
+                        .build();
+        VirtualMachine vm = forceCreateNewVirtualMachine("test_vm-name42", config);
+        TestResults testResults =
+                runVmTestService(
+                        TAG,
+                        vm,
+                        (ts, tr) -> {
+                            tr.mHostname = ts.getHostname();
+                        });
+        testResults.assertNoException();
+        assertThat(testResults.mHostname).isEqualTo("test_vm-name42");
+    }
+
+    // Verify Microdroid fails to boot immediately when presented with a stale disk image
+    @Test
+    public void staleEncryptedstoreDetection() throws Exception {
+        assumeSupportedDevice();
+
+        // Create and run misc_vm.
+        VirtualMachineConfig config =
+                newVmConfigBuilderWithPayloadBinary("MicrodroidTestNativeLib.so")
+                        .setMemoryBytes(minMemoryRequired())
+                        .setEncryptedStorageBytes(ENCRYPTED_STORAGE_BYTES)
+                        .setDebugLevel(DEBUG_LEVEL_FULL)
+                        .build();
+        VirtualMachine misc_vm = forceCreateNewVirtualMachine("misc_vm", config);
+        TestResults testResults =
+                runVmTestService(
+                        TAG,
+                        misc_vm,
+                        (ts, tr) -> {
+                            ts.writeToFile(
+                                    /* content= */ EXAMPLE_STRING,
+                                    /* path= */ "/mnt/encryptedstore/test_file");
+                        });
+        testResults.assertNoException();
+
+        // Create vm_under_test
+        VirtualMachine vm_under_test = forceCreateNewVirtualMachine("vm_under_test", config);
+        // Plug the disk of `misc_vm` into the newly created `vm_under_test`
+        Files.copy(
+                getVmFile("misc_vm", "storage.img").toPath(),
+                getVmFile("vm_under_test", "storage.img").toPath(),
+                REPLACE_EXISTING);
+
+        // Rerun `vm_under_test` with stale disk
+        var onPayloadReadyExecuted = new CompletableFuture<Boolean>();
+        var onErrorExecuted = new CompletableFuture<Boolean>();
+        var errorMessage = new CompletableFuture<String>();
+        VmEventListener listener =
+                new VmEventListener() {
+                    @Override
+                    public void onPayloadReady(VirtualMachine vm) {
+                        onPayloadReadyExecuted.complete(true);
+                        super.onPayloadReady(vm);
+                    }
+
+                    @Override
+                    public void onError(VirtualMachine vm, int errorCode, String message) {
+                        onErrorExecuted.complete(true);
+                        errorMessage.complete(message);
+                        super.onError(vm, errorCode, message);
+                    }
+                };
+        listener.runToFinish(TAG, vm_under_test);
+
+        assertThat(onPayloadReadyExecuted.getNow(false)).isFalse();
+        assertThat(onErrorExecuted.getNow(false)).isTrue();
+        assertThat(errorMessage.getNow("")).contains("Detected stale encryptedstore");
+    }
+
     private VirtualMachineDescriptor toParcelFromParcel(VirtualMachineDescriptor descriptor) {
         Parcel parcel = Parcel.obtain();
         descriptor.writeToParcel(parcel, 0);
@@ -3576,40 +4076,115 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         assertThat(e).hasMessageThat().contains(expectedContents);
     }
 
-    private void installApp(String apkName, String... additionalArgs) throws Exception {
-        String apkFile = new File("/data/local/tmp/cts/microdroid/", apkName).getAbsolutePath();
-        UiAutomation uai = InstrumentationRegistry.getInstrumentation().getUiAutomation();
-        Log.i(TAG, "Installing apk " + apkFile);
-        // We read the output of the shell command not only to see if it succeeds, but also to make
-        // sure that the installation finishes. This avoids a race condition when test tries to
-        // create a context of the installed package before the installation finished.
-        String installCmd = "pm install " + String.join(" ", additionalArgs) + " " + apkFile;
-        try (ParcelFileDescriptor pfd = uai.executeShellCommand(installCmd)) {
-            try (InputStream is = new FileInputStream(pfd.getFileDescriptor())) {
-                try (BufferedReader br = new BufferedReader(new InputStreamReader(is))) {
-                    String line;
-                    while ((line = br.readLine()) != null) {
-                        Log.i(TAG, line);
-                    }
-                }
+    private String startVirtmgrAndGetPid() throws Exception {
+        // Use a short-lived context to avoid caching of VirtualMachineManager in the app context.
+        Context shortLivedContext =
+                getContext().createPackageContext(getContext().getPackageName(), 0);
+        VirtualMachineManager vmm = shortLivedContext.getSystemService(VirtualMachineManager.class);
+        vmm.isFeatureEnabled(VirtualMachineManager.FEATURE_NETWORK);
+        String pid = getVirtmgrPid();
+        // Keep vmm alive until after getVirtmgrPid finishes.
+        java.lang.ref.Reference.reachabilityFence(vmm);
+        return pid;
+    }
+
+    @Test
+    public void testVirtmgrExitsWhenClientIsGarbageCollected() throws Exception {
+        // 1. Ensure virtmgr is running by accessing the manager.
+        String oldPid = startVirtmgrAndGetPid();
+        assertWithMessage("virtmgr should be running").that(oldPid).isNotEmpty();
+
+        // 2. Discard the strong reference to vmm.
+        // Implicitly done because startVirtmgrAndGetPid returned.
+
+        // 3. Force GC and check if the virtmgr process is gone.
+        boolean processGone = false;
+        long timeoutMs = 30_000;
+        long startTime = System.currentTimeMillis();
+        while (System.currentTimeMillis() - startTime < timeoutMs) {
+            Runtime.getRuntime().gc();
+            Runtime.getRuntime().runFinalization();
+
+            String currentPid = getVirtmgrPid();
+            if (currentPid.isEmpty() || !currentPid.equals(oldPid)) {
+                processGone = true;
+                break;
+            }
+            TimeUnit.MILLISECONDS.sleep(500);
+        }
+
+        assertWithMessage("virtmgr (pid " + oldPid + ") should have exited after client GC")
+                .that(processGone)
+                .isTrue();
+    }
+
+    private String getVirtmgrPid() throws Exception {
+        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        int myUid = android.os.Process.myUid();
+        // Use pgrep with full command line match (-f) and filtered by UID (-u) to find virtmgr
+        String command = "pgrep -u " + myUid + " -f virtmgr";
+        try (ParcelFileDescriptor pfd = uiAutomation.executeShellCommand(command)) {
+            try (BufferedReader reader =
+                    new BufferedReader(
+                            new InputStreamReader(
+                                    new ParcelFileDescriptor.AutoCloseInputStream(pfd)))) {
+                String line = reader.readLine();
+                return line == null ? "" : line.trim();
             }
         }
     }
 
-    private void uninstallApp(String packageName) {
-        Log.i(TAG, "Uninstalling package " + packageName);
-        UiAutomation uai = InstrumentationRegistry.getInstrumentation().getUiAutomation();
-        try (ParcelFileDescriptor pfd = uai.executeShellCommand("pm uninstall " + packageName)) {
-            try (InputStream is = new FileInputStream(pfd.getFileDescriptor())) {
-                try (BufferedReader br = new BufferedReader(new InputStreamReader(is))) {
-                    String line;
-                    while ((line = br.readLine()) != null) {
-                        Log.i(TAG, line);
-                    }
-                }
+    private void verifyPayloadSelinuxDomain(ITestService testService) throws Exception {
+        String selinuxDomain = testService.getselinuxdomain();
+        assertWithMessage("SELinux should be active and sandboxing the payload")
+                .that(selinuxDomain.trim())
+                .contains("u:r:microdroid_app:s0");
+    }
+
+    private void verifyNoUnexpectedSelinuxDenials(String consoleLog, String systemLog) {
+        assertWithMessage("Console output shouldn't be empty").that(consoleLog).isNotEmpty();
+        assertWithMessage("Log output shouldn't be empty").that(systemLog).isNotEmpty();
+
+        String combinedLogs = consoleLog + systemLog;
+
+        // Log raw denials for review
+        List<String> rawDenials = findSelinuxDenials(combinedLogs);
+        if (!rawDenials.isEmpty()) {
+            Log.i(TAG, "Raw SELinux denials detected during VM lifecycle: ");
+            for (String denial : rawDenials) {
+                Log.i(TAG, "  " + denial);
             }
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to uninstall " + packageName, e);
         }
+
+        // Check that the only denials are the expected zram0 ones
+        // TODO(b/515048259): Address pre-existing zram0 guest denial during VM shutdown
+        List<String> unexpectedDenials = new ArrayList<>();
+        for (String denial : rawDenials) {
+            if (!denial.matches(".*avc:\\s+denied.*comm=\"init\".*name=\"zram0\".*")) {
+                unexpectedDenials.add(denial);
+            }
+        }
+
+        assertWithMessage("Unexpected SELinux denials during VM boot")
+                .that(unexpectedDenials)
+                .isEmpty();
+    }
+
+    private List<String> findSelinuxDenials(String logs) {
+        List<String> denials = new ArrayList<>();
+        for (String line : logs.split("\n")) {
+            if (line.contains("avc: denied") || line.contains("avc:  denied")) {
+                denials.add(line.trim());
+            }
+        }
+        return denials;
+    }
+
+    private int getExpectedApkPermissions() throws VirtualMachineException {
+        int expectedPermissions = OsConstants.S_IRUSR | OsConstants.S_IXUSR;
+        if (isFeatureMultiTenantSupported()) {
+            expectedPermissions = expectedPermissions | OsConstants.S_IRGRP | OsConstants.S_IXGRP;
+        }
+        return expectedPermissions;
     }
 }

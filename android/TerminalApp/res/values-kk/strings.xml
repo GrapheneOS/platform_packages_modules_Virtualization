@@ -17,83 +17,156 @@
 <resources xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="app_name" msgid="5597111707986572208">"Терминал"</string>
-    <string name="terminal_display" msgid="4810127497644015237">"Терминал дисплейі"</string>
-    <string name="terminal_input" msgid="4602512831433433551">"Курсор"</string>
-    <string name="empty_line" msgid="5012067143408427178">"Бос жол"</string>
-    <string name="double_tap_to_edit_text" msgid="2344363097580051316">"Теру үшін екі рет түртіңіз."</string>
-    <string name="installer_title_text" msgid="500663060973466805">"Linux терминалын орнату"</string>
-    <string name="installer_desc_text_format" msgid="5935117404303982823">"Linux терминалын іске қосу үшін желі арқылы шамамен <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> деректі жүктеп алу қажет.\nЖалғастырғыңыз келе ме?"</string>
-    <string name="installer_wait_for_wifi_checkbox_text" msgid="5812378362605046639">"Тек Wi-Fi арқылы жүктеп алу"</string>
-    <string name="installer_install_button_enabled_text" msgid="6142090640081511103">"Орнату"</string>
-    <string name="installer_install_button_disabled_text" msgid="8651445004125422467">"Орнатылып жатыр"</string>
-    <string name="installer_install_network_error_message" msgid="6483202005746623398">"Желі қатесіне байланысты орнату мүмкін болмады. Байланысты тексеріп, әрекетті қайталап көріңіз."</string>
-    <string name="installer_notif_title_text" msgid="471160690081159042">"Linux терминалы орнатылып жатыр"</string>
-    <string name="installer_notif_desc_text" msgid="2353770076549425837">"Linux терминалы орнату процесі аяқталған соң іске қосылады."</string>
-    <string name="installer_error_network" msgid="5627330072955876676">"Желі мәселесіне байланысты орнату мүмкін болмады."</string>
-    <string name="installer_error_no_wifi" msgid="1180164894845030969">"Орнатылмады, себебі Wi-Fi желісі жоқ."</string>
-    <string name="installer_error_unknown" msgid="5657920711470180224">"Орнату мүмкін болмады. Қайталап көріңіз."</string>
     <string name="action_settings" msgid="5729342767795123227">"Параметрлер"</string>
-    <string name="action_display" msgid="8487008779926038139">"Дисплей"</string>
-    <string name="vm_creation_message" msgid="6594953532721367502">"Терминал дайындалып жатыр."</string>
-    <string name="vm_stop_message" msgid="3978349856095529255">"Терминал тоқтатылып жатыр."</string>
-    <string name="vm_error_message" msgid="5231867246177661525">"Терминал бұзылды."</string>
-    <string name="settings_disk_resize_title" msgid="8648082439414122069">"Диск өлшемін өзгерту"</string>
-    <string name="settings_disk_resize_sub_title" msgid="568100064927028058">"Root бөлігінің өлшемін өзгерту"</string>
-    <string name="settings_disk_resize_resize_message" msgid="5990475712303845087">"Диск көлемі орнатылды."</string>
-    <string name="settings_disk_resize_resize_gb_assigned_format" msgid="109301857555401579">"<xliff:g id="ASSIGNED_SIZE">‎%1$s‎</xliff:g> тағайындалды"</string>
-    <string name="settings_disk_resize_resize_gb_max_format" msgid="6221210151688630371">"Ең көбі <xliff:g id="MAX_SIZE">‎%1$s‎</xliff:g>"</string>
-    <string name="settings_disk_resize_not_enough_space_message" msgid="6977611919841042576">"Диск өлшемін өзгерту үшін құрылғыдағы бос орын жеткіліксіз."</string>
-    <string name="settings_disk_resize_resize_cancel" msgid="2182388126941686562">"Бас тарту"</string>
-    <string name="settings_disk_resize_resize_restart_vm_to_apply" msgid="6651018335906339973">"Қолдану"</string>
-    <string name="settings_disk_resize_resize_confirm_dialog_message" msgid="6906352501525496328">"Диск өлшемін өзгерту үшін терминал өшіріліп қосылады."</string>
-    <string name="settings_disk_resize_resize_confirm_dialog_confirm" msgid="7347432999245803583">"Растау"</string>
-    <string name="settings_port_forwarding_title" msgid="4971368519093858377">"Портты басқару"</string>
-    <string name="settings_port_forwarding_sub_title" msgid="6547942778715654953">"Тыңдау порттарына рұқсат беру/тыйым салу"</string>
-    <string name="settings_port_forwarding_active_ports_title" msgid="1841436780635889858">"Тыңдау порттары"</string>
-    <string name="settings_port_forwarding_active_ports_content" msgid="1818090784030797758">"<xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>)"</string>
-    <string name="settings_port_forwarding_other_enabled_ports_title" msgid="2644381842623436676">"Рұқсат берілген порттар сақталды"</string>
-    <string name="settings_port_forwarding_other_enabled_port_add_button" msgid="4402301203801949152">"Қосу"</string>
-    <string name="settings_port_forwarding_other_enabled_port_close_button" msgid="8475029060852721339">"<xliff:g id="PORT_NUMBER">%d</xliff:g> портты жою"</string>
-    <string name="settings_port_forwarding_dialog_title" msgid="2734992099990516463">"Жаңа портқа рұқсат беру"</string>
-    <string name="settings_port_forwarding_dialog_textview_hint" msgid="3514035855169269600">"Жаңа порт нөмірін енгізіңіз."</string>
-    <string name="settings_port_forwarding_dialog_save" msgid="1097831033824718393">"Сақтау"</string>
-    <string name="settings_port_forwarding_dialog_cancel" msgid="1972597831318470889">"Бас тарту"</string>
-    <string name="settings_port_forwarding_dialog_error_invalid_input" msgid="7589299096002468249">"Нөмірді енгізіңіз."</string>
-    <string name="settings_port_forwarding_dialog_error_invalid_port_range" msgid="6682935312557379651">"Порт нөмірі жарамсыз."</string>
-    <string name="settings_port_forwarding_dialog_error_existing_port" msgid="768426750758769928">"Порт бұрыннан бар."</string>
-    <string name="settings_port_forwarding_notification_title" msgid="6950621555592547524">"Терминал жаңа порт ашуды сұрайды"</string>
-    <string name="settings_port_forwarding_notification_content" msgid="779450349212040908">"Қажетті порт: <xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>)"</string>
-    <string name="settings_port_forwarding_notification_accept" msgid="3571520986524038185">"Қабылдау"</string>
-    <string name="settings_port_forwarding_notification_deny" msgid="636848749634710403">"Қабылдамау"</string>
+    <string name="permission_dlg_title_required" msgid="7330907054330473886">"Рұқсат қажет"</string>
+    <string name="permission_dlg_message_required" msgid="7912498378440483592">"Терминал дұрыс істеуі үшін, келесі рұқсаттар қажет: <xliff:g id="PERMISSION_LIST">%s</xliff:g>."</string>
+    <string name="permission_snkbar_message_missing" msgid="4744825588569702643">"Келесі рұқсаттар берілмеген. Оларға (<xliff:g id="PERMISSION_LIST">%s</xliff:g>) \"Параметрлер\" бөлімінде рұқсат беріңіз."</string>
+    <string name="permission_screen_title_required_nearby_devices" msgid="4359578610884771259">"\"Маңайдағы құрылғылар\" рұқсаты қажет"</string>
+    <string name="permission_screen_message_required_nearby_devices" msgid="3325660162281238504">"Терминал дұрыс істеуі үшін \"Маңайдағы құрылғылар\" рұқсаты қажет."</string>
+    <string name="installer_desc" msgid="3104802716504777741">"Linux терминалын іске қосу үшін желі арқылы шамамен <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> деректі жүктеп алу қажет.\nЖалғастырғыңыз келе ме?"</string>
+    <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"Тек Wi-Fi арқылы жүктеп алу"</string>
+    <string name="installer_btn_install" msgid="1249687873554194768">"Орнату"</string>
+    <string name="installer_btn_cancel" msgid="3560257458966328733">"Орнатудан бас тарту"</string>
+    <string name="installer_dlg_title_cancel_install" msgid="2347901416414323603">"Орнатудан бас тарту қажет пе?"</string>
+    <string name="installer_dlg_message_cancel_install" msgid="7122895060756794760">"Жүктеп алу тоқтатылады және прогресс жоғалады."</string>
+    <string name="installer_dlg_btn_cancel_install" msgid="7061500109118550183">"Жүктеп алмау"</string>
+    <string name="installer_dlg_btn_continue_install" msgid="4038480932377540963">"Жалғастыру"</string>
+    <string name="installer_snkbar_error_no_wifi" msgid="152342982965575969">"Орнатылмады, себебі Wi-Fi желісі жоқ."</string>
+    <string name="installer_snkbar_error_unknown" msgid="2448220084258837513">"Орнатылмады. Қайталап көріңіз."</string>
+    <string name="installer_snkbar_error_no_space" msgid="2980013654869871281">"Диск жады жеткіліксіз болғандықтан, орнату мүмкін болмады."</string>
+    <string name="installer_snkbar_action_storage" msgid="3154991131973261946">"Жадты басқару"</string>
+    <string name="installer_msg_mobile_data" msgid="3235093415908956584">"Жүктеп алу мобильдік интернет арқылы жалғасып жатыр..."</string>
+    <string name="installer_msg_waiting_network" msgid="5866026140340225420">"Желінің қайта қосылғанын күтіп отырмыз..."</string>
+    <string name="terminal_hint_display" msgid="7172326332224647219">"Терминал дисплейі"</string>
+    <string name="terminal_hint_input" msgid="1959459646864329623">"Курсор"</string>
+    <string name="terminal_hint_empty_line" msgid="8470507412532518466">"Бос жол"</string>
+    <string name="terminal_hint_double_tap_to_edit" msgid="1037121969537824275">"Теру үшін екі рет түртіңіз."</string>
+    <string name="terminal_message_connecting" msgid="72536438793490067">"Терминалға қосылып жатыр…"</string>
+    <string name="terminal_message_disconnected" msgid="8719198973044940614">"Терминал ажыратылды."</string>
+    <string name="terminal_message_initializing" msgid="7698390216220661908">"Терминал жұмысқа дайындалып жатыр..."</string>
+    <string name="terminal_hint_btn_close_tab" msgid="7115224975024567306">"Қойындыны жабу"</string>
+    <string name="terminal_hint_btn_add_tab" msgid="4403197195697434349">"Қойынды қосу"</string>
+    <string name="terminal_dlg_title_close_tab" msgid="2050519010340063337">"Қойындыны жабу керек пе?"</string>
+    <string name="terminal_dlg_message_close_tab" msgid="1213619281725952067">"Осы қойындыны расымен де жабу керек пе?"</string>
+    <string name="terminal_dlg_btn_close" msgid="4405346002372728095">"Жабу"</string>
+    <!-- no translation found for terminal_title_tab_list (878172633467972411) -->
+    <skip />
+    <string name="dispctrl_hint_exit_zoom" msgid="7232909119093538640">"Масштабтау/панорамалау режимінен шығу"</string>
+    <string name="dispctrl_hint_enter_zoom" msgid="5027238651229217214">"Масштабтау/панорамалау режиміне өту"</string>
+    <string name="dispctrl_hint_hide_keyboard" msgid="2504262077594922683">"Пернетақтаны жасыру"</string>
+    <string name="dispctrl_hint_show_keyboard" msgid="1394238386037527248">"Пернетақтаны көрсету"</string>
+    <string name="dispctrl_hint_release_mouse" msgid="1638307883312450668">"Тінтуірді жіберу"</string>
+    <string name="dispctrl_hint_lock_mouse" msgid="6856828666411170848">"Тінтуірді құлыптау"</string>
+    <string name="dispctrl_hint_trackpad_mode_off" msgid="7227336875637687013">"Сенсорлық тақта режимін өшіру"</string>
+    <string name="dispctrl_hint_trackpad_mode_on" msgid="4375109482589523855">"Сенсорлық тақта режимін қосу"</string>
+    <string name="dispctrl_hint_close" msgid="1033994310925288456">"Дисплейдің басқару элементтерін жабу"</string>
+    <string name="dispctrl_hint_options" msgid="2890925103856317346">"Дисплей опциялары"</string>
+    <string name="modifierkeys_hint_prev_page" msgid="4608921241544139080">"Алдыңғы бет"</string>
+    <string name="modifierkeys_hint_next_page" msgid="290308355838833285">"Келесі бет"</string>
+    <string name="notif_action_close" msgid="4558449096473933447">"Жабу"</string>
+    <string name="notif_channel_long_running" msgid="185537295740208377">"Ұзақ орындалатын тапсырмалар"</string>
+    <string name="notif_channel_system_events" msgid="3104042511095878110">"Жүйе оқиғалары"</string>
+    <string name="notif_port_title_request" msgid="7779691701150579835">"Жаңа порт ашылды"</string>
+    <string name="notif_port_content_request" msgid="5762561378331864279">"<xliff:g id="PORT_NUMBER">%1$d</xliff:g>-порт (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>) ашылды. Бағыттауға рұқсат беру керек пе?"</string>
+    <string name="notif_port_action_accept" msgid="3820564627354207468">"Қабылдау"</string>
+    <string name="notif_port_action_deny" msgid="8360517228582217225">"Қабылдамау"</string>
+    <string name="notif_btn_retry" msgid="6376023692126285362">"Қайталау"</string>
+    <string name="notif_terminal_status_channel_id" msgid="1354694854639584368">"Терминал күйі"</string>
+    <string name="notif_keep_awake_channel_id" msgid="5299581301990946341">"Қосулы күйде қалдыру"</string>
+    <string name="notif_port_forwarding_channel_id" msgid="1711769547950910898">"Портты бағыттау"</string>
+    <string name="notif_terminal_app_status_installing_content" msgid="7152102758294473183">"Терминал орнатылып жатыр"</string>
+    <string name="notif_terminal_app_status_starting_content" msgid="2984219358045243153">"Терминал іске қосылып жатыр"</string>
+    <string name="notif_terminal_app_status_running_content" msgid="2841714963415326151">"Терминал іске қосылып тұр"</string>
+    <string name="notif_terminal_app_status_shutting_down_content" msgid="6324214533238993691">"Терминал өшіріліп жатыр"</string>
+    <string name="settings_title" msgid="3035373808103055663">"Параметрлер"</string>
+    <string name="settings_btn_back_desc" msgid="6283250947670033793">"Артқа"</string>
+    <string name="settings_advanced_title" msgid="1935607224859850897">"Қосымша"</string>
+    <string name="settings_advanced_memory_title" msgid="8796464072611711320">"Жад көлемі"</string>
+    <string name="settings_advanced_memory_valid_range" msgid="5430734730161446612">"Жарамды аралық: <xliff:g id="MEMORY_RANGE">%1$s</xliff:g>"</string>
+    <string name="settings_console_type_title" msgid="6436746841321565740">"Консоль түрі"</string>
+    <string name="settings_console_type_ttyd" msgid="6068245651961952764">"ttyd (әдепкі)"</string>
+    <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
+    <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"Virtio-console құрылғысын қосу керек пе?"</string>
+    <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"Virtio-console құрылғысын іске қоссаңыз, VM консоліне тікелей жалғанасыз. Бірнеше қойынды ашу және автоматты түрде кіру мүмкіндіктері өшіріледі. Аккаунтқа қолмен кіруіңіз керек (әдепкі пайдаланушы аты/құпия сөз: droid/droid). Өзгерістер келесі жолы Terminal қолданбасын ашқанда күшіне енеді."</string>
+    <string name="settings_display_resolution_title" msgid="2299422750697419842">"Дисплей ажыратымдылығы"</string>
+    <string name="settings_display_resolution_full" msgid="1934435847075952454">"Толық"</string>
+    <string name="settings_display_resolution_half" msgid="8817295705374047791">"Жартылай"</string>
+    <string name="settings_display_resolution_quarter" msgid="3705900552539109641">"Тоқсан"</string>
+    <string name="settings_display_resolution_full_hint" msgid="5979427185150015339">"Өнімділік төмендеуі мүмкін."</string>
+    <string name="settings_display_resolution_half_hint" msgid="7952269802485928968">"Ұсынылған"</string>
+    <string name="settings_display_resolution_quarter_hint" msgid="770354668663140131">"Сапа төмендеуі мүмкін."</string>
+    <string name="fullscreen_enter" msgid="1119690834808193718">"Толық экран"</string>
+    <string name="fullscreen_exit" msgid="2180595836197188247">"Толық экраннан шығу"</string>
+    <string name="settings_keep_awake_title" msgid="2658491842018373579">"Қосулы күйінде ұстау"</string>
+    <string name="settings_keep_awake_off" msgid="1013961007629731438">"Өшірулі"</string>
+    <string name="settings_keep_awake_1m" msgid="3252559467576414987">"1 минут"</string>
+    <string name="settings_keep_awake_5m" msgid="7257186967244534919">"5 минут"</string>
+    <string name="settings_keep_awake_10m" msgid="4482250137254948195">"10 минут"</string>
+    <string name="settings_keep_awake_30m" msgid="1416475563920477304">"30 минут"</string>
+    <string name="settings_keep_awake_1h" msgid="1896550289890397648">"1 сағат"</string>
+    <string name="settings_keep_awake_2h" msgid="5992998660827367630">"2 сағат"</string>
+    <string name="settings_keep_awake_6h" msgid="5046933582122793047">"6 сағат"</string>
+    <string name="settings_keep_awake_1d" msgid="7827787379531259589">"1 күн"</string>
+    <string name="settings_keep_awake_battery_warning" msgid="5479518792086179864">"Ескерту: құрылғының ұйқы режиміне өтуіне жол бермейтіндіктен, қосулы күйінде ұстау функциясы батарея жұмысының ұзақтығына айтарлықтай әсер етеді."</string>
+    <string name="notif_keep_awake_active" msgid="7857677816675880040">"Терминал құрылғыны қосулы күйінде ұстап тұр."</string>
+    <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"Өшіру"</string>
+    <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"Параметрлер"</string>
+    <string name="settings_port_title" msgid="6973105037111811149">"Портты басқару"</string>
+    <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Тыңдау порттары"</string>
+    <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"Рұқсат берілген порттар сақталды"</string>
+    <string name="settings_port_btn_add" msgid="5837833933842937774">"Қосу"</string>
+    <string name="settings_port_btn_delete" msgid="6435164142887621535">"<xliff:g id="PORT_NUMBER">%d</xliff:g> портын жою"</string>
+    <string name="settings_port_dlg_title_add" msgid="4498153850743551094">"Жаңа портқа рұқсат беру"</string>
+    <string name="settings_port_dlg_hint_port_number" msgid="2531576518648009431">"Жаңа порт нөмірін енгізіңіз."</string>
+    <string name="settings_port_dlg_btn_save" msgid="1098574146560965765">"Сақтау"</string>
+    <string name="settings_port_dlg_btn_cancel" msgid="2389094302460919188">"Бас тарту"</string>
+    <string name="settings_port_dlg_error_invalid_input" msgid="8547523480571131695">"Нөмірді енгізіңіз."</string>
+    <string name="settings_port_dlg_error_invalid_range" msgid="5104349284627455025">"Порт нөмірі жарамсыз."</string>
+    <string name="settings_port_dlg_error_existing" msgid="1821993705509289688">"Порт бұрыннан бар."</string>
+    <string name="settings_port_message_empty" msgid="9197003967311264281">"Ешқандай порт ашылмаған."</string>
     <string name="settings_recovery_title" msgid="6586840079226383285">"Қалпына келтіру"</string>
-    <string name="settings_recovery_sub_title" msgid="3906996270508262595">"Бөлікті қалпына келтіру опциялары"</string>
-    <string name="settings_recovery_reset_title" msgid="5388842560910568731">"Бастапқы нұсқаға қайта орнату"</string>
-    <string name="settings_recovery_reset_sub_title" msgid="1079896907344675995">"Барлық деректі жою"</string>
-    <string name="settings_recovery_reset_dialog_title" msgid="874946981716251094">"Терминалды бастапқы күйге қайтару"</string>
-    <string name="settings_recovery_reset_dialog_message" msgid="851530339815113000">"Деректер өшіріледі."</string>
-    <string name="settings_recovery_reset_dialog_confirm" msgid="6916237820754131902">"Қайта орнату"</string>
-    <string name="settings_recovery_reset_dialog_cancel" msgid="1666264288208459725">"Бас тарту"</string>
-    <string name="settings_recovery_reset_dialog_backup_option" msgid="2079431035205584614">"Деректердің сақтық көшірмесін <xliff:g id="PATH">/mnt/backup</xliff:g> жолына сақтау"</string>
-    <string name="settings_recovery_error_due_to_backup" msgid="9034741074141274096">"Сақтық көшірме жасау қатесіне байланысты қалпына келтірілмеді."</string>
-    <string name="settings_recovery_error" msgid="2451912941535666379">"Қалпына келтірілмеді."</string>
-    <string name="settings_recovery_error_during_removing_backup" msgid="2447990797766248691">"Сақтық көшірмесі жасалған деректер өшірілмеді."</string>
-    <string name="settings_recovery_remove_backup_title" msgid="1540850288876158899">"Сақтық көшірме дерегін өшіру"</string>
-    <string name="settings_recovery_remove_backup_sub_title" msgid="7791375988320242059">"<xliff:g id="PATH">/mnt/backup</xliff:g> жолын өшіру"</string>
+    <string name="settings_recovery_title_reset" msgid="1444631721892180834">"Бастапқы нұсқаға қайтару"</string>
+    <string name="settings_recovery_dlg_title_reset" msgid="4134032634578348207">"Терминалды бастапқы нұсқасына қайтару"</string>
+    <string name="settings_recovery_dlg_btn_reset" msgid="4785899192976879993">"Қайтару"</string>
+    <string name="settings_recovery_dlg_option_backup" msgid="6673986997439944131">"Деректердің сақтық көшірмесін <xliff:g id="PATH">/mnt/backup</xliff:g> жолына жасау"</string>
+    <string name="settings_recovery_dlg_title_remove_backup" msgid="4140921418062326033">"Сақтық көшірме деректерін өшіру"</string>
+    <string name="settings_recovery_dlg_message_remove_backup" msgid="1194814751247447332">"<xliff:g id="PATH">/mnt/backup</xliff:g> жолын өшіру"</string>
+    <string name="settings_recovery_title_remove_backup" msgid="366592364579970048">"Сақтық көшірме деректерін өшіру"</string>
+    <string name="settings_recovery_dlg_title_reset_confirm" msgid="4757660230389635241">"Терминалды бастапқы нұсқасына қайтару қажет пе?"</string>
+    <string name="settings_recovery_dlg_message_reset_confirm" msgid="3836389956069677997">"Терминалды бастапқы нұсқасына қайтарғыңыз келе ме?"</string>
+    <string name="settings_recovery_dlg_message_reset_warning" msgid="4385303861371558628">"Терминал суретін қайта жүктеп алуыңыз керек."</string>
+    <string name="settings_graphics_title" msgid="6759950044864342703">"Графика өңдеуін үдету"</string>
+    <string name="settings_graphics_renderer_software" msgid="7063975624150283761">"Бағдарламалық құралдың рендеринг құралы"</string>
+    <string name="settings_graphics_renderer_gpu" msgid="6477160098761221443">"GPU үдетілген рендеринг құралы"</string>
+    <string name="settings_graphics_dlg_title_restart" msgid="1151250622175027452">"Өшіріп қосу қажет"</string>
+    <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"Өзгерістерді қолдану үшін терминалды өшіріп қосу қажет."</string>
+    <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"Қазір өшіріп қосу"</string>
+    <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"Кейінірек"</string>
+    <string name="settings_theming_title" msgid="3492991542904668500">"Тақырыппен байланыстыру"</string>
+    <string name="settings_theming_dark_title" msgid="2838813019095650400">"Қараңғы режим"</string>
+    <string name="settings_theming_light_title" msgid="802420526965083485">"Жарық режим"</string>
+    <string name="settings_theming_follow_dark" msgid="1950894914514922618">"Қараңғы режим үшін таңдалған тақырыпты пайдалану"</string>
+    <string name="settings_theming_follow_light" msgid="9058867046037385530">"Жарық режим үшін таңдалған тақырыпты пайдалану"</string>
+    <string name="settings_theming_btn_download" msgid="5198342078664934474">"Басқа тақырыптарды жүктеп алу"</string>
+    <string name="settings_theming_download_hint" msgid="2384995866294706745">"Тақырыптарды Alacritty форматында жүктеп алыңыз."</string>
+    <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"\"<xliff:g id="THEME_NAME">%s</xliff:g>\" тақырыбын жою"</string>
+    <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"Тақырыпты жою керек пе?"</string>
+    <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"\"<xliff:g id="THEME_NAME">%s</xliff:g>\" тақырыбын шынымен жойғыңыз келе ме?"</string>
+    <string name="settings_theming_error_invalid" msgid="602865748856200614">"Тақырып жарамсыз."</string>
+    <string name="settings_theming_suffix_preset" msgid="2830858685642242046">" (параметрлер жинағы)"</string>
+    <string name="settings_theming_suffix_invalid" msgid="4594250661282501205">" (жарамсыз)"</string>
+    <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"Стандартты қараңғы (параметрлер жинағы)"</string>
+    <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"Стандартты жарық (параметрлер жинағы)"</string>
+    <string name="settings_theming_intent_label" msgid="8903269210322901503">"Терминал тақырыбын импорттау"</string>
+    <!-- no translation found for settings_font_size_title (3864320418441448348) -->
+    <skip />
+    <!-- no translation found for settings_font_size_label (3951588460605735693) -->
+    <skip />
     <string name="error_title" msgid="405150657301906598">"Қалпына келтіруге жол бермейтін қате"</string>
-    <string name="error_desc" msgid="4588252235686826721">"Қатеден кейін қалпына келтіру мүмкін болмады.\nТерминалды өшіріп қосып көріңіз немесе қалпына келтіру опцияларының бірін пайдаланып көріңіз.\nБарлық әрекет сәтсіз аяқталса, әзірлеуші опцияларынан Linux терминалын қосу/өшіру арқылы барлық деректі тазартыңыз."</string>
-    <string name="error_code" msgid="3585291676855383649">"Қате коды: <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>
-    <string name="upgrade_title" msgid="2882073508237099774">"Жаңа терминал нұсқасын орнату"</string>
+    <string name="error_btn_report_bug" msgid="3105758036477373014">"Қатені хабарлау"</string>
+    <string name="error_btn_settings" msgid="2671379594530556201">"Параметрлер"</string>
+    <string name="error_oom_message" msgid="6421871661085894625">"Жадта орын жоқ. RAM көлемін арттырып көріңіз."</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"Сіз пайдаланып жатқан Linux терминалы ескірген. Жалғастыру үшін жаңа нұсқасын орнатыңыз.\nДеректердің сақтық көшірмесі мына жерге жасалады: <xliff:g id="PATH">/mnt/backup</xliff:g>."</string>
-    <string name="upgrade_button" msgid="2118716848859611704">"Жаңарту"</string>
-    <string name="upgrade_error" msgid="8195371718626852651">"Жаңа нұсқа орнатылмады."</string>
-    <string name="service_notification_settings" msgid="1437365721184401135">"Параметрлер"</string>
-    <string name="service_notification_title" msgid="2918088850910713393">"Терминал іске қосылып тұр"</string>
-    <string name="service_notification_content" msgid="5772901142342308273">"Терминалды ашу үшін түртіңіз."</string>
-    <string name="service_notification_quit_action" msgid="4888327875869277455">"Жабу"</string>
-    <string name="service_notification_close_title" msgid="1442526433361428844">"Терминал жабылып жатыр"</string>
-    <string name="service_notification_force_quit_action" msgid="3462226330416157775">"Қолмен жабу"</string>
-    <string name="virgl_enabled" msgid="5242525588039698086">"<xliff:g id="ID_1">VirGL</xliff:g> қосылды."</string>
-    <string name="notification_channel_long_running_name" msgid="7916541360369402952">"Ұзақ орындалатын тапсырмалар"</string>
-    <string name="notification_channel_system_events_name" msgid="1004951444029742137">"Жүйе оқиғалары"</string>
-    <string name="tab_default_title" msgid="2300417689389397930">"Қойынды"</string>
+    <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"Жаңасын орнату"</string>
+    <string name="mouse_lock_release_hint" msgid="3568671647600437563">"Тінтуірдің құлпын ашу үшін Ctrl+Alt пернелерін басыңыз."</string>
 </resources>

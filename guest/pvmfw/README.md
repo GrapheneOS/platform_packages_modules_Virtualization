@@ -250,7 +250,7 @@ In version 1.2, a fourth blob is added.
   - Passing the [vendor hashtree digest][vendor_hashtree_digest] to run
     Microdroid with verified vendor image.
 
-[header]: src/config.rs
+[header]: src/config/mod.rs
 [DTBO]: https://android.googlesource.com/platform/external/dtc/+/refs/heads/main/Documentation/dt-object-internal.txt
 [debug_policy]: ../../docs/debug/README.md#debug-policy
 [device_assignment]: ../../docs/device_assignment.md
@@ -281,6 +281,24 @@ In version 1.3, a fifth blob is added.
     data: [u8],
   }
   ```
+
+#### Version 1.4 {#pvmfw-data-v1-4}
+
+Adds
+
+- entry 5, if present, contains a list of trusted keys for pvmfw. This enables
+  payloads signed with keys other than the embedded "system key" to be allowed
+  to run in a protected VM. The key used for a payload is always reflected in
+  its DICE chain.
+
+- entry 6, if present, contains a list of rollback policies for pvmfw to enforce
+  which enables payloads that are not part of the system component (which
+  includes pvmfw and the `virt` APEX) to also benefit from boot-time rollback
+  protection, as opposed to runtime rollback protection of data provided by
+  SecretKeeper. This can be used by system integrators to specificy for every VM
+  payload (identified by name) a minimum rollback index optionally signed with
+  one of the extra keys from entry 5. Alternatively, it can be used to prohibit
+  certain VM names from being used.
 
 #### Virtual Platform DICE Chain Handover
 

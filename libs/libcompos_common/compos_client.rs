@@ -18,8 +18,8 @@
 
 use crate::timeouts::TIMEOUTS;
 use crate::{
-    get_vm_config_path, BUILD_MANIFEST_APK_PATH, BUILD_MANIFEST_SYSTEM_EXT_APK_PATH,
-    COMPOS_APEX_ROOT, COMPOS_VSOCK_PORT,
+    BUILD_MANIFEST_APK_PATH, BUILD_MANIFEST_SYSTEM_EXT_APK_PATH, COMPOS_APEX_ROOT,
+    COMPOS_VSOCK_PORT, get_vm_config_path,
 };
 use android_system_virtualizationservice::aidl::android::system::virtualizationservice::{
     CpuOptions::CpuOptions,
@@ -31,7 +31,7 @@ use android_system_virtualizationservice::aidl::android::system::virtualizations
     },
     VirtualMachineConfig::VirtualMachineConfig,
 };
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{Context, Result, anyhow, bail};
 use binder::{ParcelFileDescriptor, Strong};
 use compos_aidl_interface::aidl::com::android::compos::{
     ICompOsService::ICompOsService, IVerifiedDex2OatService::IVerifiedDex2OatService,
@@ -57,7 +57,7 @@ pub enum CompOsService {
 }
 
 /// CPU topology configuration for a virtual machine.
-#[derive(Default, Debug, Clone)]
+#[derive(Default, Debug, Clone, PartialEq, Eq)]
 pub enum VmCpuTopology {
     /// Run VM with 1 vCPU only.
     #[default]
@@ -67,7 +67,7 @@ pub enum VmCpuTopology {
 }
 
 /// What the CompOS VM will be used for.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CompOsType {
     /// VM provides interfaces for verified dex2oat.
     Dex2Oat,
@@ -76,7 +76,7 @@ pub enum CompOsType {
 }
 
 /// Parameters to be used when creating a virtual machine instance.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VmParameters {
     /// The name of VM for identifying.
     pub name: String,
@@ -97,6 +97,7 @@ pub struct VmParameters {
 #[cfg_attr(test, mockall::automock)]
 impl ComposClient {
     /// Start a new CompOS VM instance using the specified instance image file and parameters.
+    #[allow(clippy::needless_update)]
     pub fn start(
         service: &dyn IVirtualizationService,
         instance_id: [u8; 64],
@@ -148,7 +149,7 @@ impl ComposClient {
             VmCpuTopology::OneCpu => CpuTopology::CpuCount(1),
             VmCpuTopology::MatchHost => CpuTopology::MatchHost(true),
         };
-        let cpu_options = CpuOptions { cpuTopology: cpu_topology };
+        let cpu_options = CpuOptions { cpuTopology: cpu_topology, ..Default::default() };
 
         // The CompOS VM doesn't need to be updatable (by design it should run exactly twice,
         // with the same APKs and APEXes each time). And having it so causes some interesting
@@ -208,8 +209,8 @@ impl ComposClient {
     pub fn shutdown(self, service: &CompOsService) {
         info!("Requesting CompOS VM to shutdown");
         let _ignored = match service {
-            CompOsService::OdRefresh(ref s) => s.quit(),
-            CompOsService::Dex2Oat(ref s) => s.quit(),
+            CompOsService::OdRefresh(s) => s.quit(),
+            CompOsService::Dex2Oat(s) => s.quit(),
         };
         self.wait_for_shutdown()
     }

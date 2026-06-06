@@ -9,23 +9,9 @@ rust_defaults {
     defaults: ["avf_build_flags_rust"],
     prefer_rlib: true,
     apex_available: [
+        "com.android.compos",
         "com.android.virt",
-    ],
-}
-
-rust_library_rlib {
-    name: "libcbor_util_nostd",
-    defaults: ["libcbor_util_defaults"],
-    no_stdlibs: true,
-    stdlibs: [
-        "libcompiler_builtins.rust_sysroot",
-        "libcore.rust_sysroot",
-    ],
-    rustlibs: [
-        "libciborium_nostd",
-        "libcoset_nostd",
-        "liblog_rust_nostd",
-        "libserde_nostd",
+        "//apex_available:platform",
     ],
 }
 
@@ -43,4 +29,8 @@ rust_library {
         "libserde",
     ],
     vendor_available: true,
+    no_std: {
+        features: [],
+        enabled: true,
+    },
 }

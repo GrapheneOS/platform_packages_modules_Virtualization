@@ -17,7 +17,6 @@
 #![no_main]
 #![no_std]
 
-mod arch;
 mod layout;
 mod pci;
 
@@ -27,15 +26,13 @@ use crate::layout::print_addresses;
 use crate::pci::check_pci;
 use alloc::{vec, vec::Vec};
 use libfdt::Fdt;
-use log::{debug, error, info, trace, warn, LevelFilter};
+use log::{LevelFilter, debug, error, info, trace, warn};
 use spin::mutex::SpinMutex;
 use vmbase::{
-    bionic, configure_heap,
-    fdt::pci::PciInfo,
-    generate_image_header,
+    bionic, configure_heap, generate_image_header,
     layout::crosvm::FDT_MAX_SIZE,
     linker, logger, main,
-    memory::{deactivate_dynamic_page_tables, map_data, SIZE_64KB},
+    memory::{SIZE_64KB, deactivate_dynamic_page_tables, map_data},
 };
 
 static INITIALISED_DATA: [u32; 4] = [1, 2, 3, 4];
@@ -66,17 +63,13 @@ pub fn main(argv: &[usize]) {
     let fdt = Fdt::from_mut_slice(fdt).unwrap();
     info!("FDT passed verification.");
     check_fdt(fdt);
-
-    let pci_info = PciInfo::from_fdt(fdt).unwrap();
-    debug!("Found PCI CAM at {:#x}-{:#x}", pci_info.cam_range.start, pci_info.cam_range.end);
-
     modify_fdt(fdt);
 
     check_alloc();
     check_data();
     check_dice();
 
-    let mut pci_root = vmbase::virtio::pci::initialize(pci_info).unwrap();
+    let mut pci_root = vmbase::fdt::pci::initialize_from_fdt(fdt).unwrap();
     check_pci(&mut pci_root);
 
     emit_suppressed_log();
@@ -156,11 +149,9 @@ fn modify_fdt(writer: &mut Fdt) {
     writer.unpack().unwrap();
     info!("FDT successfully unpacked.");
 
-    let path = c"/memory";
-    let node = writer.node_mut(path).unwrap().unwrap();
-    let name = c"child";
-    let mut child = node.add_subnode(name).unwrap();
-    info!("Created subnode '{}/{}'.", path.to_str().unwrap(), name.to_str().unwrap());
+    let path = c"/memory/child";
+    let mut child = writer.find_or_add_node_mut(path).unwrap();
+    info!("Created subnode '{path:?}'.");
 
     let name = c"str-property";
     child.appendprop(name, b"property-value\0").unwrap();

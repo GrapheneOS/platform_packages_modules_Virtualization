@@ -208,6 +208,9 @@ int AVirtualMachineRawConfig_addCustomMemoryBackingFile(AVirtualMachineRawConfig
  * Here's the format of the device tree overlay blob.
  * link: https://source.android.com/docs/core/architecture/dto
  *
+ * The overlay will be rejected if `AVirtualMachineRawConfig_setHypervisorSpecificAuthMethod`
+ * isn't also called on the VM.
+ *
  * \param config a virtual machine config object.
  * \param fd a readable, seekable, and sized (i.e. report a valid size using fstat()) file
  *   descriptor containing device tree overlay, or -1 to unset.
@@ -215,6 +218,28 @@ int AVirtualMachineRawConfig_addCustomMemoryBackingFile(AVirtualMachineRawConfig
  */
 void AVirtualMachineRawConfig_setDeviceTreeOverlay(AVirtualMachineRawConfig* _Nonnull config,
                                                    int fd) __INTRODUCED_IN(36);
+
+/**
+ * Adds given service to the list of TEE (Trusted Execution Environment) services this VM might use.
+ *
+ * The `teeService` should correspond to one of the know TEE services defined in one of the
+ * `tee_service_contexts` SEpolicy files (e.g.
+ * /system/etc/selinux/plat_tee_service_contexts, /vendor/etc/selinux/vendor_tee_service_contexts,
+ * etc.). Vendor defined TEE services must be prefixed with `vendor.`.
+ *
+ * TEE services are only supported for protected VMs. Attempting to create a non-protected VM with
+ * TEE service will fail `AVirtualMachine_createRaw`.
+ *
+ * For more documentation see packages/modules/Virtualization/docs/pvm_accessing_trustzone.md.
+ *
+ * \param config a virtual machine config object.
+ * \param name a pointer to a null-terminated, UTF-8 encoded string for the name of the TEE service.
+ *
+ * \return If successful, returns 0. If `teeService` is not a null-terminated UTF-8 encoded string,
+ *   returns -EINVAL.
+ */
+int AVirtualMachineRawConfig_addTeeService(AVirtualMachineRawConfig* _Nonnull config,
+                                           const char* _Nonnull teeService) __INTRODUCED_IN(37);
 
 /**
  * Represents a handle on a virtualization service, responsible for managing virtual machines.
@@ -317,8 +342,8 @@ enum AVirtualMachineStopReason : int32_t {
 /**
  * Create a virtual machine with given raw `config`.
  *
- * The created virtual machine is in stopped state. To run the created virtual machine, call
- * {@link AVirtualMachine_start}.
+ * This doesn't start the virtual machine automatically. To start the created virtual machine,
+ * explicitly call {@link AVirtualMachine_start}.
  *
  * The caller takes ownership of the returned virtual machine object, and is responsible for
  * releasing it by calling {@link AVirtualMachine_destroy}.
@@ -343,14 +368,73 @@ int AVirtualMachine_createRaw(const AVirtualizationService* _Nonnull service,
                               AVirtualMachine* _Null_unspecified* _Nonnull vm) __INTRODUCED_IN(36);
 
 /**
+ * A callback to be called when the virtual machine stops.
+ *
+ * \param vm a handle on a stopped virtual machine
+ * \param reason the reason why the virtual machine stopped
+ * \param data an optional callback data passed to
+ * AVirtualMachine_startWithStopCallback
+ */
+typedef void (*AVirtualMachine_stopCallback)(AVirtualMachine* _Nonnull vm,
+                                             enum AVirtualMachineStopReason reason,
+                                             void* _Null_unspecified data);
+
+/**
+ * \brief Registers a Binder RPC accessor for a service running in the virtual machine.
+ *
+ * This function creates a host-side proxy service (an "accessor") that enables Binder RPC
+ * communication with a specific service running inside the guest virtual machine.
+ *
+ * The accessor is registered with the host Service Manager using the provided \p accessorName.
+ * Host clients can then connect to the guest service using `ABinderRpc_registerAccessorProvider`,
+ * which intercepts requests for \p rpcServiceName and routes them through this accessor.
+ *
+ * \param vm The handle on a virtual machine. Must not be NULL.
+ * \param rpcServiceName The name of the service running inside the guest VM
+ *        (e.g., "my.service.IInterface/default"). Must be a null-terminated, UTF-8 string.
+ * \param accessorName The name to register the accessor under with the host Service Manager
+ *        (e.g., "android.os.IAccessor/my.service.IInterface/default").
+ *        Must be a null-terminated, UTF-8 string.
+ * \param port The VSOCK port number the service is listening on within the guest.
+ *
+ * \return 0 on success.
+ * \return -EINVAL if \p vm, \p rpcServiceName, or \p accessorName are NULL,
+ *         or if the provided strings are not valid UTF-8.
+ * \return -EIO if the accessor could not be created or registered.
+ */
+int AVirtualMachine_addAccessor(AVirtualMachine* _Nonnull vm, const char* _Nonnull rpcServiceName,
+                                const char* _Nonnull accessorName, int32_t port)
+        __INTRODUCED_IN(37);
+
+/**
  * Start a virtual machine. `AVirtualMachine_start` is synchronous and blocks until the virtual
  * machine is initialized and free to start executing code, or until an error happens.
+ *
+ * A stopped virtual machine cannot be re-started.
  *
  * \param vm a handle on a virtual machine.
  *
  * \return If successful, it returns 0. Otherwise, it returns `-EIO`.
  */
 int AVirtualMachine_start(AVirtualMachine* _Nonnull vm) __INTRODUCED_IN(36);
+
+/**
+ * Start a virtual machine. `AVirtualMachine_startWithStopCallback` is synchronous and blocks until
+ * the virtual machine is initialized and free to start executing code, or until an error happens.
+ *
+ * A stopped virtual machine cannot be re-started.
+ *
+ * The callback would be called on an arbitrary thread, so synchronize if necessary.
+ *
+ * \param vm a handle on a virtual machine.
+ * \param callback an optional callback to be called when VM stops. It would be called only once.
+ * \param data an optional callback data. It should remain valid while VM is running.
+ *
+ * \return If successful, it returns 0. Otherwise, it returns `-EIO`.
+ */
+int AVirtualMachine_startWithStopCallback(AVirtualMachine* _Nonnull vm,
+                                          const AVirtualMachine_stopCallback _Nullable callback,
+                                          void* _Null_unspecified data) __INTRODUCED_IN(37);
 
 /**
  * Stop a virtual machine. Stopping a virtual machine is like pulling the plug on a real computer;
@@ -412,5 +496,61 @@ bool AVirtualMachine_waitForStop(AVirtualMachine* _Nonnull vm,
  * \param vm a handle on a virtual machine.
  */
 void AVirtualMachine_destroy(AVirtualMachine* _Nullable vm) __INTRODUCED_IN(36);
+
+/**
+ * Memory attributes of the file descriptor passed to the `AVirtualMachine_addMemoryMapping`.
+ * @see AVirtualMachine_addMemoryMapping
+ */
+enum AVirtualMachineMemoryMappingAttributes : int32_t {
+    /**
+     * Memory is cache coherent, meaning that when host CPUs and guest VCPUs access the shared
+     * memory they will see the most up-to-date and consistent version of the data.
+     */
+    AVIRTUAL_MACHINE_MEMORY_MAPPING_ATTRIBUTE_CACHE_COHERENT = 0,
+    /**
+     * Memory is non cache coherent, meaning that manual cache management should be implemented.
+     * In case of non cache coherent DMA buffers host should call the `DMA_BUF_IOCTL_SYNC` ioctl
+     * first before accessing shared data.
+     */
+    AVIRTUAL_MACHINE_MEMORY_MAPPING_ATTRIBUTE_NON_CACHE_COHERENT = 1,
+};
+
+/**
+ * Adds memory represented by the `fd` to the guest address space at the given range.
+ *
+ * \param vm a handle on a virtual machine.
+ * \param fd a file descriptor (e.g. dma_buf_fd) representing memory to share with guest.
+ *   Supported types are hypervisor-specific. As of now pkvm hypervisor supports only dma_buf_fd.
+ *   This function takes ownership of this fd.
+ * \param rangeStart range start of guest memory addresses.
+ * \param rangeEnd range end of guest memory addresses.
+ * \param offset offset in the `fd`.
+ * \param memory_attrs memory attributes of the `fd`.
+ *
+ * \return
+ *   - On success returns a unique non-negative integer representing the shared memory. This id can
+ *     be passed to the `AVirtualMachine_removeMemoryMapping` to remove this shared memory from the
+ *     guest.
+ *   - If `fd` is not a valid file descriptor returns -EINVAL.
+ *   - On any other failure returns `-EIO`.
+ */
+int AVirtualMachine_addMemoryMapping(AVirtualMachine* _Nonnull vm, int fd, uint64_t rangeStart,
+                                     uint64_t rangeEnd, uint64_t offset,
+                                     enum AVirtualMachineMemoryMappingAttributes attrs)
+        __INTRODUCED_IN(37);
+
+/**
+ * Removes memory represented by the `memory_id` from the guest address space.
+ * Guest is expected to relinquish the shared memory first, before the VM owning process on the
+ * host side calls this API.
+ *
+ * \param vm a handle on a virtual machine.
+ * \param memory_id an id representing memory to be removed.
+ *
+ * \return
+ *   - Returns `true` on success and `false` on failure.
+ */
+bool AVirtualMachine_removeMemoryMapping(AVirtualMachine* _Nonnull vm, int memory_id)
+        __INTRODUCED_IN(37);
 
 __END_DECLS

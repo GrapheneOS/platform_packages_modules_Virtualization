@@ -23,7 +23,7 @@ use android_hardware_security_rkp::aidl::android::hardware::security::keymint::{
     },
     MacedPublicKey::MacedPublicKey,
     ProtectedData::ProtectedData,
-    RpcHardwareInfo::{RpcHardwareInfo, CURVE_NONE, MIN_SUPPORTED_NUM_KEYS_IN_CSR},
+    RpcHardwareInfo::{CURVE_NONE, MIN_SUPPORTED_NUM_KEYS_IN_CSR, RpcHardwareInfo},
 };
 use anyhow::Context;
 use avflog::LogResult;
@@ -32,7 +32,7 @@ use binder::{
     Strong,
 };
 use hypervisor_props::is_protected_vm_supported;
-use rustutils::system_properties;
+use rustutils::android::system_properties;
 use service_vm_comm::{RequestProcessingError, Response};
 
 /// Constructs a binder object that implements `IRemotelyProvisionedComponent`.

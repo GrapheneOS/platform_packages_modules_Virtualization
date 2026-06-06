@@ -20,6 +20,9 @@ on early-init
     # set RLIMIT_NICE to allow priorities from 19 to -20
     setrlimit nice 40 40
 
+    # set RLIMIT_MEMLOCK to unlimited to allow cgroup tests to mlock larger allocations
+    setrlimit memlock unlimited unlimited
+
     start ueventd
 
     # Generate empty linker config to suppress warnings
@@ -50,8 +53,17 @@ on init
     mkdir /mnt/extra-apk 0755 root root
     mkdir /mnt/tenant-apk 0755 root root
 
+    # Prepare beforehand the directory to be registered to Android libdl.
+    # If the directory doesn't exist, then libdl library namespace registration
+    # will be ignored.
+    # 6000 is microdroid_payload user.
+    mkdir /mnt/encrypted_assets 0550 root 6000
+    mkdir /mnt/encrypted_assets/lib 0550 root 6000
+    mkdir /mnt/encrypted_assets/lib/${ro.product.cpu.abi} 0550 root 6000
+
     # Allow the payload access to the console (default is 0600)
     chmod 0666 /dev/console
+    mkdir /dev/socket/microdroid_managed 0777 root root
 
     # Microdroid_manager starts apkdmverity/zipfuse/apexd
     start microdroid_manager
@@ -75,8 +87,10 @@ on property:microdroid_manager.init_done=1
 on init && property:ro.boot.microdroid.debuggable=1
     # Mount tracefs (with GID=AID_READTRACEFS)
     mount tracefs tracefs /sys/kernel/tracing gid=3012
+    setprop traced.machine_name ${ro.product.name}
+    setprop persist.traced.enable 2
 
-on property:init_debug_policy.adbd.enabled=1
+on property:init_debug_policy.adbd.enabled=1 && property:ro.boot.microdroid.adbd.start=1
     start adbd
 
 # Mount filesystems and start core system services.
@@ -96,6 +110,10 @@ on late-init
     # With /system mounted and properties form /system + /factory available,
     # some services can be started.
     trigger late-fs
+
+    # Microdroid doesn't have bpf programs. This is just to trigger init-perfetto.rc so that
+    # stack tracing is possible when selinux is not enforced (i.e. a rooted VM)
+    trigger load-bpf-programs
 
     # Wait for microdroid_manager to finish setting up sysprops from the payload config.
     # Some further actions in the boot sequence might depend on the sysprops from the payloag,
@@ -178,7 +196,7 @@ service apexd-vm /system/bin/apexd --vm
     group system
     oneshot
     disabled
-    capabilities CHOWN DAC_OVERRIDE DAC_READ_SEARCH FOWNER SYS_ADMIN
+    capabilities CHOWN DAC_OVERRIDE DAC_READ_SEARCH FOWNER SYS_ADMIN MKNOD
 
 service ueventd /system/bin/ueventd
     user root

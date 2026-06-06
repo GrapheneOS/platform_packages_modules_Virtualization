@@ -28,6 +28,7 @@ filegroup {
         "trusty_vm_sections.ld",
     ],
     visibility: [
+        "//device/generic/trusty/custom_vm/memshare_vm",
         "//packages/modules/Virtualization/guest/trusty/test_vm/vm",
         "//packages/modules/Virtualization/guest/trusty/test_vm_os/vm",
         "//vendor:__subpackages__",
@@ -56,12 +57,15 @@ cc_binary {
         // section corrupts the integrity of the security VM, preventing it from
         // loading. This flag prevents the creation of that section.
         "-Wl,--pack-dyn-relocs=none",
+        // Fixes -z bti-report: file does not have GNU_PROPERTY_AARCH64_FEATURE_1_BTI property
+        "-Wl,-z,bti-report=none",
     ],
     sanitize: {
         memtag_heap: false,
         memtag_stack: false,
         memtag_globals: false,
     },
+    xom: false,
     nocrt: true,
     no_libcrt: true,
     static_executable: true,
@@ -83,12 +87,10 @@ cc_genrule {
         },
     },
     out: ["security_vm.S"],
-    cmd: "(" +
-        "    echo '.section .vm_payload_signed.bin';" +
-        "    echo '.globl vm_payload_signed';" +
-        "    echo 'vm_payload_signed:';" +
-        "    echo '.incbin \"'$(in)'\"';" +
-        ") > $(out)",
+    tools: [
+        "gen_signed_vm_assembly_file",
+    ],
+    cmd: "$(location gen_signed_vm_assembly_file) $(in) $(out)",
     visibility: ["//visibility:private"],
     enabled: select((os(), arch(), soong_config_variable("trusty_system_vm", "enabled")), {
         ("android", "arm64", true): true,
@@ -119,7 +121,9 @@ filegroup {
 // python -c "import hashlib; print(hashlib.sha256(b'trusty_security_vm_salt').hexdigest())"
 trusty_security_vm_salt = "75a71e967c1a1e0f805cca20465e7acf83e6a04e567a67c426d8b5a94f8d61c5"
 
-TRUSTY_SECURITY_VM_VERSION = 1
+TRUSTY_SECURITY_VM_VERSION = select(soong_config_variable("ANDROID", "platform_security_patch_timestamp"), {
+    any @ val: val,
+})
 
 avb_add_hash_footer {
     name: "trusty_security_vm_signed_bin",

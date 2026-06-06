@@ -19,10 +19,12 @@ import com.android.microdroid.testservice.IAppCallback;
 
 /**
  * This is the service exposed by the test payload, called by the test app.
- * {@hide}
+ * @hide
  */
 interface ITestService {
     const long PORT = 5678;
+    /* Some tests run multiple instances of ITestService on different vsock ports */
+    const long ALTERNATE_PORT = 5679;
 
     const long ECHO_REVERSE_PORT = 0x80000001L; // Deliberately chosen to be > 2^31, < 2^32
 
@@ -76,6 +78,16 @@ interface ITestService {
     /** Returns page size of the VM. */
     int getPageSize();
 
+    /** Returns the number of CPUs available. */
+    int getNumCpus();
+
+    /**
+     * Consumes memory to test cgroup memory reclaiming.
+     *
+     * @param sizeBytes The number of bytes to consume.
+     */
+    void consumeMemory(int sizeBytes);
+
     /** Requests the VM to asynchronously call appCallback.setVmCallback() */
     void requestCallback(IAppCallback appCallback);
 
@@ -118,4 +130,52 @@ interface ITestService {
      * This method is used for testing the delay encrypted store setup feature.
      */
     void requestEncryptedStoreSetup();
+
+    /**
+     * Returns the hostname of the VM.
+     */
+    String getHostname();
+
+    /**
+     * Tests the AVmPayload_mountEncryptedAssets API.
+     *
+     * This method calls the underlying C API to mount an encrypted asset image
+     * located at the given path within the APK's assets.
+     *
+     * @param path The relative path to the encrypted image file within the APK assets.
+     * @return The mount point path on success.
+     */
+    String mountEncryptedAssets(String path);
+
+    /* Returns the SELinux context of the process running the binary. */
+    String getselinuxdomain();
+
+    /**
+     * Starts an RPC server on a Unix Domain Socket (UDS) in the payload on a separate thread.
+     *
+     * @param data The data to return when the client calls the `getMessage` method.
+     */
+    void startUdsServerWithData(String data);
+
+    /**
+     * Connects to the UDS RPC server and returns the data from it.
+     *
+     * @return The data received from the server.
+     */
+    String startUdsClientAndGetData();
+
+    /**
+     * Returns the absolute path to the per-user encrypted storage directory.
+     *
+     * @param userId The Linux user ID for whom the storage path is requested.
+     * @return The absolute path to the storage directory.
+     */
+    String getPerUserEncryptedStoragePath(int userId);
+
+    /**
+     * Blocks until the user storage reaches the specified lifecycle state.
+     *
+     * @param target_state The target storage state to wait for.
+     */
+    void waitForStorageState(int target_state);
 }

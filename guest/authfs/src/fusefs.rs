@@ -17,18 +17,18 @@
 mod file;
 mod mount;
 
-use anyhow::{anyhow, bail, Result};
+use anyhow::{Result, anyhow, bail};
 use fuse::filesystem::{
     Context, DirEntry, DirectoryIterator, Entry, FileSystem, FsOptions, GetxattrReply,
     SetattrValid, ZeroCopyReader, ZeroCopyWriter,
 };
 use fuse::sys::OpenOptions as FuseOpenOptions;
 use log::{error, trace, warn};
-use std::collections::{btree_map, BTreeMap};
+use std::collections::{BTreeMap, btree_map};
 use std::convert::{TryFrom, TryInto};
 use std::ffi::{CStr, CString, OsStr};
 use std::io;
-use std::mem::{zeroed, MaybeUninit};
+use std::mem::{MaybeUninit, zeroed};
 use std::option::Option;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Component, Path, PathBuf};
@@ -36,17 +36,17 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
-use crate::common::{divide_roundup, ChunkedSizeIter, CHUNK_SIZE};
+use crate::common::{CHUNK_SIZE, ChunkedSizeIter, divide_roundup};
 use crate::file::{
-    validate_basename, Attr, InMemoryDir, RandomWrite, ReadByChunk, RemoteDirEditor,
-    RemoteFileEditor, RemoteFileReader,
+    Attr, InMemoryDir, RandomWrite, ReadByChunk, RemoteDirEditor, RemoteFileEditor,
+    RemoteFileReader, validate_basename,
 };
 use crate::fsstat::RemoteFsStatsReader;
 use crate::fsverity::VerifiedFileEditor;
 
 pub use self::file::LazyVerifiedReadonlyFile;
-pub use self::mount::mount_and_enter_message_loop;
 use self::mount::MAX_WRITE_BYTES;
+pub use self::mount::mount_and_enter_message_loop;
 
 pub type Inode = u64;
 type Handle = u64;
@@ -150,7 +150,7 @@ pub struct DirEntriesSnapshotIterator {
 }
 
 impl DirectoryIterator for DirEntriesSnapshotIterator {
-    fn next(&mut self) -> Option<DirEntry> {
+    fn next(&mut self) -> Option<DirEntry<'_>> {
         // This iterator should not be the only reference to the snapshot. The snapshot should
         // still be hold in `dir_handle_table`, i.e. when the FD is not yet closed.
         //

@@ -15,10 +15,10 @@
 //! Low-level compatibility layer between baremetal Rust and Bionic C functions.
 
 use crate::rand::fill_with_entropy;
+use core::ffi::CStr;
 use core::ffi::c_char;
 use core::ffi::c_int;
 use core::ffi::c_void;
-use core::ffi::CStr;
 use core::slice;
 use core::str;
 
@@ -45,17 +45,17 @@ pub struct Tls {
 ///
 /// Note that the linker script re-exports __bionic_tls.stack_guard as __stack_chk_guard for
 /// compatibility with non-Bionic LLVM.
-#[link_section = ".data.stack_protector"]
-#[export_name = "__bionic_tls"]
+#[unsafe(link_section = ".data.stack_protector")]
+#[unsafe(export_name = "__bionic_tls")]
 pub static mut TLS: Tls = Tls { _unused: [0; 40], stack_guard: 0 };
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 extern "C" fn __stack_chk_fail() -> ! {
     panic!("stack guard check failed");
 }
 
 /// Called from C to cause abnormal program termination.
-#[no_mangle]
+#[unsafe(no_mangle)]
 extern "C" fn abort() -> ! {
     panic!("C code called abort()")
 }
@@ -63,7 +63,7 @@ extern "C" fn abort() -> ! {
 /// Error number set and read by C functions.
 pub static mut ERRNO: c_int = 0;
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 // SAFETY: C functions which call this are only called from the main thread, not from exception
 // handlers.
 unsafe extern "C" fn __errno() -> *mut c_int {
@@ -84,7 +84,7 @@ fn get_errno() -> c_int {
 ///
 /// `buffer` must point to an allocation of at least `length` bytes which is valid to write to and
 /// has no concurrent access while this function is running.
-#[no_mangle]
+#[unsafe(no_mangle)]
 unsafe extern "C" fn getentropy(buffer: *mut c_void, length: usize) -> c_int {
     if length > 256 {
         // The maximum permitted value for the length argument is 256.
@@ -101,7 +101,7 @@ unsafe extern "C" fn getentropy(buffer: *mut c_void, length: usize) -> c_int {
 }
 
 /// `getenv()` stub - always returns NULL since we have no environment.
-#[no_mangle]
+#[unsafe(no_mangle)]
 extern "C" fn getenv() -> *mut c_void {
     core::ptr::null_mut()
 }
@@ -115,7 +115,7 @@ extern "C" fn getenv() -> *mut c_void {
 /// # Note
 ///
 /// This Rust function is missing the last argument of its C/C++ counterpart, a va_list.
-#[no_mangle]
+#[unsafe(no_mangle)]
 unsafe extern "C" fn async_safe_fatal_va_list(prefix: *const c_char, format: *const c_char) {
     // SAFETY: The caller guaranteed that both strings were valid and NUL-terminated.
     let (prefix, format) = unsafe { (CStr::from_ptr(prefix), CStr::from_ptr(format)) };
@@ -168,16 +168,16 @@ impl TryFrom<usize> for CFilePtr {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 static stdout: CFilePtr = CFilePtr::Stdout;
-#[no_mangle]
+#[unsafe(no_mangle)]
 static stderr: CFilePtr = CFilePtr::Stderr;
 
 /// # Safety
 ///
 /// `c_str` must be a valid pointer to a NUL-terminated string which is not modified before this
 /// function returns.
-#[no_mangle]
+#[unsafe(no_mangle)]
 unsafe extern "C" fn fputs(c_str: *const c_char, stream: usize) -> c_int {
     // SAFETY: The caller promised that `c_str` is a valid NUL-terminated string.
     let c_str = unsafe { CStr::from_ptr(c_str) };
@@ -196,7 +196,7 @@ unsafe extern "C" fn fputs(c_str: *const c_char, stream: usize) -> c_int {
 ///
 /// `ptr` must be a valid pointer to an array of at least `size * nmemb` initialised bytes, which
 /// are not modified before this function returns.
-#[no_mangle]
+#[unsafe(no_mangle)]
 unsafe extern "C" fn fwrite(ptr: *const c_void, size: usize, nmemb: usize, stream: usize) -> usize {
     let length = size.saturating_mul(nmemb);
 
@@ -213,7 +213,7 @@ unsafe extern "C" fn fwrite(ptr: *const c_void, size: usize, nmemb: usize, strea
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 extern "C" fn strerror(n: c_int) -> *mut c_char {
     cstr_error(n).as_ptr().cast_mut().cast()
 }
@@ -222,18 +222,14 @@ extern "C" fn strerror(n: c_int) -> *mut c_char {
 ///
 /// `s` must be a valid pointer to a NUL-terminated string which is not modified before this
 /// function returns.
-#[no_mangle]
+#[unsafe(no_mangle)]
 unsafe extern "C" fn perror(s: *const c_char) {
     let prefix = if s.is_null() {
         None
     } else {
         // SAFETY: The caller promised that `s` is a valid NUL-terminated string.
         let c_str = unsafe { CStr::from_ptr(s) };
-        if c_str.is_empty() {
-            None
-        } else {
-            Some(c_str.to_str().unwrap())
-        }
+        if c_str.is_empty() { None } else { Some(c_str.to_str().unwrap()) }
     };
 
     let error = cstr_error(get_errno()).to_str().unwrap();

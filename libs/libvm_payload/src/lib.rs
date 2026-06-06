@@ -14,42 +14,51 @@
 
 //! This module handles the interaction with virtual machine payload service.
 
-use android_system_virtualization_payload::aidl::android::system::virtualization::payload:: IVmPayloadService::{
-    IVmPayloadService, ENCRYPTEDSTORE_MOUNTPOINT, VM_APK_CONTENTS_PATH,
-    VM_PAYLOAD_SERVICE_SOCKET_NAME, AttestationResult::AttestationResult
+use android_system_virtualization_payload::aidl::android::system::virtualization::payload::{
+    IVmPayloadService::AttestationResult::AttestationResult, IVmPayloadService::IVmPayloadService,
+    IVmPayloadService::VM_PAYLOAD_SERVICE_SOCKET_NAME,
+    IVmUserStorageStateCallback::BnVmUserStorageStateCallback,
+    IVmUserStorageStateCallback::IVmUserStorageStateCallback, UserStorageState::UserStorageState,
 };
-use anyhow::{bail, ensure, Context, Result};
+use anyhow::{Context, Result, bail, ensure};
 use binder::{
-    unstable_api::{new_spibinder, AIBinder},
-    Strong, ExceptionCode,
+    ExceptionCode, Strong,
+    unstable_api::{AIBinder, new_spibinder},
 };
-use log::{error, info, LevelFilter, debug};
-use rpcbinder::{RpcServer, RpcSession};
-use openssl::{ec::EcKey, sha::sha256, ecdsa::EcdsaSig};
+use bssl_crypto::{ec::P256, ecdsa};
+use log::{LevelFilter, debug, error, info};
+use nix::unistd;
+use rpcbinder::{FileDescriptorTransportMode, RpcServer, RpcSession};
+use std::cmp::min;
 use std::convert::Infallible;
-use std::ffi::CString;
+use std::ffi::{CStr, CString};
 use std::fmt::Debug;
 use std::os::raw::{c_char, c_void};
-use std::path::Path;
 use std::ptr::{self, NonNull};
 use std::sync::{
+    Arc, LazyLock, Mutex,
     atomic::{AtomicBool, Ordering},
-    LazyLock,
-    Mutex,
+};
+use vm_payload_status_bindgen::AVmAccessRollbackProtectedSecretStatus::{
+    AVMACCESSROLLBACKPROTECTEDSECRETSTATUS_ACCESS_FAILED,
+    AVMACCESSROLLBACKPROTECTEDSECRETSTATUS_BAD_SIZE,
+    AVMACCESSROLLBACKPROTECTEDSECRETSTATUS_ENTRY_NOT_FOUND,
 };
 use vm_payload_status_bindgen::AVmAttestationStatus;
-use vm_payload_status_bindgen::AVmAccessRollbackProtectedSecretStatus::{AVMACCESSROLLBACKPROTECTEDSECRETSTATUS_ENTRY_NOT_FOUND, AVMACCESSROLLBACKPROTECTEDSECRETSTATUS_ACCESS_FAILED, AVMACCESSROLLBACKPROTECTEDSECRETSTATUS_BAD_SIZE};
-use std::cmp::min;
+use vm_payload_status_bindgen::AVmMountEncryptedAssetsStatus::{
+    self, AVMMOUNTENCRYPTEDASSETSSTATUS_ILLEGAL_ARGUMENT,
+    AVMMOUNTENCRYPTEDASSETSSTATUS_INTERNAL_ERROR, AVMMOUNTENCRYPTEDASSETSSTATUS_OK,
+};
+use vm_payload_status_bindgen::AVmPayload_UserStorageStateCallback;
+use vm_payload_status_bindgen::AVmUserStorageState::{
+    AVMUSERSTORAGESTATE_LOCKING, AVMUSERSTORAGESTATE_UNLOCKED,
+};
 
 /// Maximum size of an ECDSA signature for EC P-256 key is 72 bytes.
 const MAX_ECDSA_P256_SIGNATURE_SIZE: usize = 72;
 const RP_DATA_SIZE: usize = 32;
 
-static VM_APK_CONTENTS_PATH_C: LazyLock<CString> =
-    LazyLock::new(|| CString::new(VM_APK_CONTENTS_PATH).expect("CString::new failed"));
 static PAYLOAD_CONNECTION: Mutex<Option<Strong<dyn IVmPayloadService>>> = Mutex::new(None);
-static VM_ENCRYPTED_STORAGE_PATH_C: LazyLock<CString> =
-    LazyLock::new(|| CString::new(ENCRYPTEDSTORE_MOUNTPOINT).expect("CString::new failed"));
 
 static ALREADY_NOTIFIED: AtomicBool = AtomicBool::new(false);
 
@@ -60,7 +69,11 @@ fn get_vm_payload_service() -> Result<Strong<dyn IVmPayloadService>> {
     if let Some(strong) = &*connection {
         Ok(strong.clone())
     } else {
-        let new_connection: Strong<dyn IVmPayloadService> = RpcSession::new()
+        let session = RpcSession::new();
+        session.set_file_descriptor_transport_mode(FileDescriptorTransportMode::Unix);
+        // Support callbacks from microdroid manager
+        session.set_max_incoming_threads(1);
+        let new_connection: Strong<dyn IVmPayloadService> = session
             .setup_unix_domain_client(VM_PAYLOAD_SERVICE_SOCKET_NAME)
             .context(format!("Failed to connect to service: {VM_PAYLOAD_SERVICE_SOCKET_NAME}"))?;
         *connection = Some(new_connection.clone());
@@ -89,14 +102,14 @@ fn unwrap_or_abort<T, E: Debug>(result: Result<T, E>) -> T {
 
 /// Notifies the host that the payload is ready.
 /// Panics on failure.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn AVmPayload_notifyPayloadReady() {
     initialize_logging();
 
     if !ALREADY_NOTIFIED.swap(true, Ordering::Relaxed) {
         unwrap_or_abort(try_notify_payload_ready());
 
-        info!("Notified host payload ready successfully");
+        info!("Registered payload ready notification");
     }
 }
 
@@ -104,6 +117,73 @@ pub extern "C" fn AVmPayload_notifyPayloadReady() {
 /// Returns a `Result` containing error information if failed.
 fn try_notify_payload_ready() -> Result<()> {
     get_vm_payload_service()?.notifyPayloadReady().context("Cannot notify payload ready")
+}
+
+/// Runs a binder RPC server, serving the supplied binder service implementation on the unix
+/// domain socket.
+///
+/// The current thread joins the binder thread pool to handle incoming messages.
+/// This function never returns.
+///
+/// Panics on error (including unexpected server exit).
+///
+/// # Safety
+///
+/// * `name` must be a valid, null-terminated C string.
+/// * `service` must be a non-null pointer to an `AIBinder` representing the service to be hosted.
+/// * If present, the `on_ready` callback must be a valid function pointer, which will be called at
+///   most once, while this function is executing, with the `param` parameter.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn AVmPayload_runUnixDomainRpcServer(
+    name: *const c_char,
+    service: *mut AIBinder,
+    on_ready: Option<unsafe extern "C" fn(param: *mut c_void)>,
+    param: *mut c_void,
+) -> ! {
+    initialize_logging();
+
+    // SAFETY: try_run_unix_domain_server has the same requirements as this function
+    unsafe { try_run_unix_domain_server(name, service, on_ready, param) }
+}
+
+/// # Safety: Same as `AVmPayload_runUnixDomainRpcServer`.
+unsafe fn try_run_unix_domain_server(
+    name: *const c_char,
+    service: *mut AIBinder,
+    on_ready: Option<unsafe extern "C" fn(param: *mut c_void)>,
+    param: *mut c_void,
+) -> ! {
+    // SAFETY: AIBinder returned has correct reference count, and the ownership can
+    // safely be taken by new_spibinder.
+    let service = unsafe { new_spibinder(service) };
+    if let Some(service) = service {
+        // SAFETY: The caller guarantees that `name` is a valid C string.
+        let socket_name = unsafe { CStr::from_ptr(name) };
+        let socket_name =
+            unwrap_or_abort(socket_name.to_str().context("Socket name is not valid UTF-8"));
+        let vm_payload_service = unwrap_or_abort(get_vm_payload_service());
+        let socket_fd = unwrap_or_abort(
+            vm_payload_service
+                .createUnixDomainSocket(socket_name)
+                .context(format!("Failed to create unix domain socket for {socket_name}")),
+        );
+        match RpcServer::new_bound_socket(service, socket_fd.into()) {
+            Ok(server) => {
+                if let Some(on_ready) = on_ready {
+                    // SAFETY: We're calling the callback with the parameter specified within the
+                    // allowed lifetime.
+                    unsafe { on_ready(param) };
+                }
+                server.join();
+                panic!("RpcServer unexpectedly terminated");
+            }
+            Err(err) => {
+                panic!("Failed to start RpcServer: {:?}", err);
+            }
+        }
+    } else {
+        panic!("Failed to convert the given service from AIBinder to SpIBinder.");
+    }
 }
 
 /// Runs a binder RPC server, serving the supplied binder service implementation on the given vsock
@@ -122,7 +202,7 @@ fn try_notify_payload_ready() -> Result<()> {
 ///
 /// If present, the `on_ready` callback must be a valid function pointer, which will be called at
 /// most once, while this function is executing, with the `param` parameter.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmPayload_runVsockRpcServer(
     service: *mut AIBinder,
     port: u32,
@@ -176,7 +256,7 @@ unsafe fn try_run_vsock_server(
 /// * `secret` must be [valid] for writes of `size` bytes.
 ///
 /// [valid]: ptr#safety
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmPayload_getVmInstanceSecret(
     identifier: *const u8,
     identifier_size: usize,
@@ -219,7 +299,7 @@ fn try_get_vm_instance_secret(identifier: &[u8], size: usize) -> Result<Vec<u8>>
 /// * `data` must be [valid] for writes of `size` bytes, if size > 0.
 ///
 /// [valid]: ptr#safety
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmPayload_getDiceAttestationChain(data: *mut u8, size: usize) -> usize {
     initialize_logging();
 
@@ -248,7 +328,7 @@ fn try_get_dice_attestation_chain() -> Result<Vec<u8>> {
 /// * `data` must be [valid] for writes of `size` bytes, if size > 0.
 ///
 /// [valid]: ptr#safety
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmPayload_getDiceAttestationCdi(data: *mut u8, size: usize) -> usize {
     initialize_logging();
 
@@ -279,7 +359,7 @@ fn try_get_dice_attestation_cdi() -> Result<Vec<u8>> {
 /// * `challenge` must be [valid] for reads of `challenge_size` bytes.
 ///
 /// [valid]: ptr#safety
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmPayload_requestAttestation(
     challenge: *const u8,
     challenge_size: usize,
@@ -306,7 +386,7 @@ pub unsafe extern "C" fn AVmPayload_requestAttestation(
 /// * `challenge` must be [valid] for reads of `challenge_size` bytes.
 ///
 /// [valid]: ptr#safety
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmPayload_requestAttestationForTesting(
     challenge: *const u8,
     challenge_size: usize,
@@ -373,7 +453,7 @@ fn binder_status_to_attestation_status(status: binder::Status) -> AVmAttestation
 
 /// Converts the return value from `AVmPayload_requestAttestation` to a text string
 /// representing the error code.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn AVmAttestationStatus_toString(status: AVmAttestationStatus) -> *const c_char {
     let message = match status {
         AVmAttestationStatus::ATTESTATION_OK => c"The remote attestation completes successfully.",
@@ -403,7 +483,7 @@ pub extern "C" fn AVmAttestationStatus_toString(status: AVmAttestationStatus) ->
 ///
 /// [valid]: ptr#safety
 /// [RFC 5915 s3]: https://datatracker.ietf.org/doc/html/rfc5915#section-3
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmAttestationResult_getPrivateKey(
     res: &AttestationResult,
     data: *mut u8,
@@ -441,7 +521,7 @@ pub unsafe extern "C" fn AVmAttestationResult_getPrivateKey(
 ///
 ///
 /// [valid]: ptr#safety
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmAttestationResult_sign(
     res: &AttestationResult,
     message: *const u8,
@@ -459,7 +539,11 @@ pub unsafe extern "C" fn AVmAttestationResult_sign(
     }
     // SAFETY: See the requirements on `message` above.
     let message = unsafe { std::slice::from_raw_parts(message, message_size) };
-    let signature = unwrap_or_abort(try_ecdsa_sign(message, &res.privateKey));
+    let key = unwrap_or_abort(
+        ecdsa::PrivateKey::<P256>::from_der_ec_private_key(&res.privateKey)
+            .context("invalid private key"),
+    );
+    let signature = key.sign(message);
     let data = NonNull::new(data).expect("data must not be null when size > 0");
     // SAFETY: See the requirements on `data` above. The number of bytes copied doesn't exceed
     // the length of either buffer, and the caller ensures that `signature` cannot overlap
@@ -481,15 +565,8 @@ pub unsafe extern "C" fn AVmAttestationResult_sign(
     }
 }
 
-fn try_ecdsa_sign(message: &[u8], der_encoded_ec_private_key: &[u8]) -> Result<Vec<u8>> {
-    let private_key = EcKey::private_key_from_der(der_encoded_ec_private_key)?;
-    let digest = sha256(message);
-    let sig = EcdsaSig::sign(&digest, &private_key)?;
-    Ok(sig.to_der()?)
-}
-
 /// Gets the number of certificates in the certificate chain.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn AVmAttestationResult_getCertificateCount(res: &AttestationResult) -> usize {
     res.certificateChain.len()
 }
@@ -508,7 +585,7 @@ pub extern "C" fn AVmAttestationResult_getCertificateCount(res: &AttestationResu
 ///   memory `res` points to.
 ///
 /// [valid]: ptr#safety
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmAttestationResult_getCertificateAt(
     res: &AttestationResult,
     index: usize,
@@ -541,7 +618,7 @@ pub unsafe extern "C" fn AVmAttestationResult_getCertificateAt(
 /// Behavior is undefined if any of the following conditions are violated:
 ///
 /// * `res` must point to a valid `AttestationResult` and has not been freed before.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmAttestationResult_free(res: *mut AttestationResult) {
     if !res.is_null() {
         // SAFETY: The result is only freed once is ensured by the caller.
@@ -551,18 +628,189 @@ pub unsafe extern "C" fn AVmAttestationResult_free(res: *mut AttestationResult) 
 }
 
 /// Gets the path to the APK contents.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn AVmPayload_getApkContentsPath() -> *const c_char {
-    VM_APK_CONTENTS_PATH_C.as_ptr()
+    initialize_logging();
+
+    let uid = unistd::getuid().as_raw() as i64;
+    let path =
+        unwrap_or_abort(try_get_apk_contents_path(uid).context("Failed to get APK contents path"));
+    let cstr =
+        unwrap_or_abort(CString::new(path).context("Failed to create CString, path has null byte"));
+    cstr.into_raw()
 }
 
-/// Gets the path to the VM's encrypted storage.
-#[no_mangle]
+fn try_get_apk_contents_path(uid: i64) -> Result<String> {
+    get_vm_payload_service()?.getApkContentsPath(uid).context("Failed to get APK contents path")
+}
+
+/// Gets the path to the payload's encrypted storage.
+#[unsafe(no_mangle)]
 pub extern "C" fn AVmPayload_getEncryptedStoragePath() -> *const c_char {
-    if Path::new(ENCRYPTEDSTORE_MOUNTPOINT).exists() {
-        VM_ENCRYPTED_STORAGE_PATH_C.as_ptr()
+    initialize_logging();
+
+    let uid = unistd::getuid().as_raw() as i64;
+    let path = match try_get_encrypted_storage_path(uid) {
+        Ok(path) => {
+            if path.is_empty() {
+                error!("Encrypted storage path is not initialized");
+                return ptr::null();
+            }
+            path
+        }
+        Err(e) => {
+            error!("Failed to get encrypted storage path: {e:?}");
+            return ptr::null();
+        }
+    };
+
+    let cstr =
+        unwrap_or_abort(CString::new(path).context("Failed to create CString, path has nul byte"));
+    cstr.into_raw()
+}
+
+fn try_get_encrypted_storage_path(uid: i64) -> Result<String> {
+    get_vm_payload_service()?
+        .getEncryptedStoragePath(uid)
+        .context("Failed to get encrypted storage path")
+}
+
+/// Gets the path to the payload's per-user encrypted storage.
+#[unsafe(no_mangle)]
+pub extern "C" fn AVmPayload_getPerUserEncryptedStoragePath(user_id: i64) -> *const c_char {
+    initialize_logging();
+
+    let uid = unistd::getuid().as_raw() as i64;
+    let path = match try_get_per_user_encrypted_storage_path(uid, user_id) {
+        Ok(path) => {
+            if path.is_empty() {
+                error!("Per-user encrypted storage path is not initialized");
+                return ptr::null();
+            }
+            path
+        }
+        Err(e) => {
+            error!("Failed to get per-user encrypted storage path: {e:?}");
+            return ptr::null();
+        }
+    };
+
+    let cstr =
+        unwrap_or_abort(CString::new(path).context("Failed to create CString, path has nul byte"));
+    cstr.into_raw()
+}
+
+fn try_get_per_user_encrypted_storage_path(uid: i64, user_id: i64) -> Result<String> {
+    get_vm_payload_service()?
+        .getPerUserEncryptedStoragePath(uid, user_id)
+        .context("Failed to get per-user encrypted storage path")
+}
+
+struct WrappedUserStorageStateCallback {
+    callback: AVmPayload_UserStorageStateCallback,
+    context: *mut c_void,
+}
+
+// SAFETY: Allow a void pointer to be sent across threads should be safe.
+// The void pointer is provided by the caller of `setUserStorageStateCallback`
+// and it is the caller's responsibility to make it thread safe.
+unsafe impl Send for WrappedUserStorageStateCallback {}
+
+// SAFETY: Allow a void pointer to be sent across threads should be safe.
+// The void pointer is provided by the caller of `setUserStorageStateCallback`
+// and it is the caller's responsibility to make it thread safe.
+unsafe impl Sync for WrappedUserStorageStateCallback {}
+
+struct UserStorageStateCallbackWrapper {
+    wrapped_callback: Arc<Mutex<Option<WrappedUserStorageStateCallback>>>,
+}
+
+impl binder::Interface for UserStorageStateCallbackWrapper {}
+
+impl IVmUserStorageStateCallback for UserStorageStateCallbackWrapper {
+    fn onUserStorageStateChanged(
+        &self,
+        user_id: i64,
+        state: UserStorageState,
+    ) -> binder::Result<()> {
+        let wrapped_callback_guard = self.wrapped_callback.lock().unwrap();
+        if let Some(wrapped_callback) = &*wrapped_callback_guard {
+            if let Some(callback) = wrapped_callback.callback {
+                let c_state = match state {
+                    UserStorageState::UNLOCKED => AVMUSERSTORAGESTATE_UNLOCKED,
+                    UserStorageState::LOCKING => AVMUSERSTORAGESTATE_LOCKING,
+                    _ => {
+                        error!("Unknown UserStorageState: {:?}", state);
+                        return Ok(());
+                    }
+                };
+                // SAFETY: The caller of `setUserStorageStateCallback` guarantees that `context` and
+                // `callback` are valid as long as the callback is active.
+                // Callback is invoked under the same mutex that is used in
+                // `setUserStorageStateCallback` to replace callback, which guarantees that
+                // callback is not freed until it is finished.
+                unsafe {
+                    callback(user_id, c_state, wrapped_callback.context);
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+static CURRENT_CALLBACK: LazyLock<Arc<Mutex<Option<WrappedUserStorageStateCallback>>>> =
+    LazyLock::new(|| Arc::new(Mutex::new(None)));
+static CALLBACK_BINDER: LazyLock<Strong<dyn IVmUserStorageStateCallback>> = LazyLock::new(|| {
+    BnVmUserStorageStateCallback::new_binder(
+        UserStorageStateCallbackWrapper { wrapped_callback: CURRENT_CALLBACK.clone() },
+        binder::BinderFeatures::default(),
+    )
+});
+
+/// Sets a callback to be notified of per-user encrypted storage state changes.
+/// Setting a new callback replaces the old one. Passing NULL unregisters the callback.
+///
+/// Caller should ensure that context is not freed until callback is unregistered or replaced.
+/// Callback and context are locked from being changed during callback execution, so calling
+/// this function from the callback itself may result in deadlock.
+///
+/// # Safety
+///
+/// * `callback` must be a valid function pointer or NULL.
+/// * `context` must be valid as long as the callback is active (until overwritten or unregistered).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn AVmPayload_setUserStorageStateCallback(
+    callback: AVmPayload_UserStorageStateCallback,
+    context: *mut c_void,
+) {
+    initialize_logging();
+    unwrap_or_abort(try_set_user_storage_state_callback(callback, context));
+}
+
+fn try_set_user_storage_state_callback(
+    callback: AVmPayload_UserStorageStateCallback,
+    context: *mut c_void,
+) -> Result<()> {
+    if callback.is_some() {
+        get_vm_payload_service()?
+            .setUserStorageStateCallback(None)
+            .context("Failed to unregister previous user storage state callback")?;
+
+        let mut current_callback = CURRENT_CALLBACK.lock().unwrap();
+        *current_callback = Some(WrappedUserStorageStateCallback { callback, context });
+        drop(current_callback);
+
+        return get_vm_payload_service()?
+            .setUserStorageStateCallback(Some(&CALLBACK_BINDER))
+            .context("Failed to set user storage state callback");
     } else {
-        ptr::null()
+        let mut current_callback = CURRENT_CALLBACK.lock().unwrap();
+        *current_callback = None;
+        drop(current_callback);
+
+        return get_vm_payload_service()?
+            .setUserStorageStateCallback(None)
+            .context("Failed to unregister user storage state callback");
     }
 }
 
@@ -578,7 +826,7 @@ pub extern "C" fn AVmPayload_getEncryptedStoragePath() -> *const c_char {
 /// * `buf` must be [valid] for reads of n bytes.
 ///
 /// [valid]: ptr#safety
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmPayload_writeRollbackProtectedSecret(buf: *const u8, n: usize) -> i32 {
     initialize_logging();
     if n < RP_DATA_SIZE {
@@ -609,7 +857,7 @@ pub unsafe extern "C" fn AVmPayload_writeRollbackProtectedSecret(buf: *const u8,
 /// * `buf` must be [valid] for writes of n bytes.
 ///
 /// [valid]: ptr#safety
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn AVmPayload_readRollbackProtectedSecret(buf: *mut u8, n: usize) -> i32 {
     initialize_logging();
     match try_read_rollback_protected_data() {
@@ -651,11 +899,112 @@ fn try_read_rollback_protected_data() -> Result<Option<[u8; RP_DATA_SIZE]>> {
 /// Checks whether the VM instance is new - i.e., if this is the first run of an instance.
 ///
 /// Panics on error (including unexpected server exit).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn AVmPayload_isNewInstance() -> bool {
     unwrap_or_abort(try_is_new_instance())
 }
 
 fn try_is_new_instance() -> Result<bool> {
     get_vm_payload_service()?.isNewInstance().context("Cannot determine if the instance is new")
+}
+
+/// Mounts an encrypted partition from the given image path with the specified parameters.
+///
+/// On success, the absolute path of the mount point is written to `mount_point_out`.
+/// Returns the status of the mount operation.
+///
+/// # Safety
+///
+/// Behavior is undefined if any of the following conditions are violated:
+///
+/// * `image_path`, `fs_type`, and `cipher` must be valid, null-terminated C strings.
+/// * `key` must be valid for reads of `key_size` bytes.
+/// * `mount_point_out` must be valid for writes of `mount_point_out_size` bytes.
+/// * The memory regions for `key` and `mount_point_out` must not overlap with each other or with
+///   the strings pointed to by `image_path`, `fs_type`, and `cipher`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn AVmPayload_mountEncryptedAssets(
+    image_path: *const c_char,
+    fs_type: *const c_char,
+    cipher: *const c_char,
+    key: *const u8,
+    key_size: usize,
+    sector_size: i32,
+    mount_point_out: *mut c_char,
+    mount_point_out_size: usize,
+) -> AVmMountEncryptedAssetsStatus {
+    initialize_logging();
+
+    // SAFETY: The caller guarantees that `image_path` is a valid C string.
+    let image_path = unwrap_or_abort(unsafe { CStr::from_ptr(image_path).to_str() });
+
+    // SAFETY: The caller guarantees that `fs_type` is a valid C string.
+    let fs_type = unwrap_or_abort(unsafe { CStr::from_ptr(fs_type).to_str() });
+
+    // SAFETY: The caller guarantees that `cipher` is a valid C string.
+    let cipher = unwrap_or_abort(unsafe { CStr::from_ptr(cipher).to_str() });
+
+    // SAFETY: The caller guarantees that `key` is valid for reads of `key_size` bytes.
+    let key = unsafe { std::slice::from_raw_parts(key, key_size) };
+
+    info!(
+        "Mounting encrypted assets: \
+            image_path={:?}, fs_type={:?}, cipher={:?}, key_size={:?}, sector_size={:?}",
+        image_path, fs_type, cipher, key_size, sector_size
+    );
+
+    let service = match get_vm_payload_service() {
+        Ok(s) => s,
+        Err(e) => {
+            error!("Failed to connect VM payload service: {:?}", e);
+            return AVMMOUNTENCRYPTEDASSETSSTATUS_INTERNAL_ERROR;
+        }
+    };
+
+    match service.mountEncryptedAssets(image_path, fs_type, cipher, key, sector_size) {
+        Ok(mount_point) => {
+            info!("Mounted encrypted partition at: {:?}", mount_point);
+
+            let mount_point_c = match CString::new(mount_point) {
+                Ok(cstr) => cstr,
+                Err(e) => {
+                    error!("Failed to convert mount point to C string: {:?}", e);
+                    return AVMMOUNTENCRYPTEDASSETSSTATUS_INTERNAL_ERROR;
+                }
+            };
+
+            let mount_point_bytes = mount_point_c.as_bytes_with_nul();
+            if mount_point_bytes.len() > mount_point_out_size {
+                error!(
+                    "Mount point output buffer is too short: need {} bytes, got {} bytes",
+                    mount_point_bytes.len(),
+                    mount_point_out_size
+                );
+                return AVMMOUNTENCRYPTEDASSETSSTATUS_ILLEGAL_ARGUMENT;
+            }
+
+            // SAFETY: The caller guarantees that `mount_point_out` is valid for writes of
+            // `mount_point_bytes.len()` bytes, and we just checked it is large enough above.
+            unsafe {
+                ptr::copy_nonoverlapping(
+                    mount_point_bytes.as_ptr().cast::<c_char>(),
+                    mount_point_out,
+                    mount_point_bytes.len(),
+                );
+            }
+        }
+        Err(e) => {
+            error!("Failed to mount encrypted partition: {:?}", e);
+            return match e.exception_code() {
+                ExceptionCode::ILLEGAL_ARGUMENT => AVMMOUNTENCRYPTEDASSETSSTATUS_ILLEGAL_ARGUMENT,
+                ExceptionCode::SERVICE_SPECIFIC => AVMMOUNTENCRYPTEDASSETSSTATUS_INTERNAL_ERROR,
+                _ => {
+                    error!("Unexpected exception code: {:?}", e.exception_code());
+                    AVMMOUNTENCRYPTEDASSETSSTATUS_INTERNAL_ERROR
+                }
+            };
+        }
+    }
+
+    AVMMOUNTENCRYPTEDASSETSSTATUS_OK
 }

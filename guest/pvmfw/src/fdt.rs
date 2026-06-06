@@ -14,11 +14,12 @@
 
 //! High-level FDT functions.
 
-use crate::bootargs::BootArgsIterator;
-use crate::config::reserved_mem::{ResMemEntryInfo, NO_MAP};
-use crate::device_assignment::{self, DeviceAssignmentInfo, VmDtbo};
 use crate::Box;
 use crate::RebootReason;
+use crate::bootargs::BootArgsIterator;
+use crate::config::reserved_mem::{NO_MAP, ResMemEntryInfo};
+use crate::device_assignment::{self, DeviceAssignmentInfo, VmDtbo};
+use alloc::borrow::ToOwned;
 use alloc::collections::BTreeMap;
 use alloc::ffi::CString;
 use alloc::format;
@@ -26,7 +27,6 @@ use alloc::vec::Vec;
 use core::cmp::max;
 use core::cmp::min;
 use core::ffi::CStr;
-use core::fmt;
 use core::mem::size_of;
 use core::ops::Range;
 use hypervisor_backends::get_device_assigner;
@@ -43,45 +43,26 @@ use log::info;
 use log::warn;
 use static_assertions::const_assert;
 use tinyvec::ArrayVec;
+use vmbase::fdt::SwiotlbInfo;
 use vmbase::fdt::pci::PciMemoryFlags;
 use vmbase::fdt::pci::PciRangeType;
-use vmbase::fdt::SwiotlbInfo;
 use vmbase::layout::crosvm::MEM_START;
 use vmbase::memory::SIZE_4KB;
 use vmbase::util::RangeExt as _;
 use zerocopy::IntoBytes as _;
 
-// SAFETY: The template DT is automatically generated through DTC, which should produce valid DTBs.
-#[cfg(target_arch = "aarch64")]
-const FDT_TEMPLATE: &Fdt = unsafe { Fdt::unchecked_from_slice(pvmfw_fdt_template::RAW) };
-
-// SAFETY: The template DT is automatically generated through DTC, which should produce valid DTBs.
-#[cfg(target_arch = "x86_64")]
-const FDT_TEMPLATE: &Fdt = unsafe { Fdt::unchecked_from_slice(pvmfw_fdt_template::RAW_X86_64) };
-
 /// An enumeration of errors that can occur during the FDT validation.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, thiserror::Error)]
 pub enum FdtValidationError {
     /// Invalid CPU count.
+    #[error("Invalid CPU count: {0}")]
     InvalidCpuCount(usize),
     /// Invalid VCpufreq Range.
+    #[error("Invalid vcpufreq region: ({0:#x}, {1:#x})")]
     InvalidVcpufreq(u64, u64),
     /// Forbidden /avf/untrusted property.
+    #[error("Forbidden /avf/untrusted property '{0:?}'")]
     ForbiddenUntrustedProp(&'static CStr),
-}
-
-impl fmt::Display for FdtValidationError {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match self {
-            Self::InvalidCpuCount(num_cpus) => write!(f, "Invalid CPU count: {num_cpus}"),
-            Self::InvalidVcpufreq(addr, size) => {
-                write!(f, "Invalid vcpufreq region: ({addr:#x}, {size:#x})")
-            }
-            Self::ForbiddenUntrustedProp(name) => {
-                write!(f, "Forbidden /avf/untrusted property '{name:?}'")
-            }
-        }
-    }
 }
 
 /// For non-standardly sized integer properties, not following <#size-cells> or <#address-cells>.
@@ -190,11 +171,7 @@ pub fn read_defer_rollback_protection(fdt: &Fdt) -> libfdt::Result<Option<&[u8]>
 }
 
 fn read_avf_untrusted_prop<'a>(fdt: &'a Fdt, prop: &CStr) -> libfdt::Result<Option<&'a [u8]>> {
-    if let Some(node) = fdt.node(c"/avf/untrusted")? {
-        node.getprop(prop)
-    } else {
-        Ok(None)
-    }
+    if let Some(node) = fdt.node(c"/avf/untrusted")? { node.getprop(prop) } else { Ok(None) }
 }
 
 fn patch_initrd_range(
@@ -290,26 +267,34 @@ fn patch_memory_range(fdt: &mut Fdt, memory_range: &Range<usize>) -> libfdt::Res
 
 #[derive(Debug, Default)]
 struct CpuInfo {
-    opptable_info: Option<ArrayVec<[u64; CpuInfo::MAX_OPPTABLES]>>,
+    // CRITICAL: Migrated to heap-allocated Vec<u64> to prevent fatal stack overflow.
+    // Expanding MAX_OPPTABLES to 32 for modern SoCs significantly increased the size of
+    // CpuInfo. When allocated as an inline stack array (ArrayVec), this caused severe stack frame
+    // bloat, exceeding pvmfw's fixed stack boundary and triggering a hardware fault:
+    // sync_exception_current
+    // Error while updating page table: Page table entry is not valid
+    // ArmException: esr=Translation fault, far=0x000000007fff3eb0, elr=0x7fc2c734
+    opptable_info: Option<Vec<u64>>,
     cpu_capacity: Option<u32>,
 }
 
 impl CpuInfo {
-    const MAX_OPPTABLES: usize = 20;
+    const MAX_OPPTABLES: usize = 32;
 }
 
-fn read_opp_info_from(
-    opp_node: FdtNode,
-) -> libfdt::Result<ArrayVec<[u64; CpuInfo::MAX_OPPTABLES]>> {
-    let mut table = ArrayVec::new();
+fn read_opp_info_from(opp_node: FdtNode) -> libfdt::Result<Vec<u64>> {
+    let mut table = Vec::new();
     let mut opp_nodes = opp_node.subnodes()?;
-    for subnode in opp_nodes.by_ref().take(table.capacity()) {
+    for subnode in opp_nodes.by_ref().take(CpuInfo::MAX_OPPTABLES) {
         let prop = subnode.getprop_u64(c"opp-hz")?.ok_or(FdtError::NotFound)?;
         table.push(prop);
     }
 
     if opp_nodes.next().is_some() {
-        warn!("OPP table has more than {} entries: discarding extra nodes.", table.capacity());
+        warn!(
+            "OPP table has more than {} entries: discarding extra nodes.",
+            CpuInfo::MAX_OPPTABLES
+        );
     }
 
     Ok(table)
@@ -322,7 +307,7 @@ struct ClusterTopology {
 }
 
 impl ClusterTopology {
-    const MAX_CORES_PER_CLUSTER: usize = 10;
+    const MAX_CORES_PER_CLUSTER: usize = 20;
 }
 
 #[derive(Debug, Default)]
@@ -411,7 +396,7 @@ fn validate_cpu_info(cpus: &[CpuInfo]) -> Result<(), FdtValidationError> {
 }
 
 fn read_vcpufreq_info(fdt: &Fdt) -> libfdt::Result<Option<VcpufreqInfo>> {
-    let mut nodes = fdt.compatible_nodes(c"virtual,android-v-only-cpufreq")?;
+    let mut nodes = fdt.compatible_nodes(c"qemu,virtual-cpufreq")?;
     let Some(node) = nodes.next() else {
         return Ok(None);
     };
@@ -432,7 +417,7 @@ fn validate_vcpufreq_info(
     cpus: &[CpuInfo],
 ) -> Result<(), FdtValidationError> {
     const VCPUFREQ_BASE_ADDR: u64 = 0x1040000;
-    const VCPUFREQ_SIZE_PER_CPU: u64 = 0x8;
+    const VCPUFREQ_SIZE_PER_CPU: u64 = 0x1000; // 4KB per CPU for V2
 
     let base = vcpufreq_info.addr;
     let size = vcpufreq_info.size;
@@ -445,10 +430,7 @@ fn validate_vcpufreq_info(
     Ok(())
 }
 
-fn patch_opptable(
-    node: FdtNodeMut,
-    opptable: Option<ArrayVec<[u64; CpuInfo::MAX_OPPTABLES]>>,
-) -> libfdt::Result<()> {
+fn patch_opptable(node: FdtNodeMut, opptable: Option<&[u64]>) -> libfdt::Result<()> {
     let oppcompat = c"operating-points-v2";
     let next = node.next_compatible(oppcompat)?.ok_or(FdtError::NoSpace)?;
 
@@ -458,7 +440,7 @@ fn patch_opptable(
 
     let mut next_subnode = next.first_subnode()?;
 
-    for entry in opptable {
+    for &entry in opptable {
         let mut subnode = next_subnode.ok_or(FdtError::NoSpace)?;
         subnode.setprop_inplace(c"opp-hz", &entry.to_be_bytes())?;
         next_subnode = subnode.next_subnode()?;
@@ -487,7 +469,7 @@ fn get_nth_compatible<'a>(
 fn patch_cpus(
     fdt: &mut Fdt,
     cpus: &[CpuInfo],
-    topology: &Option<CpuTopology>,
+    topology: Option<&CpuTopology>,
 ) -> libfdt::Result<()> {
     const COMPAT: &CStr = c"arm,armv8";
     let mut cpu_phandles = Vec::new();
@@ -498,7 +480,7 @@ fn patch_cpus(
         if let Some(cpu_capacity) = cpu.cpu_capacity {
             cur.setprop_inplace(c"capacity-dmips-mhz", &cpu_capacity.to_be_bytes())?;
         }
-        patch_opptable(cur, cpu.opptable_info)?;
+        patch_opptable(cur, cpu.opptable_info.as_deref())?;
     }
     let mut next = get_nth_compatible(fdt, cpus.len(), COMPAT)?;
     while let Some(current) = next {
@@ -534,41 +516,29 @@ fn patch_cpus(
     Ok(())
 }
 
-/// Reads the /avf/untrusted DT node, which the host can use to pass properties (no subnodes) to
-/// the guest that don't require being validated by pvmfw.
-fn parse_untrusted_props(fdt: &Fdt) -> libfdt::Result<BTreeMap<CString, Vec<u8>>> {
+fn extract_node_props(
+    fdt: &Fdt,
+    path: &CStr,
+    warn_if_subnode: bool,
+) -> libfdt::Result<BTreeMap<CString, Vec<u8>>> {
     let mut props = BTreeMap::new();
-    if let Some(node) = fdt.node(c"/avf/untrusted")? {
+    if let Some(node) = fdt.node(path)? {
         for property in node.properties()? {
-            let name = property.name()?;
-            let value = property.value()?;
-            props.insert(CString::from(name), value.to_vec());
+            props.insert(property.name()?.to_owned(), property.value()?.to_vec());
         }
-        if node.subnodes()?.next().is_some() {
-            warn!("Discarding unexpected /avf/untrusted subnodes.");
+        if warn_if_subnode {
+            if let Some(subnode) = node.subnodes()?.next() {
+                warn!("Ignoring all subnodes of '{path:?}': '{:?}' found", subnode.name());
+            }
         }
     }
 
     Ok(props)
 }
 
-/// Read candidate properties' names from DT which could be overlaid
-fn parse_vm_ref_dt(fdt: &Fdt) -> libfdt::Result<BTreeMap<CString, Vec<u8>>> {
-    let mut property_map = BTreeMap::new();
-    if let Some(avf_node) = fdt.node(c"/avf")? {
-        for property in avf_node.properties()? {
-            let name = property.name()?;
-            let value = property.value()?;
-            property_map.insert(
-                CString::new(name.to_bytes()).map_err(|_| FdtError::BadValue)?,
-                value.to_vec(),
-            );
-        }
-    }
-    Ok(property_map)
-}
-
-fn validate_untrusted_props(props: &BTreeMap<CString, Vec<u8>>) -> Result<(), FdtValidationError> {
+fn reject_forbidden_untrusted_props(
+    props: &BTreeMap<CString, Vec<u8>>,
+) -> Result<(), FdtValidationError> {
     const FORBIDDEN_PROPS: &[&CStr] = &[c"compatible", c"linux,phandle", c"phandle"];
 
     for name in FORBIDDEN_PROPS {
@@ -580,30 +550,44 @@ fn validate_untrusted_props(props: &BTreeMap<CString, Vec<u8>>) -> Result<(), Fd
     Ok(())
 }
 
-/// Overlay VM reference DT into VM DT based on the props_info. Property is overlaid in vm_dt only
-/// when it exists both in vm_ref_dt and props_info. If the values mismatch, it returns error.
-fn validate_vm_ref_dt(
-    vm_dt: &mut Fdt,
-    vm_ref_dt: &Fdt,
-    props_info: &BTreeMap<CString, Vec<u8>>,
-) -> libfdt::Result<()> {
-    let root_vm_dt = vm_dt.root_mut();
-    let mut avf_vm_dt = root_vm_dt.add_subnode(c"avf")?;
-    // TODO(b/318431677): Validate nodes beyond /avf.
-    let avf_node = vm_ref_dt.node(c"/avf")?.ok_or(FdtError::NotFound)?;
-    for (name, value) in props_info.iter() {
-        if let Some(ref_value) = avf_node.getprop(name)? {
-            if value != ref_value {
-                error!(
-                    "Property mismatches while applying overlay VM reference DT. \
-                    Name:{name:?}, Value from host as hex:{value:x?}, Value from VM reference DT as hex:{ref_value:x?}"
-                );
-                return Err(FdtError::BadValue);
-            }
-            avf_vm_dt.setprop(name, ref_value)?;
+/// Prunes properties missing from the node or with a different value. Warns when pruning.
+fn prune_props_based_on_node(
+    mut props: BTreeMap<CString, Vec<u8>>,
+    fdt: &Fdt,
+    path: &CStr,
+) -> libfdt::Result<BTreeMap<CString, Vec<u8>>> {
+    if props.is_empty() {
+        return Ok(props); // No pruning required.
+    }
+
+    let node = fdt.node(path)?.ok_or_else(|| {
+        for name in props.keys() {
+            error!("Rejecting '{path:?}' property '{name:?}': reference node missing");
+        }
+        FdtError::BadValue
+    })?;
+
+    let mut pruned = Vec::new();
+    for (name, value) in props.iter() {
+        let Some(expected_value) = node.getprop(name).inspect_err(|&e| {
+            error!("Failed to read reference DT '{path:?}' property '{name:?}': {e}");
+        })?
+        else {
+            warn!("Pruning '{path:?}' of property '{name:?}': reference property not found");
+            pruned.push(name.to_owned());
+            continue; // TODO(ptosi): Turn this into a hard error.
+        };
+        if value != expected_value {
+            error!("Rejecting '{path:?}' of property '{name:?}': invalid value");
+            error!("\t'{name:?}' expected value: {expected_value:x?}");
+            error!("\t'{name:?}' actual value: {value:x?}");
+            return Err(FdtError::BadValue);
         }
     }
-    Ok(())
+    for name in pruned {
+        let _ = props.remove(&name);
+    }
+    Ok(props)
 }
 
 #[derive(Debug)]
@@ -611,6 +595,7 @@ struct PciInfo {
     ranges: [PciAddrRange; 2],
     irq_masks: ArrayVec<[PciIrqMask; PciInfo::MAX_IRQS]>,
     irq_maps: ArrayVec<[PciIrqMap; PciInfo::MAX_IRQS]>,
+    has_msi_parent: bool,
 }
 
 impl PciInfo {
@@ -673,7 +658,17 @@ fn read_pci_info_from(fdt: &Fdt) -> libfdt::Result<Option<PciInfo>> {
         return Err(FdtError::NoSpace);
     }
 
-    Ok(Some(PciInfo { ranges: [range0, range1], irq_masks, irq_maps }))
+    let has_msi_parent = node.getprop(c"msi-parent")?.is_some();
+    if has_msi_parent {
+        let node = fdt.compatible_nodes(c"arm,gic-v3-its")?.next().ok_or(FdtError::NotFound)?;
+        let reg = node.first_reg()?;
+        if reg.addr != 0x40000000 || reg.size != Some(0x20000) {
+            warn!("Input DT has GIC ITS at unexpected range: {:x?}", reg);
+            return Err(FdtError::BadValue);
+        }
+    }
+
+    Ok(Some(PciInfo { ranges: [range0, range1], irq_masks, irq_maps, has_msi_parent }))
 }
 
 fn validate_pci_info(pci_info: &PciInfo, memory_range: &Range<usize>) -> Result<(), RebootReason> {
@@ -753,8 +748,8 @@ fn validate_pci_irq_map(irq_map: &PciIrqMap, idx: usize) -> Result<(), RebootRea
     let pci_addr = (irq_map[0], irq_map[1], irq_map[2]);
     let pci_irq_number = irq_map[3];
     let _controller_phandle = irq_map[4]; // skipped.
-    let gic_addr = (irq_map[5], irq_map[6]); // address-cells is <2> for GIC
-                                             // interrupt-cells is <3> for GIC
+    // address-cells is <2> for GIC, interrupt-cells is <3> for GIC
+    let gic_addr = (irq_map[5], irq_map[6]);
     let gic_peripheral_interrupt_type = irq_map[7];
     let gic_irq_number = irq_map[8];
     let gic_irq_type = irq_map[9];
@@ -763,9 +758,16 @@ fn validate_pci_irq_map(irq_map: &PciIrqMap, idx: usize) -> Result<(), RebootRea
     let expected_pci_addr = (phys_hi, PCI_IRQ_ADDR_ME, PCI_IRQ_ADDR_LO);
 
     if pci_addr != expected_pci_addr {
-        error!("PCI device address {:#x} {:#x} {:#x} in interrupt-map is different from expected address \
+        error!(
+            "PCI device address {:#x} {:#x} {:#x} in interrupt-map is different from expected address \
                {:#x} {:#x} {:#x}",
-               pci_addr.0, pci_addr.1, pci_addr.2, expected_pci_addr.0, expected_pci_addr.1, expected_pci_addr.2);
+            pci_addr.0,
+            pci_addr.1,
+            pci_addr.2,
+            expected_pci_addr.0,
+            expected_pci_addr.1,
+            expected_pci_addr.2
+        );
         return Err(RebootReason::InvalidFdt);
     }
 
@@ -786,8 +788,10 @@ fn validate_pci_irq_map(irq_map: &PciIrqMap, idx: usize) -> Result<(), RebootRea
     }
 
     if gic_peripheral_interrupt_type != GIC_SPI {
-        error!("GIC peripheral interrupt type {gic_peripheral_interrupt_type:#x} in interrupt-map is different from expected value \
-               {GIC_SPI:#x}");
+        error!(
+            "GIC peripheral interrupt type {gic_peripheral_interrupt_type:#x} in interrupt-map is different from expected value \
+               {GIC_SPI:#x}"
+        );
         return Err(RebootReason::InvalidFdt);
     }
 
@@ -821,7 +825,13 @@ fn patch_pci_info(fdt: &mut Fdt, pci_info: &PciInfo) -> libfdt::Result<()> {
     node.setprop_inplace(
         c"ranges",
         [pci_info.ranges[0].to_cells(), pci_info.ranges[1].to_cells()].as_flattened(),
-    )
+    )?;
+
+    if !pci_info.has_msi_parent {
+        node.nop_property(c"msi-parent")?;
+    }
+
+    Ok(())
 }
 
 #[derive(Default, Debug)]
@@ -918,7 +928,7 @@ fn validate_wdt_info(wdt: &WdtInfo, num_cpus: usize) -> Result<(), RebootReason>
 
 fn patch_wdt_info(
     fdt: &mut Fdt,
-    wdt_info: &Option<WdtInfo>,
+    wdt_info: Option<&WdtInfo>,
     num_cpus: usize,
 ) -> libfdt::Result<()> {
     let Some(mut node) = fdt.root_mut().next_compatible(c"qemu,vcpu-stall-detector")? else {
@@ -960,7 +970,7 @@ fn validate_swiotlb_info(
     let size = swiotlb_info.size;
     let align = swiotlb_info.align;
 
-    if size == 0 || (size % alignment) != 0 {
+    if size == 0 || !size.is_multiple_of(alignment) {
         error!("Invalid swiotlb size {size:#x}");
         return Err(RebootReason::InvalidFdt);
     }
@@ -1011,7 +1021,7 @@ fn patch_swiotlb_info(fdt: &mut Fdt, swiotlb_info: &SwiotlbInfo) -> libfdt::Resu
     Ok(())
 }
 
-fn patch_gic(fdt: &mut Fdt, num_cpus: usize) -> libfdt::Result<()> {
+fn patch_gic(fdt: &mut Fdt, num_cpus: usize, has_its: bool) -> libfdt::Result<()> {
     let node = fdt.compatible_nodes(c"arm,gic-v3")?.next().ok_or(FdtError::NotFound)?;
     let mut ranges = node.reg()?.ok_or(FdtError::NotFound)?;
     let range0 = ranges.next().ok_or(FdtError::NotFound)?;
@@ -1031,7 +1041,14 @@ fn patch_gic(fdt: &mut Fdt, num_cpus: usize) -> libfdt::Result<()> {
     let value = [addr0, size0.unwrap(), addr1, size1.unwrap()];
 
     let mut node = fdt.root_mut().next_compatible(c"arm,gic-v3")?.ok_or(FdtError::NotFound)?;
-    node.setprop_inplace(c"reg", value.as_flattened())
+    node.setprop_inplace(c"reg", value.as_flattened())?;
+
+    if !has_its {
+        node.nop_property(c"ranges")?;
+        node.next_compatible(c"arm,gic-v3-its")?.ok_or(FdtError::NotFound)?.nop()?;
+    }
+
+    Ok(())
 }
 
 fn patch_timer(fdt: &mut Fdt, num_cpus: usize) -> libfdt::Result<()> {
@@ -1059,16 +1076,10 @@ fn patch_timer(fdt: &mut Fdt, num_cpus: usize) -> libfdt::Result<()> {
     node.setprop_inplace(c"interrupts", value.as_bytes())
 }
 
-fn patch_untrusted_props(fdt: &mut Fdt, props: &BTreeMap<CString, Vec<u8>>) -> libfdt::Result<()> {
-    let avf_node = if let Some(node) = fdt.node_mut(c"/avf")? {
-        node
-    } else {
-        fdt.root_mut().add_subnode(c"avf")?
-    };
-
-    // The node shouldn't already be present; if it is, return the error.
-    let mut node = avf_node.add_subnode(c"untrusted")?;
-
+fn populate_node<'a>(
+    node: &mut FdtNodeMut<'a>,
+    props: &BTreeMap<CString, Vec<u8>>,
+) -> libfdt::Result<()> {
     for (name, value) in props {
         node.setprop(name, value)?;
     }
@@ -1082,7 +1093,7 @@ struct VcpufreqInfo {
     size: u64,
 }
 
-fn patch_vcpufreq(fdt: &mut Fdt, vcpufreq_info: &Option<VcpufreqInfo>) -> libfdt::Result<()> {
+fn patch_vcpufreq(fdt: &mut Fdt, vcpufreq_info: Option<&VcpufreqInfo>) -> libfdt::Result<()> {
     if let Some(mut node) = fdt.node_mut(c"/cpufreq")? {
         if let Some(info) = vcpufreq_info {
             node.setprop_addrrange_inplace(c"reg", info.addr, info.size)?;
@@ -1158,7 +1169,8 @@ pub struct DeviceTreeInfo {
     pub swiotlb_info: Option<SwiotlbInfo>,
     device_assignment: Option<DeviceAssignmentInfo>,
     untrusted_props: BTreeMap<CString, Vec<u8>>,
-    vm_ref_dt_props_info: BTreeMap<CString, Vec<u8>>,
+    avf_props: BTreeMap<CString, Vec<u8>>,
+    android_fw_props: BTreeMap<CString, Vec<u8>>,
     vcpufreq_info: Option<VcpufreqInfo>,
     wdt_info: Option<WdtInfo>,
     psci: Option<PsciInfo>,
@@ -1180,17 +1192,41 @@ pub fn sanitize_device_tree<'a>(
     vm_ref_dt: Option<&[u8]>,
     guest_page_size: usize,
     hyp_page_size: Option<usize>,
+    secretkeeper_public_key_override: Option<&[u8]>,
 ) -> Result<&'a mut Fdt, RebootReason> {
-    let vm_dtbo = match vm_dtbo {
-        Some(vm_dtbo) => Some(VmDtbo::from_mut_slice(vm_dtbo).map_err(|e| {
+    let vm_ref_dt = if let Some(buffer) = vm_ref_dt {
+        Some(Fdt::from_slice(buffer).map_err(|e| {
+            error!("Failed to load VM reference DT: {e}");
+            RebootReason::InvalidFdt
+        })?)
+    } else {
+        None
+    };
+    let vm_dtbo = if let Some(buffer) = vm_dtbo {
+        Some(VmDtbo::from_mut_slice(buffer).map_err(|e| {
             error!("Failed to load VM DTBO: {e}");
             RebootReason::InvalidFdt
-        })?),
-        None => None,
+        })?)
+    } else {
+        None
     };
 
-    let info = parse_device_tree(fdt, vm_dtbo.as_deref(), guest_page_size, hyp_page_size)?;
+    let info = parse_device_tree(
+        fdt,
+        vm_dtbo.as_deref(),
+        vm_ref_dt,
+        guest_page_size,
+        hyp_page_size,
+        secretkeeper_public_key_override,
+    )?;
 
+    const FDT_TEMPLATE: &Fdt = if cfg!(target_arch = "aarch64") {
+        pvmfw_fdt_template::FDT_TEMPLATE_AARCH64
+    } else if cfg!(target_arch = "x86_64") {
+        pvmfw_fdt_template::FDT_TEMPLATE_X86_64
+    } else {
+        panic!("Missing FDT_TEMPLATE for target_arch");
+    };
     fdt.clone_from(FDT_TEMPLATE).map_err(|e| {
         error!("Failed to instantiate FDT from the template DT: {e}");
         RebootReason::InvalidFdt
@@ -1218,18 +1254,6 @@ pub fn sanitize_device_tree<'a>(
         }
     }
 
-    if let Some(vm_ref_dt) = vm_ref_dt {
-        let vm_ref_dt = Fdt::from_slice(vm_ref_dt).map_err(|e| {
-            error!("Failed to load VM reference DT: {e}");
-            RebootReason::InvalidFdt
-        })?;
-
-        validate_vm_ref_dt(fdt, vm_ref_dt, &info.vm_ref_dt_props_info).map_err(|e| {
-            error!("Failed to apply VM reference DT: {e}");
-            RebootReason::InvalidFdt
-        })?;
-    }
-
     patch_device_tree(fdt, &info)?;
 
     // TODO(b/317201360): Ensure no overlapping in <reg> among devices
@@ -1245,8 +1269,10 @@ pub fn sanitize_device_tree<'a>(
 fn parse_device_tree(
     fdt: &Fdt,
     vm_dtbo: Option<&VmDtbo>,
+    vm_ref_dt: Option<&Fdt>,
     guest_page_size: usize,
     hyp_page_size: Option<usize>,
+    secretkeeper_public_key_override: Option<&[u8]>,
 ) -> Result<DeviceTreeInfo, RebootReason> {
     let initrd_range = read_initrd_range_props(fdt).map_err(|e| {
         error!("Failed to read initrd range from DT: {e}");
@@ -1346,19 +1372,49 @@ fn parse_device_tree(
         None
     };
 
-    let untrusted_props = parse_untrusted_props(fdt).map_err(|e| {
-        error!("Failed to read untrusted properties: {e}");
+    let untrusted_props = extract_node_props(fdt, c"/avf/untrusted", true).map_err(|e| {
+        error!("Failed to read /avf/untrusted properties: {e}");
         RebootReason::InvalidFdt
     })?;
-    validate_untrusted_props(&untrusted_props).map_err(|e| {
-        error!("Failed to validate untrusted properties: {e}");
+    reject_forbidden_untrusted_props(&untrusted_props).map_err(|e| {
+        error!("Failed to prune /avf/untrusted properties: {e}");
         RebootReason::InvalidFdt
     })?;
 
-    let vm_ref_dt_props_info = parse_vm_ref_dt(fdt).map_err(|e| {
-        error!("Failed to read names of properties under /avf from DT: {e}");
-        RebootReason::InvalidFdt
-    })?;
+    let mut avf_props = if let Some(vm_ref_dt) = vm_ref_dt {
+        let mut props = extract_node_props(fdt, c"/avf", false).map_err(|e| {
+            error!("Failed to read /avf properties: {e}");
+            RebootReason::InvalidFdt
+        })?;
+        if secretkeeper_public_key_override.is_some() {
+            if let Some(overridden) = props.remove(c"secretkeeper_public_key") {
+                warn!("Dropped /avf/secretkeeper_public_key value {overridden:?}");
+            }
+        }
+        prune_props_based_on_node(props, vm_ref_dt, c"/avf").map_err(|e| {
+            error!("Failed to validate /avf properties: {e}");
+            RebootReason::InvalidFdt
+        })?
+    } else {
+        Default::default()
+    };
+    if let Some(k) = secretkeeper_public_key_override {
+        avf_props.insert(c"secretkeeper_public_key".to_owned(), k.to_vec());
+        warn!("Injected /avf/secretkeeper_public_key value {k:?}");
+    }
+
+    let android_fw_props = if let Some(vm_ref_dt) = vm_ref_dt {
+        let props = extract_node_props(fdt, c"/firmware/android", false).map_err(|e| {
+            error!("Failed to read /firmware/android properties: {e}");
+            RebootReason::InvalidFdt
+        })?;
+        prune_props_based_on_node(props, vm_ref_dt, c"/firmware/android").map_err(|e| {
+            error!("Failed to validate /firmware/android properties: {e}");
+            RebootReason::InvalidFdt
+        })?
+    } else {
+        Default::default()
+    };
 
     Ok(DeviceTreeInfo {
         initrd_range,
@@ -1371,7 +1427,8 @@ fn parse_device_tree(
         swiotlb_info,
         device_assignment,
         untrusted_props,
-        vm_ref_dt_props_info,
+        avf_props,
+        android_fw_props,
         vcpufreq_info,
         wdt_info,
         psci,
@@ -1395,11 +1452,11 @@ fn patch_device_tree(fdt: &mut Fdt, info: &DeviceTreeInfo) -> Result<(), RebootR
             RebootReason::InvalidFdt
         })?;
     }
-    patch_cpus(fdt, &info.cpus, &info.cpu_topology).map_err(|e| {
+    patch_cpus(fdt, &info.cpus, info.cpu_topology.as_ref()).map_err(|e| {
         error!("Failed to patch cpus to DT: {e}");
         RebootReason::InvalidFdt
     })?;
-    patch_vcpufreq(fdt, &info.vcpufreq_info).map_err(|e| {
+    patch_vcpufreq(fdt, info.vcpufreq_info.as_ref()).map_err(|e| {
         error!("Failed to patch vcpufreq info to DT: {e}");
         RebootReason::InvalidFdt
     })?;
@@ -1409,7 +1466,7 @@ fn patch_device_tree(fdt: &mut Fdt, info: &DeviceTreeInfo) -> Result<(), RebootR
             RebootReason::InvalidFdt
         })?;
     }
-    patch_wdt_info(fdt, &info.wdt_info, info.cpus.len()).map_err(|e| {
+    patch_wdt_info(fdt, info.wdt_info.as_ref(), info.cpus.len()).map_err(|e| {
         error!("Failed to patch wdt info to DT: {e}");
         RebootReason::InvalidFdt
     })?;
@@ -1424,7 +1481,9 @@ fn patch_device_tree(fdt: &mut Fdt, info: &DeviceTreeInfo) -> Result<(), RebootR
         })?;
     }
     if cfg!(target_arch = "aarch64") {
-        patch_gic(fdt, info.cpus.len()).map_err(|e| {
+        // Assume there is an ITS if the PCI node has an msi-parent.
+        let has_its = info.pci_info.as_ref().is_some_and(|pci_info| pci_info.has_msi_parent);
+        patch_gic(fdt, info.cpus.len(), has_its).map_err(|e| {
             error!("Failed to patch gic info to DT: {e}");
             RebootReason::InvalidFdt
         })?;
@@ -1452,10 +1511,39 @@ fn patch_device_tree(fdt: &mut Fdt, info: &DeviceTreeInfo) -> Result<(), RebootR
             RebootReason::InvalidFdt
         })?;
     }
-    patch_untrusted_props(fdt, &info.untrusted_props).map_err(|e| {
-        error!("Failed to patch untrusted properties: {e}");
-        RebootReason::InvalidFdt
-    })?;
+
+    if !info.untrusted_props.is_empty() {
+        let mut node = fdt.find_or_add_node_mut(c"/avf/untrusted").map_err(|e| {
+            error!("Failed to create node /avf/untrusted: {e}");
+            RebootReason::InvalidFdt
+        })?;
+        populate_node(&mut node, &info.untrusted_props).map_err(|e| {
+            error!("Failed to populate /avf/untrusted: {e}");
+            RebootReason::InvalidFdt
+        })?;
+    }
+
+    if !info.avf_props.is_empty() {
+        let mut node = fdt.find_or_add_node_mut(c"/avf").map_err(|e| {
+            error!("Failed to create node /avf: {e}");
+            RebootReason::InvalidFdt
+        })?;
+        populate_node(&mut node, &info.avf_props).map_err(|e| {
+            error!("Failed to populate /avf: {e}");
+            RebootReason::InvalidFdt
+        })?;
+    }
+
+    if !info.android_fw_props.is_empty() {
+        let mut node = fdt.find_or_add_node_mut(c"/firmware/android").map_err(|e| {
+            error!("Failed to create node /firmware/android: {e}");
+            RebootReason::InvalidFdt
+        })?;
+        populate_node(&mut node, &info.android_fw_props).map_err(|e| {
+            error!("Failed to populate /firmware/android: {e}");
+            RebootReason::InvalidFdt
+        })?;
+    }
 
     Ok(())
 }
@@ -1584,6 +1672,12 @@ fn has_common_debug_policy(fdt: &Fdt, debug_feature_name: &CStr) -> libfdt::Resu
     Ok(false) // if the policy doesn't exist or not 1, don't enable the debug feature
 }
 
+fn validate_hostname(hostname: &str) -> bool {
+    hostname
+        .strip_prefix("=")
+        .is_some_and(|s| s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'))
+}
+
 fn filter_out_dangerous_bootargs(fdt: &mut Fdt, bootargs: &CStr) -> libfdt::Result<()> {
     let has_crashkernel = has_common_debug_policy(fdt, c"ramdump")?;
     let has_console = has_common_debug_policy(fdt, c"log")?;
@@ -1593,6 +1687,7 @@ fn filter_out_dangerous_bootargs(fdt: &mut Fdt, bootargs: &CStr) -> libfdt::Resu
         ("crashkernel", Box::new(|_| has_crashkernel)),
         ("console", Box::new(|_| has_console)),
         ("coherent_pool", Box::new(|_| true)),
+        ("hostname", Box::new(|v| if let Some(v) = v { validate_hostname(v) } else { false })),
     ];
 
     // parse and filter out unwanted

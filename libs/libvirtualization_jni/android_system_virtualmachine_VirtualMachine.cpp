@@ -54,19 +54,26 @@ Java_android_system_virtualmachine_VirtualMachine_nativeBinderFromPreconnectedCl
     jmethodID mid = env->GetMethodID(callback_class.get(), "connect", "()I");
     LOG_ALWAYS_FATAL_IF(mid == nullptr, "Could not find method");
 
-    // TODO(b/398890208): make this memory owned by the connection
     struct State {
         JNIEnv *mEnv;
         jobject mProvider;
         jmethodID mMid;
+        bool fail;
     };
 
-    auto state = std::make_unique<State>(env, provider, mid);
+    auto state = std::make_unique<State>(env, provider, mid, false);
 
     using RequestFun = int (*)(void *);
     RequestFun requestFunc = [](void *param) -> int {
         State *state = static_cast<State *>(param);
+        if (state->fail) {
+            return -1;
+        }
         int ownedFd = state->mEnv->CallIntMethod(state->mProvider, state->mMid);
+        if (state->mEnv->ExceptionCheck()) {
+            state->fail = true;
+            return -1;
+        }
         // FD is owned by PFD in Java layer, need to dupe it so that
         // ARpcSession_setupPreconnectedClient can take ownership when it calls unique_fd internally
         return fcntl(ownedFd, F_DUPFD_CLOEXEC, 0);

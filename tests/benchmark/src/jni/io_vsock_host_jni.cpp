@@ -52,7 +52,7 @@ Java_com_android_microdroid_benchmark_IoVsockHostNative_measureSendRate(__unused
                                                                         __unused jclass clazz,
                                                                         int fd,
                                                                         int num_bytes_to_send) {
-    if (auto res = measure_send_rate(fd, num_bytes_to_send); res.ok()) {
+    if (auto res = measure_send_rate(fd, num_bytes_to_send); res.has_value()) {
         return res.value();
     } else {
         LOG(ERROR) << "Cannot send data from host to VM: " << res.error();

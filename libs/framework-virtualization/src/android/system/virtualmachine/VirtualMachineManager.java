@@ -18,6 +18,8 @@ package android.system.virtualmachine;
 
 import static java.util.Objects.requireNonNull;
 
+import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -35,6 +37,7 @@ import android.system.virtualizationservice.IVirtualizationService;
 import android.util.ArrayMap;
 
 import com.android.internal.annotations.GuardedBy;
+import com.android.system.virtualmachine.flags.Flags;
 
 import java.io.File;
 import java.lang.annotation.Retention;
@@ -58,8 +61,6 @@ import java.util.Map;
  *
  * <p>An instance of {@link VirtualMachineManager} can be obtained by calling {@link
  * Context#getSystemService(Class)}.
- *
- * @hide
  */
 @SystemApi
 @RequiresFeature(PackageManager.FEATURE_VIRTUALIZATION_FRAMEWORK)
@@ -69,11 +70,11 @@ public class VirtualMachineManager {
      * but is also held throughout VM creation / retrieval / deletion, to prevent these actions
      * racing with each other.
      */
-    private static final Object sCreateLock = new Object();
+    static final Object sCreateLock = new Object();
 
     @NonNull private final Context mContext;
 
-    /** @hide */
+    @Hide
     public VirtualMachineManager(@NonNull Context context) {
         mContext = requireNonNull(context);
     }
@@ -81,11 +82,33 @@ public class VirtualMachineManager {
     @GuardedBy("sCreateLock")
     private final Map<String, WeakReference<VirtualMachine>> mVmsByName = new ArrayMap<>();
 
+    // TODO(b/442597104): Remove this API once the cache is gone.
+
+    /**
+     * Clear internal cache of `VirtualMachine`s.
+     *
+     * <p>The cache makes it difficult to test some cases without a device restart or careful GC
+     * manipulation.
+     */
+    @TestApi
+    public void testOnlyClearCache() {
+        synchronized (sCreateLock) {
+            mVmsByName.clear();
+        }
+    }
+
+    /**
+     * Deregister the virtualization service and close its connection.
+     */
+    @TestApi
+    public void testOnlyDeregisterService() {
+        VirtualizationService.testOnlyDeregisterService();
+    }
+
     /**
      * Capabilities of the virtual machine implementation.
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(
             prefix = "CAPABILITY_",
@@ -111,49 +134,25 @@ public class VirtualMachineManager {
 
     /**
      * Features provided by {@link VirtualMachineManager}.
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @StringDef(
             prefix = "FEATURE_",
             value = {
-                FEATURE_DICE_CHANGES,
                 FEATURE_LLPVM_CHANGES,
                 FEATURE_NETWORK,
-                FEATURE_REMOTE_ATTESTATION,
                 FEATURE_VENDOR_MODULES,
             })
     public @interface Features {}
 
     /**
-     * Feature to include new data in the VM DICE chain.
-     *
-     * @hide
-     */
-    @TestApi
-    public static final String FEATURE_DICE_CHANGES = IVirtualizationService.FEATURE_DICE_CHANGES;
-
-    /**
      * Feature to allow network features in VM.
-     *
-     * @hide
      */
     @TestApi public static final String FEATURE_NETWORK = IVirtualizationService.FEATURE_NETWORK;
 
     /**
-     * Feature to allow remote attestation in Microdroid.
-     *
-     * @hide
-     */
-    @TestApi
-    public static final String FEATURE_REMOTE_ATTESTATION =
-            IVirtualizationService.FEATURE_REMOTE_ATTESTATION;
-
-    /**
      * Feature to allow vendor modules in Microdroid.
-     *
-     * @hide
      */
     @TestApi
     public static final String FEATURE_VENDOR_MODULES =
@@ -161,8 +160,6 @@ public class VirtualMachineManager {
 
     /**
      * Feature to enable Secretkeeper protected secrets in Microdroid based pVMs.
-     *
-     * @hide
      */
     @TestApi
     public static final String FEATURE_LLPVM_CHANGES = IVirtualizationService.FEATURE_LLPVM_CHANGES;
@@ -172,7 +169,6 @@ public class VirtualMachineManager {
      *
      * @see #CAPABILITY_PROTECTED_VM
      * @see #CAPABILITY_NON_PROTECTED_VM
-     * @hide
      */
     @SystemApi
     @Capability
@@ -200,7 +196,6 @@ public class VirtualMachineManager {
      *
      * @throws VirtualMachineException if the VM cannot be created, or there is an existing VM with
      *     the given name.
-     * @hide
      */
     @SystemApi
     @NonNull
@@ -220,7 +215,8 @@ public class VirtualMachineManager {
         VirtualMachine vm = getVmByName(name);
         if (vm != null) {
             throw new VirtualMachineException(
-                    "Failed to create VirtualMachine with name " + name + ". Already exist");
+                    "Failed to create VirtualMachine with name " + name + ". Already exist",
+                    VirtualMachineException.CODE_NAME_ALREADY_EXISTS);
         }
         vm = VirtualMachine.create(mContext, name, config);
         mVmsByName.put(name, new WeakReference<>(vm));
@@ -240,7 +236,6 @@ public class VirtualMachineManager {
      * @see #getOrCreate
      * @throws VirtualMachineException if the virtual machine exists but could not be successfully
      *     retrieved. This can be resolved by calling {@link #delete} on the VM.
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -275,7 +270,6 @@ public class VirtualMachineManager {
      *
      * @throws VirtualMachineException if the VM cannot be imported or the {@code
      *     VirtualMachineDescriptor} has already been closed.
-     * @hide
      */
     @NonNull
     @SystemApi
@@ -288,7 +282,8 @@ public class VirtualMachineManager {
             vm = getVmByName(name);
             if (vm != null) {
                 throw new VirtualMachineException(
-                        "Failed to import VirtualMachine with name " + name + ". Already exist");
+                        "Failed to import VirtualMachine with name " + name + ". Already exist",
+                        VirtualMachineException.CODE_NAME_ALREADY_EXISTS);
             }
             vm = VirtualMachine.fromDescriptor(mContext, name, vmDescriptor);
             mVmsByName.put(name, new WeakReference<>(vm));
@@ -303,7 +298,6 @@ public class VirtualMachineManager {
      * <p>NOTE: This method may block and should not be called on the main thread.
      *
      * @throws VirtualMachineException if the virtual machine could not be created or retrieved.
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -331,7 +325,6 @@ public class VirtualMachineManager {
      *
      * @throws VirtualMachineException if the virtual machine does not exist, is not stopped, or
      *     cannot be deleted.
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -383,8 +376,6 @@ public class VirtualMachineManager {
 
     /**
      * Returns a list of supported OS names.
-     *
-     * @hide
      */
     @TestApi
     @NonNull
@@ -398,8 +389,6 @@ public class VirtualMachineManager {
 
     /**
      * Returns {@code true} if given {@code featureName} is enabled.
-     *
-     * @hide
      */
     @TestApi
     @RequiresPermission(VirtualMachine.MANAGE_VIRTUAL_MACHINE_PERMISSION)
@@ -417,11 +406,10 @@ public class VirtualMachineManager {
     /**
      * Returns {@code true} if the pVM remote attestation feature is supported. Remote attestation
      * allows a protected VM to attest its authenticity to a remote server.
-     *
-     * @hide
      */
-    @TestApi
+    @SystemApi
     @RequiresPermission(VirtualMachine.MANAGE_VIRTUAL_MACHINE_PERMISSION)
+    @FlaggedApi(Flags.FLAG_MICRODROID_UPDATABLE_VM_ATTESTATION_SUPPORT)
     public boolean isRemoteAttestationSupported() throws VirtualMachineException {
         synchronized (sCreateLock) {
             VirtualizationService service = VirtualizationService.getInstance();
@@ -437,11 +425,10 @@ public class VirtualMachineManager {
      * Returns {@code true} if Updatable VM feature is supported by AVF. Updatable VM allow secrets
      * and data to be accessible even after updates of boot images and apks. For more info see
      * packages/modules/Virtualization/docs/updatable_vm.md
-     *
-     * @hide
      */
-    @TestApi
+    @SystemApi
     @RequiresPermission(VirtualMachine.MANAGE_VIRTUAL_MACHINE_PERMISSION)
+    @FlaggedApi(Flags.FLAG_MICRODROID_UPDATABLE_VM_ATTESTATION_SUPPORT)
     public boolean isUpdatableVmSupported() throws VirtualMachineException {
         synchronized (sCreateLock) {
             VirtualizationService service = VirtualizationService.getInstance();

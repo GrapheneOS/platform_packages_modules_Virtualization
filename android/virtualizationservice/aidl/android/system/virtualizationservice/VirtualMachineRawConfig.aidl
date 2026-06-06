@@ -15,15 +15,16 @@
  */
 package android.system.virtualizationservice;
 
-import android.system.virtualizationservice.AssignedDevices;
 import android.system.virtualizationservice.AudioConfig;
 import android.system.virtualizationservice.CpuOptions;
 import android.system.virtualizationservice.CustomMemoryBackingFile;
+import android.system.virtualizationservice.DeviceAssignmentConfig;
 import android.system.virtualizationservice.DiskImage;
 import android.system.virtualizationservice.DisplayConfig;
 import android.system.virtualizationservice.GpuConfig;
 import android.system.virtualizationservice.InputDevice;
 import android.system.virtualizationservice.SharedPath;
+import android.system.virtualizationservice.SmbiosOptions;
 import android.system.virtualizationservice.UsbConfig;
 
 /** Raw configuration for running a VM. */
@@ -58,6 +59,9 @@ parcelable VirtualMachineRawConfig {
      * the bootloader is instead responsibly for loading the kernel from one of the disks.
      */
     @nullable ParcelFileDescriptor bootloader;
+
+    /** The pflash images, if any. */
+    ParcelFileDescriptor[] pflash;
 
     /** Disk images to be made available to the VM. */
     DiskImage[] disks;
@@ -100,8 +104,8 @@ parcelable VirtualMachineRawConfig {
      */
     boolean hugePages;
 
-    /** Assigned devices */
-    AssignedDevices devices;
+    /** Configuration for device assignment. */
+    DeviceAssignmentConfig deviceAssignmentConfig;
 
     @nullable DisplayConfig displayConfig;
 
@@ -123,6 +127,13 @@ parcelable VirtualMachineRawConfig {
 
     boolean balloon;
 
+    /**
+     * Requires an opt-in for pVMs because guests are likely to probe for and
+     * automatically use it even if they are missing the necessary driver
+     * changes to share the ITS tables with the host, resulting in failure.
+     */
+    boolean allowVgicItsInPvm;
+
     /** Enable or disable USB passthrough support */
     @nullable UsbConfig usbConfig;
 
@@ -135,9 +146,38 @@ parcelable VirtualMachineRawConfig {
      */
     boolean enableHypervisorSpecificAuthMethod;
 
+    /**
+     * Custom client-provided DTBO, applied to the guest device tree
+     * @deprecated Reserved for hypervisor-specific VMs, should NOT be used.
+     */
+    @nullable ParcelFileDescriptor deviceTreeOverlay;
+
     /** Custom memfds for a subset of guest memory */
     CustomMemoryBackingFile[] customMemoryBackingFiles;
 
     /** List of host services this VM wants to access */
     String[] hostServices;
+
+    @nullable SmbiosOptions smbiosOptions;
+
+    /**
+     * Allow crash kernel for debuggable VMs.
+     *
+     * This is only valid if the VM debug level is higher than NONE.
+     */
+    boolean ramdump = true;
+
+    /**
+     * Name of the profile for this VM.
+     *
+     * The VM profile provides a grouping of VM properties (for now only scheduling related) that
+     * can be overridden by OEM/SoC. See android/virtmgr/src/vm_profiles.rs for full documentation.
+     */
+    @nullable String profileName;
+
+    /**
+     * Whether the VM should be a client of Secretkeeper. This enables keeping secrets
+     * when the VM is updated, if possible.
+     */
+    boolean enableSecretkeeper = true;
 }

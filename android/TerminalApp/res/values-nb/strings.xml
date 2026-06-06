@@ -17,83 +17,156 @@
 <resources xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="app_name" msgid="5597111707986572208">"Terminal"</string>
-    <string name="terminal_display" msgid="4810127497644015237">"Terminalskjerm"</string>
-    <string name="terminal_input" msgid="4602512831433433551">"Markør"</string>
-    <string name="empty_line" msgid="5012067143408427178">"Tom linje"</string>
-    <string name="double_tap_to_edit_text" msgid="2344363097580051316">"Dobbelttrykk for å skrive inn tekst"</string>
-    <string name="installer_title_text" msgid="500663060973466805">"Installer Linux-terminalen"</string>
-    <string name="installer_desc_text_format" msgid="5935117404303982823">"For å starte Linux-terminalen må du laste ned omtrent <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> data via nettverket.\nVil du fortsette?"</string>
-    <string name="installer_wait_for_wifi_checkbox_text" msgid="5812378362605046639">"Last ned bare via wifi"</string>
-    <string name="installer_install_button_enabled_text" msgid="6142090640081511103">"Installer"</string>
-    <string name="installer_install_button_disabled_text" msgid="8651445004125422467">"Installerer"</string>
-    <string name="installer_install_network_error_message" msgid="6483202005746623398">"Kunne ikke installere på grunn av en nettverksfeil. Sjekk tilkoblingen, og prøv igjen."</string>
-    <string name="installer_notif_title_text" msgid="471160690081159042">"Installerer Linux-terminalen"</string>
-    <string name="installer_notif_desc_text" msgid="2353770076549425837">"Linux-terminalen startes når installasjonen er ferdig"</string>
-    <string name="installer_error_network" msgid="5627330072955876676">"Kunne ikke installere på grunn av et nettverksproblem"</string>
-    <string name="installer_error_no_wifi" msgid="1180164894845030969">"Kunne ikke installere fordi wifi ikke er tilgjengelig"</string>
-    <string name="installer_error_unknown" msgid="5657920711470180224">"Installasjonen mislyktes. Prøv igjen"</string>
     <string name="action_settings" msgid="5729342767795123227">"Innstillinger"</string>
-    <string name="action_display" msgid="8487008779926038139">"Vis"</string>
-    <string name="vm_creation_message" msgid="6594953532721367502">"Forbereder terminalen"</string>
-    <string name="vm_stop_message" msgid="3978349856095529255">"Stopper terminalen"</string>
-    <string name="vm_error_message" msgid="5231867246177661525">"Terminalen krasjet"</string>
-    <string name="settings_disk_resize_title" msgid="8648082439414122069">"Endre diskstørrelse"</string>
-    <string name="settings_disk_resize_sub_title" msgid="568100064927028058">"Endre størrelsen på rotpartisjonen"</string>
-    <string name="settings_disk_resize_resize_message" msgid="5990475712303845087">"Diskstørrelsen er angitt"</string>
-    <string name="settings_disk_resize_resize_gb_assigned_format" msgid="109301857555401579">"<xliff:g id="ASSIGNED_SIZE">‎%1$s‎</xliff:g> er tildelt"</string>
-    <string name="settings_disk_resize_resize_gb_max_format" msgid="6221210151688630371">"<xliff:g id="MAX_SIZE">‎%1$s‎</xliff:g> maks"</string>
-    <string name="settings_disk_resize_not_enough_space_message" msgid="6977611919841042576">"Det er ikke nok plass på enheten til å endre størrelsen på disken"</string>
-    <string name="settings_disk_resize_resize_cancel" msgid="2182388126941686562">"Avbryt"</string>
-    <string name="settings_disk_resize_resize_restart_vm_to_apply" msgid="6651018335906339973">"Bruk"</string>
-    <string name="settings_disk_resize_resize_confirm_dialog_message" msgid="6906352501525496328">"Terminalen starter på nytt for å endre størrelsen på disken"</string>
-    <string name="settings_disk_resize_resize_confirm_dialog_confirm" msgid="7347432999245803583">"Bekreft"</string>
-    <string name="settings_port_forwarding_title" msgid="4971368519093858377">"Portkontroll"</string>
-    <string name="settings_port_forwarding_sub_title" msgid="6547942778715654953">"Tillat/avslå lytteporter"</string>
-    <string name="settings_port_forwarding_active_ports_title" msgid="1841436780635889858">"Lytteporter"</string>
-    <string name="settings_port_forwarding_active_ports_content" msgid="1818090784030797758">"<xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>)"</string>
-    <string name="settings_port_forwarding_other_enabled_ports_title" msgid="2644381842623436676">"Lagrede tillatte porter"</string>
-    <string name="settings_port_forwarding_other_enabled_port_add_button" msgid="4402301203801949152">"Legg til"</string>
-    <string name="settings_port_forwarding_other_enabled_port_close_button" msgid="8475029060852721339">"Slett <xliff:g id="PORT_NUMBER">%d</xliff:g>"</string>
-    <string name="settings_port_forwarding_dialog_title" msgid="2734992099990516463">"Tillat en ny port"</string>
-    <string name="settings_port_forwarding_dialog_textview_hint" msgid="3514035855169269600">"Skriv inn et nytt portnummer"</string>
-    <string name="settings_port_forwarding_dialog_save" msgid="1097831033824718393">"Lagre"</string>
-    <string name="settings_port_forwarding_dialog_cancel" msgid="1972597831318470889">"Avbryt"</string>
-    <string name="settings_port_forwarding_dialog_error_invalid_input" msgid="7589299096002468249">"Legg inn et nummer"</string>
-    <string name="settings_port_forwarding_dialog_error_invalid_port_range" msgid="6682935312557379651">"Ugyldig portnummer"</string>
-    <string name="settings_port_forwarding_dialog_error_existing_port" msgid="768426750758769928">"Porten finnes allerede"</string>
-    <string name="settings_port_forwarding_notification_title" msgid="6950621555592547524">"Terminalen prøver å åpne en ny port"</string>
-    <string name="settings_port_forwarding_notification_content" msgid="779450349212040908">"Ønsket port: <xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>)"</string>
-    <string name="settings_port_forwarding_notification_accept" msgid="3571520986524038185">"Godta"</string>
-    <string name="settings_port_forwarding_notification_deny" msgid="636848749634710403">"Avvis"</string>
+    <string name="permission_dlg_title_required" msgid="7330907054330473886">"Tillatelse kreves"</string>
+    <string name="permission_dlg_message_required" msgid="7912498378440483592">"Terminalen trenger følgende tillatelser for å fungere som den skal: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
+    <string name="permission_snkbar_message_missing" msgid="4744825588569702643">"Følgende tillatelser mangler. Gi dem i innstillingene: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
+    <string name="permission_screen_title_required_nearby_devices" msgid="4359578610884771259">"«Enheter i nærheten»-tillatelsen kreves"</string>
+    <string name="permission_screen_message_required_nearby_devices" msgid="3325660162281238504">"Terminalen trenger «Enheter i nærheten»-tillatelsen for å fungere som den skal."</string>
+    <string name="installer_desc" msgid="3104802716504777741">"For å starte Linux-terminalen må du laste ned omtrent <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> data via nettverket.\nVil du fortsette?"</string>
+    <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"Last ned bare via wifi"</string>
+    <string name="installer_btn_install" msgid="1249687873554194768">"Installer"</string>
+    <string name="installer_btn_cancel" msgid="3560257458966328733">"Avbryt installasjon"</string>
+    <string name="installer_dlg_title_cancel_install" msgid="2347901416414323603">"Vil du avbryte installasjonen?"</string>
+    <string name="installer_dlg_message_cancel_install" msgid="7122895060756794760">"Nedlastingen stoppes, og fremdriften går tapt."</string>
+    <string name="installer_dlg_btn_cancel_install" msgid="7061500109118550183">"Stopp nedlasting"</string>
+    <string name="installer_dlg_btn_continue_install" msgid="4038480932377540963">"Fortsett"</string>
+    <string name="installer_snkbar_error_no_wifi" msgid="152342982965575969">"Kunne ikke installere fordi wifi ikke er tilgjengelig"</string>
+    <string name="installer_snkbar_error_unknown" msgid="2448220084258837513">"Installasjonen mislyktes. Prøv igjen"</string>
+    <string name="installer_snkbar_error_no_space" msgid="2980013654869871281">"Installasjonen mislyktes på grunn av for lite diskplass."</string>
+    <string name="installer_snkbar_action_storage" msgid="3154991131973261946">"Administrer lagring"</string>
+    <string name="installer_msg_mobile_data" msgid="3235093415908956584">"Fortsetter nedlastingen via mobildata …"</string>
+    <string name="installer_msg_waiting_network" msgid="5866026140340225420">"Venter på at nettverket skal kobles til på nytt …"</string>
+    <string name="terminal_hint_display" msgid="7172326332224647219">"Terminalskjerm"</string>
+    <string name="terminal_hint_input" msgid="1959459646864329623">"Markør"</string>
+    <string name="terminal_hint_empty_line" msgid="8470507412532518466">"Tom linje"</string>
+    <string name="terminal_hint_double_tap_to_edit" msgid="1037121969537824275">"Dobbelttrykk for å skrive inn tekst"</string>
+    <string name="terminal_message_connecting" msgid="72536438793490067">"Kobler til terminalen …"</string>
+    <string name="terminal_message_disconnected" msgid="8719198973044940614">"Terminalen er frakoblet."</string>
+    <string name="terminal_message_initializing" msgid="7698390216220661908">"Initialiserer terminalen …"</string>
+    <string name="terminal_hint_btn_close_tab" msgid="7115224975024567306">"Lukk fanen"</string>
+    <string name="terminal_hint_btn_add_tab" msgid="4403197195697434349">"Legg til fane"</string>
+    <string name="terminal_dlg_title_close_tab" msgid="2050519010340063337">"Vil du lukke fanen?"</string>
+    <string name="terminal_dlg_message_close_tab" msgid="1213619281725952067">"Er du sikker på at du vil lukke denne fanen?"</string>
+    <string name="terminal_dlg_btn_close" msgid="4405346002372728095">"Lukk"</string>
+    <!-- no translation found for terminal_title_tab_list (878172633467972411) -->
+    <skip />
+    <string name="dispctrl_hint_exit_zoom" msgid="7232909119093538640">"Avslutt zoom-/panoreringsmodus"</string>
+    <string name="dispctrl_hint_enter_zoom" msgid="5027238651229217214">"Gå til zoom-/panoreringsmodus"</string>
+    <string name="dispctrl_hint_hide_keyboard" msgid="2504262077594922683">"Skjul tastatur"</string>
+    <string name="dispctrl_hint_show_keyboard" msgid="1394238386037527248">"Vis tastatur"</string>
+    <string name="dispctrl_hint_release_mouse" msgid="1638307883312450668">"Slipp musen"</string>
+    <string name="dispctrl_hint_lock_mouse" msgid="6856828666411170848">"Lås musen"</string>
+    <string name="dispctrl_hint_trackpad_mode_off" msgid="7227336875637687013">"Slå av styreflatemodus"</string>
+    <string name="dispctrl_hint_trackpad_mode_on" msgid="4375109482589523855">"Slå på styreflatemodus"</string>
+    <string name="dispctrl_hint_close" msgid="1033994310925288456">"Lukk skjermkontrollene"</string>
+    <string name="dispctrl_hint_options" msgid="2890925103856317346">"Visningsalternativer"</string>
+    <string name="modifierkeys_hint_prev_page" msgid="4608921241544139080">"Forrige side"</string>
+    <string name="modifierkeys_hint_next_page" msgid="290308355838833285">"Neste side"</string>
+    <string name="notif_action_close" msgid="4558449096473933447">"Lukk"</string>
+    <string name="notif_channel_long_running" msgid="185537295740208377">"Langvarige oppgaver"</string>
+    <string name="notif_channel_system_events" msgid="3104042511095878110">"Systemhendelser"</string>
+    <string name="notif_port_title_request" msgid="7779691701150579835">"Ny port er åpnet"</string>
+    <string name="notif_port_content_request" msgid="5762561378331864279">"Nå er port <xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>) åpen. Vil du tillate viderekobling?"</string>
+    <string name="notif_port_action_accept" msgid="3820564627354207468">"Godta"</string>
+    <string name="notif_port_action_deny" msgid="8360517228582217225">"Avvis"</string>
+    <string name="notif_btn_retry" msgid="6376023692126285362">"Prøv på nytt"</string>
+    <string name="notif_terminal_status_channel_id" msgid="1354694854639584368">"Terminalstatus"</string>
+    <string name="notif_keep_awake_channel_id" msgid="5299581301990946341">"Hold aktiv"</string>
+    <string name="notif_port_forwarding_channel_id" msgid="1711769547950910898">"Viderekobling av porter"</string>
+    <string name="notif_terminal_app_status_installing_content" msgid="7152102758294473183">"Terminalen installeres"</string>
+    <string name="notif_terminal_app_status_starting_content" msgid="2984219358045243153">"Terminalen starter"</string>
+    <string name="notif_terminal_app_status_running_content" msgid="2841714963415326151">"Terminalen kjører"</string>
+    <string name="notif_terminal_app_status_shutting_down_content" msgid="6324214533238993691">"Terminalen avsluttes"</string>
+    <string name="settings_title" msgid="3035373808103055663">"Innstillinger"</string>
+    <string name="settings_btn_back_desc" msgid="6283250947670033793">"Tilbake"</string>
+    <string name="settings_advanced_title" msgid="1935607224859850897">"Avansert"</string>
+    <string name="settings_advanced_memory_title" msgid="8796464072611711320">"Minnestørrelse"</string>
+    <string name="settings_advanced_memory_valid_range" msgid="5430734730161446612">"Gyldig område: <xliff:g id="MEMORY_RANGE">%1$s</xliff:g>"</string>
+    <string name="settings_console_type_title" msgid="6436746841321565740">"Konsolltype"</string>
+    <string name="settings_console_type_ttyd" msgid="6068245651961952764">"ttyd (standard)"</string>
+    <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
+    <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"Vil du slå på virtio-console?"</string>
+    <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"Hvis du slår på virtio-console, kobles du direkte til VM-konsollen. Flere faner og automatisk pålogging blir slått av. Du må logge på manuelt (standard brukernavn/passord: droid / droid). Endringene trer i kraft neste gang du starter Terminal-appen."</string>
+    <string name="settings_display_resolution_title" msgid="2299422750697419842">"Skjermoppløsning"</string>
+    <string name="settings_display_resolution_full" msgid="1934435847075952454">"Full"</string>
+    <string name="settings_display_resolution_half" msgid="8817295705374047791">"Halv"</string>
+    <string name="settings_display_resolution_quarter" msgid="3705900552539109641">"Fjerdedel"</string>
+    <string name="settings_display_resolution_full_hint" msgid="5979427185150015339">"Ytelsen kan bli dårligere."</string>
+    <string name="settings_display_resolution_half_hint" msgid="7952269802485928968">"Anbefalt"</string>
+    <string name="settings_display_resolution_quarter_hint" msgid="770354668663140131">"Kvaliteten kan bli dårligere."</string>
+    <string name="fullscreen_enter" msgid="1119690834808193718">"Fullskjerm"</string>
+    <string name="fullscreen_exit" msgid="2180595836197188247">"Avslutt fullskjerm"</string>
+    <string name="settings_keep_awake_title" msgid="2658491842018373579">"Hold aktiv"</string>
+    <string name="settings_keep_awake_off" msgid="1013961007629731438">"Av"</string>
+    <string name="settings_keep_awake_1m" msgid="3252559467576414987">"1 minutt"</string>
+    <string name="settings_keep_awake_5m" msgid="7257186967244534919">"5 minutter"</string>
+    <string name="settings_keep_awake_10m" msgid="4482250137254948195">"10 minutter"</string>
+    <string name="settings_keep_awake_30m" msgid="1416475563920477304">"30 minutter"</string>
+    <string name="settings_keep_awake_1h" msgid="1896550289890397648">"1 time"</string>
+    <string name="settings_keep_awake_2h" msgid="5992998660827367630">"2 timer"</string>
+    <string name="settings_keep_awake_6h" msgid="5046933582122793047">"6 timer"</string>
+    <string name="settings_keep_awake_1d" msgid="7827787379531259589">"1 dag"</string>
+    <string name="settings_keep_awake_battery_warning" msgid="5479518792086179864">"Advarsel: Hvis du slår på «Hold aktiv», påvirkes batterilevetiden betydelig, siden enheten ikke kan gå i hvilemodus."</string>
+    <string name="notif_keep_awake_active" msgid="7857677816675880040">"Terminalen holder enheten aktiv"</string>
+    <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"Slå av"</string>
+    <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"Innstillinger"</string>
+    <string name="settings_port_title" msgid="6973105037111811149">"Portkontroll"</string>
+    <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Lytteporter"</string>
+    <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"Lagrede tillatte porter"</string>
+    <string name="settings_port_btn_add" msgid="5837833933842937774">"Legg til"</string>
+    <string name="settings_port_btn_delete" msgid="6435164142887621535">"Slett <xliff:g id="PORT_NUMBER">%d</xliff:g>"</string>
+    <string name="settings_port_dlg_title_add" msgid="4498153850743551094">"Tillat en ny port"</string>
+    <string name="settings_port_dlg_hint_port_number" msgid="2531576518648009431">"Skriv inn et nytt portnummer"</string>
+    <string name="settings_port_dlg_btn_save" msgid="1098574146560965765">"Lagre"</string>
+    <string name="settings_port_dlg_btn_cancel" msgid="2389094302460919188">"Avbryt"</string>
+    <string name="settings_port_dlg_error_invalid_input" msgid="8547523480571131695">"Legg inn et nummer"</string>
+    <string name="settings_port_dlg_error_invalid_range" msgid="5104349284627455025">"Ugyldig portnummer"</string>
+    <string name="settings_port_dlg_error_existing" msgid="1821993705509289688">"Porten finnes allerede"</string>
+    <string name="settings_port_message_empty" msgid="9197003967311264281">"Ingen porter er åpne"</string>
     <string name="settings_recovery_title" msgid="6586840079226383285">"Gjenoppretting"</string>
-    <string name="settings_recovery_sub_title" msgid="3906996270508262595">"Gjenopprettingsalternativer for partisjoner"</string>
-    <string name="settings_recovery_reset_title" msgid="5388842560910568731">"Tilbakestill til den opprinnelige versjonen"</string>
-    <string name="settings_recovery_reset_sub_title" msgid="1079896907344675995">"Fjern alle dataene"</string>
-    <string name="settings_recovery_reset_dialog_title" msgid="874946981716251094">"Tilbakestill terminalen"</string>
-    <string name="settings_recovery_reset_dialog_message" msgid="851530339815113000">"Dataene blir fjernet"</string>
-    <string name="settings_recovery_reset_dialog_confirm" msgid="6916237820754131902">"Tilbakestill"</string>
-    <string name="settings_recovery_reset_dialog_cancel" msgid="1666264288208459725">"Avbryt"</string>
-    <string name="settings_recovery_reset_dialog_backup_option" msgid="2079431035205584614">"Sikkerhetskopier data til <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
-    <string name="settings_recovery_error_due_to_backup" msgid="9034741074141274096">"Kunne ikke gjenopprette på grunn av en sikkerhetskopieringsfeil"</string>
-    <string name="settings_recovery_error" msgid="2451912941535666379">"Gjenopprettingen mislyktes"</string>
-    <string name="settings_recovery_error_during_removing_backup" msgid="2447990797766248691">"Kunne ikke fjerne sikkerhetskopierte data"</string>
-    <string name="settings_recovery_remove_backup_title" msgid="1540850288876158899">"Fjern sikkerhetskopierte data"</string>
-    <string name="settings_recovery_remove_backup_sub_title" msgid="7791375988320242059">"Fjern <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
+    <string name="settings_recovery_title_reset" msgid="1444631721892180834">"Tilbakestill til den opprinnelige versjonen"</string>
+    <string name="settings_recovery_dlg_title_reset" msgid="4134032634578348207">"Tilbakestill terminalen"</string>
+    <string name="settings_recovery_dlg_btn_reset" msgid="4785899192976879993">"Tilbakestill"</string>
+    <string name="settings_recovery_dlg_option_backup" msgid="6673986997439944131">"Sikkerhetskopier data til <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
+    <string name="settings_recovery_dlg_title_remove_backup" msgid="4140921418062326033">"Fjern sikkerhetskopierte data"</string>
+    <string name="settings_recovery_dlg_message_remove_backup" msgid="1194814751247447332">"Fjern <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
+    <string name="settings_recovery_title_remove_backup" msgid="366592364579970048">"Fjern sikkerhetskopierte data"</string>
+    <string name="settings_recovery_dlg_title_reset_confirm" msgid="4757660230389635241">"Vil du tilbakestille terminalen?"</string>
+    <string name="settings_recovery_dlg_message_reset_confirm" msgid="3836389956069677997">"Er du sikker på at du vil tilbakestille terminalen til den opprinnelige versjonen?"</string>
+    <string name="settings_recovery_dlg_message_reset_warning" msgid="4385303861371558628">"Du må laste ned terminalavbildningen på nytt."</string>
+    <string name="settings_graphics_title" msgid="6759950044864342703">"Grafikkakselerasjon"</string>
+    <string name="settings_graphics_renderer_software" msgid="7063975624150283761">"Programvarebasert gjengivelse"</string>
+    <string name="settings_graphics_renderer_gpu" msgid="6477160098761221443">"GPU-akselerert gjengivelse"</string>
+    <string name="settings_graphics_dlg_title_restart" msgid="1151250622175027452">"Omstart kreves"</string>
+    <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"For å ta i bruk endringen må terminalen startes på nytt."</string>
+    <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"Start på nytt nå"</string>
+    <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"Senere"</string>
+    <string name="settings_theming_title" msgid="3492991542904668500">"Angivelse av tema"</string>
+    <string name="settings_theming_dark_title" msgid="2838813019095650400">"Mørkt tema"</string>
+    <string name="settings_theming_light_title" msgid="802420526965083485">"Lyst tema"</string>
+    <string name="settings_theming_follow_dark" msgid="1950894914514922618">"Bruk det valgte temaet i mørk modus"</string>
+    <string name="settings_theming_follow_light" msgid="9058867046037385530">"Bruk det valgte temaet i lys modus"</string>
+    <string name="settings_theming_btn_download" msgid="5198342078664934474">"Last ned flere temaer"</string>
+    <string name="settings_theming_download_hint" msgid="2384995866294706745">"Last ned temaer i Alacritty-format."</string>
+    <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"Slett temaet <xliff:g id="THEME_NAME">%s</xliff:g>"</string>
+    <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"Vil du slette temaet?"</string>
+    <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"Er du sikker på at du vil slette temaet «<xliff:g id="THEME_NAME">%s</xliff:g>»?"</string>
+    <string name="settings_theming_error_invalid" msgid="602865748856200614">"Ugyldig tema"</string>
+    <string name="settings_theming_suffix_preset" msgid="2830858685642242046">" (forhåndsinnstilt)"</string>
+    <string name="settings_theming_suffix_invalid" msgid="4594250661282501205">" (ugyldig)"</string>
+    <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"Standard mørkt tema (forhåndsinnstilt)"</string>
+    <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"Standard lyst tema (forhåndsinnstilling)"</string>
+    <string name="settings_theming_intent_label" msgid="8903269210322901503">"Importer terminaltema"</string>
+    <!-- no translation found for settings_font_size_title (3864320418441448348) -->
+    <skip />
+    <!-- no translation found for settings_font_size_label (3951588460605735693) -->
+    <skip />
     <string name="error_title" msgid="405150657301906598">"Ugjenopprettelig feil"</string>
-    <string name="error_desc" msgid="4588252235686826721">"Kunne ikke gjenopprette etter en feil.\nDu kan prøve å starte terminalen på nytt eller prøve et av gjenopprettingsalternativene.\nHvis alle forsøkene mislykkes, kan du slette alle dataene ved å slå på/av Linux-terminalen fra utvikleralternativene."</string>
-    <string name="error_code" msgid="3585291676855383649">"Feilkode: <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>
-    <string name="upgrade_title" msgid="2882073508237099774">"Oppgrader til en nyere terminal"</string>
+    <string name="error_btn_report_bug" msgid="3105758036477373014">"Rapporter feil"</string>
+    <string name="error_btn_settings" msgid="2671379594530556201">"Innstillinger"</string>
+    <string name="error_oom_message" msgid="6421871661085894625">"Enheten er tom for minne. Prøv å øke RAM-størrelsen."</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"Linux-terminalen du brukte, er utdatert. Oppgrader for å fortsette.\nDataene sikkerhetskopieres til <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
-    <string name="upgrade_button" msgid="2118716848859611704">"Oppgrader"</string>
-    <string name="upgrade_error" msgid="8195371718626852651">"Oppgraderingen mislyktes"</string>
-    <string name="service_notification_settings" msgid="1437365721184401135">"Innstillinger"</string>
-    <string name="service_notification_title" msgid="2918088850910713393">"Terminalen kjører"</string>
-    <string name="service_notification_content" msgid="5772901142342308273">"Klikk for å åpne terminalen"</string>
-    <string name="service_notification_quit_action" msgid="4888327875869277455">"Lukk"</string>
-    <string name="service_notification_close_title" msgid="1442526433361428844">"Terminalen lukkes"</string>
-    <string name="service_notification_force_quit_action" msgid="3462226330416157775">"Tving avslutning"</string>
-    <string name="virgl_enabled" msgid="5242525588039698086">"<xliff:g id="ID_1">VirGL</xliff:g> er aktivert"</string>
-    <string name="notification_channel_long_running_name" msgid="7916541360369402952">"Langvarige oppgaver"</string>
-    <string name="notification_channel_system_events_name" msgid="1004951444029742137">"Systemhendelser"</string>
-    <string name="tab_default_title" msgid="2300417689389397930">"Fane"</string>
+    <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"Oppgrader"</string>
+    <string name="mouse_lock_release_hint" msgid="3568671647600437563">"Trykk på Ctrl + Alt for å låse opp musen"</string>
 </resources>

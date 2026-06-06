@@ -2,9 +2,8 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
-rust_library {
-    name: "libcompos_common",
-    crate_name: "compos_common",
+rust_defaults {
+    name: "libcompos_common_defaults",
     defaults: ["avf_build_flags_rust"],
     srcs: ["lib.rs"],
     edition: "2021",
@@ -13,15 +12,66 @@ rust_library {
         "compos_aidl_interface-rust",
         "libanyhow",
         "libbinder_rs",
+        "libbssl_crypto",
+        "libcompos_manifest_proto",
         "libglob",
+        "libhex",
         "liblog_rust",
-        "libnested_virt",
+        "libhw_timeout_multiplier",
         "libnum_traits",
+        "libprotobuf",
         "librustutils",
+        "libminijail_rust",
         "libvmclient",
         "libplatformproperties_rust",
     ],
+    shared_libs: [
+        "libfsverity",
+    ],
     proc_macros: ["libnum_derive"],
+}
+
+rust_library {
+    name: "libcompos_common",
+    crate_name: "compos_common",
+    defaults: ["libcompos_common_defaults"],
+    apex_available: [
+        "com.android.compos",
+    ],
+}
+
+rust_library {
+    name: "libcompos_common_with_mocks",
+    crate_name: "compos_common_with_mocks",
+    defaults: ["libcompos_common_defaults"],
+    cfgs: ["test"],
+    rustlibs: ["libmockall"],
+}
+
+rust_protobuf {
+    name: "libcompos_manifest_proto",
+    crate_name: "compos_manifest_proto",
+    protos: [
+        "proto/manifest.proto",
+        "proto/compos_key_cache.proto",
+    ],
+    source_stem: "compos_manifest",
+    apex_available: [
+        "com.android.compos",
+    ],
+}
+
+cc_library_static {
+    name: "libcompos_manifest_proto_cc",
+    host_supported: true,
+    srcs: [
+        "proto/manifest.proto",
+        "proto/compos_key_cache.proto",
+    ],
+    proto: {
+        export_proto_headers: true,
+        type: "full",
+    },
     apex_available: [
         "com.android.compos",
     ],

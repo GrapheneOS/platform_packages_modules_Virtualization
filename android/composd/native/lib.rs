@@ -15,9 +15,9 @@
 //! Native helpers for composd.
 
 pub use art::*;
-
+#[cfg_attr(test, mockall::automock)]
 mod art {
-    use anyhow::{anyhow, Result};
+    use anyhow::{Result, anyhow};
     use libc::c_char;
     use std::ffi::{CStr, OsStr};
     use std::io::Error;
@@ -26,7 +26,7 @@ mod art {
     use std::ptr::null;
 
     // From libartpalette(-system)
-    extern "C" {
+    unsafe extern "C" {
         fn PaletteCreateOdrefreshStagingDirectory(out_staging_dir: *mut *const c_char) -> i32;
     }
     const PALETTE_STATUS_OK: i32 = 0;

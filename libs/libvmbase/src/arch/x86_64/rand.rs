@@ -17,25 +17,18 @@
 use crate::rand::{Entropy, Error, Result};
 use core::arch::asm;
 use core::arch::x86_64::__cpuid_count;
-use core::fmt;
 
 const RDSEED_MAX_RETRIES: i32 = 10;
 
 /// Error type for rand operations.
+#[derive(Debug, thiserror::Error)]
 pub enum PlatformError {
     /// CPU does not have the necessary random number generator instruction.
+    #[error("Unsupported CPU")]
     UnsupportedCpu,
     /// Hardware random number generator is not ready yet.
+    #[error("No entropy")]
     NoEntropy,
-}
-
-impl fmt::Display for PlatformError {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match self {
-            PlatformError::UnsupportedCpu => write!(f, "unsupported CPU"),
-            PlatformError::NoEntropy => write!(f, "no entropy"),
-        }
-    }
 }
 
 pub(crate) const MAX_BYTES_PER_CALL: usize = size_of::<u64>();
@@ -43,16 +36,13 @@ pub(crate) const MAX_BYTES_PER_CALL: usize = size_of::<u64>();
 fn rdseed_supported() -> bool {
     // SAFETY: CPUID itself and CPUID leaf EAX=7,ECX=0 are available on all x86-64 implementations
     // and has no memory-safety side effects.
+    #[allow(unused_unsafe)]
     let extended_features = unsafe { __cpuid_count(7, 0) };
     extended_features.ebx & (1 << 18) != 0
 }
 
 pub(crate) fn init() -> Result<()> {
-    if rdseed_supported() {
-        Ok(())
-    } else {
-        Err(Error::Platform(PlatformError::UnsupportedCpu))
-    }
+    if rdseed_supported() { Ok(()) } else { Err(Error::Platform(PlatformError::UnsupportedCpu)) }
 }
 
 /// Returns an array where the first `n_bytes` bytes hold entropy.
@@ -88,9 +78,5 @@ fn rdseed64() -> Option<u64> {
         );
     }
 
-    if carry_flag == 1 {
-        Some(random_data)
-    } else {
-        None
-    }
+    if carry_flag == 1 { Some(random_data) } else { None }
 }

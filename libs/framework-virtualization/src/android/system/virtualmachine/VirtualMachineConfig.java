@@ -23,6 +23,7 @@ import static android.os.ParcelFileDescriptor.MODE_READ_WRITE;
 import static java.util.Objects.requireNonNull;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -34,15 +35,14 @@ import android.annotation.TestApi;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
-import android.net.LocalSocket;
-import android.net.LocalSocketAddress;
 import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.os.PersistableBundle;
 import android.sysprop.HypervisorProperties;
-import android.system.virtualizationservice.AssignedDevices;
+import android.system.virtualizationservice.AssignableDeviceSelector;
 import android.system.virtualizationservice.CpuOptions;
 import android.system.virtualizationservice.CustomMemoryBackingFile;
+import android.system.virtualizationservice.DeviceAssignmentConfig;
 import android.system.virtualizationservice.DiskImage;
 import android.system.virtualizationservice.Partition;
 import android.system.virtualizationservice.SharedPath;
@@ -65,7 +65,7 @@ import java.io.OutputStream;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.nio.file.Files;
-import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -78,8 +78,6 @@ import java.util.zip.ZipFile;
  * Represents a configuration of a virtual machine. A configuration consists of hardware
  * configurations like the number of CPUs and the size of RAM, and software configurations like the
  * payload to run on the virtual machine.
- *
- * @hide
  */
 @SystemApi
 public final class VirtualMachineConfig {
@@ -113,8 +111,9 @@ public final class VirtualMachineConfig {
     private static final String KEY_SHOULD_BOOST_UCLAMP = "shouldBoostUclamp";
     private static final String KEY_SHOULD_USE_HUGEPAGES = "shouldUseHugepages";
     private static final String KEY_ENCRYPTED_STORE_MODE = "encryptedStoreMode";
+    private static final String KEY_IS_RAMDUMP_ENABLED = "isRamdumpEnabled";
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(
             prefix = "DEBUG_LEVEL_",
@@ -124,20 +123,16 @@ public final class VirtualMachineConfig {
     /**
      * Not debuggable at all. No log is exported from the VM. Debugger can't be attached to the app
      * process running in the VM. This is the default level.
-     *
-     * @hide
      */
     @SystemApi public static final int DEBUG_LEVEL_NONE = 0;
 
     /**
      * Fully debuggable. All logs (both logcat and kernel message) are exported. All processes
      * running in the VM can be attached to the debugger. Rooting is possible.
-     *
-     * @hide
      */
     @SystemApi public static final int DEBUG_LEVEL_FULL = 1;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(
             prefix = "CPU_TOPOLOGY_",
@@ -150,8 +145,6 @@ public final class VirtualMachineConfig {
     /**
      * Run VM with 1 vCPU. This is the default option, usually the fastest to boot and consuming the
      * least amount of resources. Typically the best option for small or ephemeral workloads.
-     *
-     * @hide
      */
     @SystemApi public static final int CPU_TOPOLOGY_ONE_CPU = 0;
 
@@ -159,8 +152,6 @@ public final class VirtualMachineConfig {
      * Run VM with vCPU topology matching the physical CPU topology of the host. Usually takes
      * longer to boot and consumes more resources compared to a single vCPU. Typically a good option
      * for long-running workloads that benefit from parallel execution.
-     *
-     * @hide
      */
     @SystemApi public static final int CPU_TOPOLOGY_MATCH_HOST = 1;
 
@@ -221,6 +212,10 @@ public final class VirtualMachineConfig {
 
     @EncryptedStoreMode private final int mEncryptedStoreMode;
 
+    private boolean mDisableUpdatability;
+
+    private final boolean mRamdumpEnabled;
+
     /**
      * Name of the {@code <property>} of the {@code AndroidManifest.xml} to specify which encrypted
      * store mode is used for the VM. If the property is not specified in the {@code
@@ -241,17 +236,15 @@ public final class VirtualMachineConfig {
 
     /**
      * Default mode of encrypted store used by most of the VMs.
-     *
-     * @hide
      */
+    @Hide
     public static final int ENCRYPTED_STORE_MODE_DEFAULT = 0;
 
     /**
      * A mode of encrypted store where the KEK used for the set up is stored on the CE storage of
      * the app.
-     *
-     * @hide
      */
+    @Hide
     public static final int ENCRYPTED_STORE_MODE_KEK_ON_CE = 1;
 
     @Retention(RetentionPolicy.SOURCE)
@@ -270,7 +263,6 @@ public final class VirtualMachineConfig {
      * OS name of microdroid using microdroid kernel.
      *
      * @see Builder#setOs
-     * @hide
      */
     @TestApi
     @OsName
@@ -296,7 +288,9 @@ public final class VirtualMachineConfig {
             @NonNull @OsName String os,
             boolean shouldBoostUclamp,
             boolean shouldUseHugepages,
-            @EncryptedStoreMode int encryptedStoreMode) {
+            @EncryptedStoreMode int encryptedStoreMode,
+            boolean disableUpdatability,
+            boolean shouldRamdump) {
         // This is only called from Builder.build(); the builder handles parameter validation.
         mPackageName = packageName;
         mApkPath = apkPath;
@@ -322,6 +316,8 @@ public final class VirtualMachineConfig {
         mShouldBoostUclamp = shouldBoostUclamp;
         mShouldUseHugepages = shouldUseHugepages;
         mEncryptedStoreMode = encryptedStoreMode;
+        mDisableUpdatability = disableUpdatability;
+        mRamdumpEnabled = shouldRamdump;
     }
 
     /** Loads a config from a file. */
@@ -332,7 +328,10 @@ public final class VirtualMachineConfig {
         } catch (IOException e) {
             // Please don't change this error message unless b/437160991 is fixed. Clients depend on
             // this error message as a temporary fix for b/433697078.
-            throw new VirtualMachineException("Failed to read VM config from file", e);
+            throw new VirtualMachineException(
+                    "Failed to read VM config from file",
+                    e,
+                    VirtualMachineException.CODE_CONFIG_FILE_CORRUPTED);
         }
     }
 
@@ -343,7 +342,10 @@ public final class VirtualMachineConfig {
         try (AutoCloseInputStream input = new AutoCloseInputStream(fd)) {
             return fromInputStream(input);
         } catch (IOException e) {
-            throw new VirtualMachineException("failed to read VM config from file descriptor", e);
+            throw new VirtualMachineException(
+                    "failed to read VM config from file descriptor",
+                    e,
+                    VirtualMachineException.CODE_CONFIG_FILE_CORRUPTED);
         }
     }
 
@@ -357,7 +359,10 @@ public final class VirtualMachineConfig {
         } catch (NullPointerException | IllegalArgumentException | IllegalStateException e) {
             // Please don't change this error message unless b/437160991 is fixed. Clients depend on
             // this error message as a temporary fix for b/433697078.
-            throw new VirtualMachineException("Persisted VM config is invalid", e);
+            throw new VirtualMachineException(
+                    "Persisted VM config is invalid",
+                    e,
+                    VirtualMachineException.CODE_CONFIG_FILE_CORRUPTED);
         }
     }
 
@@ -430,16 +435,30 @@ public final class VirtualMachineConfig {
         builder.setShouldUseHugepages(b.getBoolean(KEY_SHOULD_USE_HUGEPAGES));
         builder.setEncryptedStoreMode(
                 b.getInt(KEY_ENCRYPTED_STORE_MODE, ENCRYPTED_STORE_MODE_DEFAULT));
+        builder.setEnableRamdump(b.getBoolean(KEY_IS_RAMDUMP_ENABLED, true));
 
         return builder.build();
     }
 
     /** Persists this config to a file. */
     void serialize(@NonNull File file) throws VirtualMachineException {
-        try (FileOutputStream output = new FileOutputStream(file)) {
+        // To prevent serialization failure from leaving the config file in an invalid state,
+        // serialize it to a temp file, and then rename it to the requrested file when the
+        // serialization is done successfully.
+        File tempFile = null;
+        try {
+            // Must be in the same filesystem as the target path, otherwise the move will fail.
+            tempFile = File.createTempFile("vm_config", null, file.getParentFile());
+        } catch (IOException e) {
+            throw new VirtualMachineException("failed to create temporary VM config file", e);
+        }
+        try (FileOutputStream output = new FileOutputStream(tempFile)) {
             serializeOutputStream(output);
+            Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) {
             throw new VirtualMachineException("failed to write VM config", e);
+        } finally {
+            tempFile.delete();
         }
     }
 
@@ -484,14 +503,13 @@ public final class VirtualMachineConfig {
         b.putBoolean(KEY_SHOULD_BOOST_UCLAMP, mShouldBoostUclamp);
         b.putBoolean(KEY_SHOULD_USE_HUGEPAGES, mShouldUseHugepages);
         b.putInt(KEY_ENCRYPTED_STORE_MODE, mEncryptedStoreMode);
+        b.putBoolean(KEY_IS_RAMDUMP_ENABLED, mRamdumpEnabled);
         b.writeToStream(output);
     }
 
     /**
      * Returns the absolute path of the APK which should contain the binary payload that will
      * execute within the VM. Returns null if no specific path has been set.
-     *
-     * @hide
      */
     @SystemApi
     @Nullable
@@ -502,8 +520,6 @@ public final class VirtualMachineConfig {
     /**
      * Returns the package names of any extra APKs that have been requested for the VM. They are
      * returned in the order in which they were added via {@link Builder#addExtraApk}.
-     *
-     * @hide
      */
     @TestApi
     @NonNull
@@ -514,8 +530,6 @@ public final class VirtualMachineConfig {
     /**
      * Returns the path within the APK to the payload config file that defines software aspects of
      * the VM.
-     *
-     * @hide
      */
     @TestApi
     @Nullable
@@ -525,9 +539,8 @@ public final class VirtualMachineConfig {
 
     /**
      * Returns the custom image config to launch the custom VM.
-     *
-     * @hide
      */
+    @Hide
     @Nullable
     public VirtualMachineCustomImageConfig getCustomImageConfig() {
         return mCustomImageConfig;
@@ -536,8 +549,6 @@ public final class VirtualMachineConfig {
     /**
      * Returns the name of the payload binary file, in the {@code lib/<ABI>} directory of the APK,
      * that will be executed within the VM.
-     *
-     * @hide
      */
     @SystemApi
     @Nullable
@@ -547,8 +558,6 @@ public final class VirtualMachineConfig {
 
     /**
      * Returns the debug level for the VM.
-     *
-     * @hide
      */
     @SystemApi
     @DebugLevel
@@ -558,8 +567,6 @@ public final class VirtualMachineConfig {
 
     /**
      * Returns whether the VM's memory will be protected from the host.
-     *
-     * @hide
      */
     @SystemApi
     public boolean isProtectedVm() {
@@ -569,8 +576,6 @@ public final class VirtualMachineConfig {
     /**
      * Returns the amount of RAM that will be made available to the VM, or 0 if the default size
      * will be used.
-     *
-     * @hide
      */
     @SystemApi
     @IntRange(from = 0)
@@ -580,8 +585,6 @@ public final class VirtualMachineConfig {
 
     /**
      * Returns the CPU topology configuration of the VM.
-     *
-     * @hide
      */
     @SystemApi
     @CpuTopology
@@ -591,8 +594,6 @@ public final class VirtualMachineConfig {
 
     /**
      * Returns whether encrypted storage is enabled or not.
-     *
-     * @hide
      */
     @SystemApi
     public boolean isEncryptedStorageEnabled() {
@@ -601,9 +602,8 @@ public final class VirtualMachineConfig {
 
     /**
      * Returns mode encrypted store is set up with
-     *
-     * @hide
      */
+    @Hide
     @EncryptedStoreMode
     public int getEncryptedStoreMode() {
         return mEncryptedStoreMode;
@@ -612,8 +612,6 @@ public final class VirtualMachineConfig {
     /**
      * Returns the size of encrypted storage (in bytes) available in the VM, or 0 if encrypted
      * storage is not enabled
-     *
-     * @hide
      */
     @SystemApi
     @IntRange(from = 0)
@@ -626,7 +624,6 @@ public final class VirtualMachineConfig {
      * automatically forwarded to the host logcat.
      *
      * @see Builder#setVmOutputCaptured
-     * @hide
      */
     @SystemApi
     public boolean isVmOutputCaptured() {
@@ -637,7 +634,6 @@ public final class VirtualMachineConfig {
      * Returns whether the app can write to the VM console.
      *
      * @see Builder#setVmConsoleInputSupported
-     * @hide
      */
     @TestApi
     public boolean isVmConsoleInputSupported() {
@@ -648,8 +644,8 @@ public final class VirtualMachineConfig {
      * Returns whether to connect the VM console to a host console.
      *
      * @see Builder#setConnectVmConsole
-     * @hide
      */
+    @Hide
     public boolean isConnectVmConsole() {
         return mConnectVmConsole;
     }
@@ -658,7 +654,6 @@ public final class VirtualMachineConfig {
      * Returns the OS of the VM.
      *
      * @see Builder#setOs
-     * @hide
      */
     @TestApi
     @NonNull
@@ -671,12 +666,21 @@ public final class VirtualMachineConfig {
      * Returns whether this VM enabled the hint to use transparent huge pages.
      *
      * @see Builder#setShouldUseHugepages
-     * @hide
      */
     @SystemApi
     @FlaggedApi(Flags.FLAG_PROMOTE_SET_SHOULD_USE_HUGEPAGES_TO_SYSTEM_API)
     public boolean shouldUseHugepages() {
         return mShouldUseHugepages;
+    }
+
+    /**
+     * Returns whether ramdump is enabled for the VM.
+     *
+     * <p>Note: The actual behavior depends on the debug level and debug policy.
+     */
+    @Hide
+    public boolean isRamdumpEnabled() {
+        return mRamdumpEnabled;
     }
 
     /**
@@ -687,7 +691,6 @@ public final class VirtualMachineConfig {
      * mode) are considered incompatible.
      *
      * @see VirtualMachine#setConfig
-     * @hide
      */
     @SystemApi
     public boolean isCompatibleWith(@NonNull VirtualMachineConfig other) {
@@ -701,7 +704,6 @@ public final class VirtualMachineConfig {
                 && this.mConnectVmConsole == other.mConnectVmConsole
                 && (this.mVendorDiskImage == null) == (other.mVendorDiskImage == null)
                 && Objects.equals(this.mConsoleInputDevice, other.mConsoleInputDevice)
-                && Objects.equals(this.mPayloadConfigPath, other.mPayloadConfigPath)
                 && Objects.equals(this.mPayloadBinaryName, other.mPayloadBinaryName)
                 && Objects.equals(this.mPackageName, other.mPackageName)
                 && Objects.equals(this.mOs, other.mOs)
@@ -725,11 +727,15 @@ public final class VirtualMachineConfig {
             int guest_gid,
             String tagName,
             int mask,
-            String socketPath)
+            String socketPath,
+            boolean protectedVm)
             throws IOException {
         String ugidMapValue =
                 String.format("%d %d %d %d %d /", guest_uid, guest_gid, host_uid, host_uid, mask);
         String cfgArg = String.format("ugid_map='%s'", ugidMapValue);
+        if (protectedVm) {
+            cfgArg += ",unmap_guest_memory_on_fork=true";
+        }
         ProcessBuilder pb =
                 new ProcessBuilder(
                         "/apex/com.android.virt/bin/crosvm",
@@ -775,6 +781,16 @@ public final class VirtualMachineConfig {
                         .map((path) -> openOrNull(new File(path), MODE_READ_ONLY))
                         .orElse(null);
 
+        String[] pflashPaths = customImageConfig.getPflashPaths();
+        if (pflashPaths != null) {
+            config.pflash = new ParcelFileDescriptor[pflashPaths.length];
+            for (int i = 0; i < pflashPaths.length; i++) {
+                config.pflash[i] = openOrNull(new File(pflashPaths[i]), MODE_READ_WRITE);
+            }
+        } else {
+            config.pflash = new ParcelFileDescriptor[0];
+        }
+
         if (config.kernel == null && config.bootloader == null) {
           if (Arrays.stream(Build.SUPPORTED_ABIS).anyMatch("x86_64"::equals)) {
             config.bootloader = openOrNull(new File(U_BOOT_PREBUILT_PATH_X86), MODE_READ_ONLY);
@@ -795,6 +811,7 @@ public final class VirtualMachineConfig {
         for (int i = 0; i < config.disks.length; i++) {
             config.disks[i] = new DiskImage();
             config.disks[i].writable = customImageConfig.getDisks()[i].isWritable();
+            config.disks[i].id = customImageConfig.getDisks()[i].getId();
             String diskImagePath = customImageConfig.getDisks()[i].getImagePath();
             if (diskImagePath != null) {
                 config.disks[i].image =
@@ -819,6 +836,7 @@ public final class VirtualMachineConfig {
             config.disks[i].partitions = partitions.toArray(new Partition[0]);
         }
 
+        config.protectedVm = this.mProtectedVm;
         config.sharedPaths =
                 new SharedPath
                         [Optional.ofNullable(customImageConfig.getSharedPaths())
@@ -826,38 +844,6 @@ public final class VirtualMachineConfig {
                                 .orElse(0)];
         for (int i = 0; i < config.sharedPaths.length; i++) {
             config.sharedPaths[i] = customImageConfig.getSharedPaths()[i].toParcelable();
-            if (config.sharedPaths[i].appDomain) {
-                try {
-                    String socketPath = customImageConfig.getSharedPaths()[i].getSocketPath();
-                    startCrosvmVirtiofs(
-                            config.sharedPaths[i].sharedPath,
-                            config.sharedPaths[i].hostUid,
-                            config.sharedPaths[i].guestUid,
-                            config.sharedPaths[i].guestGid,
-                            config.sharedPaths[i].tag,
-                            config.sharedPaths[i].mask,
-                            socketPath);
-                    long startTime = System.currentTimeMillis();
-                    long deadline = startTime + 5000;
-                    // TODO: use socketpair instead of crosvm creating the named sockets.
-                    while (!Files.exists(Path.of(socketPath))
-                            && System.currentTimeMillis() < deadline) {
-                        Thread.sleep(200);
-                    }
-                    if (!Files.exists(Path.of(socketPath))) {
-                        throw new IOException("Timeout waiting for socket: " + socketPath);
-                    }
-                    LocalSocket socket = new LocalSocket();
-                    socket.connect(
-                            new LocalSocketAddress(
-                                    socketPath, LocalSocketAddress.Namespace.FILESYSTEM));
-                    config.sharedPaths[i].socketFd =
-                            ParcelFileDescriptor.dup(socket.getFileDescriptor());
-                } catch (IOException | InterruptedException e) {
-                    Log.e(TAG, "startCrosvmVirtiofs failed", e);
-                    throw new RuntimeException(e);
-                }
-            }
         }
 
         config.displayConfig =
@@ -868,7 +854,6 @@ public final class VirtualMachineConfig {
                 Optional.ofNullable(customImageConfig.getGpuConfig())
                         .map(dc -> dc.toParcelable())
                         .orElse(null);
-        config.protectedVm = this.mProtectedVm;
         config.memoryMib = bytesToMebiBytes(mMemoryBytes);
         switch (this.mCpuTopology) {
             case CPU_TOPOLOGY_MATCH_HOST:
@@ -881,7 +866,8 @@ public final class VirtualMachineConfig {
                 break;
         }
         config.consoleInputDevice = mConsoleInputDevice;
-        config.devices = AssignedDevices.devices(EMPTY_STRING_ARRAY);
+        config.deviceAssignmentConfig = new DeviceAssignmentConfig();
+        config.deviceAssignmentConfig.devices = new AssignableDeviceSelector[0];
         config.platformVersion = "~1.0";
         config.audioConfig =
                 Optional.ofNullable(customImageConfig.getAudioConfig())
@@ -897,9 +883,14 @@ public final class VirtualMachineConfig {
                                     return usbConfig;
                                 })
                         .orElse(null);
+        config.smbiosOptions =
+                Optional.ofNullable(customImageConfig.getSmbiosOptions())
+                        .map(so -> so.toParcelable())
+                        .orElse(null);
         config.teeServices = EMPTY_STRING_ARRAY;
         config.customMemoryBackingFiles = new CustomMemoryBackingFile[0];
         config.hostServices = EMPTY_STRING_ARRAY;
+        config.hugePages = mShouldUseHugepages;
 
         return config;
     }
@@ -920,7 +911,8 @@ public final class VirtualMachineConfig {
         try {
             vsConfig.apk = ParcelFileDescriptor.open(new File(apkPath), MODE_READ_ONLY);
         } catch (FileNotFoundException e) {
-            throw new VirtualMachineException("Failed to open APK", e);
+            throw new VirtualMachineException(
+                    "Failed to open APK", e, VirtualMachineException.CODE_PAYLOAD_CONFIG_MALFORMED);
         }
         if (mPayloadBinaryName != null) {
             VirtualMachinePayloadConfig payloadConfig = new VirtualMachinePayloadConfig();
@@ -952,26 +944,11 @@ public final class VirtualMachineConfig {
                 break;
         }
 
-        if (mVendorDiskImage != null) {
-            VirtualMachineAppConfig.CustomConfig customConfig =
-                    new VirtualMachineAppConfig.CustomConfig();
-            customConfig.devices = EMPTY_STRING_ARRAY;
-            customConfig.extraKernelCmdlineParams = EMPTY_STRING_ARRAY;
-            customConfig.teeServices = EMPTY_STRING_ARRAY;
-            try {
-                customConfig.vendorImage =
-                        ParcelFileDescriptor.open(mVendorDiskImage, MODE_READ_ONLY);
-            } catch (FileNotFoundException e) {
-                throw new VirtualMachineException(
-                        "Failed to open vendor disk image " + mVendorDiskImage.getAbsolutePath(),
-                        e);
-            }
-            vsConfig.customConfig = customConfig;
-        }
-
+        vsConfig.customConfig = createCustomConfigIfNeeded();
         vsConfig.boostUclamp = mShouldBoostUclamp;
         vsConfig.hugePages = mShouldUseHugepages;
         vsConfig.hostServices = EMPTY_STRING_ARRAY;
+        vsConfig.ramdump = mRamdumpEnabled;
 
         if (mEncryptedStoreMode == ENCRYPTED_STORE_MODE_KEK_ON_CE) {
             // If non-default KEK_ON_CE mode for encrypted store is used, then we need to delay
@@ -982,6 +959,34 @@ public final class VirtualMachineConfig {
         return vsConfig;
     }
 
+    private VirtualMachineAppConfig.CustomConfig createCustomConfigIfNeeded()
+            throws VirtualMachineException {
+        if (mVendorDiskImage == null && !mDisableUpdatability) {
+            return null;
+        }
+        VirtualMachineAppConfig.CustomConfig customConfig =
+                new VirtualMachineAppConfig.CustomConfig();
+        customConfig.devices = new AssignableDeviceSelector[0];
+        customConfig.extraKernelCmdlineParams = EMPTY_STRING_ARRAY;
+        customConfig.teeServices = EMPTY_STRING_ARRAY;
+
+        if (mVendorDiskImage != null) {
+            try {
+                customConfig.vendorImage =
+                        ParcelFileDescriptor.open(mVendorDiskImage, MODE_READ_ONLY);
+            } catch (FileNotFoundException e) {
+                throw new VirtualMachineException(
+                        "Failed to open vendor disk image " + mVendorDiskImage.getAbsolutePath(),
+                        e,
+                        VirtualMachineException.CODE_PAYLOAD_CONFIG_MALFORMED);
+            }
+        }
+        if (mDisableUpdatability) {
+            customConfig.wantUpdatable = false;
+        }
+        return customConfig;
+    }
+
     private String findPayloadApk(PackageManager packageManager) throws VirtualMachineException {
         ApplicationInfo appInfo;
         try {
@@ -989,7 +994,8 @@ public final class VirtualMachineConfig {
                     packageManager.getApplicationInfo(
                             mPackageName, PackageManager.ApplicationInfoFlags.of(0));
         } catch (PackageManager.NameNotFoundException e) {
-            throw new VirtualMachineException("Package not found", e);
+            throw new VirtualMachineException(
+                    "Package not found", e, VirtualMachineException.CODE_PAYLOAD_CONFIG_MALFORMED);
         }
 
         String[] splitApkPaths = appInfo.splitSourceDirs;
@@ -1033,8 +1039,6 @@ public final class VirtualMachineConfig {
 
     /**
      * A builder used to create a {@link VirtualMachineConfig}.
-     *
-     * @hide
      */
     @SystemApi
     public static final class Builder {
@@ -1061,11 +1065,11 @@ public final class VirtualMachineConfig {
         private boolean mShouldBoostUclamp = false;
         private boolean mShouldUseHugepages = false;
         private int mEncryptedStoreMode = ENCRYPTED_STORE_MODE_DEFAULT;
+        private boolean mDisableUpdatability = false;
+        private boolean mRamdumpEnabled = true;
 
         /**
          * Creates a builder for the given context.
-         *
-         * @hide
          */
         @SystemApi
         public Builder(@NonNull Context context) {
@@ -1085,8 +1089,6 @@ public final class VirtualMachineConfig {
 
         /**
          * Builds an immutable {@link VirtualMachineConfig}
-         *
-         * @hide
          */
         @SystemApi
         @NonNull
@@ -1128,7 +1130,7 @@ public final class VirtualMachineConfig {
             }
 
             if (mVmOutputCaptured && mDebugLevel != DEBUG_LEVEL_FULL) {
-                throw new IllegalStateException("debug level must be FULL to capture output");
+                Log.w(TAG, "debug level must be FULL to capture output unless debug policy is set");
             }
 
             if (mVmConsoleInputSupported && mDebugLevel != DEBUG_LEVEL_FULL) {
@@ -1160,15 +1162,15 @@ public final class VirtualMachineConfig {
                     mOs,
                     mShouldBoostUclamp,
                     mShouldUseHugepages,
-                    mEncryptedStoreMode);
+                    mEncryptedStoreMode,
+                    mDisableUpdatability,
+                    mRamdumpEnabled);
         }
 
         /**
          * Sets the absolute path of the APK containing the binary payload that will execute within
          * the VM. If not set explicitly, defaults to the split APK containing the payload, if there
          * is one, and otherwise the primary APK of the context.
-         *
-         * @hide
          */
         @SystemApi
         @NonNull
@@ -1185,8 +1187,6 @@ public final class VirtualMachineConfig {
          * Specify the package name of an extra APK to be included in the VM. Each extra APK is
          * mounted, in unzipped form, inside the VM, allowing access to the code and/or data within
          * it. The VM entry point must be in the main APK.
-         *
-         * @hide
          */
         @TestApi
         @NonNull
@@ -1200,8 +1200,6 @@ public final class VirtualMachineConfig {
          * the VM. The file is a JSON file; see
          * packages/modules/Virtualization/libs/libmicrodroid_payload_metadata/config/src/lib.rs for
          * the format.
-         *
-         * @hide
          */
         @RequiresPermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION)
         @TestApi
@@ -1214,9 +1212,8 @@ public final class VirtualMachineConfig {
 
         /**
          * Sets the custom config file to launch the custom VM.
-         *
-         * @hide
          */
+        @Hide
         @RequiresPermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION)
         @NonNull
         public Builder setCustomImageConfig(
@@ -1231,8 +1228,6 @@ public final class VirtualMachineConfig {
          *
          * <p>Note that VMs only support 64-bit code, even if the owning app is running as a 32-bit
          * process.
-         *
-         * @hide
          */
         @SystemApi
         @NonNull
@@ -1256,8 +1251,6 @@ public final class VirtualMachineConfig {
          *
          * <p>Note that it isn't possible to {@linkplain #isCompatibleWith change} the debug level
          * of a VM instance; debug and non-debug VMs always have different secrets.
-         *
-         * @hide
          */
         @SystemApi
         @NonNull
@@ -1281,7 +1274,6 @@ public final class VirtualMachineConfig {
          * VM instance; protected and non-protected VMs always have different secrets.
          *
          * @see VirtualMachineManager#getCapabilities
-         * @hide
          */
         @SystemApi
         @NonNull
@@ -1310,8 +1302,6 @@ public final class VirtualMachineConfig {
          * in order to save resources. You will pay ~1.4% of this cost or more
          * for the associated struct pages on a 4 KB Linux page size VM or
          * approximately 0.4% of this on a 16 KB page size VM.
-         *
-         * @hide
          */
         @SystemApi
         @NonNull
@@ -1329,8 +1319,6 @@ public final class VirtualMachineConfig {
          * <p>This determines how many virtual CPUs will be created, and their performance and
          * scheduling characteristics, such as affinity masks. Topology also has an effect on memory
          * usage as each vCPU requires additional memory to keep its state.
-         *
-         * @hide
          */
         @SystemApi
         @NonNull
@@ -1346,8 +1334,8 @@ public final class VirtualMachineConfig {
          * Sets the serial device for VM console input.
          *
          * @see android.system.virtualizationservice.ConsoleInputDevice
-         * @hide
          */
+        @Hide
         public Builder setConsoleInputDevice(@Nullable String consoleInputDevice) {
             mConsoleInputDevice = consoleInputDevice;
             return this;
@@ -1366,8 +1354,6 @@ public final class VirtualMachineConfig {
          * the encrypted data is modified.
          *
          * <p>Deleting the VM will delete the encrypted data - there is no way to recover that data.
-         *
-         * @hide
          */
         @SystemApi
         @NonNull
@@ -1395,8 +1381,6 @@ public final class VirtualMachineConfig {
          *
          * <p>The {@linkplain #setDebugLevel debug level} must be {@link #DEBUG_LEVEL_FULL} to be
          * set as true.
-         *
-         * @hide
          */
         @SystemApi
         @NonNull
@@ -1413,8 +1397,6 @@ public final class VirtualMachineConfig {
          *
          * <p>The {@linkplain #setDebugLevel debug level} must be {@link #DEBUG_LEVEL_FULL} to be
          * set as true.
-         *
-         * @hide
          */
         @TestApi
         @NonNull
@@ -1431,9 +1413,8 @@ public final class VirtualMachineConfig {
          *
          * <p>The {@linkplain #setDebugLevel debug level} must be {@link #DEBUG_LEVEL_FULL} to be
          * set as true.
-         *
-         * @hide
          */
+        @Hide
         @NonNull
         public Builder setConnectVmConsole(boolean supported) {
             mConnectVmConsole = supported;
@@ -1442,8 +1423,6 @@ public final class VirtualMachineConfig {
 
         /**
          * Sets the path to the disk image with vendor-specific modules.
-         *
-         * @hide
          */
         @TestApi
         @RequiresPermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION)
@@ -1458,8 +1437,6 @@ public final class VirtualMachineConfig {
          * Sets an OS for the VM. Defaults to {@code "microdroid"}.
          *
          * <p>See {@link VirtualMachineManager#getSupportedOSList} for available OS names.
-         *
-         * @hide
          */
         @TestApi
         @RequiresPermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION)
@@ -1469,9 +1446,38 @@ public final class VirtualMachineConfig {
             return this;
         }
 
-        /** @hide */
+        /**
+         * Force disable updatability for this VM.
+         *
+         * <p>Note that this Api is required for testing older devices or VMs which rely on legacy
+         * rollback mechanism.
+         */
+        @TestApi
+        @RequiresPermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION)
+        @NonNull
+        public Builder setDisableUpdatability() {
+            mDisableUpdatability = true;
+            return this;
+        }
+
+        @Hide
         public Builder setShouldBoostUclamp(boolean shouldBoostUclamp) {
             mShouldBoostUclamp = shouldBoostUclamp;
+            return this;
+        }
+
+        /**
+         * Sets whether ramdump should be enabled for the VM.
+         *
+         * <p>Note: If disabled, this removes the crashkernel from the VM. This only affects
+         * debuggable VMs and does not affect VMs if their debug level is NONE.
+         *
+         * <p>By default, ramdump is enabled.
+         */
+        @Hide
+        @NonNull
+        public Builder setEnableRamdump(boolean enableRamdump) {
+            mRamdumpEnabled = enableRamdump;
             return this;
         }
 
@@ -1487,10 +1493,11 @@ public final class VirtualMachineConfig {
          *   <li>Android host kernel version should be at least {@code android15-5.15}
          * </ul>
          *
-         * @see https://docs.kernel.org/admin-guide/mm/transhuge.html
-         * @see
-         *     https://cs.android.com/android/platform/superproject/main/+/main:packages/modules/Virtualization/docs/hugepages.md
-         * @hide
+         * @see <a href="https://docs.kernel.org/admin-guide/mm/transhuge.html">Transparent Hugepage
+         *     Support</a>
+         * @see <a
+         *     href="https://cs.android.com/android/platform/superproject/main/+/main:packages/modules/Virtualization/docs/hugepages.md">Huge
+         *     Pages</a>
          */
         @SystemApi
         @FlaggedApi(Flags.FLAG_PROMOTE_SET_SHOULD_USE_HUGEPAGES_TO_SYSTEM_API)

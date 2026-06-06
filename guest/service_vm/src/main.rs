@@ -27,38 +27,35 @@ extern crate alloc;
 use crate::communication::VsockStream;
 use crate::error::{Error, Result};
 use crate::fdt::{read_dice_range_from, read_is_strict_boot, read_vendor_hashtree_root_digest};
-use alloc::boxed::Box;
+use avf_attestation::process_request;
 use ciborium_io::Write;
 use core::num::NonZeroUsize;
 use core::slice;
-use diced_open_dice::{bcc_handover_parse, DiceArtifacts};
+use diced_open_dice::{DiceArtifacts, bcc_handover_parse};
+use libfdt::Fdt;
 use log::{debug, error, info};
+use service_vm_avf_attestation::Ops;
 use service_vm_comm::{ServiceVmRequest, VmType};
 use service_vm_fake_chain::service_vm;
-use service_vm_requests::{process_request, RequestContext};
 use virtio_drivers::{
-    device::socket::{VsockAddr, VMADDR_CID_HOST},
-    transport::{
-        pci::bus::{ConfigurationAccess, PciRoot},
-        DeviceType, Transport,
-    },
     Hal,
+    device::socket::{VMADDR_CID_HOST, VsockAddr},
+    transport::{
+        DeviceType, Transport,
+        pci::bus::{ConfigurationAccess, PciRoot},
+    },
 };
 use vmbase::{
     configure_heap,
-    fdt::pci::PciInfo,
-    fdt::SwiotlbInfo,
+    fdt::pci::initialize_from_fdt,
     generate_image_header,
     layout::crosvm,
     main,
-    memory::{
-        init_shared_pool, map_rodata, map_rodata_outside_main_memory, resize_available_memory,
-        SIZE_128KB,
-    },
+    memory::{SIZE_128KB, map_rodata, map_rodata_outside_main_memory, resize_available_memory},
     power::reboot,
     virtio::{
-        pci::{self, PciTransportIterator, VirtIOSocket},
         HalImpl,
+        pci::{PciTransportIterator, VirtIOSocket},
     },
 };
 
@@ -67,11 +64,7 @@ fn host_addr(fdt: &libfdt::Fdt) -> Result<VsockAddr> {
 }
 
 fn vm_type(fdt: &libfdt::Fdt) -> Result<VmType> {
-    if read_is_strict_boot(fdt)? {
-        Ok(VmType::ProtectedVm)
-    } else {
-        Ok(VmType::NonProtectedVm)
-    }
+    if read_is_strict_boot(fdt)? { Ok(VmType::ProtectedVm) } else { Ok(VmType::NonProtectedVm) }
 }
 
 /// # Safety
@@ -100,16 +93,7 @@ unsafe fn try_main(fdt_addr: usize) -> Result<()> {
         error!("Failed to use memory range value from DT: {memory_range:#x?}");
     })?;
 
-    let swiotlb_range = SwiotlbInfo::new_from_fdt(fdt)
-        .inspect_err(|_| {
-            error!("Service VM failed when access swiotlb");
-        })?
-        .and_then(|info| info.fixed_range());
-    init_shared_pool(swiotlb_range).inspect_err(|_| {
-        error!("Failed to initialize shared pool.");
-    })?;
-
-    let bcc_handover: Box<dyn DiceArtifacts> = match vm_type(fdt)? {
+    match vm_type(fdt)? {
         VmType::ProtectedVm => {
             let dice_range = read_dice_range_from(fdt)?;
             info!("DICE range: {dice_range:#x?}");
@@ -123,26 +107,29 @@ unsafe fn try_main(fdt_addr: usize) -> Result<()> {
             let dice_start = dice_range.start as *const u8;
             // SAFETY: There's no memory overlap and the region is mapped as read-only data.
             let bcc_handover = unsafe { slice::from_raw_parts(dice_start, dice_range.len()) };
-            Box::new(bcc_handover_parse(bcc_handover)?)
+            process_all_requests(fdt, bcc_handover_parse(bcc_handover)?)?;
         }
         // Currently, a sample DICE data is used for non-protected VMs, as these VMs only run
         // in tests at the moment.
-        VmType::NonProtectedVm => Box::new(service_vm::fake_service_vm_dice_artifacts()?),
+        VmType::NonProtectedVm => {
+            process_all_requests(fdt, service_vm::fake_service_vm_dice_artifacts()?)?;
+        }
     };
 
-    let pci_info = PciInfo::from_fdt(fdt)?;
-    debug!("PCI: {pci_info:#x?}");
-    let mut pci_root = pci::initialize(pci_info).map_err(Error::PciInitializationFailed)?;
+    Ok(())
+}
+
+fn process_all_requests(fdt: &Fdt, dice_artifacts: impl DiceArtifacts + Sync) -> Result<()> {
+    let mut pci_root = initialize_from_fdt(fdt).map_err(Error::PciInitializationFailed)?;
     let socket_device = find_socket_device::<HalImpl>(&mut pci_root)?;
     debug!("Found socket device: guest cid = {:?}", socket_device.guest_cid());
     let vendor_hashtree_root_digest = read_vendor_hashtree_root_digest(fdt)?;
-    let request_context =
-        RequestContext { dice_artifacts: bcc_handover.as_ref(), vendor_hashtree_root_digest };
+    let ops = Ops::new(&dice_artifacts, vendor_hashtree_root_digest)?;
 
     let mut vsock_stream = VsockStream::new(socket_device, host_addr(fdt)?)?;
     while let ServiceVmRequest::Process(req) = vsock_stream.read_request()? {
         info!("Received request: {}", req.name());
-        let response = process_request(req, &request_context);
+        let response = process_request(req, &ops);
         info!("Sending response: {}", response.name());
         vsock_stream.write_response(&response)?;
         vsock_stream.flush()?;
@@ -154,7 +141,7 @@ unsafe fn try_main(fdt_addr: usize) -> Result<()> {
 
 fn find_socket_device<T: Hal>(
     pci_root: &mut PciRoot<impl ConfigurationAccess>,
-) -> Result<VirtIOSocket<T>> {
+) -> Result<VirtIOSocket<'_, T>> {
     PciTransportIterator::<T, _>::new(pci_root)
         .find(|t| DeviceType::Socket == t.device_type())
         .map(VirtIOSocket::<T>::new)

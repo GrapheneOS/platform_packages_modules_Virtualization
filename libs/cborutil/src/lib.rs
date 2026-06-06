@@ -23,7 +23,7 @@ use alloc::vec::Vec;
 use ciborium::value::{Integer, Value};
 use coset::{CborSerializable, CoseError, CoseKey, Label, Result};
 use log::error;
-use serde::{de::DeserializeOwned, Serialize};
+use serde::{Serialize, de::DeserializeOwned};
 
 /// Serializes the given data to a CBOR-encoded byte vector.
 pub fn serialize<T: ?Sized + Serialize>(v: &T) -> Result<Vec<u8>> {
@@ -36,11 +36,7 @@ pub fn serialize<T: ?Sized + Serialize>(v: &T) -> Result<Vec<u8>> {
 /// data remains after the type has been read.
 pub fn deserialize<T: DeserializeOwned>(mut data: &[u8]) -> Result<T> {
     let res = ciborium::from_reader(&mut data)?;
-    if data.is_empty() {
-        Ok(res)
-    } else {
-        Err(CoseError::ExtraneousData)
-    }
+    if data.is_empty() { Ok(res) } else { Err(CoseError::ExtraneousData) }
 }
 
 /// Parses the given CBOR-encoded byte slice as a value array.
@@ -131,4 +127,9 @@ pub fn get_label_value(key: &CoseKey, label: Label) -> Result<&Value> {
         .find(|(k, _)| k == &label)
         .ok_or(CoseError::UnexpectedItem("", "Label not found in CoseKey"))?
         .1)
+}
+
+/// Parses the given CBOR-encoded byte slice as a map.
+pub fn parse_value_map(data: &[u8], context: &'static str) -> Result<Vec<(Value, Value)>> {
+    value_to_map(Value::from_slice(data)?, context)
 }

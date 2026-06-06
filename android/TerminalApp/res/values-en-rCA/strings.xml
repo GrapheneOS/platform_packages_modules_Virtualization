@@ -17,83 +17,153 @@
 <resources xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="app_name" msgid="5597111707986572208">"Terminal"</string>
-    <string name="terminal_display" msgid="4810127497644015237">"Terminal display"</string>
-    <string name="terminal_input" msgid="4602512831433433551">"Cursor"</string>
-    <string name="empty_line" msgid="5012067143408427178">"Empty line"</string>
-    <string name="double_tap_to_edit_text" msgid="2344363097580051316">"Double-tap to type input"</string>
-    <string name="installer_title_text" msgid="500663060973466805">"Install Linux terminal"</string>
-    <string name="installer_desc_text_format" msgid="5935117404303982823">"To launch Linux terminal, you need to download roughly <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> of data over the network.\nWould you like to proceed?"</string>
-    <string name="installer_wait_for_wifi_checkbox_text" msgid="5812378362605046639">"Download using Wi-Fi only"</string>
-    <string name="installer_install_button_enabled_text" msgid="6142090640081511103">"Install"</string>
-    <string name="installer_install_button_disabled_text" msgid="8651445004125422467">"Installing"</string>
-    <string name="installer_install_network_error_message" msgid="6483202005746623398">"Failed to install due to a network error. Check your connection and try again."</string>
-    <string name="installer_notif_title_text" msgid="471160690081159042">"Installing Linux terminal"</string>
-    <string name="installer_notif_desc_text" msgid="2353770076549425837">"Linux terminal will start after the installation is finished"</string>
-    <string name="installer_error_network" msgid="5627330072955876676">"Failed to install due to a network issue"</string>
-    <string name="installer_error_no_wifi" msgid="1180164894845030969">"Failed to install because Wi-Fi is not available"</string>
-    <string name="installer_error_unknown" msgid="5657920711470180224">"Failed to install. Please try again"</string>
     <string name="action_settings" msgid="5729342767795123227">"Settings"</string>
-    <string name="action_display" msgid="8487008779926038139">"Display"</string>
-    <string name="vm_creation_message" msgid="6594953532721367502">"Preparing terminal"</string>
-    <string name="vm_stop_message" msgid="3978349856095529255">"Stopping terminal"</string>
-    <string name="vm_error_message" msgid="5231867246177661525">"Terminal crashed"</string>
-    <string name="settings_disk_resize_title" msgid="8648082439414122069">"Disk resize"</string>
-    <string name="settings_disk_resize_sub_title" msgid="568100064927028058">"Resize the root partition size"</string>
-    <string name="settings_disk_resize_resize_message" msgid="5990475712303845087">"Disk size set"</string>
-    <string name="settings_disk_resize_resize_gb_assigned_format" msgid="109301857555401579">"<xliff:g id="ASSIGNED_SIZE">‎%1$s‎</xliff:g> assigned"</string>
-    <string name="settings_disk_resize_resize_gb_max_format" msgid="6221210151688630371">"<xliff:g id="MAX_SIZE">‎%1$s‎</xliff:g> max"</string>
-    <string name="settings_disk_resize_not_enough_space_message" msgid="6977611919841042576">"Not enough space on the device to resize disk"</string>
-    <string name="settings_disk_resize_resize_cancel" msgid="2182388126941686562">"Cancel"</string>
-    <string name="settings_disk_resize_resize_restart_vm_to_apply" msgid="6651018335906339973">"Apply"</string>
-    <string name="settings_disk_resize_resize_confirm_dialog_message" msgid="6906352501525496328">"Terminal will be restarted to resize disk"</string>
-    <string name="settings_disk_resize_resize_confirm_dialog_confirm" msgid="7347432999245803583">"Confirm"</string>
-    <string name="settings_port_forwarding_title" msgid="4971368519093858377">"Port control"</string>
-    <string name="settings_port_forwarding_sub_title" msgid="6547942778715654953">"Allow/deny listening ports"</string>
-    <string name="settings_port_forwarding_active_ports_title" msgid="1841436780635889858">"Listening ports"</string>
-    <string name="settings_port_forwarding_active_ports_content" msgid="1818090784030797758">"<xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>)"</string>
-    <string name="settings_port_forwarding_other_enabled_ports_title" msgid="2644381842623436676">"Saved allowed ports"</string>
-    <string name="settings_port_forwarding_other_enabled_port_add_button" msgid="4402301203801949152">"Add"</string>
-    <string name="settings_port_forwarding_other_enabled_port_close_button" msgid="8475029060852721339">"Delete <xliff:g id="PORT_NUMBER">%d</xliff:g>"</string>
-    <string name="settings_port_forwarding_dialog_title" msgid="2734992099990516463">"Allow a new port"</string>
-    <string name="settings_port_forwarding_dialog_textview_hint" msgid="3514035855169269600">"Enter a new port number"</string>
-    <string name="settings_port_forwarding_dialog_save" msgid="1097831033824718393">"Save"</string>
-    <string name="settings_port_forwarding_dialog_cancel" msgid="1972597831318470889">"Cancel"</string>
-    <string name="settings_port_forwarding_dialog_error_invalid_input" msgid="7589299096002468249">"Please enter a number"</string>
-    <string name="settings_port_forwarding_dialog_error_invalid_port_range" msgid="6682935312557379651">"Invalid port number"</string>
-    <string name="settings_port_forwarding_dialog_error_existing_port" msgid="768426750758769928">"Port already exists"</string>
-    <string name="settings_port_forwarding_notification_title" msgid="6950621555592547524">"Terminal is requesting to open a new port"</string>
-    <string name="settings_port_forwarding_notification_content" msgid="779450349212040908">"Port requested: <xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>)"</string>
-    <string name="settings_port_forwarding_notification_accept" msgid="3571520986524038185">"Accept"</string>
-    <string name="settings_port_forwarding_notification_deny" msgid="636848749634710403">"Deny"</string>
+    <string name="permission_dlg_title_required" msgid="7330907054330473886">"Permission Required"</string>
+    <string name="permission_dlg_message_required" msgid="7912498378440483592">"Terminal requires the following permissions to function correctly: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
+    <string name="permission_snkbar_message_missing" msgid="4744825588569702643">"The following permissions are missing. Please grant them in Settings: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
+    <string name="permission_screen_title_required_nearby_devices" msgid="4359578610884771259">"Nearby devices Permission Required"</string>
+    <string name="permission_screen_message_required_nearby_devices" msgid="3325660162281238504">"Terminal requires the Nearby devices permission to function correctly."</string>
+    <string name="installer_desc" msgid="3104802716504777741">"To launch Linux terminal, you need to download roughly <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> of data over the network.\nWould you like to proceed?"</string>
+    <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"Download using Wi-Fi only"</string>
+    <string name="installer_btn_install" msgid="1249687873554194768">"Install"</string>
+    <string name="installer_btn_cancel" msgid="3560257458966328733">"Cancel installation"</string>
+    <string name="installer_dlg_title_cancel_install" msgid="2347901416414323603">"Cancel Installation?"</string>
+    <string name="installer_dlg_message_cancel_install" msgid="7122895060756794760">"Downloading will be stopped and progress will be lost."</string>
+    <string name="installer_dlg_btn_cancel_install" msgid="7061500109118550183">"Stop Download"</string>
+    <string name="installer_dlg_btn_continue_install" msgid="4038480932377540963">"Continue"</string>
+    <string name="installer_snkbar_error_no_wifi" msgid="152342982965575969">"Failed to install because Wi-Fi is not available"</string>
+    <string name="installer_snkbar_error_unknown" msgid="2448220084258837513">"Failed to install. Please try again"</string>
+    <string name="installer_snkbar_error_no_space" msgid="2980013654869871281">"Install failed due to insufficient disk space."</string>
+    <string name="installer_snkbar_action_storage" msgid="3154991131973261946">"Manage Storage"</string>
+    <string name="installer_msg_mobile_data" msgid="3235093415908956584">"Continuing download using mobile data..."</string>
+    <string name="installer_msg_waiting_network" msgid="5866026140340225420">"Waiting for network reconnection..."</string>
+    <string name="terminal_hint_display" msgid="7172326332224647219">"Terminal display"</string>
+    <string name="terminal_hint_input" msgid="1959459646864329623">"Cursor"</string>
+    <string name="terminal_hint_empty_line" msgid="8470507412532518466">"Empty line"</string>
+    <string name="terminal_hint_double_tap_to_edit" msgid="1037121969537824275">"Double-tap to type input"</string>
+    <string name="terminal_message_connecting" msgid="72536438793490067">"Connecting to terminal..."</string>
+    <string name="terminal_message_disconnected" msgid="8719198973044940614">"Terminal disconnected."</string>
+    <string name="terminal_message_initializing" msgid="7698390216220661908">"Initializing terminal..."</string>
+    <string name="terminal_hint_btn_close_tab" msgid="7115224975024567306">"Close tab"</string>
+    <string name="terminal_hint_btn_add_tab" msgid="4403197195697434349">"Add tab"</string>
+    <string name="terminal_dlg_title_close_tab" msgid="2050519010340063337">"Close Tab?"</string>
+    <string name="terminal_dlg_message_close_tab" msgid="1213619281725952067">"Are you sure you want to close this tab?"</string>
+    <string name="terminal_dlg_btn_close" msgid="4405346002372728095">"Close"</string>
+    <string name="terminal_title_tab_list" msgid="878172633467972411">"Tabs"</string>
+    <string name="dispctrl_hint_exit_zoom" msgid="7232909119093538640">"Exit Zoom/Pan Mode"</string>
+    <string name="dispctrl_hint_enter_zoom" msgid="5027238651229217214">"Enter Zoom/Pan Mode"</string>
+    <string name="dispctrl_hint_hide_keyboard" msgid="2504262077594922683">"Hide Keyboard"</string>
+    <string name="dispctrl_hint_show_keyboard" msgid="1394238386037527248">"Show Keyboard"</string>
+    <string name="dispctrl_hint_release_mouse" msgid="1638307883312450668">"Release Mouse"</string>
+    <string name="dispctrl_hint_lock_mouse" msgid="6856828666411170848">"Lock Mouse"</string>
+    <string name="dispctrl_hint_trackpad_mode_off" msgid="7227336875637687013">"Turn off trackpad mode"</string>
+    <string name="dispctrl_hint_trackpad_mode_on" msgid="4375109482589523855">"Turn on trackpad mode"</string>
+    <string name="dispctrl_hint_close" msgid="1033994310925288456">"Close display controls"</string>
+    <string name="dispctrl_hint_options" msgid="2890925103856317346">"Display options"</string>
+    <string name="modifierkeys_hint_prev_page" msgid="4608921241544139080">"Previous Page"</string>
+    <string name="modifierkeys_hint_next_page" msgid="290308355838833285">"Next Page"</string>
+    <string name="notif_action_close" msgid="4558449096473933447">"Close"</string>
+    <string name="notif_channel_long_running" msgid="185537295740208377">"Long running tasks"</string>
+    <string name="notif_channel_system_events" msgid="3104042511095878110">"System events"</string>
+    <string name="notif_port_title_request" msgid="7779691701150579835">"New Port Opened"</string>
+    <string name="notif_port_content_request" msgid="5762561378331864279">"Port <xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>) is now open. Allow forwarding?"</string>
+    <string name="notif_port_action_accept" msgid="3820564627354207468">"Accept"</string>
+    <string name="notif_port_action_deny" msgid="8360517228582217225">"Deny"</string>
+    <string name="notif_btn_retry" msgid="6376023692126285362">"Retry"</string>
+    <string name="notif_terminal_status_channel_id" msgid="1354694854639584368">"Terminal Status"</string>
+    <string name="notif_keep_awake_channel_id" msgid="5299581301990946341">"Keep Awake"</string>
+    <string name="notif_port_forwarding_channel_id" msgid="1711769547950910898">"Port Forwarding"</string>
+    <string name="notif_terminal_app_status_installing_content" msgid="7152102758294473183">"Terminal is installing"</string>
+    <string name="notif_terminal_app_status_starting_content" msgid="2984219358045243153">"Terminal is starting"</string>
+    <string name="notif_terminal_app_status_running_content" msgid="2841714963415326151">"Terminal is running"</string>
+    <string name="notif_terminal_app_status_shutting_down_content" msgid="6324214533238993691">"Terminal is shutting down"</string>
+    <string name="settings_title" msgid="3035373808103055663">"Settings"</string>
+    <string name="settings_btn_back_desc" msgid="6283250947670033793">"Back"</string>
+    <string name="settings_advanced_title" msgid="1935607224859850897">"Advanced"</string>
+    <string name="settings_advanced_memory_title" msgid="8796464072611711320">"Memory size"</string>
+    <string name="settings_advanced_memory_valid_range" msgid="5430734730161446612">"Valid range: <xliff:g id="MEMORY_RANGE">%1$s</xliff:g>"</string>
+    <string name="settings_console_type_title" msgid="6436746841321565740">"Console type"</string>
+    <string name="settings_console_type_ttyd" msgid="6068245651961952764">"ttyd (Default)"</string>
+    <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
+    <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"Enable virtio-console?"</string>
+    <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"Enabling virtio-console connects directly to the VM console. Multiple tabs and automatic login will be disabled. You will need to log in manually (default username/password: droid / droid). Changes will take effect the next time you start the Terminal app."</string>
+    <string name="settings_display_resolution_title" msgid="2299422750697419842">"Display resolution"</string>
+    <string name="settings_display_resolution_full" msgid="1934435847075952454">"Full"</string>
+    <string name="settings_display_resolution_half" msgid="8817295705374047791">"Half"</string>
+    <string name="settings_display_resolution_quarter" msgid="3705900552539109641">"Quarter"</string>
+    <string name="settings_display_resolution_full_hint" msgid="5979427185150015339">"Performance might be degraded."</string>
+    <string name="settings_display_resolution_half_hint" msgid="7952269802485928968">"Recommended"</string>
+    <string name="settings_display_resolution_quarter_hint" msgid="770354668663140131">"Quality might be degraded."</string>
+    <string name="fullscreen_enter" msgid="1119690834808193718">"Fullscreen"</string>
+    <string name="fullscreen_exit" msgid="2180595836197188247">"Exit fullscreen"</string>
+    <string name="settings_keep_awake_title" msgid="2658491842018373579">"Keep awake"</string>
+    <string name="settings_keep_awake_off" msgid="1013961007629731438">"Off"</string>
+    <string name="settings_keep_awake_1m" msgid="3252559467576414987">"1 minute"</string>
+    <string name="settings_keep_awake_5m" msgid="7257186967244534919">"5 minutes"</string>
+    <string name="settings_keep_awake_10m" msgid="4482250137254948195">"10 minutes"</string>
+    <string name="settings_keep_awake_30m" msgid="1416475563920477304">"30 minutes"</string>
+    <string name="settings_keep_awake_1h" msgid="1896550289890397648">"1 hour"</string>
+    <string name="settings_keep_awake_2h" msgid="5992998660827367630">"2 hours"</string>
+    <string name="settings_keep_awake_6h" msgid="5046933582122793047">"6 hours"</string>
+    <string name="settings_keep_awake_1d" msgid="7827787379531259589">"1 day"</string>
+    <string name="settings_keep_awake_battery_warning" msgid="5479518792086179864">"Warning: Enabling keep awake will significantly impact battery life as it prevents the device from sleeping."</string>
+    <string name="notif_keep_awake_active" msgid="7857677816675880040">"Terminal is keeping the device awake"</string>
+    <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"Turn off"</string>
+    <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"Settings"</string>
+    <string name="settings_port_title" msgid="6973105037111811149">"Port control"</string>
+    <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Listening ports"</string>
+    <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"Saved allowed ports"</string>
+    <string name="settings_port_btn_add" msgid="5837833933842937774">"Add"</string>
+    <string name="settings_port_btn_delete" msgid="6435164142887621535">"Delete <xliff:g id="PORT_NUMBER">%d</xliff:g>"</string>
+    <string name="settings_port_dlg_title_add" msgid="4498153850743551094">"Allow a new port"</string>
+    <string name="settings_port_dlg_hint_port_number" msgid="2531576518648009431">"Enter a new port number"</string>
+    <string name="settings_port_dlg_btn_save" msgid="1098574146560965765">"Save"</string>
+    <string name="settings_port_dlg_btn_cancel" msgid="2389094302460919188">"Cancel"</string>
+    <string name="settings_port_dlg_error_invalid_input" msgid="8547523480571131695">"Please enter a number"</string>
+    <string name="settings_port_dlg_error_invalid_range" msgid="5104349284627455025">"Invalid port number"</string>
+    <string name="settings_port_dlg_error_existing" msgid="1821993705509289688">"Port already exists"</string>
+    <string name="settings_port_message_empty" msgid="9197003967311264281">"No port is opened"</string>
     <string name="settings_recovery_title" msgid="6586840079226383285">"Recovery"</string>
-    <string name="settings_recovery_sub_title" msgid="3906996270508262595">"Partition recovery options"</string>
-    <string name="settings_recovery_reset_title" msgid="5388842560910568731">"Reset to initial version"</string>
-    <string name="settings_recovery_reset_sub_title" msgid="1079896907344675995">"Remove all data"</string>
-    <string name="settings_recovery_reset_dialog_title" msgid="874946981716251094">"Reset terminal"</string>
-    <string name="settings_recovery_reset_dialog_message" msgid="851530339815113000">"Data will be removed"</string>
-    <string name="settings_recovery_reset_dialog_confirm" msgid="6916237820754131902">"Reset"</string>
-    <string name="settings_recovery_reset_dialog_cancel" msgid="1666264288208459725">"Cancel"</string>
-    <string name="settings_recovery_reset_dialog_backup_option" msgid="2079431035205584614">"Back up data to <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
-    <string name="settings_recovery_error_due_to_backup" msgid="9034741074141274096">"Failed to recover due to a backup error"</string>
-    <string name="settings_recovery_error" msgid="2451912941535666379">"Recovery failed"</string>
-    <string name="settings_recovery_error_during_removing_backup" msgid="2447990797766248691">"Failed to remove backup data"</string>
-    <string name="settings_recovery_remove_backup_title" msgid="1540850288876158899">"Remove backup data"</string>
-    <string name="settings_recovery_remove_backup_sub_title" msgid="7791375988320242059">"Remove <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
+    <string name="settings_recovery_title_reset" msgid="1444631721892180834">"Reset to initial version"</string>
+    <string name="settings_recovery_dlg_title_reset" msgid="4134032634578348207">"Reset terminal"</string>
+    <string name="settings_recovery_dlg_btn_reset" msgid="4785899192976879993">"Reset"</string>
+    <string name="settings_recovery_dlg_option_backup" msgid="6673986997439944131">"Back up data to <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
+    <string name="settings_recovery_dlg_title_remove_backup" msgid="4140921418062326033">"Remove backup data"</string>
+    <string name="settings_recovery_dlg_message_remove_backup" msgid="1194814751247447332">"Remove <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
+    <string name="settings_recovery_title_remove_backup" msgid="366592364579970048">"Remove backup data"</string>
+    <string name="settings_recovery_dlg_title_reset_confirm" msgid="4757660230389635241">"Reset Terminal?"</string>
+    <string name="settings_recovery_dlg_message_reset_confirm" msgid="3836389956069677997">"Are you sure you want to reset Terminal to its initial version?"</string>
+    <string name="settings_recovery_dlg_message_reset_warning" msgid="4385303861371558628">"You will have to download the Terminal image again."</string>
+    <string name="settings_graphics_title" msgid="6759950044864342703">"Graphics Acceleration"</string>
+    <string name="settings_graphics_renderer_software" msgid="7063975624150283761">"Software renderer"</string>
+    <string name="settings_graphics_renderer_gpu" msgid="6477160098761221443">"GPU-accelerated renderer"</string>
+    <string name="settings_graphics_dlg_title_restart" msgid="1151250622175027452">"Restart Required"</string>
+    <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"To apply, terminal must be restarted."</string>
+    <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"Restart Now"</string>
+    <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"Later"</string>
+    <string name="settings_theming_title" msgid="3492991542904668500">"Theming"</string>
+    <string name="settings_theming_dark_title" msgid="2838813019095650400">"Dark Theme"</string>
+    <string name="settings_theming_light_title" msgid="802420526965083485">"Light Theme"</string>
+    <string name="settings_theming_follow_dark" msgid="1950894914514922618">"Use theme selected for Dark mode"</string>
+    <string name="settings_theming_follow_light" msgid="9058867046037385530">"Use theme selected for Light mode"</string>
+    <string name="settings_theming_btn_download" msgid="5198342078664934474">"Download more themes"</string>
+    <string name="settings_theming_download_hint" msgid="2384995866294706745">"Please download themes in Alacritty format."</string>
+    <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"Delete theme <xliff:g id="THEME_NAME">%s</xliff:g>"</string>
+    <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"Delete Theme?"</string>
+    <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"Are you sure you want to delete the theme \"<xliff:g id="THEME_NAME">%s</xliff:g>\"?"</string>
+    <string name="settings_theming_error_invalid" msgid="602865748856200614">"Invalid theme"</string>
+    <string name="settings_theming_suffix_preset" msgid="2830858685642242046">" (preset)"</string>
+    <string name="settings_theming_suffix_invalid" msgid="4594250661282501205">" (invalid)"</string>
+    <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"Standard Dark (preset)"</string>
+    <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"Standard Light (preset)"</string>
+    <string name="settings_theming_intent_label" msgid="8903269210322901503">"Import terminal theme"</string>
+    <string name="settings_font_size_title" msgid="3864320418441448348">"Font size"</string>
+    <string name="settings_font_size_label" msgid="3951588460605735693">"Size"</string>
     <string name="error_title" msgid="405150657301906598">"Unrecoverable error"</string>
-    <string name="error_desc" msgid="4588252235686826721">"Failed to recover from an error.\nYou can try restarting terminal or try one of the recovery options.\nIf all attempts fail, wipe all data by turning on/off Linux terminal from developer options."</string>
-    <string name="error_code" msgid="3585291676855383649">"Error code: <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>
-    <string name="upgrade_title" msgid="2882073508237099774">"Upgrade to newer terminal"</string>
+    <string name="error_btn_report_bug" msgid="3105758036477373014">"Report bug"</string>
+    <string name="error_btn_settings" msgid="2671379594530556201">"Settings"</string>
+    <string name="error_oom_message" msgid="6421871661085894625">"Out of memory detected. Try increasing the RAM size."</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"Linux terminal you were using is out of date. Please upgrade to proceed.\nData will be backed at <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
-    <string name="upgrade_button" msgid="2118716848859611704">"Upgrade"</string>
-    <string name="upgrade_error" msgid="8195371718626852651">"Upgrade failed"</string>
-    <string name="service_notification_settings" msgid="1437365721184401135">"Settings"</string>
-    <string name="service_notification_title" msgid="2918088850910713393">"Terminal is running"</string>
-    <string name="service_notification_content" msgid="5772901142342308273">"Click to open terminal"</string>
-    <string name="service_notification_quit_action" msgid="4888327875869277455">"Close"</string>
-    <string name="service_notification_close_title" msgid="1442526433361428844">"Terminal is closing"</string>
-    <string name="service_notification_force_quit_action" msgid="3462226330416157775">"Force close"</string>
-    <string name="virgl_enabled" msgid="5242525588039698086">"<xliff:g id="ID_1">VirGL</xliff:g> is enabled"</string>
-    <string name="notification_channel_long_running_name" msgid="7916541360369402952">"Long running tasks"</string>
-    <string name="notification_channel_system_events_name" msgid="1004951444029742137">"System events"</string>
-    <string name="tab_default_title" msgid="2300417689389397930">"Tab"</string>
+    <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"Upgrade"</string>
+    <string name="mouse_lock_release_hint" msgid="3568671647600437563">"Press Ctrl+Alt to release mouse lock"</string>
 </resources>

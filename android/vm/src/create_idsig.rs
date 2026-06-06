@@ -14,15 +14,15 @@
 
 //! Command to create or update an idsig for APK
 
-use android_system_virtualizationservice::aidl::android::system::virtualizationservice::IVirtualizationService::IVirtualizationService;
-use binder::ParcelFileDescriptor;
+use crate::aidl as I;
 use anyhow::{Context, Error};
+use binder::ParcelFileDescriptor;
 use std::fs::{File, OpenOptions};
 use std::path::Path;
 
 /// Creates or update the idsig file by digesting the input APK file.
 pub fn command_create_idsig(
-    service: &dyn IVirtualizationService,
+    service: &dyn I::IVirtualizationService,
     apk: &Path,
     idsig: &Path,
 ) -> Result<(), Error> {

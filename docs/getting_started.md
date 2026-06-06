@@ -66,13 +66,13 @@ install your custom-built AVF APEX to it - because it is test-key signed.
 1. Build Cuttlefish:
    ```shell
    source build/envsetup.sh
-   lunch aosp_cf_x86_64_phone-userdebug
+   lunch aosp_cf_x86_64_phone-trunk_staging-userdebug
    m
    ```
 
 1. Run Cuttlefish:
    ```shell
-   cvd start
+   cvd create
    ```
 
 ## Step 3: Build AVF
@@ -89,6 +89,20 @@ Then you can repeat building and installing AVF to the device as follows:
 1. Install the AVF APEX to the device.
    ```sh
    adb install out/dist/com.android.virt.apex
+   adb reboot; adb wait-for-device
+   ```
+
+Similarly, for a non-AOSP Pixel target:
+
+1. Build the AVF APEX for the non-AOSP Pixel target:
+   ```sh
+   lunch <target>
+   m com.google.android.virt
+   ```
+
+1. Install the APEX to the non-AOSP Pixel target:
+   ```sh
+   adb install ${ANDROID_PRODUCT_OUT}/system/apex/com.google.android.virt.apex
    adb reboot; adb wait-for-device
    ```
 

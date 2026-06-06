@@ -2,10 +2,14 @@
 #
 # Bug component: 867125
 #
-# If you are not a member of the project please send review requests
-# to one of those listed below.
+# If you are not a member of the project, and you are not sure who the
+# appropriate reviewer is, please send review requests to one of those listed
+# below. They may provide general guidance, review simple changes, or redirect
+# you to someone who can. Typically, the best way to find the owner of a
+# specific file is to check git blame and/or recent review history to find
+# who is recently responsible for changes to the area.
 jiyong@google.com
-smoreland@google.com
+dvander@google.com
 willdeacon@google.com
 
 # Other owners
@@ -31,6 +35,10 @@ smostafa@google.com
 tabba@google.com
 vdonnefort@google.com
 victorhsieh@google.com
+
+# Test owners
+per-file {**/,}TEST_MAPPING=set noparent
+per-file {**/,}TEST_MAPPING=jiyong@google.com,jaewan@google.com,ioffe@google.com
 
 # Ferrochrome
 per-file android/TerminalApp/**=jiyong@google.com,jeongik@google.com

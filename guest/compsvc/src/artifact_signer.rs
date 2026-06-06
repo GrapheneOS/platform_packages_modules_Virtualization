@@ -22,7 +22,7 @@ use crate::{compos_key::mock_wrapper as compos_key, fsverity::mock_wrapper as fs
 #[cfg(not(test))]
 use crate::{compos_key::wrapper as compos_key, fsverity::wrapper as fsverity};
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result, anyhow};
 use odsign_proto::odsign_info::OdsignInfo;
 use protobuf::Message;
 use std::fs::File;

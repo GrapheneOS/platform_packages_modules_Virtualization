@@ -19,8 +19,8 @@ package android.system.virtualizationservice;
 @RustDerive(Clone=true)
 parcelable AssignableDevice {
     /** Path to SysFS node of the device. */
-    String node;
+    @nullable String sysfsPath;
 
     /** DTBO label. */
-    String dtbo_label;
+    String dtboLabel;
 }

@@ -22,13 +22,13 @@ use android_system_virtualizationservice::{
     },
     binder::{ParcelFileDescriptor, ProcessState},
 };
-use anyhow::anyhow;
 use anyhow::Context;
 use anyhow::Error;
 use anyhow::Result;
+use anyhow::anyhow;
 use log::info;
-use std::fs::read_to_string;
 use std::fs::File;
+use std::fs::read_to_string;
 use std::io::Write;
 use std::process::Command;
 use vmclient::VmInstance;
@@ -42,12 +42,20 @@ const GOLDEN_DEVICE_TREE_PROTECTED: &str = "./goldens/dt_dump_protected_golden.d
 /// Runs an unprotected VM and validates it against a golden device tree.
 #[test]
 fn test_device_tree_compat() -> Result<(), Error> {
+    if !hypervisor_props::is_vm_supported()? {
+        info!("VMs are not supported on device. skipping test");
+        return Ok(());
+    }
     run_test(false, GOLDEN_DEVICE_TREE)
 }
 
 /// Runs a protected VM and validates it against a golden device tree.
 #[test]
 fn test_device_tree_protected_compat() -> Result<()> {
+    if !hypervisor_props::is_protected_vm_supported()? {
+        info!("Protected VMs are not supported on device. skipping test");
+        return Ok(());
+    }
     run_test(true, GOLDEN_DEVICE_TREE_PROTECTED)
 }
 
@@ -79,7 +87,8 @@ fn run_test(protected: bool, golden_dt: &str) -> Result<()> {
         test_image.write_all(&i.to_le_bytes())?;
     }
     let test_image = ParcelFileDescriptor::new(test_image);
-    let disk_image = DiskImage { image: Some(test_image), writable: false, partitions: vec![] };
+    let disk_image =
+        DiskImage { image: Some(test_image), writable: false, partitions: vec![], id: None };
 
     // Make file for empty test disk image.
     let empty_image = File::options()
@@ -91,7 +100,7 @@ fn run_test(protected: bool, golden_dt: &str) -> Result<()> {
         .with_context(|| format!("Failed to open empty disk image {}", EMPTY_DISK_IMAGE_PATH))?;
     let empty_image = ParcelFileDescriptor::new(empty_image);
     let empty_disk_image =
-        DiskImage { image: Some(empty_image), writable: false, partitions: vec![] };
+        DiskImage { image: Some(empty_image), writable: false, partitions: vec![], id: None };
 
     let config = VirtualMachineConfig::RawConfig(VirtualMachineRawConfig {
         name: String::from("VmBaseTest"),
@@ -166,6 +175,8 @@ fn run_test(protected: bool, golden_dt: &str) -> Result<()> {
         .arg("/chosen/linux,initrd-start")
         .arg("--ignore-path-value")
         .arg("/chosen/linux,initrd-end")
+        .arg("--ignore-path-value")
+        .arg("/reserved-memory/restricted_dma_reserved/alignment")
         .arg("--ignore-path")
         .arg("/avf/name");
     // Check if Secretkeeper is advertised. If not, check the vendor API level. Secretkeeper is
@@ -174,7 +185,9 @@ fn run_test(protected: bool, golden_dt: &str) -> Result<()> {
     if is_updatable {
         dtcompare_cmd.arg("--ignore-path-value").arg("/avf/secretkeeper_public_key");
     } else if vsr_api_level()? >= 202504 {
-        return Err(anyhow!("Secretkeeper support missing on vendor API >= 202504. Secretkeeper needs to be implemented."));
+        return Err(anyhow!(
+            "Secretkeeper support missing on vendor API >= 202504. Secretkeeper needs to be implemented."
+        ));
     } else {
         dtcompare_cmd
             .arg("--ignore-path")
@@ -227,7 +240,7 @@ fn vsr_api_level() -> Result<i32> {
 }
 
 fn get_sysprop_i32(prop: &str) -> Result<i32> {
-    let Some(val) = rustutils::system_properties::read(prop)? else {
+    let Some(val) = rustutils::android::system_properties::read(prop)? else {
         return Ok(-1);
     };
     val.parse::<i32>().with_context(|| format!("Failed to read {prop}"))

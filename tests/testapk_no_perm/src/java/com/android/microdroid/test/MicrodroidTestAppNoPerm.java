@@ -30,6 +30,10 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+
 /**
  * Test that the android.permission.MANAGE_VIRTUAL_MACHINE is enforced and that an app cannot launch
  * a VM without said permission.
@@ -37,16 +41,25 @@ import org.junit.runners.Parameterized;
 @RunWith(Parameterized.class)
 public class MicrodroidTestAppNoPerm extends MicrodroidDeviceTestBase {
 
-    @Parameterized.Parameters(name = "protectedVm={0}")
-    public static Object[] protectedVmConfigs() {
-        return new Object[] {false, true};
+    @Parameterized.Parameters(name = "protectedVm={0},os={1}")
+    public static Collection<Object[]> params() {
+        List<Object[]> ret = new ArrayList<>();
+        for (String os : SUPPORTED_OSES) {
+            ret.add(new Object[] {false, os});
+            ret.add(new Object[] {true, os});
+        }
+        return ret;
     }
 
-    @Parameterized.Parameter public boolean mProtectedVm;
+    @Parameterized.Parameter(0)
+    public boolean mProtectedVm;
+
+    @Parameterized.Parameter(1)
+    public String mOs;
 
     @Before
     public void setup() {
-        prepareTestSetup(mProtectedVm, null);
+        prepareTestSetup(mProtectedVm, mOs);
     }
 
     @Test

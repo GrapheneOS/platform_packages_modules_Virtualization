@@ -21,10 +21,10 @@ extern crate alloc;
 
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::ffi::CString;
-use alloc::fmt;
 use alloc::vec;
 use alloc::vec::Vec;
 use core::ffi::CStr;
+use core::fmt;
 use core::iter::Iterator;
 use core::mem;
 use core::ops::Range;
@@ -34,129 +34,90 @@ use hypervisor_backends::DeviceAssigningHypervisor;
 use libfdt::{Fdt, FdtError, FdtNode, FdtNodeMut, Phandle, Reg};
 use log::error;
 use log::warn;
-use zerocopy::byteorder::big_endian::U32;
 use zerocopy::FromBytes as _;
+use zerocopy::byteorder::big_endian::U32;
 
 // TODO(b/277993056): Keep constants derived from platform.dts in one place.
 const CELLS_PER_INTERRUPT: usize = 3; // from /intc node in platform.dts
 
 /// Errors in device assignment.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum DeviceAssignmentError {
     /// Invalid VM DTBO
+    #[error("Invalid DTBO")]
     InvalidDtbo,
     /// Invalid __symbols__
+    #[error("Invalid property in /__symbols__. Must point to valid assignable device node.")]
     InvalidSymbols,
     /// Malformed <reg>. Can't parse.
+    #[error("Malformed <reg>. Can't parse")]
     MalformedReg,
     /// Missing physical <reg> of assigned device.
+    #[error("Missing physical MMIO region: addr:{0:#x}), size:{1:#x}")]
     MissingReg(u64, u64),
     /// Extra <reg> of assigned device.
+    #[error("Unexpected extra MMIO region: addr:{0:#x}), size:{1:#x}")]
     ExtraReg(u64, u64),
     /// Invalid virtual <reg> of assigned device.
+    #[error("Invalid guest MMIO granule (addr: {0:#x})")]
     InvalidReg(u64),
     /// Token for <reg> of assigned device does not match expected value.
+    #[error("Unexpected MMIO token ({0:#x}), should be {1:#x}")]
     InvalidRegToken(u64, u64),
     /// Invalid virtual <reg> size of assigned device.
+    #[error("Unexpected MMIO size ({0:#x}), should be {1:#x}")]
     InvalidRegSize(u64, u64),
     /// Invalid <interrupts>
+    #[error("Invalid <interrupts>")]
     InvalidInterrupts,
     /// Malformed <iommus>
+    #[error("Malformed <iommus>. Can't parse.")]
     MalformedIommus,
     /// Invalid <iommus>
+    #[error("Invalid <iommus>. Failed to validate with hypervisor")]
     InvalidIommus,
     /// Invalid phys IOMMU node
+    #[error("Invalid phys IOMMU node")]
     InvalidPhysIommu,
     /// Invalid pvIOMMU node
+    #[error("Invalid pvIOMMU node")]
     InvalidPvIommu,
     /// Too many pvIOMMU
+    #[error("Too many pvIOMMU node. Insufficient pre-populated pvIOMMUs in platform DT")]
     TooManyPvIommu,
+    /// Invalid power domain node
+    #[error("Invalid power domain node")]
+    InvalidPowerDomain,
+    /// Too many power domains
+    #[error("Too many power domain nodes. Insufficient pre-populated power domains in platform DT")]
+    TooManyPowerDomains,
     /// Duplicated phys IOMMU IDs exist
+    #[error("Duplicated IOMMU IDs exist. IDs must unique among iommu node")]
     DuplicatedIommuIds,
     /// Duplicated pvIOMMU IDs exist
+    #[error("Duplicated pvIOMMU IDs exist. IDs must unique among iommu node")]
     DuplicatedPvIommuIds,
     /// Unsupported path format. Only supports full path.
+    #[error("Unsupported UnsupportedPathFormat. Only supports full path")]
     UnsupportedPathFormat,
     /// Unsupported overlay target syntax. Only supports <target-path> with full path.
+    #[error("Unsupported overlay target. Only supports 'target-path = \"/\"'")]
     UnsupportedOverlayTarget,
     /// Unsupported PhysIommu,
+    #[error("Unsupported Phys IOMMU. Currently only supports #iommu-cells = <1>")]
     UnsupportedPhysIommu,
     /// Unsupported (pvIOMMU id, vSID) duplication. Currently the pair should be unique.
+    #[error("Unsupported (pvIOMMU id, vSID) duplication. Currently the pair should be unique.")]
     UnsupportedPvIommusDuplication,
     /// Unsupported (IOMMU token, SID) duplication. Currently the pair should be unique.
+    #[error("Unsupported (IOMMU token, SID) duplication. Currently the pair should be unique.")]
     UnsupportedIommusDuplication,
     /// Internal error
+    #[error("Internal error")]
     Internal,
     /// Unexpected error from libfdt
-    UnexpectedFdtError(FdtError),
-}
-
-impl From<FdtError> for DeviceAssignmentError {
-    fn from(e: FdtError) -> Self {
-        DeviceAssignmentError::UnexpectedFdtError(e)
-    }
-}
-
-impl fmt::Display for DeviceAssignmentError {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match self {
-            Self::InvalidDtbo => write!(f, "Invalid DTBO"),
-            Self::InvalidSymbols => write!(
-                f,
-                "Invalid property in /__symbols__. Must point to valid assignable device node."
-            ),
-            Self::MalformedReg => write!(f, "Malformed <reg>. Can't parse"),
-            Self::MissingReg(addr, size) => {
-                write!(f, "Missing physical MMIO region: addr:{addr:#x}), size:{size:#x}")
-            }
-            Self::ExtraReg(addr, size) => {
-                write!(f, "Unexpected extra MMIO region: addr:{addr:#x}), size:{size:#x}")
-            }
-            Self::InvalidReg(addr) => {
-                write!(f, "Invalid guest MMIO granule (addr: {addr:#x})")
-            }
-            Self::InvalidRegSize(size, expected) => {
-                write!(f, "Unexpected MMIO size ({size:#x}), should be {expected:#x}")
-            }
-            Self::InvalidRegToken(token, expected) => {
-                write!(f, "Unexpected MMIO token ({token:#x}), should be {expected:#x}")
-            }
-            Self::InvalidInterrupts => write!(f, "Invalid <interrupts>"),
-            Self::MalformedIommus => write!(f, "Malformed <iommus>. Can't parse."),
-            Self::InvalidIommus => {
-                write!(f, "Invalid <iommus>. Failed to validate with hypervisor")
-            }
-            Self::InvalidPhysIommu => write!(f, "Invalid phys IOMMU node"),
-            Self::InvalidPvIommu => write!(f, "Invalid pvIOMMU node"),
-            Self::TooManyPvIommu => write!(
-                f,
-                "Too many pvIOMMU node. Insufficient pre-populated pvIOMMUs in platform DT"
-            ),
-            Self::DuplicatedIommuIds => {
-                write!(f, "Duplicated IOMMU IDs exist. IDs must unique among iommu node")
-            }
-            Self::DuplicatedPvIommuIds => {
-                write!(f, "Duplicated pvIOMMU IDs exist. IDs must unique among iommu node")
-            }
-            Self::UnsupportedPathFormat => {
-                write!(f, "Unsupported UnsupportedPathFormat. Only supports full path")
-            }
-            Self::UnsupportedOverlayTarget => {
-                write!(f, "Unsupported overlay target. Only supports 'target-path = \"/\"'")
-            }
-            Self::UnsupportedPhysIommu => {
-                write!(f, "Unsupported Phys IOMMU. Currently only supports #iommu-cells = <1>")
-            }
-            Self::UnsupportedPvIommusDuplication => {
-                write!(f, "Unsupported (pvIOMMU id, vSID) duplication. Currently the pair should be unique.")
-            }
-            Self::UnsupportedIommusDuplication => {
-                write!(f, "Unsupported (IOMMU token, SID) duplication. Currently the pair should be unique.")
-            }
-            Self::Internal => write!(f, "Internal error"),
-            Self::UnexpectedFdtError(e) => write!(f, "Unexpected Error from libfdt: {e}"),
-        }
-    }
+    #[error("Unexpected Error from libfdt: {0}")]
+    UnexpectedFdtError(#[from] FdtError),
 }
 
 pub type Result<T> = core::result::Result<T, DeviceAssignmentError>;
@@ -254,7 +215,7 @@ impl DeviceTreeMask {
         let mut iter = self;
         let mut newly_masked = false;
         'next_token: for path_token in &path.tokens {
-            let DeviceTreeChildrenMask::Partial(ref mut children) = &mut iter.children else {
+            let DeviceTreeChildrenMask::Partial(children) = &mut iter.children else {
                 return false;
             };
 
@@ -422,10 +383,10 @@ impl VmDtbo {
         Self::parse_physical_devices_with_iommus(&physical_node, &phys_iommus)
     }
 
-    fn node(&self, path: &DtPathTokens) -> Result<Option<FdtNode>> {
+    fn node(&self, path: &DtPathTokens) -> Result<Option<FdtNode<'_>>> {
         let mut node = self.as_ref().root();
         for token in &path.tokens {
-            let Some(subnode) = node.subnode_with_name_bytes(token)? else {
+            let Some(subnode) = node.subnode_raw(token)? else {
                 return Ok(None);
             };
             node = subnode;
@@ -433,7 +394,9 @@ impl VmDtbo {
         Ok(Some(node))
     }
 
-    fn collect_overlayable_nodes_with_phandle(&self) -> Result<BTreeMap<Phandle, DtPathTokens>> {
+    fn collect_overlayable_nodes_with_phandle(
+        &self,
+    ) -> Result<BTreeMap<Phandle, DtPathTokens<'_>>> {
         let mut paths = BTreeMap::new();
         let mut path: DtPathTokens = Default::default();
         let root = self.as_ref().root();
@@ -452,7 +415,7 @@ impl VmDtbo {
 
     fn collect_phandle_references_from_overlayable_nodes(
         &self,
-    ) -> Result<BTreeMap<DtPathTokens, Vec<Phandle>>> {
+    ) -> Result<BTreeMap<DtPathTokens<'_>, Vec<Phandle>>> {
         const CELL_SIZE: usize = core::mem::size_of::<u32>();
 
         let vm_dtbo = self.as_ref();
@@ -492,7 +455,7 @@ impl VmDtbo {
                     )
                     .try_into()
                     .or(Err(DeviceAssignmentError::InvalidDtbo))?;
-                    if phandle_offset % CELL_SIZE != 0 {
+                    if !phandle_offset.is_multiple_of(CELL_SIZE) {
                         return Err(DeviceAssignmentError::InvalidDtbo);
                     }
                     let phandle_value = target_prop
@@ -650,7 +613,7 @@ impl DeviceReg {
     }
 
     pub fn is_aligned(&self, granule: u64) -> bool {
-        self.addr % granule == 0 && self.size % granule == 0
+        self.addr.is_multiple_of(granule) && self.size.is_multiple_of(granule)
     }
 }
 
@@ -755,6 +718,8 @@ struct AssignedDeviceInfo {
     interrupts: Option<Vec<u8>>,
     // Parsed <iommus> property from the crosvm DT. Tuple of PvIommu and vSID.
     iommus: Option<Vec<(PvIommu, Vsid)>>,
+    // Whether the device has a power-domains property.
+    has_power_domain: bool,
 }
 
 impl AssignedDeviceInfo {
@@ -860,7 +825,9 @@ impl AssignedDeviceInfo {
         for (pviommu, vsid) in iommus {
             let (id, sid) =
                 hypervisor.get_phys_iommu_token(pviommu.id.into(), vsid.0.into()).map_err(|e| {
-                    error!("Hypervisor error while requesting IOMMU token ({pviommu:?}, {vsid:?}): {e}");
+                    error!(
+                        "Hypervisor error while requesting IOMMU token ({pviommu:?}, {vsid:?}): {e}"
+                    );
                     DeviceAssignmentError::InvalidIommus
                 })?;
 
@@ -870,7 +837,9 @@ impl AssignedDeviceInfo {
             match pos {
                 Some(pos) => physical_device_iommu.remove(pos),
                 None => {
-                    error!("Failed to validate device <iommus>. No matching phys iommu or duplicated mapping for pviommu={pviommu:?}, vsid={vsid:?}");
+                    error!(
+                        "Failed to validate device <iommus>. No matching phys iommu or duplicated mapping for pviommu={pviommu:?}, vsid={vsid:?}"
+                    );
                     return Err(DeviceAssignmentError::InvalidIommus);
                 }
             };
@@ -878,12 +847,29 @@ impl AssignedDeviceInfo {
         Ok(())
     }
 
+    fn parse_power_domain(node: &FdtNode, power_domains: &BTreeSet<Phandle>) -> Result<bool> {
+        let Some(mut cells) = node.getprop_cells(c"power-domains")? else {
+            return Ok(false);
+        };
+        let cell = cells.next().ok_or(DeviceAssignmentError::InvalidPowerDomain)?;
+        if cells.next().is_some() {
+            return Err(DeviceAssignmentError::InvalidPowerDomain);
+        }
+        let phandle = Phandle::try_from(cell).or(Err(DeviceAssignmentError::InvalidPowerDomain))?;
+        if !power_domains.contains(&phandle) {
+            return Err(DeviceAssignmentError::InvalidPowerDomain);
+        }
+        Ok(true)
+    }
+
+    #[allow(clippy::too_many_arguments)]
     fn parse(
         fdt: &Fdt,
         vm_dtbo: &VmDtbo,
         dtbo_node_path: &DtPathTokens,
         physical_devices: &BTreeMap<Phandle, PhysicalDeviceInfo>,
         pviommus: &BTreeMap<Phandle, PvIommu>,
+        power_domains: &BTreeSet<Phandle>,
         hypervisor: &dyn DeviceAssigningHypervisor,
         granule: usize,
     ) -> Result<Option<Self>> {
@@ -917,10 +903,17 @@ impl AssignedDeviceInfo {
             None
         };
 
-        Ok(Some(Self { node_path, reg, interrupts, iommus }))
+        let has_power_domain = Self::parse_power_domain(&node, power_domains)?;
+
+        Ok(Some(Self { node_path, reg, interrupts, iommus, has_power_domain }))
     }
 
-    fn patch(&self, fdt: &mut Fdt, pviommu_phandles: &BTreeMap<PvIommu, Phandle>) -> Result<()> {
+    fn patch(
+        &self,
+        fdt: &mut Fdt,
+        pviommu_phandles: &BTreeMap<PvIommu, Phandle>,
+        power_domain_phandle: Option<Phandle>,
+    ) -> Result<()> {
         let mut dst = fdt.node_mut(&self.node_path)?.unwrap();
         dst.setprop(c"reg", &to_be_bytes(&self.reg))?;
         if let Some(interrupts) = &self.interrupts {
@@ -942,6 +935,10 @@ impl AssignedDeviceInfo {
             dst.setprop(c"iommus", &iommus_vec)?;
         }
 
+        if let Some(phandle) = power_domain_phandle {
+            dst.setprop(c"power-domains", &u32::from(phandle).to_be_bytes())?;
+        }
+
         Ok(())
     }
 }
@@ -955,6 +952,7 @@ pub struct DeviceAssignmentInfo {
 
 impl DeviceAssignmentInfo {
     const PVIOMMU_COMPATIBLE: &'static CStr = c"pkvm,pviommu";
+    const POWER_DOMAIN_COMPATIBLE: &'static CStr = c"pkvm,device-power";
 
     /// Parses pvIOMMUs in fdt
     // Note: This will validate pvIOMMU ids' uniqueness, even when unassigned.
@@ -972,6 +970,26 @@ impl DeviceAssignmentInfo {
         Ok(pviommus)
     }
 
+    /// Parses power domains in fdt
+    fn parse_power_domains(fdt: &Fdt) -> Result<BTreeSet<Phandle>> {
+        let mut power_domains = BTreeSet::new();
+        for compatible in fdt.compatible_nodes(Self::POWER_DOMAIN_COMPATIBLE)? {
+            let Some(phandle) = compatible.get_phandle()? else {
+                continue;
+            };
+            let power_domain_cells = compatible
+                .getprop_u32(c"#power-domain-cells")?
+                .ok_or(DeviceAssignmentError::InvalidPowerDomain)?;
+            if power_domain_cells != 0 {
+                return Err(DeviceAssignmentError::InvalidPowerDomain);
+            }
+            if !power_domains.insert(phandle) {
+                return Err(FdtError::BadPhandle.into());
+            }
+        }
+        Ok(power_domains)
+    }
+
     fn validate_pviommu_topology(assigned_devices: &[AssignedDeviceInfo]) -> Result<()> {
         let mut all_iommus = BTreeSet::new();
         for assigned_device in assigned_devices {
@@ -983,6 +1001,21 @@ impl DeviceAssignmentInfo {
                     }
                 }
             }
+        }
+        Ok(())
+    }
+
+    fn validate_power_domains(
+        assigned_devices: &[AssignedDeviceInfo],
+        available_nodes_count: usize,
+    ) -> Result<()> {
+        let requested_count =
+            assigned_devices.iter().filter(|device| device.has_power_domain).count();
+        if requested_count > available_nodes_count {
+            error!(
+                "Insufficient pre-populated power domains: requested {requested_count}, available {available_nodes_count}"
+            );
+            return Err(DeviceAssignmentError::TooManyPowerDomains);
         }
         Ok(())
     }
@@ -1030,6 +1063,8 @@ impl DeviceAssignmentInfo {
             return Err(DeviceAssignmentError::DuplicatedPvIommuIds);
         }
 
+        let power_domains = Self::parse_power_domains(fdt)?;
+
         let physical_devices = vm_dtbo.parse_physical_devices()?;
 
         let mut assigned_devices = vec![];
@@ -1048,6 +1083,7 @@ impl DeviceAssignmentInfo {
                 &dtbo_node_path,
                 &physical_devices,
                 &pviommus,
+                &power_domains,
                 hypervisor,
                 granule,
             )?;
@@ -1061,6 +1097,7 @@ impl DeviceAssignmentInfo {
         }
 
         Self::validate_pviommu_topology(&assigned_devices)?;
+        Self::validate_power_domains(&assigned_devices, power_domains.len())?;
 
         let mut vm_dtbo_mask = vm_dtbo.build_mask(assigned_device_paths)?;
         vm_dtbo_mask.mask_all(&DtPathTokens::new(c"/__local_fixups__")?);
@@ -1110,15 +1147,43 @@ impl DeviceAssignmentInfo {
         Ok(pviommu_phandles)
     }
 
+    fn patch_power_domains(&self, fdt: &mut Fdt) -> Result<Vec<Phandle>> {
+        let mut compatible = fdt.root_mut().next_compatible(Self::POWER_DOMAIN_COMPATIBLE)?;
+        let mut pd_phandles = Vec::new();
+
+        let requested_count =
+            self.assigned_devices.iter().filter(|device| device.has_power_domain).count();
+
+        for _ in 0..requested_count {
+            let node = compatible.ok_or(DeviceAssignmentError::TooManyPowerDomains)?;
+            let phandle = node.as_node().get_phandle()?.ok_or(DeviceAssignmentError::Internal)?;
+            pd_phandles.push(phandle);
+            compatible = node.next_compatible(Self::POWER_DOMAIN_COMPATIBLE)?;
+        }
+
+        // Filter out any unused pre-populated power domain nodes.
+        while let Some(filtered_pd) = compatible {
+            compatible = filtered_pd.delete_and_next_compatible(Self::POWER_DOMAIN_COMPATIBLE)?;
+        }
+
+        Ok(pd_phandles)
+    }
+
     pub fn patch(&self, fdt: &mut Fdt) -> Result<()> {
         let pviommu_phandles = self.patch_pviommus(fdt)?;
+        let mut power_domain_phandles = self.patch_power_domains(fdt)?;
 
         // Patches assigned devices
         for device in &self.assigned_devices {
-            device.patch(fdt, &pviommu_phandles)?;
+            let power_domain_phandle = if device.has_power_domain {
+                Some(power_domain_phandles.pop().ok_or(DeviceAssignmentError::Internal)?)
+            } else {
+                None
+            };
+            device.patch(fdt, &pviommu_phandles, power_domain_phandle)?;
         }
 
-        // Removes any dangling references in __symbols__ (e.g. removed pvIOMMUs)
+        // Removes any dangling references in __symbols__ (e.g. removed pvIOMMUs or power domains)
         filter_dangling_symbols(fdt)
     }
 }
@@ -1131,33 +1196,27 @@ pub fn clean(fdt: &mut Fdt) -> Result<()> {
         compatible = filtered_pviommu.delete_and_next_compatible(c"pkvm,pviommu")?;
     }
 
+    let mut compatible = fdt.root_mut().next_compatible(c"pkvm,device-power")?;
+    // Filters pre-populated
+    while let Some(filtered_pd) = compatible {
+        compatible = filtered_pd.delete_and_next_compatible(c"pkvm,device-power")?;
+    }
+
     // Removes any dangling references in __symbols__ (e.g. removed pvIOMMUs)
     filter_dangling_symbols(fdt)
 }
 
 #[cfg(test)]
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, thiserror::Error)]
 enum MockHypervisorError {
+    #[error("Failed to get physical MMIO token")]
     FailedGetPhysMmioToken,
+    #[error("Failed to get physical IOMMU token")]
     FailedGetPhysIommuToken,
 }
 
 #[cfg(test)]
 type MockHypervisorResult<T> = core::result::Result<T, MockHypervisorError>;
-
-#[cfg(test)]
-impl fmt::Display for MockHypervisorError {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match self {
-            MockHypervisorError::FailedGetPhysMmioToken => {
-                write!(f, "Failed to get physical MMIO token")
-            }
-            MockHypervisorError::FailedGetPhysIommuToken => {
-                write!(f, "Failed to get physical IOMMU token")
-            }
-        }
-    }
-}
 
 #[cfg(test)]
 trait DeviceAssigningHypervisor {
@@ -1251,6 +1310,7 @@ mod tests {
         reg: Vec<u8>,
         interrupts: Vec<u8>,
         iommus: Vec<u32>, // pvIOMMU id and vSID
+        has_power_domain: bool,
     }
 
     impl AssignedDeviceNode {
@@ -1286,7 +1346,28 @@ mod tests {
                     iommus.push(vsid);
                 }
             }
-            Ok(Self { path: path.into(), reg: reg.into(), interrupts: interrupts.into(), iommus })
+
+            let has_power_domain = if let Some(cell) = node.getprop_u32(c"power-domains")? {
+                let phandle = Phandle::try_from(cell)?;
+                let pd_node = fdt
+                    .node_with_phandle(phandle)?
+                    .ok_or(DeviceAssignmentError::InvalidPowerDomain)?;
+                let compatible = pd_node.getprop_str(c"compatible");
+                if compatible != Ok(Some(c"pkvm,device-power")) {
+                    return Err(DeviceAssignmentError::InvalidPowerDomain);
+                }
+                true
+            } else {
+                false
+            };
+
+            Ok(Self {
+                path: path.into(),
+                reg: reg.into(),
+                interrupts: interrupts.into(),
+                iommus,
+                has_power_domain,
+            })
         }
     }
 
@@ -1366,6 +1447,7 @@ mod tests {
             reg: vec![[0x9, 0xFF].into()],
             interrupts: Some(into_fdt_prop(vec![0x0, 0xF, 0x4])),
             iommus: None,
+            has_power_domain: false,
         }];
 
         assert_eq!(device_info.assigned_devices, expected);
@@ -1391,6 +1473,7 @@ mod tests {
             reg: vec![[0x9, 0xFF].into()],
             interrupts: Some(into_fdt_prop(vec![0x0, 0xF, 0x4])),
             iommus: Some(vec![(PvIommu { id: 0x4 }, Vsid(0xFF0))]),
+            has_power_domain: false,
         }];
 
         assert_eq!(device_info.assigned_devices, expected);
@@ -1604,6 +1687,7 @@ mod tests {
             reg: into_fdt_prop(vec![0x0, 0x9, 0x0, 0xFF]),
             interrupts: into_fdt_prop(vec![0x0, 0xF, 0x4]),
             iommus: vec![0x4, 0xFF0],
+            has_power_domain: false,
         };
 
         let node = AssignedDeviceNode::parse(platform_dt, &expected.path);
@@ -1655,12 +1739,14 @@ mod tests {
                 reg: into_fdt_prop(vec![0x0, 0x9, 0x0, 0xFF]),
                 interrupts: into_fdt_prop(vec![0x0, 0xF, 0x4]),
                 iommus: vec![0x4, 0xFF0],
+                has_power_domain: false,
             },
             AssignedDeviceNode {
                 path: CString::new("/light").unwrap(),
                 reg: into_fdt_prop(vec![0x0, 0x10000, 0x0, 0x1000, 0x0, 0x20000, 0x0, 0x1000]),
                 interrupts: into_fdt_prop(vec![0x0, 0xF, 0x5]),
                 iommus: vec![0x40, 0xFFA, 0x50, 0xFFB],
+                has_power_domain: false,
             },
         ];
 
@@ -1704,12 +1790,14 @@ mod tests {
                 reg: into_fdt_prop(vec![0x0, 0x9, 0x0, 0xFF]),
                 interrupts: into_fdt_prop(vec![0x0, 0xF, 0x4]),
                 iommus: vec![0x4, 0xFF0],
+                has_power_domain: false,
             },
             AssignedDeviceNode {
                 path: CString::new("/led").unwrap(),
                 reg: into_fdt_prop(vec![0x0, 0x1000, 0x0, 0x9]),
                 interrupts: into_fdt_prop(vec![0x0, 0xF, 0x5]),
                 iommus: vec![0x4, 0xFF1],
+                has_power_domain: false,
             },
         ];
 
@@ -1866,9 +1954,15 @@ mod tests {
         let compatible = platform_dt.root().next_compatible(c"pkvm,pviommu");
         assert_ne!(None, compatible.unwrap());
 
+        let compatible = platform_dt.root().next_compatible(c"pkvm,device-power");
+        assert_ne!(None, compatible.unwrap());
+
         clean(platform_dt).unwrap();
 
         let compatible = platform_dt.root().next_compatible(c"pkvm,pviommu");
+        assert_eq!(Ok(None), compatible);
+
+        let compatible = platform_dt.root().next_compatible(c"pkvm,device-power");
         assert_eq!(Ok(None), compatible);
     }
 

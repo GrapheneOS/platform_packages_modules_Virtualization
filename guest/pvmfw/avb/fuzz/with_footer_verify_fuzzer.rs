@@ -16,8 +16,8 @@
 #![no_main]
 
 use avb_bindgen::{
-    AvbFooter, AvbVBMetaImageHeader, AVB_FOOTER_MAGIC, AVB_FOOTER_MAGIC_LEN, AVB_MAGIC,
-    AVB_MAGIC_LEN, AVB_VERSION_MAJOR, AVB_VERSION_MINOR,
+    AVB_FOOTER_MAGIC, AVB_FOOTER_MAGIC_LEN, AVB_MAGIC, AVB_MAGIC_LEN, AVB_VERSION_MAJOR,
+    AVB_VERSION_MINOR, AvbFooter, AvbVBMetaImageHeader,
 };
 use libfuzzer_sys::fuzz_target;
 use pvmfw_avb::verify_payload;
@@ -55,5 +55,5 @@ fuzz_target!(|kernel_and_vbmeta: &[u8]| {
         .copy_from_slice(&AVB_MAGIC[..(AVB_MAGIC_LEN as usize)]);
     modified_kernel[kernel_and_vbmeta.len()..].copy_from_slice(&avb_footer);
 
-    let _ = verify_payload(&modified_kernel, /* initrd= */ None, &[0u8; 64]);
+    let _ = verify_payload(&modified_kernel, /* initrd= */ None, &[&[0u8; 64]]);
 });

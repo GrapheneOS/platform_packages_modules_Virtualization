@@ -18,12 +18,6 @@ package com.android.virt.rkpd.vm_attestation.testapp;
 
 import static android.system.virtualmachine.VirtualMachineConfig.DEBUG_LEVEL_FULL;
 
-import static com.google.common.truth.TruthJUnit.assume;
-
-import android.content.Context;
-import android.net.ConnectivityManager;
-import android.net.Network;
-import android.net.NetworkCapabilities;
 import android.system.virtualmachine.VirtualMachine;
 import android.system.virtualmachine.VirtualMachineConfig;
 
@@ -31,6 +25,7 @@ import com.android.microdroid.test.device.MicrodroidDeviceTestBase;
 import com.android.virt.vm_attestation.testservice.IAttestationService.SigningResult;
 import com.android.virt.vm_attestation.util.X509Utils;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -82,10 +77,7 @@ public class RkpdVmAttestationTest extends MicrodroidDeviceTestBase {
 
     @Before
     public void setUp() throws Exception {
-        assume().withMessage("RKP Integration tests rely on network availability.")
-                .that(isNetworkConnected(getContext()))
-                .isTrue();
-        ensureVmAttestationSupported();
+        assumeVmAttestationSupportedWithInternet();
 
         if (mOs == "microdroid") {
             // We don't need this permission to use the microdroid kernel.
@@ -98,6 +90,11 @@ public class RkpdVmAttestationTest extends MicrodroidDeviceTestBase {
         }
         prepareTestSetup(true /* protectedVm */, mOs);
         setMaxPerformanceTaskProfile();
+    }
+
+    @After
+    public void tearDown() {
+        deleteAllExistingVMsByApp();
     }
 
     @Test
@@ -119,16 +116,10 @@ public class RkpdVmAttestationTest extends MicrodroidDeviceTestBase {
         // Assert.
         X509Certificate[] certs =
                 X509Utils.validateAndParseX509CertChain(signingResult.certificateChain);
-        X509Utils.verifyAvfRelatedCerts(certs, challenge, TEST_APP_PACKAGE_NAME);
+        boolean isAdvMultiTenancyEnabled = isFeatureEnabled("com.android.kvm.ADVANCE_MULTITENANCY");
+        X509Utils.verifyAvfRelatedCerts(
+                certs, challenge, TEST_APP_PACKAGE_NAME, new String[] {}, isAdvMultiTenancyEnabled);
         X509Utils.verifySignature(certs[0], MESSAGE.getBytes(), signingResult.signature);
     }
 
-    private static boolean isNetworkConnected(Context context) {
-        ConnectivityManager cm = context.getSystemService(ConnectivityManager.class);
-        Network network = cm.getActiveNetwork();
-        NetworkCapabilities capabilities = cm.getNetworkCapabilities(network);
-        return capabilities != null
-                && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
-    }
 }

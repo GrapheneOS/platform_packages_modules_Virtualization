@@ -18,8 +18,8 @@ use anyhow::Result;
 use avflog::LogResult;
 use com_android_virt_vm_attestation_testservice::{
     aidl::com::android::virt::vm_attestation::testservice::IAttestationService::{
-        AttestationStatus::AttestationStatus, BnAttestationService, IAttestationService,
-        SigningResult::SigningResult, PORT,
+        AttestationStatus::AttestationStatus, BnAttestationService, IAttestationService, PORT,
+        SigningResult::SigningResult,
     },
     binder::{self, BinderFeatures, Interface, IntoBinderResult, Strong},
 };

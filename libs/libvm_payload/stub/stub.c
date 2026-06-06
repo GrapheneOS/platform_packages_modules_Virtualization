@@ -1,10 +1,12 @@
 void AVmPayload_notifyPayloadReady() {}
+void AVmPayload_runUnixDomainRpcServer() {}
 void AVmPayload_runVsockRpcServer() {}
 void AVmPayload_getVmInstanceSecret() {}
 void AVmPayload_getDiceAttestationChain() {}
 void AVmPayload_getDiceAttestationCdi() {}
 void AVmPayload_getApkContentsPath() {}
 void AVmPayload_getEncryptedStoragePath() {}
+void AVmPayload_getPerUserEncryptedStoragePath() {}
 void AVmPayload_requestAttestation() {}
 void AVmPayload_requestAttestationForTesting() {}
 void AVmAttestationResult_getPrivateKey() {}

@@ -23,9 +23,9 @@
 
 #![cfg_attr(test, allow(unused))]
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use apkverify::{HashAlgorithm, V4Signature};
-use clap::{arg, Arg, ArgAction, Command};
+use clap::{Arg, ArgAction, Command, arg};
 use dm::loopdevice;
 use dm::loopdevice::LoopConfigOptions;
 use dm::util;
@@ -41,7 +41,7 @@ fn main() -> Result<()> {
     let matches = clap_command().get_matches();
 
     let apks = matches.get_many::<String>("apk").unwrap();
-    assert!(apks.len() % 4 == 0);
+    assert!(apks.len().is_multiple_of(4));
 
     let verbose = matches.get_flag("verbose");
 

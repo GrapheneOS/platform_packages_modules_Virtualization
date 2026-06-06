@@ -1,0 +1,42 @@
+[
+{
+  "name": "TestProfile1",
+  "sched": {
+    "use_virtfreq": false,
+    "cpu_topology": {
+        "VCpuTopology": {
+            "num_cpus": 2
+        }
+    }
+  }
+},
+{
+  "name": "TestProfileMatchHost",
+  "sched": {
+    "use_virtfreq": false,
+    "cpu_topology": "MatchHost"
+  }
+},
+{
+  "name": "TestProfileVirtcpufreq",
+  "sched": {
+    "use_virtfreq": true,
+    "cpu_topology": "MatchHost"
+  }
+},
+{
+  "name": "TestProfileWithVCpuAffinity",
+  "sched": {
+    "use_virtfreq": false,
+    "cpu_topology": {
+      "VCpuTopology": {
+        "num_cpus": 3,
+        "vcpus": {
+          "0": "[0, 1]",
+          "2": "[2]"
+        }
+      }
+    }
+  }
+}
+]

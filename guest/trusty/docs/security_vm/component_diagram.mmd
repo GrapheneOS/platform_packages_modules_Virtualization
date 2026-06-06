@@ -1,0 +1,66 @@
+%%{init: {
+  'theme': 'base',
+  'themeVariables': {
+    'primaryColor': '#ffffff',
+    'primaryTextColor': '#111827',
+    'primaryBorderColor': '#374151',
+    'lineColor': '#4b5563',
+    'secondaryColor': '#f9fafb',
+    'tertiaryColor': '#f3f4f6',
+    'fontSize': '14px',
+    'fontFamily': 'ui-sans-serif, system-ui, sans-serif'
+  }
+}}%%
+
+graph TD
+    %% --- HOST SECTION ---
+    subgraph Host ["Android Host"]
+        direction TB
+        APEX([Vendor APEX])
+        Launcher[Security VM Launcher]
+        VS[Virtualization Service<br/>&laquo;singleton&raquo;]
+        virtmgr[Security VM virtmgr]
+        HALs[KeyMint & Gatekeeper HALs]
+    end
+
+    %% --- pVM SECTION ---
+    subgraph pVM ["Security pVM"]
+        direction TB
+        Trusty[Trusty Kernel]
+        KM_TA[KeyMint TA]
+        GK_TA[Gatekeeper TA]
+        AuthFE[AuthMgrFE TA]
+    end
+
+    %% --- TEE SECTION ---
+    subgraph TEE ["TEE VM (Secure World)"]
+        direction TB
+        AuthBE[AuthMgrBE TA]
+        Storage[Secure Storage TA]
+        Crypto[HWCryptoKey TA]
+    end
+
+    %% --- LOGIC FLOW ---
+    APEX -. "enables" .-> Launcher
+    APEX -. "enables" .-> HALs
+
+    Launcher -- "startVM" --> VS
+    VS -- "spawn" --> virtmgr
+    Launcher -- "use" --> virtmgr
+    virtmgr -- "manages" --> Trusty
+
+    %% Transport Layer Details
+    HALs -- "BinderRPC<br/>(virtio-vsock over pci)" --> KM_TA
+    HALs -- "BinderRPC<br/>(virtio-vsock over pci)" --> GK_TA
+
+    KM_TA --> AuthFE
+    GK_TA --> AuthFE
+
+    %% High-Security Boundary
+    AuthFE == "Authenticate<br/>(BinderRPC <br/> virtio-vsock over virtio-msg-ffa)" ==> AuthBE
+
+    AuthBE --> Storage
+    AuthBE --> Crypto
+
+    %% Alignment Anchor
+    Launcher ~~~ VS ~~~ Trusty ~~~ AuthFE ~~~ AuthBE

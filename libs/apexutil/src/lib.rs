@@ -20,8 +20,8 @@ use std::fs::File;
 use std::io::{self, Read};
 use thiserror::Error;
 use vbmeta::VbMetaImage;
-use zip::result::ZipError;
 use zip::ZipArchive;
+use zip::result::ZipError;
 
 const APEX_PUBKEY_ENTRY: &str = "apex_pubkey";
 const APEX_PAYLOAD_ENTRY: &str = "apex_payload.img";
@@ -71,9 +71,9 @@ pub enum ApexVerificationError {
 #[derive(Debug)]
 pub struct ApexVerificationResult {
     /// The name of the APEX, from its manifest.
-    pub name: Option<String>,
+    pub name: String,
     /// The version of the APEX, from its manifest.
-    pub version: Option<i64>,
+    pub version: i64,
     /// The public key that verifies the payload signature.
     pub public_key: Vec<u8>,
     /// The root digest of the payload hashtree.
@@ -95,12 +95,7 @@ pub fn verify(path: &str) -> Result<ApexVerificationResult, ApexVerificationErro
     if vbmeta_public_key != public_key {
         return Err(ApexVerificationError::ApexPubkeyMismatch);
     }
-    let (name, version) = if cfg!(dice_changes) {
-        let ApexManifestInfo { name, version } = decode_manifest(&manifest)?;
-        (Some(name), Some(version))
-    } else {
-        (None, None)
-    };
+    let ApexManifestInfo { name, version } = decode_manifest(&manifest)?;
     Ok(ApexVerificationResult { name, version, public_key, root_digest })
 }
 
@@ -169,17 +164,12 @@ mod tests {
     #[test]
     fn apex_verification_returns_valid_result() {
         let res = verify("apex.apexd_test.apex").unwrap();
-        let (expected_name, expected_version) = if cfg!(dice_changes) {
-            (Some("com.android.apex.test_package"), Some(1))
-        } else {
-            (None, None)
-        };
-        assert_eq!(res.name.as_deref(), expected_name);
-        assert_eq!(res.version, expected_version);
+        assert_eq!(res.name, "com.android.apex.test_package");
+        assert_eq!(res.version, 1);
         // The expected hex values were generated when we ran the method the first time.
         assert_eq!(
             hex::encode(res.root_digest),
-            "0cdeee606f2c9b468900e07d306384605684e6ca0b8bc6c51592808de9fd1c44"
+            "3b696fb4c074c0012e5e56314e7472e2394c22d6aa922b78094fa51a48352df4"
         );
         assert_eq!(
             hex::encode(res.public_key),

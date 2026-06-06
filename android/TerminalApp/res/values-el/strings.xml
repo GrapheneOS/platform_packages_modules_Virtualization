@@ -17,83 +17,156 @@
 <resources xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="app_name" msgid="5597111707986572208">"Τερματικό"</string>
-    <string name="terminal_display" msgid="4810127497644015237">"Προβολή τερματικού"</string>
-    <string name="terminal_input" msgid="4602512831433433551">"Δείκτης"</string>
-    <string name="empty_line" msgid="5012067143408427178">"Κενή γραμμή"</string>
-    <string name="double_tap_to_edit_text" msgid="2344363097580051316">"Πατήστε δύο φορές, για να πληκτρολογήσετε είσοδο"</string>
-    <string name="installer_title_text" msgid="500663060973466805">"Εγκατάσταση τερματικού Linux"</string>
-    <string name="installer_desc_text_format" msgid="5935117404303982823">"Για την εκκίνηση του τερματικού Linux, πρέπει να κατεβάσετε περίπου <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> δεδομένων μέσω δικτύου.\nΘέλετε να συνεχίσετε;"</string>
-    <string name="installer_wait_for_wifi_checkbox_text" msgid="5812378362605046639">"Λήψη μόνο μέσω Wi-Fi"</string>
-    <string name="installer_install_button_enabled_text" msgid="6142090640081511103">"Εγκατάσταση"</string>
-    <string name="installer_install_button_disabled_text" msgid="8651445004125422467">"Εγκατάσταση"</string>
-    <string name="installer_install_network_error_message" msgid="6483202005746623398">"Η εγκατάσταση απέτυχε λόγω σφάλματος δικτύου. Ελέγξτε τη σύνδεση και δοκιμάστε ξανά."</string>
-    <string name="installer_notif_title_text" msgid="471160690081159042">"Γίνεται εγκατάσταση τερματικού Linux"</string>
-    <string name="installer_notif_desc_text" msgid="2353770076549425837">"Το τερματικό Linux θα ξεκινήσει μετά την ολοκλήρωση της εγκατάστασης"</string>
-    <string name="installer_error_network" msgid="5627330072955876676">"Η εγκατάσταση απέτυχε λόγω προβλήματος δικτύου"</string>
-    <string name="installer_error_no_wifi" msgid="1180164894845030969">"Η εγκατάσταση απέτυχε, επειδή το Wi-Fi δεν είναι διαθέσιμο"</string>
-    <string name="installer_error_unknown" msgid="5657920711470180224">"Η εγκατάσταση απέτυχε. Δοκιμάστε ξανά"</string>
     <string name="action_settings" msgid="5729342767795123227">"Ρυθμίσεις"</string>
-    <string name="action_display" msgid="8487008779926038139">"Προβολή"</string>
-    <string name="vm_creation_message" msgid="6594953532721367502">"Προετοιμασία τερματικού σε εξέλιξη"</string>
-    <string name="vm_stop_message" msgid="3978349856095529255">"Διακοπή τερματικού σε εξέλιξη"</string>
-    <string name="vm_error_message" msgid="5231867246177661525">"Το τερματικό παρουσίασε σφάλμα"</string>
-    <string name="settings_disk_resize_title" msgid="8648082439414122069">"Αλλαγή μεγέθους δίσκου"</string>
-    <string name="settings_disk_resize_sub_title" msgid="568100064927028058">"Αλλαγή μεγέθους κύριου διαμερίσματος"</string>
-    <string name="settings_disk_resize_resize_message" msgid="5990475712303845087">"Το μέγεθος δίσκου έχει οριστεί"</string>
-    <string name="settings_disk_resize_resize_gb_assigned_format" msgid="109301857555401579">"Ανατέθηκαν <xliff:g id="ASSIGNED_SIZE">‎%1$s‎</xliff:g>"</string>
-    <string name="settings_disk_resize_resize_gb_max_format" msgid="6221210151688630371">"Έως <xliff:g id="MAX_SIZE">‎%1$s‎</xliff:g>"</string>
-    <string name="settings_disk_resize_not_enough_space_message" msgid="6977611919841042576">"Δεν υπάρχει αρκετός χώρος στη συσκευή για αλλαγή μεγέθους δίσκου"</string>
-    <string name="settings_disk_resize_resize_cancel" msgid="2182388126941686562">"Ακύρωση"</string>
-    <string name="settings_disk_resize_resize_restart_vm_to_apply" msgid="6651018335906339973">"Εφαρμογή"</string>
-    <string name="settings_disk_resize_resize_confirm_dialog_message" msgid="6906352501525496328">"Θα γίνει επανεκκίνηση του τερματικού για αλλαγή μεγέθους δίσκου"</string>
-    <string name="settings_disk_resize_resize_confirm_dialog_confirm" msgid="7347432999245803583">"Επιβεβαίωση"</string>
-    <string name="settings_port_forwarding_title" msgid="4971368519093858377">"Έλεγχος θυρών"</string>
-    <string name="settings_port_forwarding_sub_title" msgid="6547942778715654953">"Να επιτρέπονται/μην επιτρέπονται οι θύρες ακρόασης"</string>
-    <string name="settings_port_forwarding_active_ports_title" msgid="1841436780635889858">"Θύρες ακρόασης"</string>
-    <string name="settings_port_forwarding_active_ports_content" msgid="1818090784030797758">"<xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>)"</string>
-    <string name="settings_port_forwarding_other_enabled_ports_title" msgid="2644381842623436676">"Αποθηκευμένες επιτρεπόμενες θύρες"</string>
-    <string name="settings_port_forwarding_other_enabled_port_add_button" msgid="4402301203801949152">"Προσθήκη"</string>
-    <string name="settings_port_forwarding_other_enabled_port_close_button" msgid="8475029060852721339">"Διαγραφή θύρας <xliff:g id="PORT_NUMBER">%d</xliff:g>"</string>
-    <string name="settings_port_forwarding_dialog_title" msgid="2734992099990516463">"Να επιτρέπεται νέα θύρα"</string>
-    <string name="settings_port_forwarding_dialog_textview_hint" msgid="3514035855169269600">"Καταχωρίστε νέο αριθμό θύρας"</string>
-    <string name="settings_port_forwarding_dialog_save" msgid="1097831033824718393">"Αποθήκευση"</string>
-    <string name="settings_port_forwarding_dialog_cancel" msgid="1972597831318470889">"Ακύρωση"</string>
-    <string name="settings_port_forwarding_dialog_error_invalid_input" msgid="7589299096002468249">"Εισαγάγετε έναν αριθμό"</string>
-    <string name="settings_port_forwarding_dialog_error_invalid_port_range" msgid="6682935312557379651">"Μη έγκυρος αριθμός θύρας"</string>
-    <string name="settings_port_forwarding_dialog_error_existing_port" msgid="768426750758769928">"Η θύρα υπάρχει ήδη"</string>
-    <string name="settings_port_forwarding_notification_title" msgid="6950621555592547524">"Το τερματικό ζητά να ανοίξει μια νέα θύρα"</string>
-    <string name="settings_port_forwarding_notification_content" msgid="779450349212040908">"Ζητήθηκε θύρα: <xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>)"</string>
-    <string name="settings_port_forwarding_notification_accept" msgid="3571520986524038185">"Αποδοχή"</string>
-    <string name="settings_port_forwarding_notification_deny" msgid="636848749634710403">"Απόρριψη"</string>
+    <string name="permission_dlg_title_required" msgid="7330907054330473886">"Απαιτείται άδεια"</string>
+    <string name="permission_dlg_message_required" msgid="7912498378440483592">"Για να λειτουργεί σωστά, το τερματικό απαιτεί τις ακόλουθες άδειες: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
+    <string name="permission_snkbar_message_missing" msgid="4744825588569702643">"Λείπουν οι ακόλουθες άδειες. Εκχωρήστε τις στις Ρυθμίσεις: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
+    <string name="permission_screen_title_required_nearby_devices" msgid="4359578610884771259">"Απαιτείται η άδεια Συσκευές σε κοντινή απόσταση"</string>
+    <string name="permission_screen_message_required_nearby_devices" msgid="3325660162281238504">"Για να λειτουργεί σωστά, το τερματικό απαιτεί την άδεια Συσκευές σε κοντινή απόσταση."</string>
+    <string name="installer_desc" msgid="3104802716504777741">"Για την εκκίνηση του τερματικού Linux, πρέπει να κατεβάσετε περίπου <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> δεδομένων μέσω δικτύου.\nΘέλετε να συνεχίσετε;"</string>
+    <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"Λήψη μόνο μέσω Wi-Fi"</string>
+    <string name="installer_btn_install" msgid="1249687873554194768">"Εγκατάσταση"</string>
+    <string name="installer_btn_cancel" msgid="3560257458966328733">"Ακύρωση εγκατάστασης"</string>
+    <string name="installer_dlg_title_cancel_install" msgid="2347901416414323603">"Ακύρωση εγκατάστασης;"</string>
+    <string name="installer_dlg_message_cancel_install" msgid="7122895060756794760">"Η λήψη θα διακοπεί και η πρόοδος θα χαθεί."</string>
+    <string name="installer_dlg_btn_cancel_install" msgid="7061500109118550183">"Διακοπή λήψης"</string>
+    <string name="installer_dlg_btn_continue_install" msgid="4038480932377540963">"Συνέχεια"</string>
+    <string name="installer_snkbar_error_no_wifi" msgid="152342982965575969">"Η εγκατάσταση απέτυχε, επειδή το Wi-Fi δεν είναι διαθέσιμο"</string>
+    <string name="installer_snkbar_error_unknown" msgid="2448220084258837513">"Η εγκατάσταση απέτυχε. Δοκιμάστε ξανά"</string>
+    <string name="installer_snkbar_error_no_space" msgid="2980013654869871281">"Η εγκατάσταση απέτυχε λόγω ανεπαρκούς χώρου στον δίσκο."</string>
+    <string name="installer_snkbar_action_storage" msgid="3154991131973261946">"Διαχείριση χώρου"</string>
+    <string name="installer_msg_mobile_data" msgid="3235093415908956584">"Συνέχιση λήψης με χρήση δεδομένων κινητής τηλεφωνίας…"</string>
+    <string name="installer_msg_waiting_network" msgid="5866026140340225420">"Αναμονή για επανασύνδεση δικτύου…"</string>
+    <string name="terminal_hint_display" msgid="7172326332224647219">"Προβολή τερματικού"</string>
+    <string name="terminal_hint_input" msgid="1959459646864329623">"Δείκτης"</string>
+    <string name="terminal_hint_empty_line" msgid="8470507412532518466">"Κενή γραμμή"</string>
+    <string name="terminal_hint_double_tap_to_edit" msgid="1037121969537824275">"Πατήστε δύο φορές για εισαγωγή κειμένου"</string>
+    <string name="terminal_message_connecting" msgid="72536438793490067">"Σύνδεση με το τερματικό…"</string>
+    <string name="terminal_message_disconnected" msgid="8719198973044940614">"Το τερματικό αποσυνδέθηκε."</string>
+    <string name="terminal_message_initializing" msgid="7698390216220661908">"Προετοιμασία τερματικού…"</string>
+    <string name="terminal_hint_btn_close_tab" msgid="7115224975024567306">"Κλείσ. καρτέλας"</string>
+    <string name="terminal_hint_btn_add_tab" msgid="4403197195697434349">"Προσθ. καρτέλας"</string>
+    <string name="terminal_dlg_title_close_tab" msgid="2050519010340063337">"Κλείσιμο καρτέλας;"</string>
+    <string name="terminal_dlg_message_close_tab" msgid="1213619281725952067">"Είστε βέβαιος ότι θέλετε να κλείσετε αυτή την καρτέλα;"</string>
+    <string name="terminal_dlg_btn_close" msgid="4405346002372728095">"Κλείσιμο"</string>
+    <!-- no translation found for terminal_title_tab_list (878172633467972411) -->
+    <skip />
+    <string name="dispctrl_hint_exit_zoom" msgid="7232909119093538640">"Έξοδος από λειτουργία εστίασης/μετατόπισης"</string>
+    <string name="dispctrl_hint_enter_zoom" msgid="5027238651229217214">"Είσοδος σε λειτουργία εστίασης/μετατόπισης"</string>
+    <string name="dispctrl_hint_hide_keyboard" msgid="2504262077594922683">"Απόκρυψη πληκτρολογίου"</string>
+    <string name="dispctrl_hint_show_keyboard" msgid="1394238386037527248">"Εμφάνιση πληκτρολογίου"</string>
+    <string name="dispctrl_hint_release_mouse" msgid="1638307883312450668">"Αποδέσμευση ποντικιού"</string>
+    <string name="dispctrl_hint_lock_mouse" msgid="6856828666411170848">"Κλείδωμα ποντικιού"</string>
+    <string name="dispctrl_hint_trackpad_mode_off" msgid="7227336875637687013">"Απενεργοποίηση λειτουργίας επιφάνειας αφής"</string>
+    <string name="dispctrl_hint_trackpad_mode_on" msgid="4375109482589523855">"Ενεργοποίηση λειτουργίας επιφάνειας αφής"</string>
+    <string name="dispctrl_hint_close" msgid="1033994310925288456">"Κλείσιμο στοιχείων ελέγχου προβολής"</string>
+    <string name="dispctrl_hint_options" msgid="2890925103856317346">"Επιλογές προβολής"</string>
+    <string name="modifierkeys_hint_prev_page" msgid="4608921241544139080">"Προηγούμ. σελίδα"</string>
+    <string name="modifierkeys_hint_next_page" msgid="290308355838833285">"Επόμενη σελίδα"</string>
+    <string name="notif_action_close" msgid="4558449096473933447">"Κλείσιμο"</string>
+    <string name="notif_channel_long_running" msgid="185537295740208377">"Εργασίες μεγάλης διάρκειας"</string>
+    <string name="notif_channel_system_events" msgid="3104042511095878110">"Συμβάντα συστήματος"</string>
+    <string name="notif_port_title_request" msgid="7779691701150579835">"Άνοιξε νέα θύρα"</string>
+    <string name="notif_port_content_request" msgid="5762561378331864279">"Η θύρα <xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>) είναι πλέον ανοιχτή. Να επιτρέπεται η προώθηση;"</string>
+    <string name="notif_port_action_accept" msgid="3820564627354207468">"Αποδοχή"</string>
+    <string name="notif_port_action_deny" msgid="8360517228582217225">"Απόρριψη"</string>
+    <string name="notif_btn_retry" msgid="6376023692126285362">"Επανάληψη"</string>
+    <string name="notif_terminal_status_channel_id" msgid="1354694854639584368">"Κατάσταση τερματικού"</string>
+    <string name="notif_keep_awake_channel_id" msgid="5299581301990946341">"Διατήρηση λειτουργίας"</string>
+    <string name="notif_port_forwarding_channel_id" msgid="1711769547950910898">"Προώθηση θύρας"</string>
+    <string name="notif_terminal_app_status_installing_content" msgid="7152102758294473183">"Γίνεται εγκατάσταση του τερματικού"</string>
+    <string name="notif_terminal_app_status_starting_content" msgid="2984219358045243153">"Το τερματικό ξεκινά"</string>
+    <string name="notif_terminal_app_status_running_content" msgid="2841714963415326151">"Το τερματικό εκτελείται"</string>
+    <string name="notif_terminal_app_status_shutting_down_content" msgid="6324214533238993691">"Το τερματικό απενεργοποιείται"</string>
+    <string name="settings_title" msgid="3035373808103055663">"Ρυθμίσεις"</string>
+    <string name="settings_btn_back_desc" msgid="6283250947670033793">"Πίσω"</string>
+    <string name="settings_advanced_title" msgid="1935607224859850897">"Σύνθετες"</string>
+    <string name="settings_advanced_memory_title" msgid="8796464072611711320">"Μέγεθος μνήμης"</string>
+    <string name="settings_advanced_memory_valid_range" msgid="5430734730161446612">"Έγκυρο εύρος: <xliff:g id="MEMORY_RANGE">%1$s</xliff:g>"</string>
+    <string name="settings_console_type_title" msgid="6436746841321565740">"Τύπος κονσόλας"</string>
+    <string name="settings_console_type_ttyd" msgid="6068245651961952764">"ttyd (Προεπιλογή)"</string>
+    <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
+    <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"Ενεργοποίηση virtio-console;"</string>
+    <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"Η ενεργοποίηση του virtio-console συνδέεται απευθείας με την κονσόλα VM. Θα απενεργοποιηθούν οι πολλές καρτέλες και η αυτόματη σύνδεση. Θα πρέπει να συνδεθείτε με μη αυτόματο τρόπο (προεπιλεγμένο όνομα χρήστη/κωδικός πρόσβασης: droid/droid). Οι αλλαγές θα εφαρμοστούν την επόμενη φορά που θα ξεκινήσετε την εφαρμογή Τερματικό."</string>
+    <string name="settings_display_resolution_title" msgid="2299422750697419842">"Ανάλυση οθόνης"</string>
+    <string name="settings_display_resolution_full" msgid="1934435847075952454">"Πλήρης"</string>
+    <string name="settings_display_resolution_half" msgid="8817295705374047791">"Μισή"</string>
+    <string name="settings_display_resolution_quarter" msgid="3705900552539109641">"Ένα τέταρτο"</string>
+    <string name="settings_display_resolution_full_hint" msgid="5979427185150015339">"Η απόδοση μπορεί να υποβαθμιστεί."</string>
+    <string name="settings_display_resolution_half_hint" msgid="7952269802485928968">"Συνιστάται"</string>
+    <string name="settings_display_resolution_quarter_hint" msgid="770354668663140131">"Η ποιότητα μπορεί να υποβαθμιστεί."</string>
+    <string name="fullscreen_enter" msgid="1119690834808193718">"Πλήρης οθόνη"</string>
+    <string name="fullscreen_exit" msgid="2180595836197188247">"Έξοδος από πλήρη οθόνη"</string>
+    <string name="settings_keep_awake_title" msgid="2658491842018373579">"Διατήρηση λειτουργίας"</string>
+    <string name="settings_keep_awake_off" msgid="1013961007629731438">"Ανενεργή"</string>
+    <string name="settings_keep_awake_1m" msgid="3252559467576414987">"1 λεπτό"</string>
+    <string name="settings_keep_awake_5m" msgid="7257186967244534919">"5 λεπτά"</string>
+    <string name="settings_keep_awake_10m" msgid="4482250137254948195">"10 λεπτά"</string>
+    <string name="settings_keep_awake_30m" msgid="1416475563920477304">"30 λεπτά"</string>
+    <string name="settings_keep_awake_1h" msgid="1896550289890397648">"1 ώρα"</string>
+    <string name="settings_keep_awake_2h" msgid="5992998660827367630">"2 ώρες"</string>
+    <string name="settings_keep_awake_6h" msgid="5046933582122793047">"6 ώρες"</string>
+    <string name="settings_keep_awake_1d" msgid="7827787379531259589">"1 ημέρα"</string>
+    <string name="settings_keep_awake_battery_warning" msgid="5479518792086179864">"Ειδοποίηση: Η ενεργοποίηση της επιλογής Διατήρηση λειτουργίας θα επηρεάσει σημαντικά τη διάρκεια ζωής της μπαταρίας, καθώς αποτρέπει τη μετάβαση της συσκευής σε κατάσταση αδράνειας."</string>
+    <string name="notif_keep_awake_active" msgid="7857677816675880040">"Το Τερματικό διατηρεί τη συσκευή ενεργή"</string>
+    <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"Απενεργοποίηση"</string>
+    <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"Ρυθμίσεις"</string>
+    <string name="settings_port_title" msgid="6973105037111811149">"Έλεγχος θυρών"</string>
+    <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Θύρες ακρόασης"</string>
+    <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"Αποθηκευμένες επιτρεπόμενες θύρες"</string>
+    <string name="settings_port_btn_add" msgid="5837833933842937774">"Προσθήκη"</string>
+    <string name="settings_port_btn_delete" msgid="6435164142887621535">"Διαγραφή θύρας <xliff:g id="PORT_NUMBER">%d</xliff:g>"</string>
+    <string name="settings_port_dlg_title_add" msgid="4498153850743551094">"Να επιτρέπεται νέα θύρα"</string>
+    <string name="settings_port_dlg_hint_port_number" msgid="2531576518648009431">"Καταχωρίστε νέο αριθμό θύρας"</string>
+    <string name="settings_port_dlg_btn_save" msgid="1098574146560965765">"Αποθήκευση"</string>
+    <string name="settings_port_dlg_btn_cancel" msgid="2389094302460919188">"Ακύρωση"</string>
+    <string name="settings_port_dlg_error_invalid_input" msgid="8547523480571131695">"Εισαγάγετε έναν αριθμό"</string>
+    <string name="settings_port_dlg_error_invalid_range" msgid="5104349284627455025">"Μη έγκυρος αριθμός θύρας"</string>
+    <string name="settings_port_dlg_error_existing" msgid="1821993705509289688">"Η θύρα υπάρχει ήδη"</string>
+    <string name="settings_port_message_empty" msgid="9197003967311264281">"Δεν έχει ανοίξει καμία θύρα"</string>
     <string name="settings_recovery_title" msgid="6586840079226383285">"Ανάκτηση"</string>
-    <string name="settings_recovery_sub_title" msgid="3906996270508262595">"Επιλογές ανάκτησης διαμερισμάτων"</string>
-    <string name="settings_recovery_reset_title" msgid="5388842560910568731">"Επαναφορά στην αρχική έκδοση"</string>
-    <string name="settings_recovery_reset_sub_title" msgid="1079896907344675995">"Κατάργηση όλων των δεδομένων"</string>
-    <string name="settings_recovery_reset_dialog_title" msgid="874946981716251094">"Επαναφορά τερματικού"</string>
-    <string name="settings_recovery_reset_dialog_message" msgid="851530339815113000">"Τα δεδομένα θα καταργηθούν"</string>
-    <string name="settings_recovery_reset_dialog_confirm" msgid="6916237820754131902">"Επαναφορά"</string>
-    <string name="settings_recovery_reset_dialog_cancel" msgid="1666264288208459725">"Ακύρωση"</string>
-    <string name="settings_recovery_reset_dialog_backup_option" msgid="2079431035205584614">"Δημιουργία αντιγράφου ασφαλείας δεδομένων στο <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
-    <string name="settings_recovery_error_due_to_backup" msgid="9034741074141274096">"Η ανάκτηση απέτυχε λόγω σφάλματος δημιουργίας αντιγράφου ασφαλείας"</string>
-    <string name="settings_recovery_error" msgid="2451912941535666379">"Αποτυχία ανάκτησης"</string>
-    <string name="settings_recovery_error_during_removing_backup" msgid="2447990797766248691">"Η κατάργηση των δεδομένων αντιγράφου ασφαλείας απέτυχε"</string>
-    <string name="settings_recovery_remove_backup_title" msgid="1540850288876158899">"Κατάργηση δεδομένων αντιγράφου ασφαλείας"</string>
-    <string name="settings_recovery_remove_backup_sub_title" msgid="7791375988320242059">"Κατάργηση <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
+    <string name="settings_recovery_title_reset" msgid="1444631721892180834">"Επαναφορά στην αρχική έκδοση"</string>
+    <string name="settings_recovery_dlg_title_reset" msgid="4134032634578348207">"Επαναφορά τερματικού"</string>
+    <string name="settings_recovery_dlg_btn_reset" msgid="4785899192976879993">"Επαναφορά"</string>
+    <string name="settings_recovery_dlg_option_backup" msgid="6673986997439944131">"Δημιουργία αντιγράφου ασφαλείας δεδομένων στο <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
+    <string name="settings_recovery_dlg_title_remove_backup" msgid="4140921418062326033">"Κατάργηση δεδομένων αντιγράφου ασφαλείας"</string>
+    <string name="settings_recovery_dlg_message_remove_backup" msgid="1194814751247447332">"Κατάργηση <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
+    <string name="settings_recovery_title_remove_backup" msgid="366592364579970048">"Κατάργηση δεδομένων αντιγράφου ασφαλείας"</string>
+    <string name="settings_recovery_dlg_title_reset_confirm" msgid="4757660230389635241">"Επαναφορά του Τερματικού;"</string>
+    <string name="settings_recovery_dlg_message_reset_confirm" msgid="3836389956069677997">"Είστε βέβαιοι ότι θέλετε να επαναφέρετε το Τερματικό στην αρχική του έκδοση;"</string>
+    <string name="settings_recovery_dlg_message_reset_warning" msgid="4385303861371558628">"Θα πρέπει να κατεβάσετε ξανά την εικόνα του Τερματικού."</string>
+    <string name="settings_graphics_title" msgid="6759950044864342703">"Επιτάχυνση γραφικών"</string>
+    <string name="settings_graphics_renderer_software" msgid="7063975624150283761">"Λειτουργία απόδοσης λογισμικού"</string>
+    <string name="settings_graphics_renderer_gpu" msgid="6477160098761221443">"Λειτουργία απόδοσης με επιτάχυνση GPU"</string>
+    <string name="settings_graphics_dlg_title_restart" msgid="1151250622175027452">"Απαιτείται επανεκκίνηση"</string>
+    <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"Για την εφαρμογή, απαιτείται επανεκκίνηση του τερματικού."</string>
+    <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"Επανεκκίνηση τώρα"</string>
+    <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"Αργότερα"</string>
+    <string name="settings_theming_title" msgid="3492991542904668500">"Χρήση θεμάτων"</string>
+    <string name="settings_theming_dark_title" msgid="2838813019095650400">"Σκούρο θέμα"</string>
+    <string name="settings_theming_light_title" msgid="802420526965083485">"Φωτεινό θέμα"</string>
+    <string name="settings_theming_follow_dark" msgid="1950894914514922618">"Χρήση θέματος που έχει επιλεγεί για τη Λειτουργία χαμηλού φωτισμού"</string>
+    <string name="settings_theming_follow_light" msgid="9058867046037385530">"Χρήση θέματος που έχει επιλεγεί για τη Φωτεινή λειτουργία"</string>
+    <string name="settings_theming_btn_download" msgid="5198342078664934474">"Λήψη περισσότερων θεμάτων"</string>
+    <string name="settings_theming_download_hint" msgid="2384995866294706745">"Κατεβάστε θέματα σε μορφή Alacritty."</string>
+    <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"Διαγραφή θέματος <xliff:g id="THEME_NAME">%s</xliff:g>"</string>
+    <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"Να διαγραφεί το θέμα;"</string>
+    <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"Είστε βέβαιοι ότι θέλετε να διαγράψετε το θέμα <xliff:g id="THEME_NAME">%s</xliff:g>;"</string>
+    <string name="settings_theming_error_invalid" msgid="602865748856200614">"Μη έγκυρο θέμα"</string>
+    <string name="settings_theming_suffix_preset" msgid="2830858685642242046">" (προεπιλογή)"</string>
+    <string name="settings_theming_suffix_invalid" msgid="4594250661282501205">" (άκυρο)"</string>
+    <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"Βασικό σκούρο (προεπιλογή)"</string>
+    <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"Βασικό φωτεινό (προεπιλογή)"</string>
+    <string name="settings_theming_intent_label" msgid="8903269210322901503">"Εισαγωγή θέματος τερματικού"</string>
+    <!-- no translation found for settings_font_size_title (3864320418441448348) -->
+    <skip />
+    <!-- no translation found for settings_font_size_label (3951588460605735693) -->
+    <skip />
     <string name="error_title" msgid="405150657301906598">"Ανεπανόρθωτο σφάλμα"</string>
-    <string name="error_desc" msgid="4588252235686826721">"Αποτυχία ανάκτησης από σφάλμα.\nΜπορείτε να δοκιμάσετε να επανεκκινήσετε το τερματικό ή να δοκιμάσετε μια από τις επιλογές ανάκτησης.\nΕάν όλες οι προσπάθειες αποτύχουν, κάντε εκκαθάριση όλων των δεδομένων ενεργοποιώντας/απενεργοποιώντας το τερματικό Linux από τις επιλογές για προγραμματιστές."</string>
-    <string name="error_code" msgid="3585291676855383649">"Κωδικός σφάλματος: <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>
-    <string name="upgrade_title" msgid="2882073508237099774">"Αναβάθμιση σε νεότερο τερματικό"</string>
+    <string name="error_btn_report_bug" msgid="3105758036477373014">"Αναφορά σφάλμ."</string>
+    <string name="error_btn_settings" msgid="2671379594530556201">"Ρυθμίσεις"</string>
+    <string name="error_oom_message" msgid="6421871661085894625">"Εντοπίστηκε ότι η μνήμη έχει εξαντληθεί. Δοκιμάστε να αυξήσετε το μέγεθος της RAM."</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"Το τερματικό Linux που χρησιμοποιείτε είναι παλιό. Κάντε αναβάθμιση για να συνεχίσετε.\nΘα δημιουργηθούν αντίγραφα ασφαλείας των δεδομένων στο <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
-    <string name="upgrade_button" msgid="2118716848859611704">"Αναβάθμιση"</string>
-    <string name="upgrade_error" msgid="8195371718626852651">"Η αναβάθμιση απέτυχε"</string>
-    <string name="service_notification_settings" msgid="1437365721184401135">"Ρυθμίσεις"</string>
-    <string name="service_notification_title" msgid="2918088850910713393">"Το τερματικό εκτελείται"</string>
-    <string name="service_notification_content" msgid="5772901142342308273">"Κάντε κλικ για άνοιγμα του τερματικού"</string>
-    <string name="service_notification_quit_action" msgid="4888327875869277455">"Κλείσιμο"</string>
-    <string name="service_notification_close_title" msgid="1442526433361428844">"Το τερματικό κλείνει"</string>
-    <string name="service_notification_force_quit_action" msgid="3462226330416157775">"Αναγκαστικό κλείσιμο"</string>
-    <string name="virgl_enabled" msgid="5242525588039698086">"Το <xliff:g id="ID_1">VirGL</xliff:g> είναι ενεργοποιημένο"</string>
-    <string name="notification_channel_long_running_name" msgid="7916541360369402952">"Εργασίες μεγάλης διάρκειας"</string>
-    <string name="notification_channel_system_events_name" msgid="1004951444029742137">"Συμβάντα συστήματος"</string>
-    <string name="tab_default_title" msgid="2300417689389397930">"Καρτέλα"</string>
+    <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"Αναβάθμιση"</string>
+    <string name="mouse_lock_release_hint" msgid="3568671647600437563">"Πατήστε Ctrl+Alt για ξεκλείδωμα του ποντικιού"</string>
 </resources>

@@ -15,7 +15,7 @@
 //! Device tree source (dts) for comparing device tree contents
 //! i.e. sorted dts decompiled by `dtc -s -O dts`.
 
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use libfdt::Fdt;
 use std::io::Write;
 use std::path::Path;

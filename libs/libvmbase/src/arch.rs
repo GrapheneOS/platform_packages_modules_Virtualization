@@ -39,12 +39,6 @@ pub use aarch64::layout;
 pub use x86_64::layout;
 
 #[cfg(target_arch = "aarch64")]
-pub use aarch64::dbm;
-
-#[cfg(target_arch = "x86_64")]
-pub use x86_64::dbm;
-
-#[cfg(target_arch = "aarch64")]
 pub use aarch64::rand;
 
 #[cfg(target_arch = "x86_64")]
@@ -56,14 +50,6 @@ pub use aarch64::uart;
 #[cfg(target_arch = "x86_64")]
 pub use x86_64::uart;
 
-#[cfg(target_arch = "aarch64")]
-pub use aarch64_paging::paging;
-
-#[cfg(target_arch = "x86_64")]
-pub use x86_64::paging;
-
-pub use paging::VirtualAddress;
-
 /// Flush `size` bytes of data cache by virtual address.
 #[inline]
 pub(crate) fn flush_region(start: usize, size: usize) {
@@ -73,7 +59,7 @@ pub(crate) fn flush_region(start: usize, size: usize) {
             let end = start + size;
             let start = crate::util::unchecked_align_down(start, line_size);
             for line in (start..end).step_by(line_size) {
-                crate::dc!("cvau", line);
+                crate::dc!("cvac", line);
             }
         } else if #[cfg(target_arch = "x86_64")] {
             // TODO(b/362733888): implement for x86

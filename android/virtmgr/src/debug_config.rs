@@ -14,12 +14,14 @@
 
 //! Functions for AVF debug policy and debug level
 
-use crate::aidl;
-use anyhow::{anyhow, Context, Error, Result};
+use crate::aidl as I;
+use crate::dt_overlay;
+use anyhow::{Context, Error, Result, anyhow};
 use libfdt::{Fdt, FdtError};
 use log::{info, warn};
-use rustutils::system_properties;
+use rustutils::android::system_properties;
 use std::ffi::{CString, NulError};
+use std::fmt;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -29,7 +31,7 @@ use vmconfig::get_debug_level;
 const CUSTOM_DEBUG_POLICY_OVERLAY_SYSPROP: &str =
     "hypervisor.virtualizationmanager.debug_policy.path";
 const DUMP_DT_SYSPROP: &str = "hypervisor.virtualizationmanager.dump_device_tree";
-const DEVICE_TREE_EMPTY_TREE_SIZE_BYTES: usize = 100; // rough estimation.
+const DEVICE_TREE_OVERLAY_SIZE_BYTES: usize = 400; // rough estimation.
 
 struct DPPath {
     node_path: CString,
@@ -52,6 +54,14 @@ impl DPPath {
             ]
             .concat(),
         )
+    }
+
+    /// Returns path as &str instead of &Path, because we don't want OsStr.
+    fn to_fdt_overlay_path(&self) -> CString {
+        // Safe to expect() because both two shouldn't have NUL in the middle.
+        // Compiler checks C String literal, and ctor of CString checks when it's instantiated.
+        CString::new([c"/fragment/__overlay__".to_bytes(), self.node_path.to_bytes()].concat())
+            .expect("Concatenating two strings without NUL in the middle")
     }
 }
 
@@ -80,10 +90,9 @@ fn get_debug_policy_bool(path: &Path) -> Result<bool> {
 }
 
 /// Get property value in bool. It's true iff the value is explicitly set to <1>.
-/// It takes path as &str instead of &Path, because we don't want OsStr.
-fn get_fdt_prop_bool(fdt: &Fdt, path: &DPPath) -> Result<bool> {
-    let (node_path, prop_name) = (&path.node_path, &path.prop_name);
-    let node = match fdt.node(node_path) {
+fn get_fdt_prop_bool(fdt_overlay: &Fdt, path: &DPPath) -> Result<bool> {
+    let (node_path, prop_name) = (&path.to_fdt_overlay_path(), &path.prop_name);
+    let node = match fdt_overlay.node(node_path) {
         Ok(Some(node)) => node,
         Err(error) if error != FdtError::NotFound => {
             Err(Error::msg(error)).with_context(|| format!("Failed to get node {node_path:?}"))?
@@ -102,43 +111,26 @@ fn get_fdt_prop_bool(fdt: &Fdt, path: &DPPath) -> Result<bool> {
     }
 }
 
+/// Sets the DP value by creating its path as well.
+fn set_fdt_prop(fdt: &mut Fdt, path: &DPPath, value: &[u8]) -> Result<()> {
+    let mut node = fdt.find_or_add_node_mut(&path.to_fdt_overlay_path())?;
+    node.setprop(&path.prop_name, value)?;
+    Ok(())
+}
+
 /// Fdt with owned vector.
 struct OwnedFdt {
     buffer: Vec<u8>,
 }
 
 impl OwnedFdt {
-    fn from_overlay_onto_new_fdt(overlay_file_path: &Path) -> Result<Self> {
-        let mut overlay_buf = match fs::read(overlay_file_path) {
-            Ok(fdt) => fdt,
-            Err(error) if error.kind() == ErrorKind::NotFound => Default::default(),
-            Err(error) => {
-                Err(error).with_context(|| format!("Failed to read {overlay_file_path:?}"))?
-            }
-        };
+    fn try_load(path: &Path) -> Result<Self> {
+        let buffer = fs::read(path).with_context(|| format!("Failed to read {path:?}"))?;
 
-        let overlay_buf_size = overlay_buf.len();
+        // Check validity.
+        let _ = Fdt::from_slice(&buffer)?;
 
-        let fdt_estimated_size = overlay_buf_size + DEVICE_TREE_EMPTY_TREE_SIZE_BYTES;
-        let mut fdt_buf = vec![0_u8; fdt_estimated_size];
-        let fdt = Fdt::create_empty_tree(fdt_buf.as_mut_slice())
-            .map_err(Error::msg)
-            .context("Failed to create an empty device tree")?;
-
-        if !overlay_buf.is_empty() {
-            let overlay_fdt = Fdt::from_mut_slice(overlay_buf.as_mut_slice())
-                .map_err(Error::msg)
-                .with_context(|| "Malformed {overlay_file_path:?}")?;
-
-            // SAFETY: Return immediately if error happens. Damaged fdt_buf and fdt are discarded.
-            unsafe {
-                fdt.apply_overlay(overlay_fdt).map_err(Error::msg).with_context(|| {
-                    "Failed to overlay {overlay_file_path:?} onto empty device tree"
-                })?;
-            }
-        }
-
-        Ok(Self { buffer: fdt_buf })
+        Ok(OwnedFdt { buffer })
     }
 
     fn as_fdt(&self) -> &Fdt {
@@ -148,121 +140,149 @@ impl OwnedFdt {
 }
 
 /// Debug configurations for debug policy.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct DebugPolicy {
     log: bool,
     ramdump: bool,
     adb: bool,
+    fdt: Option<OwnedFdt>,
+}
+
+impl fmt::Debug for DebugPolicy {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DebugPolicy")
+            .field("log", &self.log)
+            .field("ramdump", &self.ramdump)
+            .field("adb", &self.adb)
+            .finish()
+    }
 }
 
 impl DebugPolicy {
     /// Build from the passed DTBO path.
     pub fn from_overlay(path: &Path) -> Result<Self> {
-        let owned_fdt = OwnedFdt::from_overlay_onto_new_fdt(path)?;
+        let owned_fdt = OwnedFdt::try_load(path)?;
         let fdt = owned_fdt.as_fdt();
 
         Ok(Self {
             log: get_fdt_prop_bool(fdt, &DP_LOG_PATH)?,
             ramdump: get_fdt_prop_bool(fdt, &DP_RAMDUMP_PATH)?,
             adb: get_fdt_prop_bool(fdt, &DP_ADB_PATH)?,
+            fdt: Some(owned_fdt),
         })
     }
 
     /// Build from the /avf/guest subtree of the host DT.
     pub fn from_host() -> Result<Self> {
-        Ok(Self {
-            log: get_debug_policy_bool(&DP_LOG_PATH.to_path())?,
-            ramdump: get_debug_policy_bool(&DP_RAMDUMP_PATH.to_path())?,
-            adb: get_debug_policy_bool(&DP_ADB_PATH.to_path())?,
-        })
+        let log = get_debug_policy_bool(&DP_LOG_PATH.to_path())?;
+        let ramdump = get_debug_policy_bool(&DP_RAMDUMP_PATH.to_path())?;
+        let adb = get_debug_policy_bool(&DP_ADB_PATH.to_path())?;
+        let fdt = if log || ramdump || adb {
+            let mut buffer = vec![0_u8; DEVICE_TREE_OVERLAY_SIZE_BYTES];
+            let fdt = dt_overlay::create_empty_device_tree_overlay(&mut buffer)?;
+            set_fdt_prop(fdt, &DP_LOG_PATH, &[log as u8])?;
+            set_fdt_prop(fdt, &DP_RAMDUMP_PATH, &[ramdump as u8])?;
+            set_fdt_prop(fdt, &DP_ADB_PATH, &[adb as u8])?;
+            Some(OwnedFdt { buffer })
+        } else {
+            None
+        };
+        Ok(Self { log, ramdump, adb, fdt })
     }
 }
 
 /// Debug configurations for both debug level and debug policy
 #[derive(Debug, Default)]
 pub struct DebugConfig {
-    pub debug_level: aidl::DebugLevel,
+    pub debug_level: I::DebugLevel,
     pub dump_device_tree: bool,
     debug_policy: DebugPolicy,
+    ramdump: bool,
 }
 
 impl DebugConfig {
-    pub fn new(config: &aidl::VirtualMachineConfig) -> Self {
-        let debug_level = get_debug_level(config).unwrap_or(aidl::DebugLevel::NONE);
-        let debug_policy = Self::get_debug_policy(config).unwrap_or_else(|| {
-            info!("Debug policy is disabled");
+    pub fn new(config: &I::VirtualMachineConfig) -> Self {
+        let debug_level = get_debug_level(config).unwrap_or(I::DebugLevel::NONE);
+        let debug_policy = if matches!(config, I::VirtualMachineConfig::RawConfig(_)) {
+            info!("Debug policy ignored for non-Microdroid VM");
             Default::default()
-        });
+        } else {
+            Self::try_load_debug_policy().unwrap_or_else(|_| {
+                info!("Debug policy is ignored");
+                Default::default()
+            })
+        };
+
         let dump_dt_sysprop = system_properties::read_bool(DUMP_DT_SYSPROP, false);
         let dump_device_tree = dump_dt_sysprop.unwrap_or_else(|e| {
             warn!("Failed to read sysprop {DUMP_DT_SYSPROP}: {e}");
             false
         });
 
-        Self { debug_level, debug_policy, dump_device_tree }
+        let ramdump = match config {
+            I::VirtualMachineConfig::AppConfig(config) => config.ramdump,
+            I::VirtualMachineConfig::RawConfig(config) => config.ramdump,
+        };
+        Self { debug_level, debug_policy, dump_device_tree, ramdump }
     }
 
-    fn get_debug_policy(config: &aidl::VirtualMachineConfig) -> Option<DebugPolicy> {
-        if matches!(config, aidl::VirtualMachineConfig::RawConfig(_)) {
-            info!("Debug policy ignored for non-Microdroid VM");
-            return None;
-        }
+    pub fn get_debug_policy_overlay(&self) -> Option<&Fdt> {
+        self.debug_policy.fdt.as_ref().map(|fdt| fdt.as_fdt())
+    }
+
+    fn try_load_debug_policy() -> Result<DebugPolicy> {
         let dp_sysprop = system_properties::read(CUSTOM_DEBUG_POLICY_OVERLAY_SYSPROP);
-        let custom_dp = dp_sysprop.unwrap_or_else(|e| {
-            warn!("Failed to read sysprop {CUSTOM_DEBUG_POLICY_OVERLAY_SYSPROP}: {e}");
-            Default::default()
-        });
+        let custom_dp = dp_sysprop.unwrap_or_default();
 
         match custom_dp {
-            Some(path) if !path.is_empty() => match DebugPolicy::from_overlay(Path::new(&path)) {
-                Ok(dp) => {
-                    info!("Loaded custom debug policy overlay {path}: {dp:?}");
-                    Some(dp)
-                }
-                Err(err) => {
-                    warn!("Failed to load custom debug policy overlay {path}: {err:?}");
-                    None
-                }
-            },
-            _ => match DebugPolicy::from_host() {
-                Ok(dp) => {
-                    info!("Loaded debug policy from host OS: {dp:?}");
-                    Some(dp)
-                }
-                Err(err) => {
-                    warn!("Failed to load debug policy from host OS: {err:?}");
-                    None
-                }
-            },
+            Some(path) if !path.is_empty() => {
+                let dp = DebugPolicy::from_overlay(Path::new(&path));
+                match dp {
+                    Ok(ref dp) => info!("Loaded custom debug policy overlay {path}: {dp:?}"),
+                    Err(ref err) => {
+                        warn!("Failed to load custom debug policy overlay {path}: {err:?}")
+                    }
+                };
+                dp
+            }
+            _ => {
+                let dp = DebugPolicy::from_host();
+                match dp {
+                    Ok(ref dp) => info!("Loaded debug policy from host OS: {dp:?}"),
+                    Err(ref err) => warn!("Failed to load debug policy from host OS: {err:?}"),
+                };
+                dp
+            }
         }
     }
 
     #[cfg(test)]
     /// Creates a new DebugConfig with debug level. Only use this for test purpose.
-    pub(crate) fn new_with_debug_level(debug_level: aidl::DebugLevel) -> Self {
+    pub(crate) fn new_with_debug_level(debug_level: I::DebugLevel) -> Self {
         Self { debug_level, ..Default::default() }
     }
 
     /// Get whether console output should be configred for VM to leave console and adb log.
     /// Caller should create pipe and prepare for receiving VM log with it.
     pub fn should_prepare_console_output(&self) -> bool {
-        self.debug_level != aidl::DebugLevel::NONE || self.debug_policy.log || self.debug_policy.adb
+        self.debug_level != I::DebugLevel::NONE || self.debug_policy.log || self.debug_policy.adb
     }
 
     /// Get whether debug apexes (MICRODROID_REQUIRED_APEXES_DEBUG) are required.
     pub fn should_include_debug_apexes(&self) -> bool {
-        self.debug_level != aidl::DebugLevel::NONE || self.debug_policy.adb
+        self.debug_level != I::DebugLevel::NONE || self.debug_policy.adb
     }
 
     /// Decision to support ramdump
     pub fn is_ramdump_needed(&self) -> bool {
-        self.debug_level != aidl::DebugLevel::NONE || self.debug_policy.ramdump
+        (self.debug_level != I::DebugLevel::NONE || self.debug_policy.ramdump) && self.ramdump
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::aidl;
 
     #[test]
     fn test_read_avf_debug_policy_with_ramdump() -> Result<()> {
@@ -313,27 +333,26 @@ mod tests {
     }
 
     #[test]
-    fn test_invalid_sysprop_disables_debug_policy() -> Result<()> {
-        let debug_policy =
-            DebugPolicy::from_overlay("/a/does/not/exist/path.dtbo".as_ref()).unwrap();
-
-        assert!(!debug_policy.log);
-        assert!(!debug_policy.ramdump);
-        assert!(!debug_policy.adb);
-
+    fn test_invalid_sysprop_returns_error() -> Result<()> {
+        let res = DebugPolicy::from_overlay("/a/does/not/exist/path.dtbo".as_ref());
+        assert!(res.is_err());
         Ok(())
     }
 
     #[test]
     fn test_new_with_debug_level() -> Result<()> {
         assert_eq!(
-            DebugConfig::new_with_debug_level(aidl::DebugLevel::NONE).debug_level,
-            aidl::DebugLevel::NONE
+            DebugConfig::new_with_debug_level(I::DebugLevel::NONE).debug_level,
+            I::DebugLevel::NONE
         );
         assert_eq!(
-            DebugConfig::new_with_debug_level(aidl::DebugLevel::FULL).debug_level,
-            aidl::DebugLevel::FULL
+            DebugConfig::new_with_debug_level(I::DebugLevel::FULL).debug_level,
+            I::DebugLevel::FULL
         );
+
+        let mut config = DebugConfig::new_with_debug_level(aidl::DebugLevel::NONE);
+        config.ramdump = true;
+        assert!(!config.is_ramdump_needed());
 
         Ok(())
     }

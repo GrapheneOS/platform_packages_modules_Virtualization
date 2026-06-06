@@ -6,7 +6,10 @@ package {
 rust_ffi {
     name: "libvm_payload",
     crate_name: "vm_payload",
-    defaults: ["avf_build_flags_rust"],
+    defaults: [
+        "avf_build_flags_rust",
+        "no_bti",
+    ],
     srcs: ["src/lib.rs"],
     include_dirs: ["include"],
     prefer_rlib: true,
@@ -15,9 +18,10 @@ rust_ffi {
         "libandroid_logger",
         "libanyhow",
         "libbinder_rs",
+        "libbssl_crypto",
         "liblibc",
+        "libnix",
         "liblog_rust",
-        "libopenssl",
         "librpcbinder_rs",
         "libvm_payload_status_bindgen",
         "libvsock",
@@ -48,6 +52,9 @@ rust_bindgen {
         "--default-enum-style rust",
         "--allowlist-type=AVmAttestationStatus",
         "--allowlist-type=AVmAccessRollbackProtectedSecretStatus",
+        "--allowlist-type=AVmMountEncryptedAssetsStatus",
+        "--allowlist-type=AVmPayload_UserStorageStateCallback",
+        "--allowlist-type=AVmUserStorageState",
     ],
     visibility: [":__subpackages__"],
 }
@@ -85,7 +92,10 @@ rust_library_rlib {
         "libstatic_assertions",
         "libvm_payload_bindgen",
     ],
-    apex_available: ["com.android.compos"],
+    apex_available: [
+        "//apex_available:platform",
+        "com.android.compos",
+    ],
     visibility: ["//visibility:public"],
 }
 

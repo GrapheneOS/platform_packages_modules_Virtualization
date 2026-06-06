@@ -26,6 +26,7 @@ rust_defaults {
         "//packages/modules/Virtualization/guest/service_vm:__subpackages__",
     ],
     prefer_rlib: true,
+    rustlibs: ["libplatform_security_patch_timestamp"],
 }
 
 rust_library {
@@ -52,5 +53,5 @@ rust_library_rlib {
         "libdiced_open_dice_nostd",
         "liblog_rust_nostd",
     ],
-
+    no_stdlibs: true,
 }

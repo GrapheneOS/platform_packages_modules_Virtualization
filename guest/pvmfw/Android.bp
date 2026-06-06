@@ -11,17 +11,51 @@ rust_ffi_static {
     ],
 }
 
+PLATFORM_SECURITY_PATCH_TIMESTAMP_STRING = select(soong_config_variable("ANDROID", "platform_security_patch_timestamp_string"), {
+    any @ val: val,
+})
+
+genrule {
+    name: "platform_security_patch_timestamp_rs",
+    srcs: ["platform_security_patch_timestamp_rules.mk"],
+    out: [
+        "lib.rs",
+        "rules.mk",
+    ],
+    cmd: "(" +
+        "    echo '#![no_std]';" +
+        "    echo '#![allow(missing_docs)]';" +
+        "    echo 'pub const TIMESTAMP: u64 = " + PLATFORM_SECURITY_PATCH_TIMESTAMP_STRING + ";'" +
+        ") > $(genDir)/lib.rs;" +
+        "cp $(location platform_security_patch_timestamp_rules.mk) $(genDir)/rules.mk;",
+}
+
+rust_library_rlib {
+    name: "libplatform_security_patch_timestamp",
+    crate_name: "platform_security_patch_timestamp",
+    srcs: [":platform_security_patch_timestamp_rs"],
+    prefer_rlib: true,
+    no_stdlibs: true,
+    stdlibs: [
+        "libcompiler_builtins.rust_sysroot",
+        "libcore.rust_sysroot",
+    ],
+}
+
 rust_defaults {
     name: "libpvmfw.defaults",
     crate_name: "pvmfw",
-    defaults: ["vmbase_ffi_defaults"],
+    defaults: [
+        "vmbase_ffi_defaults",
+        "no_bti",
+    ],
     crate_root: "src/main.rs",
     features: [
         "compat-kernel-range-from-gprs",
         "compat-raw-dice-handover",
     ],
     rustlibs: [
-        "libbssl_avf_nostd",
+        "libbssl_crypto",
         "libcbor_util_nostd",
         "libcfg_if",
         "libciborium_io_nostd",
@@ -31,15 +65,16 @@ rust_defaults {
         "libhypervisor_backends",
         "liblibfdt_nostd",
         "liblog_rust_nostd",
+        "libplatform_security_patch_timestamp",
         "libpvmfw_avb_nostd",
         "libpvmfw_fdt_template",
-        "libservice_vm_version",
         "libstatic_assertions",
+        "libthiserror",
         "libtinyvec_nostd",
         "libuuid_nostd",
         "libvirtio_drivers",
         "libvmbase",
-        "libzerocopy_nostd",
+        "libzerocopy",
         "libzeroize_nostd",
     ],
     srcs: [
@@ -52,13 +87,6 @@ rust_defaults {
             ],
         },
     },
-}
-
-// Generates an empty file.
-genrule {
-    name: "empty_file",
-    out: ["empty_file"],
-    cmd: "touch $(out)",
 }
 
 rust_defaults {
@@ -113,6 +141,7 @@ rust_defaults {
         "liblibfdt",
         "liblog_rust",
         "libpvmfw_fdt_template",
+        "libthiserror",
         "libzerocopy",
     ],
     data: [
@@ -162,6 +191,7 @@ rust_defaults {
         "liblog_rust",
         "libpvmfw_avb",
         "libdiced_sample_inputs_multialg",
+        "libthiserror",
         "libzerocopy",
         "libhex",
     ],
@@ -178,6 +208,18 @@ rust_test_host {
     defaults: ["libpvmfw.reserved_mem.test.defaults"],
 }
 
+rust_test_host {
+    name: "libpvmfw.config.test_host",
+    srcs: ["src/config/mod.rs"],
+    defaults: ["libpvmfw.test.defaults"],
+    rustlibs: [
+        "libzerocopy",
+        "liblog_rust",
+        "libthiserror",
+        "libstatic_assertions",
+    ],
+}
+
 rust_defaults {
     name: "libpvmfw.reserved_mem.test.defaults",
     srcs: ["src/config/reserved_mem.rs"],
@@ -185,6 +227,7 @@ rust_defaults {
     rustlibs: [
         "liblibfdt",
         "liblog_rust",
+        "libthiserror",
         "libzerocopy",
     ],
     data: [
@@ -192,165 +235,22 @@ rust_defaults {
     ],
 }
 
-genrule {
-    name: "test_pvmfw_devices_vm_dtbo",
-    defaults: ["dts_to_dtb"],
-    srcs: ["testdata/test_pvmfw_devices_vm_dtbo.dts"],
-    out: ["test_pvmfw_devices_vm_dtbo.dtbo"],
+rust_test {
+    name: "libpvmfw.secretkeeper.test",
+    defaults: ["libpvmfw.secretkeeper.test.defaults"],
 }
 
-genrule {
-    name: "test_pvmfw_devices_vm_dtbo_without_symbols",
-    defaults: ["dts_to_dtb"],
-    srcs: ["testdata/test_pvmfw_devices_vm_dtbo_without_symbols.dts"],
-    out: ["test_pvmfw_devices_vm_dtbo_without_symbols.dtbo"],
-}
-
-genrule {
-    name: "test_pvmfw_devices_vm_dtbo_with_duplicated_iommus",
-    defaults: ["dts_to_dtb"],
-    srcs: ["testdata/test_pvmfw_devices_vm_dtbo_with_duplicated_iommus.dts"],
-    out: ["test_pvmfw_devices_vm_dtbo_with_duplicated_iommus.dtbo"],
-}
-
-genrule {
-    name: "test_pvmfw_devices_vm_dtbo_with_dependencies",
-    tools: ["dtc"],
-    cmd: "$(location dtc) -@ -I dts -O dtb $(in) -o $(out)",
-    srcs: ["testdata/test_pvmfw_devices_vm_dtbo_with_dependencies.dts"],
-    out: ["test_pvmfw_devices_vm_dtbo_with_dependencies.dtbo"],
-}
-
-genrule {
-    name: "test_pvmfw_devices_vm_dtbo_with_nested_nodes",
-    tools: ["dtc"],
-    cmd: "$(location dtc) -@ -I dts -O dtb $(in) -o $(out)",
-    srcs: ["testdata/test_pvmfw_devices_vm_dtbo_with_nested_nodes.dts"],
-    out: ["test_pvmfw_devices_vm_dtbo_with_nested_nodes.dtbo"],
-}
-
-genrule_defaults {
-    name: "test_device_assignment_dts_to_dtb",
-    defaults: ["dts_to_dtb"],
-    srcs: ["testdata/test_crosvm_dt_base.dtsi"],
-}
-
-genrule {
-    name: "test_pvmfw_devices_overlapping_pvmfw",
-    defaults: ["test_device_assignment_dts_to_dtb"],
-    srcs: ["testdata/test_pvmfw_devices_overlapping_pvmfw.dts"],
-    out: ["test_pvmfw_devices_overlapping_pvmfw.dtb"],
-}
-
-genrule {
-    name: "test_pvmfw_devices_with_rng",
-    defaults: ["test_device_assignment_dts_to_dtb"],
-    srcs: ["testdata/test_pvmfw_devices_with_rng.dts"],
-    out: ["test_pvmfw_devices_with_rng.dtb"],
-}
-
-genrule {
-    name: "test_pvmfw_devices_without_iommus",
-    defaults: ["test_device_assignment_dts_to_dtb"],
-    srcs: ["testdata/test_pvmfw_devices_without_iommus.dts"],
-    out: ["test_pvmfw_devices_without_iommus.dtb"],
-}
-
-genrule {
-    name: "test_pvmfw_devices_without_device",
-    defaults: ["test_device_assignment_dts_to_dtb"],
-    srcs: ["testdata/test_pvmfw_devices_without_device.dts"],
-    out: ["test_pvmfw_devices_without_device.dtb"],
-}
-
-genrule {
-    name: "test_pvmfw_devices_with_multiple_devices_iommus",
-    defaults: ["test_device_assignment_dts_to_dtb"],
-    srcs: ["testdata/test_pvmfw_devices_with_multiple_devices_iommus.dts"],
-    out: ["test_pvmfw_devices_with_multiple_devices_iommus.dtb"],
-}
-
-genrule {
-    name: "test_pvmfw_devices_with_iommu_sharing",
-    defaults: ["test_device_assignment_dts_to_dtb"],
-    srcs: ["testdata/test_pvmfw_devices_with_iommu_sharing.dts"],
-    out: ["test_pvmfw_devices_with_iommu_sharing.dtb"],
-}
-
-genrule {
-    name: "test_pvmfw_devices_with_iommu_id_conflict",
-    defaults: ["test_device_assignment_dts_to_dtb"],
-    srcs: ["testdata/test_pvmfw_devices_with_iommu_id_conflict.dts"],
-    out: ["test_pvmfw_devices_with_iommu_id_conflict.dtb"],
-}
-
-genrule {
-    name: "test_pvmfw_devices_with_duplicated_pviommus",
-    defaults: ["test_device_assignment_dts_to_dtb"],
-    srcs: ["testdata/test_pvmfw_devices_with_duplicated_pviommus.dts"],
-    out: ["test_pvmfw_devices_with_duplicated_pviommus.dtb"],
-}
-
-genrule {
-    name: "test_pvmfw_devices_with_multiple_reg_iommus",
-    defaults: ["test_device_assignment_dts_to_dtb"],
-    srcs: ["testdata/test_pvmfw_devices_with_multiple_reg_iommus.dts"],
-    out: ["test_pvmfw_devices_with_multiple_reg_iommus.dtb"],
-}
-
-genrule {
-    name: "test_pvmfw_devices_with_dependency",
-    defaults: ["test_device_assignment_dts_to_dtb"],
-    srcs: ["testdata/test_pvmfw_devices_with_dependency.dts"],
-    out: ["test_pvmfw_devices_with_dependency.dtb"],
-}
-
-genrule {
-    name: "test_pvmfw_devices_with_multiple_dependencies",
-    defaults: ["test_device_assignment_dts_to_dtb"],
-    srcs: ["testdata/test_pvmfw_devices_with_multiple_dependencies.dts"],
-    out: ["test_pvmfw_devices_with_multiple_dependencies.dtb"],
-}
-
-genrule {
-    name: "test_pvmfw_devices_with_dependency_loop",
-    defaults: ["test_device_assignment_dts_to_dtb"],
-    srcs: ["testdata/test_pvmfw_devices_with_dependency_loop.dts"],
-    out: ["test_pvmfw_devices_with_dependency_loop.dtb"],
-}
-
-genrule {
-    name: "test_pvmfw_devices_with_nested_nodes",
-    defaults: ["test_device_assignment_dts_to_dtb"],
-    srcs: ["testdata/test_pvmfw_devices_with_nested_nodes.dts"],
-    out: ["test_pvmfw_devices_with_nested_nodes.dtb"],
-}
-
-// We can't use genrule because preprocessed platform DT is built with cc_object.
-// cc_genrule doesn't support default, so we'll build all expected DTs in
-// a single build rule.
-cc_genrule {
-    name: "test_pvmfw_devices_expected_dt",
-    srcs: [
-        ":pvmfw_platform_arm64.dts.preprocessed",
-        "testdata/expected_dt_with_dependency.dts",
-        "testdata/expected_dt_with_multiple_dependencies.dts",
-        "testdata/expected_dt_with_dependency_loop.dts",
+rust_defaults {
+    name: "libpvmfw.secretkeeper.test.defaults",
+    srcs: ["src/secretkeeper.rs"],
+    defaults: ["libpvmfw.test.defaults"],
+    rustlibs: [
+        "libbssl_crypto",
+        "libciborium",
+        "libcoset",
+        "libhex",
+        "liblog_rust",
     ],
-    host_supported: true,
-    out: [
-        "expected_dt_with_dependency.dtb",
-        "expected_dt_with_multiple_dependencies.dtb",
-        "expected_dt_with_dependency_loop.dtb",
-    ],
-    tools: ["dtc"],
-    cmd: "FILES=($(in));" +
-        "cp $${FILES[0]} $(genDir)/platform_preprocessed.dts;" +
-        "for DTS in $${FILES[@]:1}; do" +
-        "  DTB=$$(basename -s .dts $${DTS}).dtb;" +
-        "  $(location dtc) -@ -i $(genDir) -I dts -O dtb $${DTS} -o $(genDir)/$${DTB};" +
-        "done",
-    visibility: ["//visibility:private"],
 }
 
 cc_binary {
@@ -361,30 +261,10 @@ cc_binary {
 
 cc_defaults {
     name: "pvmfw.defaults",
-    defaults: ["vmbase_elf_defaults"],
+    defaults: ["vmbase_elf_0x7fc00000_defaults"],
     static_libs: [
         "libvmbase_dice_clear_memory",
     ],
-    target: {
-        android_arm64: {
-            srcs: [
-                "asm/aarch64/idmap.S",
-            ],
-            linker_scripts: [
-                "asm/aarch64/image.ld",
-                ":vmbase_sections",
-            ],
-        },
-        android_x86_64: {
-            srcs: [
-                "asm/x86_64/idmap.S",
-            ],
-            linker_scripts: [
-                "asm/x86_64/image.ld",
-                ":vmbase_sections",
-            ],
-        },
-    },
     // `installable: false` is inherited from vmbase_elf_defaults, and that
     // hides this module from Make, which makes it impossible for the Make world
     // to place the unstripped binary to the symbols directory. Marking back as
@@ -449,118 +329,26 @@ prebuilt_etc {
     installable: false,
 }
 
-// We need to rename *.dts into *.cpp as cc_object doesn't accept *.dts as an
-// input
-genrule {
-    name: "pvmfw_platform_arm64.dts.renamed",
-    srcs: ["platform_arm64.dts"],
-    out: ["platform_arm64_dts.cpp"],
-    cmd: "cp $(in) $(out)",
-    visibility: ["//visibility:private"],
-}
-
-genrule {
-    name: "pvmfw_platform_x86_64.dts.renamed",
-    srcs: ["platform_x86_64.dts"],
-    out: ["platform_x86_64_dts.cpp"],
-    cmd: "cp $(in) $(out)",
-    visibility: ["//visibility:private"],
-}
-
-cc_defaults {
-    name: "pvmfw_dt_preprocess_flags",
-    defaults: ["avf_build_flags_cc"],
-    cflags: [
-        "-E",
-        "-P",
-        "-xassembler-with-cpp", // allow C preprocessor directives
-        // Suppress an error about the unused -c that precedes -S.
-        "-Wno-unused-command-line-argument",
-    ],
-}
-
-// Then run the macro processor to replace symbols like GIC_SPI into actual
-// numbers defined in the ARM DT binding headers
-cc_object {
-    name: "pvmfw_platform_arm64.dts.preprocessed",
-    defaults: ["pvmfw_dt_preprocess_flags"],
-    header_libs: ["arm_dt_bindings_headers"],
-    host_supported: true,
-    srcs: [":pvmfw_platform_arm64.dts.renamed"],
-    visibility: ["//visibility:private"],
-}
-
-cc_object {
-    name: "pvmfw_platform_x86_64.dts.preprocessed",
-    defaults: ["pvmfw_dt_preprocess_flags"],
-    host_supported: true,
-    srcs: [":pvmfw_platform_x86_64.dts.renamed"],
-    visibility: ["//visibility:private"],
-}
-
-// Compile the preprocessed dts into binary and create a rust library source
-// having the binary.
-// We have 2 separate dts:
-// - arm64 dts which is used in arm64 pvmfw binary and tests built for all
-//   all architectures and host.
-// - x86_64 dts which is used only in the x86_64 pvmfw binary
-// This library is included in the pvmfw binary and the test binaries as well.
-// So, for x86_64, we include both these compiled dtb in the library source.
-cc_genrule {
-    name: "pvmfw_fdt_template_rs",
-    srcs: [
-        ":pvmfw_platform_arm64.dts.preprocessed",
-        ":pvmfw_platform_x86_64.dts.preprocessed",
-    ],
-    host_supported: true,
-    out: ["lib.rs"],
-    tools: ["dtc"],
-    cmd: "FILES=($(in));" +
-        "DTS_ARM64=$${FILES[0]};" +
-        "DTS_X86_64=$${FILES[1]};" +
-        "$(location dtc) -@ -I dts -O dtb -o $(genDir)/compiled_arm64.dtbo $${DTS_ARM64} && " +
-        "$(location dtc) -@ -I dts -O dtb -o $(genDir)/compiled_x86_64.dtbo $${DTS_X86_64} && " +
-        "(" +
-        "    echo '#![no_std]';" +
-        "    echo '#![allow(missing_docs)]';" +
-        "    echo 'pub const RAW: &[u8] = &[';" +
-        "    xxd -i < $(genDir)/compiled_arm64.dtbo;" +
-        "    echo '];';" +
-        "    echo '#[cfg(target_arch = \"x86_64\")]';" +
-        "    echo 'pub const RAW_X86_64: &[u8] = &[';" +
-        "    xxd -i < $(genDir)/compiled_x86_64.dtbo;" +
-        "    echo '];';" +
-        ") > $(out)",
-    visibility: ["//visibility:private"],
-}
-
-rust_library_rlib {
-    name: "libpvmfw_fdt_template",
-    defaults: ["vmbase_rlib_defaults"],
-    host_supported: true,
-    enabled: true,
-    target: {
-        // pvmfw_fdt_template_rs isn't generated for Windows, but not needed.
-        windows: {
-            enabled: false,
-        },
-    },
-    srcs: [":pvmfw_fdt_template_rs"],
-    crate_name: "pvmfw_fdt_template",
-}
-
 bootimg {
     name: "pvmfw_img",
     stem: "pvmfw.img",
-    kernel_prebuilt: select(soong_config_variable("ANDROID", "avf_use_pvmfw_desktop"), {
+    kernel_prebuilt: select(soong_config_variable("avf", "avf_use_pvmfw_desktop"), {
         true: ":pvmfw_desktop_bin",
         default: ":pvmfw_bin",
     }),
     header_version: "3",
     partition_name: "pvmfw",
+    partition_size: select(soong_config_variable("ANDROID", "pvmfw_partition_size"), {
+        any @ size: size,
+        default: unset,
+    }),
+
     enabled: false,
     target: {
         android_arm64: {
+            enabled: true,
+        },
+        android_x86_64: {
             enabled: true,
         },
     },
@@ -572,16 +360,14 @@ bootimg {
 rust_ffi_static {
     name: "libpvmfw_desktop",
     defaults: ["libpvmfw.defaults"],
-    // TODO(b/435130679): Unconditionally get digest from AOSP Trusty.
-    srcs: select(soong_config_variable("ANDROID", "avf_use_pvmfw_desktop"), {
-        // Use seemingly unnecessary select, to avoid breaking the build of non-AOSP
-        // manifests, which don't include desktop_trusty_vbmeta_digest.
-        true: [":desktop_trusty_vbmeta_digest"],
-        default: [":desktop_trusty_placeholder_vbmeta_digest"],
-    }),
+    srcs: [
+        ":desktop_trusty_kernel_digest",
+        ":desktop_trusty_ext_boot_kernel_digest",
+    ],
     // This enables pvmfw_desktop to be built with a different set of features.
     features: [
         "platform_has_desktop_trusty",
+        "instance-img",
     ],
 }
 
@@ -625,9 +411,9 @@ avb_add_hash_footer {
 }
 
 cc_genrule {
-    name: "desktop_trusty_placeholder_vbmeta_digest",
+    name: "desktop_trusty_placeholder_kernel_digest",
     srcs: [":desktop_trusty_placeholder"],
-    out: ["desktop_trusty.vbmetadigest"],
+    out: ["desktop_trusty.kernelhash"],
     enabled: false,
     target: {
         android_arm64: {

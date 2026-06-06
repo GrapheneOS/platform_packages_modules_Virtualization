@@ -2,53 +2,86 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
-android_app {
-    name: "VmTerminalApp",
+java_defaults {
+    name: "VmTerminalAppDefaults",
+    optimize: {
+        enabled: true,
+        optimize: true,
+        proguard_flags_files: ["proguard.flags"],
+        shrink_resources: true,
+        keep_runtime_invisible_annotations: true,
+    },
+}
+
+android_library {
+    name: "VmTerminalApp.impl",
+    defaults: ["VmTerminalAppDefaults"],
     srcs: [
         "java/**/*.java",
         "java/**/*.kt",
     ],
-    asset_dirs: ["assets"],
-    resource_dirs: ["res"],
+    manifest: "AndroidManifest.xml",
+    asset_dirs: [
+        "assets",
+    ] + select(product_variable("device_primary_arch"), {
+        "arm64": ["assets-arm64"],
+        "x86_64": ["assets-x86_64"],
+        default: [],
+    }),
     static_libs: [
         // TODO(b/330257000): will be removed when binder RPC is used
         "android.system.virtualizationservice_internal-java",
-        "androidx-constraintlayout_constraintlayout",
-        "androidx.navigation_navigation-fragment-ktx",
-        "androidx.window_window",
-        "androidx.work_work-runtime",
+        "android.system.virtualmachineservice_non_microdroid",
         "apache-commons-compress",
         "avf_aconfig_flags_java",
         "com.google.android.material_material",
-        "debian-service-grpclib-lite",
+        "debian_aidl_interface-java",
         "gson",
         // TODO(b/331708504): will be removed when AVF framework handles surface
         "libcrosvm_android_display_service-java",
         "VmTerminalApp.aidl-java",
         "MicrodroidCommonTestLib", // for DeviceProperties class
-    ],
-    jni_libs: [
-        "libforwarder_host_jni",
+        "androidx.compose.foundation_foundation",
+        "androidx.compose.foundation_foundation-layout",
+        "androidx.compose.material3.adaptive_adaptive",
+        "androidx.compose.material3.adaptive_adaptive-layout",
+        "androidx.compose.material3.adaptive_adaptive-navigation",
+        "androidx.compose.material3_material3",
+        "androidx.compose.material_material-icons-core",
+        "androidx.compose.material_material-icons-extended",
+        "androidx.compose.runtime_runtime",
+        "androidx.lifecycle_lifecycle-runtime-compose",
+        "androidx.lifecycle_lifecycle-runtime-ktx",
+        "androidx.lifecycle_lifecycle-service",
+        "androidx.lifecycle_lifecycle-viewmodel-compose",
+        "androidx.work_work-runtime",
     ],
     libs: [
         "androidx.annotation_annotation",
         "framework-virtualization.impl",
         "framework-annotations-lib",
     ],
+    apex_available: [
+        "com.android.virt",
+        "//apex_available:platform",
+    ],
+    jarjar_rules: "jarjar-rules.txt",
+}
+
+android_app {
+    name: "VmTerminalApp",
+    defaults: ["VmTerminalAppDefaults"],
+    static_libs: ["VmTerminalApp.impl"],
+    jni_libs: [
+        "libforwarder_host_jni",
+    ],
     use_embedded_native_libs: true,
     platform_apis: true,
     privileged: true,
-    optimize: {
-        // TODO(b/404723964): enable bytecode optimization again
-        //optimize: true,
-        proguard_flags_files: ["proguard.flags"],
-        shrink_resources: true,
-        keep_runtime_invisible_annotations: true,
-    },
     apex_available: [
         "com.android.virt",
+        "//apex_available:platform",
     ],
-    jarjar_rules: "jarjar-rules.txt",
 }
 
 aidl_interface {
@@ -64,4 +97,50 @@ aidl_interface {
             ],
         },
     },
+}
+
+android_test {
+    name: "VmTerminalAppTests",
+    defaults: ["VmTerminalAppDefaults"],
+    test_suites: ["general-tests"],
+    srcs: [
+        "tests/**/*.java",
+        "tests/**/*.kt",
+    ],
+    manifest: "AndroidManifest-tests.xml",
+    libs: [
+        "android.test.runner.stubs.system",
+        "android.test.base.stubs.system",
+        "android.test.mock.stubs.system",
+    ],
+    static_libs: [
+        "VmTerminalApp.impl",
+
+        "androidx.test.rules",
+        "androidx.test.core",
+        "androidx.test.espresso.web",
+        "androidx.test.ext.junit",
+        "androidx.test.uiautomator_uiautomator",
+        "androidx.work_work-testing",
+        "androidx.compose.ui_ui-test",
+        "androidx.compose.ui_ui-test-junit4",
+        "androidx.compose.ui_ui-test-manifest",
+        "truth",
+        "junit",
+        "MicrodroidCommonTestLib",
+    ],
+    jni_libs: [
+        "libforwarder_host_jni",
+    ],
+    optimize: {
+        // Resources reachable from AndroidManifest.xml are also shrunk for tests.
+        // Just disable resource optimization.
+        shrink_resources: false,
+    },
+    use_embedded_native_libs: true,
+    platform_apis: true,
+    privileged: true,
+    data: [
+        "TerminalAppTests-precondition-checker.sh",
+    ],
 }

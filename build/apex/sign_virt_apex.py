@@ -37,6 +37,7 @@ import subprocess
 import sys
 import tempfile
 import traceback
+from collections import Counter
 from concurrent import futures
 
 # pylint: disable=line-too-long,consider-using-with
@@ -154,6 +155,9 @@ def ExtractAvbPubkey(args, key, output):
 
 
 def is_lz4(args, path):
+    # lz4 -t returns 0 for empty files
+    if os.path.getsize(path) == 0:
+        return False
     # error 44: Unrecognized header
     result = RunCommand(args, ['lz4', '-t', path], expected_return_values={0, 44})
     return result[1] == 0
@@ -231,6 +235,89 @@ def AppendPropArgument(cmd, descriptors):
         result = re.match(r"(.+) -> '(.+)'", prop)
         cmd.append(result.group(1) + ":" + result.group(2))
 
+def append_list_section(title, items, output_list):
+    output_list.append(f'{title} ({len(items)} items):')
+    output_list.extend(
+        f'  {i}. {item}' for i, item in enumerate(sorted(items, key=str), 1)
+    )
+
+def print_descriptors_diff(
+    original_list, updated_list, context, descriptor_type
+):
+    # Convert to Counters to handle duplicates efficiently, mapping items to strings
+    # to handle unhashable types (like dictionaries in descriptors)
+    orig_counts = Counter(str(item) for item in original_list)
+    upd_counts = Counter(str(item) for item in updated_list)
+
+    # Calculate differences using multiset math
+    common = list((orig_counts & upd_counts).elements())
+    missing = list((orig_counts - upd_counts).elements())
+    extra = list((upd_counts - orig_counts).elements())
+
+    assert missing or extra, "print_descriptors_diff called with no differences."
+
+    output_list = [
+        f"{descriptor_type} descriptor list mismatch for {context}:",
+        f"Original list had {len(original_list)} descriptors, "
+        f"updated list has {len(updated_list)}."
+    ]
+
+    if common:
+        append_list_section("\n* Common Descriptors", common, output_list)
+
+    if missing:
+        append_list_section("\n* Missing from Updated Descriptors", missing, output_list)
+
+    if extra:
+        append_list_section("\n* Extra in Updated Descriptors", extra, output_list)
+
+    raise AssertionError('\n'.join(output_list))
+
+def print_dict_diff(
+    original_dict, updated_dict, context, dict_type
+):
+    common = original_dict.keys() & updated_dict.keys()
+    extra = updated_dict.keys() - original_dict.keys()
+    missing = original_dict.keys() - updated_dict.keys()
+    modified = {
+        key: (original_dict[key], updated_dict[key])
+        for key in common
+        if original_dict[key] != updated_dict[key]
+    }
+
+    common = common - set(modified.keys())
+
+    assert extra or missing or modified, \
+        f"print_dict_diff called for {context}, but no differences found."
+
+    output_list = [
+        f"{dict_type} mismatch for {context}:",
+        f"Original {dict_type} had {len(original_dict)} items, "
+        f"updated {dict_type} has {len(updated_dict)} items."
+    ]
+
+    if common:
+        common_items = [(k, original_dict[k]) for k in common]
+        append_list_section('\n* Common Items', common_items, output_list)
+
+    if missing:
+        missing_items = [(k, original_dict[k]) for k in missing]
+        append_list_section(
+            f'\n* Missing from Updated {dict_type}', missing_items, output_list
+        )
+
+    if extra:
+        extra_items = [(k, updated_dict[k]) for k in extra]
+        append_list_section(f'\n* Extra in Updated {dict_type}', extra_items, output_list)
+
+    if modified:
+        output_list.append(f'\n* Modified Items ({len(modified)} items):')
+        for i, (key, (orig_val, new_val)) in enumerate(
+            sorted(modified.items()), 1
+        ):
+            output_list.append(f"    {i}. {key}: '{orig_val}' -> '{new_val}'")
+
+    raise AssertionError('\n'.join(output_list))
 
 def check_resigned_image_avb_info(image_path, original_info, original_descriptors, args):
     updated_info, updated_descriptors = AvbInfo(args, image_path)
@@ -246,28 +333,44 @@ def check_resigned_image_avb_info(image_path, original_info, original_descriptor
             f" {check_resigned_image_avb_info.new_public_key}, actual public key (sha1): " \
             f"{updated_public_key}, Path: {image_path}"
     original_info.pop("Public key (sha1)")
-    assert original_info == updated_info, \
-        f"Original info and updated info should be the same for {image_path}. " \
-        f"Original info: {original_info}, updated info: {updated_info}"
+    if args.do_not_validate_avb_version:
+        original_info.pop("Release String")
+        updated_info.pop("Release String")
 
     # Verify the descriptors of the original and updated images.
-    assert len(original_descriptors) == len(updated_descriptors), \
-        f"Number of descriptors should be the same for {image_path}. " \
-        f"Original descriptors: {original_descriptors}, updated descriptors: {updated_descriptors}"
+    if len(original_descriptors) != len(updated_descriptors):
+        print_descriptors_diff(
+            original_descriptors,
+            updated_descriptors,
+            image_path,
+            descriptor_type='',
+        )
+
+    # Verify the property descriptors
     original_prop_descriptors = sorted(find_all_values_by_key(original_descriptors, "Prop"))
     updated_prop_descriptors = sorted(find_all_values_by_key(updated_descriptors, "Prop"))
-    assert original_prop_descriptors == updated_prop_descriptors, \
-        f"Prop descriptors should be the same for {image_path}. " \
-        f"Original prop descriptors: {original_prop_descriptors}, " \
-        f"updated prop descriptors: {updated_prop_descriptors}"
+    if original_prop_descriptors != updated_prop_descriptors:
+        print_descriptors_diff(
+            original_prop_descriptors,
+            updated_prop_descriptors,
+            image_path,
+            descriptor_type='Property',
+        )
+
+    # Verify that the rest of the AVB info is the same
+    if original_info != updated_info:
+        print_dict_diff(original_info, updated_info, image_path, dict_type='Info')
 
     # Remove digest from hash descriptors before comparing, since some digests should change.
     original_hash_descriptors = extract_hash_descriptors(original_descriptors, drop_digest)
     updated_hash_descriptors = extract_hash_descriptors(updated_descriptors, drop_digest)
-    assert original_hash_descriptors == updated_hash_descriptors, \
-        f"Hash descriptors' parameters should be the same for {image_path}. " \
-        f"Original hash descriptors: {original_hash_descriptors}, " \
-        f"updated hash descriptors: {updated_hash_descriptors}"
+    if original_hash_descriptors != updated_hash_descriptors:
+        print_dict_diff(
+            original_hash_descriptors,
+            updated_hash_descriptors,
+            image_path,
+            dict_type='Hash descriptor',
+        )
 
 def drop_digest(descriptor):
     return {k: v for k, v in descriptor.items() if k != "Digest"}
@@ -301,12 +404,15 @@ def AddHashFooter(args, key, image_path, additional_images=()):
     algorithm = info['Algorithm']
     original_image_salt = original_image_descriptor['Salt']
 
+    flags = info.get('Flags', '0')
+
     cmd = ['avbtool', 'add_hash_footer',
            '--key', key,
            '--algorithm', algorithm,
            '--partition_name', original_image_partition_name,
            '--salt', original_image_salt,
            '--partition_size', partition_size,
+           '--flags', flags,
            '--image', image_path]
     AppendPropArgument(cmd, descriptors)
     if args.signing_args:
@@ -330,6 +436,7 @@ def AddHashTreeFooter(args, key, image_path):
         hash_algorithm = descriptor['Hash Algorithm']
         salt = descriptor['Salt']
         partition_size = str(image_size)
+        flags = info.get('Flags', '0')
         cmd = ['avbtool', 'add_hashtree_footer',
                '--key', key,
                '--algorithm', algorithm,
@@ -338,6 +445,7 @@ def AddHashTreeFooter(args, key, image_path):
                '--do_not_generate_fec',
                '--hash_algorithm', hash_algorithm,
                '--salt', salt,
+               '--flags', flags,
                '--image', image_path]
         AppendPropArgument(cmd, descriptors)
         if args.signing_args:
@@ -435,11 +543,14 @@ def MakeVbmetaImage(args, key, vbmeta_img, images=None, chained_partitions=None)
         rollback_index = info['Rollback Index']
         rollback_index_location = info['Rollback Index Location']
 
+        flags = info.get('Flags', '0')
+
         cmd = ['avbtool', 'make_vbmeta_image',
                '--key', key,
                '--algorithm', algorithm,
                '--rollback_index', rollback_index,
                '--rollback_index_location', rollback_index_location,
+               '--flags', flags,
                '--output', vbmeta_img]
         if images:
             for img in images:
@@ -498,12 +609,14 @@ def GenVbmetaImage(args, image, output, partition_name, salt):
     RunCommand(args, cmd)
 
 
-gki_versions = ['android15-6.6', 'android16-6.12']
+# TODO: b/402758258 - remove android16-6.12-desktop when GKI supports PKVM-IA
+gki_versions = ['android15-6.6', 'android16-6.12', 'android16-6.12-desktop', 'android17-6.18']
 
 # dict of (key, file) for re-sign/verification. keys are un-versioned for readability.
 virt_apex_non_gki_files = {
     'kernel': 'etc/fs/microdroid_kernel',
     'vbmeta.img': 'etc/fs/microdroid_vbmeta.img',
+    'system.img': 'etc/fs/microdroid.img',
     'super.img': 'etc/fs/microdroid_super.img',
     'initrd_normal.img': 'etc/microdroid_initrd_normal.img',
     'initrd_debuggable.img': 'etc/microdroid_initrd_debuggable.img',
@@ -542,29 +655,33 @@ def SignVirtApex(args):
     input_dir = args.input_dir
     files = TargetFiles(input_dir)
 
-    # unpacked files (will be unpacked from super.img below)
-    system_a_img = os.path.join(unpack_dir.name, 'system_a.img')
-    vendor_a_img = os.path.join(unpack_dir.name, 'vendor_a.img')
+    if os.path.exists(files['system.img']):
+        system_a_f = Async(AddHashTreeFooter, args, key, files['system.img'])
+        images = [files['system.img']]
+        images_f = [system_a_f]
+    else:
+        # Legacy microdroid instances use a super partition.
+        system_a_img = os.path.join(unpack_dir.name, 'system_a.img')
+        vendor_a_img = os.path.join(unpack_dir.name, 'vendor_a.img')
 
-    # re-sign super.img
-    # 1. unpack super.img
-    # 2. resign system and vendor (if exists)
-    # 3. repack super.img out of resigned system and vendor (if exists)
-    UnpackSuperImg(args, files['super.img'], unpack_dir.name)
-    system_a_f = Async(AddHashTreeFooter, args, key, system_a_img)
-    partitions = {"system_a": system_a_img}
-    images = [system_a_img]
-    images_f = [system_a_f]
+        # re-sign super.img
+        # 1. unpack super.img
+        # 2. resign system and vendor (if exists)
+        # 3. repack super.img out of resigned system and vendor (if exists)
+        UnpackSuperImg(args, files['super.img'], unpack_dir.name)
+        system_a_f = Async(AddHashTreeFooter, args, key, system_a_img)
+        partitions = {"system_a": system_a_img}
+        images = [system_a_img]
+        images_f = [system_a_f]
 
-    # if vendor_a.img exists, resign it
-    if os.path.exists(vendor_a_img):
-        partitions.update({'vendor_a': vendor_a_img})
-        images.append(vendor_a_img)
-        vendor_a_f = Async(AddHashTreeFooter, args, key, vendor_a_img)
-        images_f.append(vendor_a_f)
+        if os.path.exists(vendor_a_img):
+            partitions.update({'vendor_a': vendor_a_img})
+            images.append(vendor_a_img)
+            vendor_a_f = Async(AddHashTreeFooter, args, key, vendor_a_img)
+            images_f.append(vendor_a_f)
 
-    Async(MakeSuperImage, args, partitions,
-          files['super.img'], wait=images_f)
+        Async(MakeSuperImage, args, partitions,
+              files['super.img'], wait=images_f)
 
     # re-generate vbmeta from re-signed system_a.img
     vbmeta_f = Async(MakeVbmetaImage, args, key, files['vbmeta.img'],
@@ -662,13 +779,6 @@ def resign_service_vm(args, key, service_vm_path):
     assert len(updated_hash_descriptors) == 1, \
         f"There should be only one hash descriptor for service_vm. " \
         f"Updated hash descriptors: {updated_hash_descriptors}"
-    # Since salt is not updated, the change of digest reflects the change of content of
-    # service_vm
-    if not args.do_not_update_bootconfigs:
-        [(_, original_descriptor)] = extract_hash_descriptors(original_descriptors).items()
-        [(_, updated_descriptor)] = updated_hash_descriptors.items()
-        assert_different_value(original_descriptor, updated_descriptor, "Digest",
-                               "service_vm_hash_descriptor")
 
 def assert_different_value(original, updated, key, context):
     assert original[key] != updated[key], \
@@ -723,8 +833,6 @@ def update_initrd_digests_in_service_vm(
         new_content = content.replace(original_digest, updated_digest)
         assert len(new_content) == len(content), \
             "Length of new_content and content must be the same."
-        assert new_content != content, \
-            f"original digest of the partition {partition_name} not found."
         content = new_content
 
     return content
@@ -738,9 +846,12 @@ def VerifyVirtApex(args):
     input_dir = args.input_dir
     files = TargetFiles(input_dir)
 
-    # unpacked files
-    UnpackSuperImg(args, files['super.img'], unpack_dir.name)
-    system_a_img = os.path.join(unpack_dir.name, 'system_a.img')
+    # unpacked super.img if used.
+    if os.path.exists(files['super.img']):
+        UnpackSuperImg(args, files['super.img'], unpack_dir.name)
+        system_a_img = os.path.join(unpack_dir.name, 'system_a.img')
+    else:
+        system_a_img = files['system.img']
 
     # Read pubkey digest from the input key
     with tempfile.NamedTemporaryFile() as pubkey_file:

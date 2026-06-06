@@ -31,20 +31,22 @@ rust_defaults {
         "android.system.virtualizationservice_internal-rust",
         "android.system.virtualmachineservice-rust",
         "android.system.vmtethering-rust",
+        "android.trusty.vm_attestation-rust",
         "android.os.permissions_aidl-rust",
         "libandroid_logger",
         "libanyhow",
         "libavflog",
         "libbinder_rs",
+        "libder",
         "libhex",
         "libhypervisor_props",
         "liblibc",
         "liblibsqlite3_sys",
         "liblog_rust",
         "libnix",
-        "libopenssl",
         "librand",
         "librkpd_client",
+        "librpcbinder_rs",
         "librusqlite",
         "librustutils",
         "libstatslog_virtualization_rust",
@@ -88,10 +90,27 @@ rust_test {
     test_suites: ["general-tests"],
     rustlibs: [
         "libtempfile",
+        "libx509_cert",
     ],
     data: [
         ":test_rkp_cert_chain",
     ],
+}
+
+rust_test_host {
+    name: "virtualizationservice_test_host",
+    srcs: [
+        // TODO: Make more .rs compatible with host-only mode.
+        "src/device_assignment.rs",
+    ],
+    edition: "2021",
+    rustlibs: [
+        "libanyhow",
+        "liblog_rust",
+        "libserde",
+        "libserde_xml_rs",
+    ],
+    test_suites: ["general-tests"],
 }
 
 // The chain originates from a CTS test for Keymint, with the Keymint certificate

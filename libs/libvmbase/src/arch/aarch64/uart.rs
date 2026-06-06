@@ -16,7 +16,7 @@
 
 use crate::uart::UartBackend;
 use core::ptr::NonNull;
-use safe_mmio::{fields::ReadWrite, UniqueMmioPointer};
+use safe_mmio::{UniqueMmioPointer, fields::ReadWrite};
 
 /// Alias for default Uart for aarch64 backend with [`MmioBackend`]
 pub type Uart = crate::uart::Uart<MmioBackend<'static>>;

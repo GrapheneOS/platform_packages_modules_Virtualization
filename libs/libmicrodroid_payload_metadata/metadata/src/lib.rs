@@ -24,7 +24,7 @@ use std::io::Read;
 use std::io::Write;
 
 pub use microdroid_metadata::metadata::{
-    metadata::Payload as PayloadMetadata, ApexPayload, ApkPayload, Metadata, PayloadConfig,
+    ApexPayload, ApkPayload, Metadata, PayloadConfig, metadata::Payload as PayloadMetadata,
 };
 
 /// Reads a metadata from a reader

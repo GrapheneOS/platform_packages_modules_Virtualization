@@ -15,6 +15,8 @@
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
       package="com.android.microdroid.test">
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.MANAGE_VIRTUAL_MACHINE" />
     <uses-permission android:name="android.permission.USE_CUSTOM_VIRTUAL_MACHINE" />
     <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="33" />
@@ -23,6 +25,7 @@
         <package android:name="com.android.microdroid.vmshare_app" />
         <package android:name="com.android.microdroid.test_relaxed_rollback_protection_scheme" />
         <package android:name="com.android.microdroid.test_enc_store_kek_on_ce" />
+        <package android:name="com.android.microdroid.test_alternate_tenant" />
     </queries>
     <application />
     <instrumentation android:name="androidx.test.runner.AndroidJUnitRunner"

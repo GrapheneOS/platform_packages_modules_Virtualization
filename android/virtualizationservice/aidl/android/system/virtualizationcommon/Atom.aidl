@@ -15,12 +15,18 @@
  */
 package android.system.virtualizationcommon;
 
-/** {@hide} */
+import android.system.virtualizationcommon.DeathReason;
+
+/** @hide */
 union Atom {
     CgroupMemoryBreachReported cgroupMemoryBreachReported;
     FsckFailedReported fsckFailedReported;
     GetOrCreateSkSecretFailedReported getOrCreateSkSecretFailedReported;
     PsiMonitorFailedReported psiMonitorFailedReported;
+    StaleEncryptedstoreDetected staleEncryptedstoreDetected;
+    VmBooted vmBooted;
+    VmCreationRequested vmCreationRequested;
+    VmExited vmExited;
 
     parcelable CgroupMemoryBreachReported {
         long highBreachCount;
@@ -37,5 +43,29 @@ union Atom {
 
     parcelable PsiMonitorFailedReported {
         long exponentialBackoffSeconds;
+    }
+
+    parcelable StaleEncryptedstoreDetected {}
+
+    parcelable VmBooted {
+        long elapsedTimeMillis;
+    }
+
+    parcelable VmCreationRequested {
+        boolean isProtected;
+        boolean creationSucceeded;
+        int binderExceptionCode;
+        int configType;
+        int numCpus;
+        int memoryMib;
+        @utf8InCpp String apexes;
+    }
+
+    parcelable VmExited {
+        DeathReason deathReason;
+        int exitSignal;
+        long elapsedTimeMillis;
+        long guestTimeMillis;
+        long rssKb;
     }
 }

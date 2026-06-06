@@ -16,6 +16,8 @@
 
 package android.system.virtualization.payload;
 
+import android.os.ParcelFileDescriptor;
+import android.system.virtualization.payload.IVmUserStorageStateCallback;
 import android.system.virtualizationcommon.Certificate;
 
 /**
@@ -38,6 +40,22 @@ interface IVmPayloadService {
      * is not enabled.
      */
     const String ENCRYPTEDSTORE_MOUNTPOINT = "/mnt/encryptedstore";
+
+    /**
+     * Path to the encrypted storage for the tenants. Note the path will not
+     * exist if encrypted storage is not enabled.
+     */
+    const String ENCRYPTEDSTORE_TENANTS_PATH = "/mnt/encryptedstore/storage_de";
+
+    /**
+     * Path to the per user credential encrypted folder location
+     */
+    const String ENCRYPTEDSTORE_PER_USER_FOLDERS = "/mnt/encryptedstore/users";
+
+    /**
+     * Path to the microdroid managed socket directory.
+     */
+    const String MICRODROID_SOCKET_PATH = "/dev/socket/microdroid_managed";
 
     /**
      * An {@link AttestationResult} holds an attested private key and the remotely
@@ -139,4 +157,71 @@ interface IVmPayloadService {
      * @return true on the first boot of the instance & false on subsequent boot.
      */
     boolean isNewInstance();
+
+    /**
+     * Creates a dm-crypt mapping over an encrypted image file and mounts the contained filesystem.
+     *
+     * This function allows a payload to mount a read-only filesystem image that is encrypted.
+     * The image must be located within the APK's assets directory.
+     * The filesystem is mounted read-only and executable.
+     *
+     * @param imagePath Absolute path to the encrypted filesystem image file.
+     *                  Must be under the APK assets directory.
+     * @param fsType The filesystem type of the image (e.g., "erofs").
+     * @param cipher The encryption cipher to use for dm-crypt.
+     *               Supported values are "aes-xts-plain64" and "aes-hctr2-plain64".
+     * @param key Raw encryption key bytes.
+     * @param sectorSize The logical sector size of the block device in bytes.
+     *                   Must be a power of two between 512 and 4096.
+     *
+     * @return The absolute path to the mount point on success.
+     * @throws IllegalArgumentException if any of the arguments are invalid (e.g., bad path,
+     *                                  unsupported fsType or cipher, invalid sectorSize).
+     * @throws ServiceSpecificException for any other internal failures during the mount process.
+     */
+    @utf8InCpp String mountEncryptedAssets(in @utf8InCpp String imagePath,
+            in @utf8InCpp String fsType, in @utf8InCpp String cipher, in byte[] key,
+            in int sectorSize);
+
+    /**
+     * Returns the absolute path to the encrypted storage path for the given tenant.
+     *
+     * @param uid The uid of the tenant.
+     * @return The path to the encrypted storage.
+     */
+    String getEncryptedStoragePath(in long uid);
+
+    /**
+     * Returns the absolute path to the per-user encrypted storage path for the given tenant and
+     * user.
+     *
+     * @param uid The uid of the tenant.
+     * @param userId The id of the Android user that encrypts the storage.
+     * @return The path to the per-user encrypted storage.
+     */
+    String getPerUserEncryptedStoragePath(in long uid, in long userId);
+
+    /**
+     * Creates a unix domain socket with the given name at the path /dev/socket/.
+     *
+     * @param name the name of the unix domain socket.
+     * @return the file descriptor of the unix domain socket.
+     */
+    ParcelFileDescriptor createUnixDomainSocket(in @utf8InCpp String name);
+
+    /**
+     * Returns the absolute path to the APK contents path for the given tenant.
+     *
+     * @param uid The uid of the tenant.
+     * @return The path to the APK contents.
+     */
+    String getApkContentsPath(in long uid);
+
+    /**
+     * Sets a callback to be notified of per-user encrypted storage state changes.
+     * Setting a new callback replaces the old one. Passing null unregisters the callback.
+     *
+     * @param callback The callback to register, or null to unregister.
+     */
+    void setUserStorageStateCallback(in @nullable IVmUserStorageStateCallback callback);
 }

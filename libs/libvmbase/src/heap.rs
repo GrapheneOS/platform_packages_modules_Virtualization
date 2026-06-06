@@ -14,8 +14,8 @@
 
 //! Heap implementation.
 
-use alloc::alloc::alloc;
 use alloc::alloc::Layout;
+use alloc::alloc::alloc;
 use alloc::boxed::Box;
 
 use core::alloc::GlobalAlloc as _;
@@ -28,14 +28,14 @@ use core::ptr::NonNull;
 
 use buddy_system_allocator::LockedHeap;
 use spin::{
-    mutex::{SpinMutex, SpinMutexGuard},
     Once,
+    mutex::{SpinMutex, SpinMutexGuard},
 };
 
 /// Configures the size of the global allocator.
 #[macro_export]
 macro_rules! configure_heap {
-    ($len:expr) => {
+    ($len:expr_2021) => {
         static __HEAP: $crate::heap::HeapArray<{ $len }> = $crate::heap::HeapArray::new();
         #[export_name = "get_heap"]
         fn __get_heap() -> &'static mut [u8] {
@@ -67,7 +67,7 @@ impl<const SIZE: usize> HeapArray<SIZE> {
     }
 }
 
-extern "Rust" {
+unsafe extern "Rust" {
     /// Gets slice used by the global allocator, configured using configure_heap!().
     ///
     /// Panics if called more than once.
@@ -113,18 +113,18 @@ pub fn aligned_boxed_slice(size: usize, align: usize) -> Option<Box<[u8]>> {
     Some(unsafe { Box::from_raw(slice_ptr) })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 unsafe extern "C" fn malloc(size: usize) -> *mut c_void {
     allocate(size, false).map_or(ptr::null_mut(), |p| p.cast::<c_void>().as_ptr())
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 unsafe extern "C" fn calloc(nmemb: usize, size: usize) -> *mut c_void {
     let Some(size) = nmemb.checked_mul(size) else { return ptr::null_mut() };
     allocate(size, true).map_or(ptr::null_mut(), |p| p.cast::<c_void>().as_ptr())
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 unsafe extern "C" fn __memset_chk(
     dest: *mut c_void,
     val: u8,
@@ -139,7 +139,7 @@ unsafe extern "C" fn __memset_chk(
     dest
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 /// SAFETY: ptr must be null or point to a currently-allocated block returned by allocate (either
 /// directly or via malloc or calloc). Note that this function is called directly from C, so we have
 /// to trust that the C code is doing the right thing; there are checks below which will catch some
@@ -172,11 +172,7 @@ fn allocate(size: usize, zeroed: bool) -> Option<NonNull<usize>> {
     let layout = malloc_layout(size)?;
     // SAFETY: layout is known to have non-zero size.
     let ptr = unsafe {
-        if zeroed {
-            HEAP_ALLOCATOR.alloc_zeroed(layout)
-        } else {
-            HEAP_ALLOCATOR.alloc(layout)
-        }
+        if zeroed { HEAP_ALLOCATOR.alloc_zeroed(layout) } else { HEAP_ALLOCATOR.alloc(layout) }
     };
     let ptr = NonNull::new(ptr)?.cast::<usize>().as_ptr();
     // SAFETY: ptr points to a newly allocated block of memory which is properly aligned
@@ -195,9 +191,5 @@ fn malloc_layout(size: NonZeroUsize) -> Option<Layout> {
 }
 
 const fn const_max_size(a: usize, b: usize) -> usize {
-    if a > b {
-        a
-    } else {
-        b
-    }
+    if a > b { a } else { b }
 }

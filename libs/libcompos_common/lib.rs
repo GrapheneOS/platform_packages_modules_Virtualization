@@ -21,8 +21,12 @@ pub mod compos_client;
 pub mod odrefresh;
 pub mod timeouts;
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use compos_client::{CompOsType, VmParameters};
+
+/// The magic word that is prepended to the sha256 of the secure compilation manifest
+/// before signing and signature verification.
+pub const COMPOS_MANIFEST_MAGIC_PREFIX: &str = "compos_secure_compilation";
 
 /// VSock port that the CompOS server listens on for RPC binder connections. This should be out of
 /// future port range (if happens) that microdroid may reserve for system components.
@@ -37,6 +41,10 @@ pub const COMPOS_DATA_ROOT: &str = "/data/misc/apexdata/com.android.compos";
 /// The sub-directory where we store information relating to the instance of CompOS used for
 /// real compilation.
 pub const CURRENT_INSTANCE_DIR: &str = "current";
+
+/// The sub-directory where we store information relating to the instance of CompOS used for
+/// verified dex2oat compilation.
+pub const DEX2OAT_INSTANCE_DIR: &str = "dex2oat";
 
 /// The sub-directory where we store information relating to the instance of CompOS used for
 /// tests.

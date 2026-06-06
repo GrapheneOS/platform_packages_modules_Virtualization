@@ -36,6 +36,7 @@ import com.android.tradefed.util.RunUtil;
 import com.android.tradefed.util.SearchArtifactUtil;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
@@ -67,6 +68,7 @@ public abstract class MicrodroidHostTestCaseBase extends BaseHostJUnit4Test {
                             * 60
                             * 1000
                             / MICRODROID_COMMAND_RETRY_INTERVAL_MILLIS);
+    private Boolean mIsUpdatableVMSupported;
 
     // We use a map here because the parameterizer `DeviceParameterizedRunner` doesn't support "-"
     // in test names.
@@ -75,16 +77,16 @@ public abstract class MicrodroidHostTestCaseBase extends BaseHostJUnit4Test {
             Map.ofEntries(
                     Map.entry("microdroid", "microdroid"),
                     Map.entry("microdroid_16k", "microdroid_16k"),
-                    Map.entry("android15_66", "microdroid_gki-android15-6.6"));
+                    Map.entry("android15_66", "microdroid_gki-android15-6.6"),
+                    // TODO: b/402758258 - remove this os when GKI supports PKVM-IA
+                    Map.entry("android16_612_desktop", "microdroid_gki-android16-6.12-desktop"),
+                    Map.entry("android17_618", "microdroid_gki-android17-6.18"));
 
     /* Keep this sync with AssignableDevice.aidl */
-    public static final class AssignableDevice {
-        public final String node;
-        public final String dtbo_label;
-
-        public AssignableDevice(String node, String dtbo_label) {
-            this.node = node;
-            this.dtbo_label = dtbo_label;
+    public static record AssignableDevice(String sysfsPath, String dtboLabel) {
+        public static AssignableDevice fromJson(JSONObject jsonObject) throws JSONException {
+            return new AssignableDevice(
+                    jsonObject.getString("node"), jsonObject.getString("dtbo_label"));
         }
     }
 
@@ -197,7 +199,8 @@ public abstract class MicrodroidHostTestCaseBase extends BaseHostJUnit4Test {
     private static String getPathForPackage(ITestDevice device, String packageName)
             throws DeviceNotAvailableException {
         CommandRunner android = new CommandRunner(device);
-        String pathLine = android.run("pm", "path", packageName);
+        android.run("pm", "install-existing", packageName);
+        String pathLine = android.run("pm", "path", "--user", "0", packageName);
         assertWithMessage("Package " + packageName + " not found")
                 .that(pathLine)
                 .startsWith("package:");
@@ -245,24 +248,36 @@ public abstract class MicrodroidHostTestCaseBase extends BaseHostJUnit4Test {
         if (!field.isEmpty()) {
             JSONArray jsonArray = new JSONArray(field);
             for (int i = 0; i < jsonArray.length(); i++) {
-                JSONObject jsonObject = jsonArray.getJSONObject(i);
-                ret.add(
-                        new AssignableDevice(
-                                jsonObject.getString("node"), jsonObject.getString("dtbo_label")));
+                ret.add(AssignableDevice.fromJson(jsonArray.getJSONObject(i)));
             }
         }
         return ret;
     }
 
-    public boolean isUpdatableVmSupported() throws DeviceNotAvailableException {
+    public boolean isUpdatableVmSupported() throws Exception {
+        if (mIsUpdatableVMSupported != null) {
+            return mIsUpdatableVMSupported;
+        }
+        if (getAndroidDevice().getApiLevel() < 35) {
+            mIsUpdatableVMSupported = false;
+            return false;
+        }
         // Updatable VMs are possible iff device supports Secretkeeper.
-        CommandRunner android = new CommandRunner(getDevice());
-        CommandResult result = android.runForResult("service check", SECRETKEEPER_AIDL);
-        assertWithMessage("Failed to run service check. Result= " + result)
-                .that(result.getStatus() == CommandStatus.SUCCESS && result.getExitCode() == 0)
-                .isTrue();
-        boolean is_sk_supported = !result.getStdout().trim().contains("not found");
-        return is_sk_supported;
+        String updatableVM = parseFieldFromVmInfo("Updatable VM is");
+        if (updatableVM.contains("not supported")) {
+            mIsUpdatableVMSupported = false;
+        } else if (updatableVM.contains("supported")) {
+            mIsUpdatableVMSupported = true;
+        } else {
+            // Use `service check` only for backward compatibility.
+            CommandRunner android = new CommandRunner(getDevice());
+            CommandResult result = android.runForResult("service check", SECRETKEEPER_AIDL);
+            assertWithMessage("Failed to run service check. Result= " + result)
+                    .that(result.getStatus() == CommandStatus.SUCCESS && result.getExitCode() == 0)
+                    .isTrue();
+            mIsUpdatableVMSupported = !result.getStdout().trim().contains("not found");
+        }
+        return mIsUpdatableVMSupported;
     }
 
     public List<String> getSupportedOSList() throws Exception {
@@ -292,10 +307,6 @@ public abstract class MicrodroidHostTestCaseBase extends BaseHostJUnit4Test {
     }
 
     protected void assumeVmTypeSupported(String os, boolean protectedVm) throws Exception {
-        // TODO(b/376870129): remove this check
-        if (protectedVm) {
-            assumeFalse("pVMs with 16k kernel are not supported yet :(", os.endsWith("_16k"));
-        }
         assumeTrue(
                 "Microdroid is not supported for specific VM protection type",
                 getAndroidDevice().supportsMicrodroid(protectedVm));

@@ -33,7 +33,6 @@ apex {
     key: "com.android.compos.key",
     certificate: ":com.android.compos.certificate",
 
-    // TODO(b/206618706): make it updatable
     updatable: false,
     future_updatable: false,
     platform_apis: true,
@@ -56,6 +55,7 @@ apex {
         // Adding it explicitly here is required because the existence of
         // it in Microdroid cannot be guaranteed.
         "libminijail",
+        "libcom_android_compos_ffi_c",
     ],
 
     systemserverclasspath_fragments: ["com.android.compos-systemserverclasspath-fragment"],
@@ -82,16 +82,10 @@ prebuilt_etc {
     installable: false,
 }
 
-aconfig_declarations {
-    name: "aconfig_compos_flags",
-    package: "com.android.compos.flags",
-    container: "com.android.compos",
-    srcs: ["compos_flags.aconfig"],
-}
-
-rust_aconfig_library {
-    name: "libaconfig_compos_flags_rust",
-    crate_name: "aconfig_compos_flags_rust",
-    aconfig_declarations: "aconfig_compos_flags",
-    apex_available: ["com.android.compos"],
+sdk {
+    name: "compos-module-sdk",
+    host_supported: true,
+    native_static_libs: [
+        "libcom_android_compos_ffi_cpp_wrapper",
+    ],
 }

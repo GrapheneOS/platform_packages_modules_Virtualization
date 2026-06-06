@@ -16,6 +16,7 @@
 package android.system.virtualizationservice;
 
 import android.system.virtualizationcommon.IEncryptedStoreKEK;
+import android.system.virtualizationservice.AssignableDeviceSelector;
 import android.system.virtualizationservice.CpuOptions;
 import android.system.virtualizationservice.VirtualMachinePayloadConfig;
 
@@ -39,6 +40,12 @@ parcelable VirtualMachineAppConfig {
 
     /** Idsigs for the extra APKs. Must match with the extra_apks in the payload config. */
     List<ParcelFileDescriptor> extraIdsigs;
+
+    /**
+     * Tenant APKs. Must match with the tenant in the payload config, FD is required as otherwise
+     * virtmgr may not have access to open the file
+     */
+    List<ParcelFileDescriptor> tenantApks;
 
     /** Idsigs for the tenant APKs. Must match with the tenant in the payload config. */
     List<ParcelFileDescriptor> tenantIdsigs;
@@ -124,8 +131,8 @@ parcelable VirtualMachineAppConfig {
         /** A disk image containing vendor specific modules. */
         @nullable ParcelFileDescriptor vendorImage;
 
-        /** List of SysFS nodes of devices to be assigned */
-        String[] devices;
+        /** List of devices to be assigned */
+        AssignableDeviceSelector[] devices;
 
         /**
          * Whether the VM should be able to keep its secret when updated, if possible. This
@@ -171,4 +178,26 @@ parcelable VirtualMachineAppConfig {
      * KEK used to set up the encrypted store or {@code null} if encrypted store uses default mode.
      */
     @nullable IEncryptedStoreKEK encryptedStoreKEK;
+
+    /**
+     * Whether to automatically start adbd during boot.
+     *
+     * For non-debuggable VMs this field is ignored.
+     */
+    boolean autoStartAdbd = false;
+
+    /**
+     * Allow crash kernel for debuggable VMs.
+     *
+     * This is only valid if the VM debug level is higher than NONE.
+     */
+    boolean ramdump = true;
+
+    /**
+     * Name of the profile for this VM.
+     *
+     * The VM profile provides a grouping of VM properties (for now only scheduling related) that
+     * can be overridden by OEM/SoC. See android/virtmgr/src/vm_profiles.rs for full documentation.
+     */
+    @nullable String profileName;
 }

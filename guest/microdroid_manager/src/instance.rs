@@ -35,11 +35,12 @@
 
 use crate::ioutil;
 
-use anyhow::{anyhow, bail, Context, Result};
+use crate::tenant::TenancySpec;
+use anyhow::{Context, Result, anyhow, bail};
+use bssl_crypto::aead::{Aead, Aes256Gcm};
 use byteorder::{LittleEndian, ReadBytesExt, WriteBytesExt};
 use dice_driver::DiceDriver;
-use log::warn;
-use openssl::symm::{decrypt_aead, encrypt_aead, Cipher};
+use log::{info, warn};
 use serde::{Deserialize, Serialize};
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -63,6 +64,12 @@ const PARTITION_HEADER_SIZE: u64 = 512;
 
 /// UUID of the partition that microdroid manager uses
 const MICRODROID_PARTITION_UUID: &str = "cf9afe9a-0662-11ec-a329-c32663a09d75";
+
+/// UUID of the partition that instance spec uses
+const INSTANCE_SPEC_PARTITION_UUID: &str = "a0b1c2d3-e4f5-a6b7-c8d9-e0f1a2b3c4d5";
+
+/// Size of the AES256-GCM key
+const AES_256_GCM_KEY_LENGTH: usize = 32;
 
 /// Size of the AES256-GCM tag
 const AES_256_GCM_TAG_LENGTH: usize = 16;
@@ -115,7 +122,7 @@ impl InstanceDisk {
     /// plaintext, although it is stored encrypted. In case when the partition for microdroid
     /// manager doesn't exist, which can happen if it's the first boot, `Ok(None)` is returned.
     pub fn read_microdroid_data(&mut self, dice: &DiceDriver) -> Result<Option<MicrodroidData>> {
-        let (header, offset) = self.locate_microdroid_header()?;
+        let (header, offset) = self.locate_partition_header(MICRODROID_PARTITION_UUID)?;
         if header.is_none() {
             return Ok(None);
         }
@@ -128,14 +135,9 @@ impl InstanceDisk {
         self.file.read_exact(&mut nonce)?;
 
         // Read the encrypted payload
-        let payload_size =
-            header.payload_size as usize - AES_256_GCM_NONCE_LENGTH - AES_256_GCM_TAG_LENGTH;
+        let payload_size = header.payload_size as usize - AES_256_GCM_NONCE_LENGTH;
         let mut data = vec![0; payload_size];
         self.file.read_exact(&mut data)?;
-
-        // Read the tag
-        let mut tag = [0; AES_256_GCM_TAG_LENGTH];
-        self.file.read_exact(&mut tag)?;
 
         // Read the header as well because it's part of the signed data (though not encrypted).
         let mut header = [0; PARTITION_HEADER_SIZE as usize];
@@ -143,9 +145,13 @@ impl InstanceDisk {
         self.file.read_exact(&mut header)?;
 
         // Decrypt and authenticate the data (along with the header).
-        let cipher = Cipher::aes_256_gcm();
-        let key = dice.get_sealing_key(INSTANCE_KEY_IDENTIFIER, cipher.key_len())?;
-        let plaintext = decrypt_aead(cipher, &key, Some(&nonce), &header, &data, &tag)?;
+        let key = dice
+            .get_sealing_key(INSTANCE_KEY_IDENTIFIER, AES_256_GCM_KEY_LENGTH)?
+            .as_ref()
+            .try_into()
+            .context("wrong key size")?;
+        let plaintext =
+            Aes256Gcm::new(&key).open(&nonce, &data, &header).context("could not decrypt")?;
 
         let microdroid_data = ciborium::from_reader(plaintext.as_slice())?;
         Ok(Some(microdroid_data))
@@ -158,7 +164,7 @@ impl InstanceDisk {
         microdroid_data: &MicrodroidData,
         dice: &DiceDriver,
     ) -> Result<()> {
-        let (header, offset) = self.locate_microdroid_header()?;
+        let (header, offset) = self.locate_partition_header(MICRODROID_PARTITION_UUID)?;
 
         let mut data = Vec::new();
         ciborium::into_writer(microdroid_data, &mut data)?;
@@ -185,29 +191,127 @@ impl InstanceDisk {
         self.file.seek(SeekFrom::Start(offset))?;
         self.file.read_exact(&mut header)?;
 
-        // Generate a nonce randomly and recorde it on the disk first.
-        let nonce = rand::random::<[u8; AES_256_GCM_NONCE_LENGTH]>();
+        // Generate a nonce randomly and record it on the disk first.
+        let nonce: [u8; AES_256_GCM_NONCE_LENGTH] = bssl_crypto::rand_array();
         self.file.seek(SeekFrom::Start(offset + PARTITION_HEADER_SIZE))?;
         self.file.write_all(nonce.as_ref())?;
 
-        // Then encrypt and sign the data.
-        let cipher = Cipher::aes_256_gcm();
-        let key = dice.get_sealing_key(INSTANCE_KEY_IDENTIFIER, cipher.key_len())?;
-        let mut tag = [0; AES_256_GCM_TAG_LENGTH];
-        let ciphertext = encrypt_aead(cipher, &key, Some(&nonce), &header, &data, &mut tag)?;
+        // Then encrypt the data.
+        let key = dice
+            .get_sealing_key(INSTANCE_KEY_IDENTIFIER, AES_256_GCM_KEY_LENGTH)?
+            .as_ref()
+            .try_into()
+            .context("wrong key size")?;
+        let ciphertext = Aes256Gcm::new(&key).seal(&nonce, &data, &header);
 
-        // Persist the encrypted payload data and the tag.
+        // Persist the encrypted payload data.
         self.file.write_all(&ciphertext)?;
-        self.file.write_all(&tag)?;
         ioutil::blkflsbuf(&mut self.file)?;
 
         Ok(())
     }
 
+    fn write_partition_data(&mut self, data: &[u8], offset: u64) -> Result<()> {
+        self.file.seek(SeekFrom::Start(offset))?;
+        self.file.write_all(data)?;
+        Ok(())
+    }
+
+    fn read_partition_data(&mut self, data: &mut [u8], offset: u64) -> Result<()> {
+        self.file.seek(SeekFrom::Start(offset))?;
+        self.file.read_exact(data)?;
+        Ok(())
+    }
+
+    /// Reads the instance spec data. The returned data is plaintext.
+    /// In case when the partition doesn't exist, `Ok(None)` is returned.
+    pub fn read_instance_spec(&mut self) -> Result<Option<InstanceSpec>> {
+        let (header, offset) = self.locate_partition_header(INSTANCE_SPEC_PARTITION_UUID)?;
+        let Some(header) = header else {
+            return Ok(None);
+        };
+        let payload_offset = offset + PARTITION_HEADER_SIZE;
+
+        let mut data = vec![0; header.payload_size as usize];
+        self.read_partition_data(&mut data, payload_offset)?;
+
+        let instance_spec = ciborium::from_reader(data.as_slice())?;
+        Ok(Some(instance_spec))
+    }
+
+    // TODO(b/447276387): Check for sufficient disk space before writing instance_spec
+    // TODO(rkrohit): Add a README file explaining the layout of the instance image  it is being
+    // assumed that the instance spec partition is the last partition in the instance image.
+    /// Write or update the instance spec data to the partition. The partition is appended
+    /// if it doesn't exist. The data is stored in plaintext.
+    pub fn write_instance_spec(&mut self, instance_spec: &InstanceSpec) -> Result<()> {
+        let (header, offset) = self.locate_partition_header(INSTANCE_SPEC_PARTITION_UUID)?;
+
+        let mut data = Vec::new();
+        ciborium::into_writer(instance_spec, &mut data)?;
+        let payload_size = data.len() as u64;
+
+        if let Some(header) = header {
+            if header.payload_size != payload_size {
+                // Size changed, update the header
+                info!(
+                    "InstanceSpec payload size changed from {} to {}",
+                    header.payload_size, payload_size
+                );
+                self.write_header_at(
+                    offset,
+                    &Uuid::parse_str(INSTANCE_SPEC_PARTITION_UUID)?,
+                    payload_size,
+                )?;
+            }
+        } else {
+            // Partition doesn't exist, create new header
+            let uuid = Uuid::parse_str(INSTANCE_SPEC_PARTITION_UUID)?;
+            self.write_header_at(offset, &uuid, payload_size)?;
+        }
+
+        self.write_partition_data(&data, offset + PARTITION_HEADER_SIZE)?;
+        ioutil::blkflsbuf(&mut self.file)?;
+
+        Ok(())
+    }
+
+    /// Locate the header of the partition for the given UUID. A pair of `PartitionHeader` and
+    /// the offset of the partition in the disk is returned. If the partition is not found,
+    /// `PartitionHeader` is `None` and the offset points to the empty partition that can be used
+    /// for the partition.
+    fn locate_partition_header(
+        &mut self,
+        uuid_str: &str,
+    ) -> Result<(Option<PartitionHeader>, PartitionOffset)> {
+        let uuid = Uuid::parse_str(uuid_str)?;
+
+        // the first partition header is located just after the disk header
+        let mut header_offset = DISK_HEADER_SIZE;
+        loop {
+            let header = self.read_header_at(header_offset)?;
+            if header.uuid == uuid {
+                // found a matching header
+                return Ok((Some(header), header_offset));
+            } else if header.uuid == Uuid::nil() {
+                // found an empty space
+                return Ok((None, header_offset));
+            }
+            // Move to the next partition. Be careful about overflow.
+            let payload_size = round_to_multiple(header.payload_size, PARTITION_HEADER_SIZE)?;
+            let part_size = payload_size
+                .checked_add(PARTITION_HEADER_SIZE)
+                .ok_or_else(|| anyhow!("partition too large"))?;
+            header_offset = header_offset
+                .checked_add(part_size)
+                .ok_or_else(|| anyhow!("next partition at invalid offset"))?;
+        }
+    }
+
     /// Read header at `header_offset` and parse it into a `PartitionHeader`.
     fn read_header_at(&mut self, header_offset: u64) -> Result<PartitionHeader> {
         assert!(
-            header_offset % PARTITION_HEADER_SIZE == 0,
+            header_offset.is_multiple_of(PARTITION_HEADER_SIZE),
             "header offset {header_offset} is not aligned to 512 bytes"
         );
 
@@ -231,35 +335,6 @@ impl InstanceDisk {
         self.file.write_all(uuid.as_bytes())?;
         self.file.write_u64::<LittleEndian>(payload_size)?;
         Ok(())
-    }
-
-    /// Locate the header of the partition for microdroid manager. A pair of `PartitionHeader` and
-    /// the offset of the partition in the disk is returned. If the partition is not found,
-    /// `PartitionHeader` is `None` and the offset points to the empty partition that can be used
-    /// for the partition.
-    fn locate_microdroid_header(&mut self) -> Result<(Option<PartitionHeader>, PartitionOffset)> {
-        let microdroid_uuid = Uuid::parse_str(MICRODROID_PARTITION_UUID)?;
-
-        // the first partition header is located just after the disk header
-        let mut header_offset = DISK_HEADER_SIZE;
-        loop {
-            let header = self.read_header_at(header_offset)?;
-            if header.uuid == microdroid_uuid {
-                // found a matching header
-                return Ok((Some(header), header_offset));
-            } else if header.uuid == Uuid::nil() {
-                // found an empty space
-                return Ok((None, header_offset));
-            }
-            // Move to the next partition. Be careful about overflow.
-            let payload_size = round_to_multiple(header.payload_size, PARTITION_HEADER_SIZE)?;
-            let part_size = payload_size
-                .checked_add(PARTITION_HEADER_SIZE)
-                .ok_or_else(|| anyhow!("partition too large"))?;
-            header_offset = header_offset
-                .checked_add(part_size)
-                .ok_or_else(|| anyhow!("next partition at invalid offset"))?;
-        }
     }
 }
 
@@ -286,7 +361,7 @@ impl MicrodroidData {
     }
 }
 
-#[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[repr(u8)]
 pub enum EncryptedStoreMode {
     DefaultKey = 0,
@@ -326,15 +401,21 @@ impl ApkData {
     }
 }
 
-#[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ApexData {
     pub name: String,
-    pub manifest_name: Option<String>,
-    pub manifest_version: Option<i64>,
+    pub manifest_name: String,
+    pub manifest_version: i64,
     #[serde(with = "serde_bytes")]
     pub public_key: Vec<u8>,
     #[serde(with = "serde_bytes")]
     pub root_digest: Vec<u8>,
     pub last_update_seconds: u64,
     pub is_factory: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct InstanceSpec {
+    pub tenancy_spec: TenancySpec,
+    // TODO: Define other fields for InstanceSpec
 }

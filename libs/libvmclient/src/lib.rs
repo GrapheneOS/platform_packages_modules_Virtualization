@@ -25,6 +25,7 @@ pub use crate::errors::VmWaitError;
 use crate::sync::Monitor;
 use android_system_virtualizationcommon::aidl::android::system::virtualizationcommon::{
     DeathReason::DeathReason as AidlDeathReason, ErrorCode::ErrorCode as AidlErrorCode,
+    IGuestAgent::IGuestAgent,
 };
 use android_system_virtualizationservice::{
     aidl::android::system::virtualizationservice::{
@@ -41,12 +42,12 @@ use android_system_virtualizationservice::{
 };
 use command_fds::CommandFdExt;
 use log::{info, warn};
-use nix::sys::signal::{killpg, Signal::SIGKILL};
+use nix::sys::signal::{Signal::SIGKILL, killpg};
 use nix::unistd::Pid;
 use nix::unistd::{isatty, tcgetpgrp, tcsetpgrp};
 use rpcbinder::{FileDescriptorTransportMode, RpcSession};
 use shared_child::SharedChild;
-use std::ffi::{c_char, c_int, c_void, CString};
+use std::ffi::{CString, c_char, c_int, c_void};
 use std::io::{self, Read};
 use std::os::fd::RawFd;
 use std::os::unix::process::CommandExt;
@@ -62,6 +63,7 @@ use std::{
 const EARLY_VIRTMGR_PATH: &str = "/apex/com.android.virt/bin/early_virtmgr";
 const VIRTMGR_PATH: &str = "/apex/com.android.virt/bin/virtmgr";
 const VIRTMGR_THREADS: usize = 2;
+const VM_SERVICE_THREADS: usize = 1;
 
 fn posix_pipe() -> Result<(OwnedFd, OwnedFd), io::Error> {
     use nix::fcntl::OFlag;
@@ -73,7 +75,7 @@ fn posix_pipe() -> Result<(OwnedFd, OwnedFd), io::Error> {
 }
 
 fn posix_socketpair() -> Result<(OwnedFd, OwnedFd), io::Error> {
-    use nix::sys::socket::{socketpair, AddressFamily, SockFlag, SockType};
+    use nix::sys::socket::{AddressFamily, SockFlag, SockType, socketpair};
 
     // Create new POSIX socketpair, suitable for use with RpcBinder UDS bootstrap
     // transport. Make it O_CLOEXEC to align with how Rust creates file
@@ -95,7 +97,7 @@ pub type ErrorCallback =
 ///
 /// # Safety
 /// `cb` should be null or a valid function pointer of type `ErrorCallback`
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn get_virtualization_service(
     cb: Option<ErrorCallback>,
     ctx: *mut c_void,
@@ -165,7 +167,7 @@ impl VirtualizationService {
         command.arg0(format!("virtmgr_{prog_name}"));
 
         let process = SharedChild::spawn(&mut command)?;
-        let is_tty = isatty(std::io::stdout().as_raw_fd())?;
+        let is_tty = isatty(std::io::stdout())?;
         let cur_group_id = if is_tty { Some(tcgetpgrp(std::io::stdout())?) } else { None };
         let new_group_id = Pid::from_raw(process.id().try_into().unwrap());
         if is_tty {
@@ -342,7 +344,10 @@ impl VmInstance {
         &self,
         port: u32,
     ) -> Result<Strong<T>, StatusCode> {
-        RpcSession::new().setup_preconnected_client(|| {
+        let rpc_session = RpcSession::new();
+        // Allow the service hosted within the VM to call back into the client.
+        rpc_session.set_max_incoming_threads(VM_SERVICE_THREADS);
+        rpc_session.setup_preconnected_client(|| {
             match self.vm.connectVsock(port as i32) {
                 Ok(vsock) => {
                     // Ownership of the fd is transferred to binder
@@ -359,6 +364,43 @@ impl VmInstance {
     /// Opens a vsock connection to the CID of the VM on the given vsock port.
     pub fn connect_vsock(&self, port: u32) -> BinderResult<ParcelFileDescriptor> {
         self.vm.connectVsock(port as i32)
+    }
+
+    /// Gets the guest agent of the VM.
+    pub fn get_guest_agent(&self) -> BinderResult<Strong<dyn IGuestAgent>> {
+        let port = self.vm.getGuestAgentPort()?;
+        self.connect_service::<dyn IGuestAgent>(port as u32).map_err(Into::into)
+    }
+
+    /// Adds memory backed by the `fd` starting from the `offset` to the guest address space at the
+    /// given range.
+    ///
+    /// On success returns a unique non-negative integer that represents the shared memory. This id
+    /// can be passed to the `remove_memory_mapping` function below to unshare the memory.
+    pub fn add_memory_mapping(
+        &self,
+        fd: File,
+        range_start: u64,
+        range_end: u64,
+        offset: u64,
+        cache_coherent: bool,
+    ) -> BinderResult<i32> {
+        let pfd = ParcelFileDescriptor::new(fd);
+        self.vm.addMemoryToGuest(
+            &pfd,
+            offset as i64,
+            range_start as i64,
+            range_end as i64,
+            cache_coherent,
+        )
+    }
+
+    /// Removes the shared memory (identified by the `memory_id`) from the guest address space.
+    ///
+    /// Note: guest must first relinquish the memory. On pkvm this can be done by issuing
+    /// `ARM_SMCCC_KVM_FUNC_MEM_RELINQUISH` hypercall.
+    pub fn remove_memory_mapping(&self, memory_id: i32) -> BinderResult<()> {
+        self.vm.removeMemoryFromGuest(memory_id)
     }
 }
 
@@ -464,6 +506,11 @@ impl IVirtualMachineCallback for VirtualMachineCallback {
         if let Some(ref callback) = self.client_callback {
             callback.on_died(cid, reason);
         }
+        Ok(())
+    }
+
+    fn onGuestAgentRegistered(&self, _cid: i32, _port: i32) -> BinderResult<()> {
+        // Nothing to do.. for now.
         Ok(())
     }
 }

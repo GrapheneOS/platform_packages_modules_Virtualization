@@ -30,32 +30,47 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeProvider
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputMethodManager
 import android.webkit.WebView
-import com.android.virtualization.terminal.MainActivity.Companion.TAG
+import com.android.virtualization.terminal.Constants.TAG
 import java.io.IOException
 
-class TerminalView(context: Context, attrs: AttributeSet?) :
+open class TerminalView constructor(context: Context, attrs: AttributeSet?) :
     WebView(context, attrs),
     AccessibilityManager.AccessibilityStateChangeListener,
     AccessibilityManager.TouchExplorationStateChangeListener {
+
     private val ctrlKeyHandler: String = readAssetAsString(context, "js/ctrl_key_handler.js")
     private val enableCtrlKey: String = readAssetAsString(context, "js/enable_ctrl_key.js")
     private val disableCtrlKey: String = readAssetAsString(context, "js/disable_ctrl_key.js")
     private val terminalDisconnectCallback: String =
         readAssetAsString(context, "js/terminal_disconnect.js")
     private val terminalClose: String = readAssetAsString(context, "js/terminal_close.js")
+    private val websocketInterceptor: String =
+        readAssetAsString(context, "js/websocket_interceptor.js")
     private val touchToMouseHandler: String =
         readAssetAsString(context, "js/touch_to_mouse_handler.js")
     private val a11yManager =
-        context.getSystemService<AccessibilityManager>(AccessibilityManager::class.java).also {
-            it.addTouchExplorationStateChangeListener(this)
-            it.addAccessibilityStateChangeListener(this)
-        }
+        context.getSystemService<AccessibilityManager>(AccessibilityManager::class.java)
 
     @Throws(IOException::class)
     private fun readAssetAsString(context: Context, filePath: String): String {
         return String(context.assets.open(filePath).readAllBytes())
     }
+
+    open fun showSoftInput() {
+        if (requestFocus()) {
+            val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showSoftInput(this, 0)
+        }
+    }
+
+    open fun hideSoftInput() {
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(windowToken, 0)
+    }
+
+    open var onKeyProcessed: (() -> Unit)? = null
 
     fun mapTouchToMouseEvent() {
         this.evaluateJavascript(touchToMouseHandler, null)
@@ -79,6 +94,10 @@ class TerminalView(context: Context, attrs: AttributeSet?) :
 
     fun terminalClose() {
         this.evaluateJavascript(terminalClose, null)
+    }
+
+    fun injectWebSocketInterceptor() {
+        this.evaluateJavascript(websocketInterceptor, null)
     }
 
     override fun onAccessibilityStateChanged(enabled: Boolean) {
@@ -122,7 +141,8 @@ class TerminalView(context: Context, attrs: AttributeSet?) :
                     return super.onRequestSendAccessibilityEvent(host, child, e)
                 }
                 when (e.eventType) {
-                    AccessibilityEvent.TYPE_ANNOUNCEMENT -> {
+                    // TYPE_ANNOUNCEMENT is deprecated but we use it here only for filtering.
+                    @Suppress("DEPRECATION") AccessibilityEvent.TYPE_ANNOUNCEMENT -> {
                         val text = e.text[0] // there always is a text
                         if (text.length >= TEXT_TOO_LONG_TO_ANNOUNCE) {
                             Log.i(TAG, "Announcement skipped because it's too long: $text")
@@ -136,10 +156,18 @@ class TerminalView(context: Context, attrs: AttributeSet?) :
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        a11yManager.addTouchExplorationStateChangeListener(this)
+        a11yManager.addAccessibilityStateChangeListener(this)
         if (a11yManager.isEnabled) {
             val parent = getParent() as View
             parent.setAccessibilityDelegate(a11yEventFilter)
         }
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        a11yManager.removeTouchExplorationStateChangeListener(this)
+        a11yManager.removeAccessibilityStateChangeListener(this)
     }
 
     private val a11yNodeProvider: AccessibilityNodeProvider =
@@ -184,14 +212,14 @@ class TerminalView(context: Context, attrs: AttributeSet?) :
                         // real WebView whose ID is View.NO_ID as it's at the root of the
                         // virtual view hierarchy. The second one is a virtual view for the
                         // iframe. The latter one's text is set to the command that we give to
-                        // ttyd, which is "login -f droid ...". This is an impl detail which
-                        // doesn't have to be announced.  Replace the text with "Terminal
-                        // display".
+                        // ttyd, which is "/bin/bash -c exec su - droid ...". This is an impl
+                        // detail which doesn't have to be announced.  Replace the text with
+                        // "Terminal display".
                         if (id != NO_ID) {
                             info.setText(null)
-                            info.setContentDescription(getString(R.string.terminal_display))
+                            info.setContentDescription(getString(R.string.terminal_hint_display))
                             // b/376827536
-                            info.setHintText(getString(R.string.double_tap_to_edit_text))
+                            info.setHintText(getString(R.string.terminal_hint_double_tap_to_edit))
                         }
 
                         // These two lines below are to prevent this WebView element from being
@@ -208,9 +236,9 @@ class TerminalView(context: Context, attrs: AttributeSet?) :
                         // Empty line was announced as "space" (via the NBSP character).
                         // Localize the spoken text.
                         if (isEmptyLine(info)) {
-                            info.setContentDescription(getString(R.string.empty_line))
+                            info.setContentDescription(getString(R.string.terminal_hint_empty_line))
                             // b/376827536
-                            info.setHintText(getString(R.string.double_tap_to_edit_text))
+                            info.setHintText(getString(R.string.terminal_hint_double_tap_to_edit))
                         }
 
                     "android.widget.TextView" -> {
@@ -225,7 +253,7 @@ class TerminalView(context: Context, attrs: AttributeSet?) :
                         info.getBoundsInScreen(rect)
                         if (rect.width() == 0) {
                             info.setText(null)
-                            info.setContentDescription(getString(R.string.empty_line))
+                            info.setContentDescription(getString(R.string.terminal_hint_empty_line))
                         }
                         info.isScreenReaderFocusable = false
                     }
@@ -235,8 +263,8 @@ class TerminalView(context: Context, attrs: AttributeSet?) :
                         // ttyd name it as "Terminal input" but it's not i18n'ed. Override it
                         // here for better i18n.
                         info.setText(null)
-                        info.setHintText(getString(R.string.double_tap_to_edit_text))
-                        info.setContentDescription(getString(R.string.terminal_input))
+                        info.setHintText(getString(R.string.terminal_hint_double_tap_to_edit))
+                        info.setContentDescription(getString(R.string.terminal_hint_input))
                         info.isScreenReaderFocusable = true
                         info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_FOCUS)
                     }
@@ -286,10 +314,7 @@ class TerminalView(context: Context, attrs: AttributeSet?) :
     override fun onCreateInputConnection(outAttrs: EditorInfo?): InputConnection? {
         val inputConnection = super.onCreateInputConnection(outAttrs)
         if (outAttrs != null) {
-            outAttrs.inputType =
-                InputType.TYPE_CLASS_TEXT or
-                    InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
-                    InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            outAttrs.inputType = InputType.TYPE_CLASS_TEXT
             outAttrs.imeOptions = EditorInfo.IME_FLAG_FORCE_ASCII
         }
         return inputConnection

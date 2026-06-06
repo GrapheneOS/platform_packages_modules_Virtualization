@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use nix::sys::stat::FileStat;
 use std::fs::File;
 use std::os::unix::fs::FileTypeExt;
@@ -55,7 +55,7 @@ pub fn wait_for_path_disappears<P: AsRef<Path>>(path: P) -> Result<()> {
 /// fstat that accepts a path rather than FD
 pub fn fstat(p: &Path) -> Result<FileStat> {
     let f = File::open(p)?;
-    Ok(nix::sys::stat::fstat(f.as_raw_fd())?)
+    Ok(nix::sys::stat::fstat(f)?)
 }
 
 // From include/uapi/linux/fs.h
@@ -68,6 +68,14 @@ pub fn blkgetsize64(p: &Path) -> Result<u64> {
     let f = File::open(p)?;
     if !f.metadata()?.file_type().is_block_device() {
         bail!("{:?} is not a block device", p);
+    }
+    blkgetsize64_from_file(&f)
+}
+
+/// Gets the size of a block device from a `File` object.
+pub fn blkgetsize64_from_file(f: &File) -> Result<u64> {
+    if !f.metadata()?.file_type().is_block_device() {
+        bail!("not a block device");
     }
     let mut size: usize = 0;
     // SAFETY: kernel copies the return value out to `size`. The file is kept open until the end of

@@ -188,6 +188,11 @@ public class VmShareServiceImpl extends Service {
         }
 
         @Override
+        public void consumeMemory(int sizeBytes) throws RemoteException {
+            mServiceInVm.consumeMemory(sizeBytes);
+        }
+
+        @Override
         public int addInteger(int a, int b) throws RemoteException {
             return mServiceInVm.addInteger(a, b);
         }
@@ -268,6 +273,11 @@ public class VmShareServiceImpl extends Service {
         }
 
         @Override
+        public int getNumCpus() throws RemoteException {
+            throw new UnsupportedOperationException("Not supported");
+        }
+
+        @Override
         public void requestCallback(IAppCallback appCallback) {
             throw new UnsupportedOperationException("Not supported");
         }
@@ -304,6 +314,40 @@ public class VmShareServiceImpl extends Service {
 
         @Override
         public void requestEncryptedStoreSetup() {
+            throw new UnsupportedOperationException("Not supported");
+        }
+
+        @Override
+        public String getHostname() {
+            throw new UnsupportedOperationException("Not supported");
+        }
+
+        @Override
+        public String mountEncryptedAssets(String path) {
+            throw new UnsupportedOperationException("Not supported");
+        }
+
+        @Override
+        public String getselinuxdomain() {
+            throw new UnsupportedOperationException("Not supported");
+        }
+
+        @Override
+        public void startUdsServerWithData(String data) {
+            throw new UnsupportedOperationException("Not supported");
+        }
+
+        @Override
+        public String getPerUserEncryptedStoragePath(int userId) {
+            throw new UnsupportedOperationException("Not supported");
+        }
+
+        @Override
+        public void waitForStorageState(int target_state) {
+            throw new UnsupportedOperationException("Not supported");
+        }
+
+        public String startUdsClientAndGetData() {
             throw new UnsupportedOperationException("Not supported");
         }
     }

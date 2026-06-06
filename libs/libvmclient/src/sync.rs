@@ -34,7 +34,10 @@ impl<T> Monitor<T> {
     /// mutex.
     ///
     /// Blocks until the condition variable is notified and the function returns false.
-    pub fn wait_while(&self, condition: impl FnMut(&mut T) -> bool) -> LockResult<MutexGuard<T>> {
+    pub fn wait_while(
+        &self,
+        condition: impl FnMut(&mut T) -> bool,
+    ) -> LockResult<MutexGuard<'_, T>> {
         self.cv.wait_while(self.state.lock()?, condition)
     }
 
@@ -47,7 +50,7 @@ impl<T> Monitor<T> {
         &self,
         timeout: Duration,
         condition: impl FnMut(&mut T) -> bool,
-    ) -> Result<(MutexGuard<T>, WaitTimeoutResult), PoisonError<MutexGuard<T>>> {
+    ) -> Result<(MutexGuard<'_, T>, WaitTimeoutResult), PoisonError<MutexGuard<'_, T>>> {
         self.cv
             .wait_timeout_while(self.state.lock()?, timeout, condition)
             .map_err(convert_poison_error)

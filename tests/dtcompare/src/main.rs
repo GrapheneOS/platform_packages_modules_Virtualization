@@ -15,9 +15,9 @@
 //! Compare device tree contents.
 //! Allows skipping over fields provided.
 
-use anyhow::anyhow;
 use anyhow::Context;
 use anyhow::Result;
+use anyhow::anyhow;
 use clap::Parser;
 use hex::encode;
 use libfdt::Fdt;

@@ -1,0 +1,470 @@
+/*
+ * Copyright (C) 2025 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.android.virtualization.terminal.new2.ui.main
+
+import android.Manifest
+import android.app.Application
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.hardware.input.InputManager
+import android.os.Build
+import android.util.Log
+import android.view.InputDevice
+import android.view.KeyEvent
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import com.android.virtualization.terminal.Logger
+import com.android.virtualization.terminal.R
+import com.android.virtualization.terminal.new2.core.InstallState
+import com.android.virtualization.terminal.new2.core.Installer
+import com.android.virtualization.terminal.new2.core.TerminalAddress
+import com.android.virtualization.terminal.new2.core.TerminalSession
+import com.android.virtualization.terminal.new2.core.TerminalSessionRepository
+import com.android.virtualization.terminal.new2.core.ThemeRepository
+import com.android.virtualization.terminal.new2.core.VmController
+import com.android.virtualization.terminal.new2.core.VmState
+import com.android.virtualization.terminal.new2.ui.MainActivity
+import com.android.virtualization.terminal.new2.ui.PERMISSIONS
+import com.android.virtualization.terminal.new2.ui.SettingsDestination
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+sealed interface MainUiState {
+    data object Ready : MainUiState
+
+    data object Stopped : MainUiState
+
+    data object Booting : MainUiState
+
+    data class Running(val terminalAddress: TerminalAddress) : MainUiState
+
+    data object Stopping : MainUiState
+
+    sealed interface ErrorHandler {
+        data class ReportBug(val error: Throwable) : ErrorHandler
+
+        data object OomError : ErrorHandler
+    }
+
+    data class Error(val handler: ErrorHandler) : MainUiState
+}
+
+sealed interface DisplayState {
+    data object Hidden : DisplayState
+
+    data object Normal : DisplayState
+
+    data object Minimized : DisplayState
+}
+
+class MainViewModel(application: Application, savedStateHandle: SavedStateHandle) :
+    AndroidViewModel(application) {
+    var hasVmEverStarted = false
+    private var customConfigPath: String? =
+        if (Build.isDebuggable()) savedStateHandle[MainActivity.EXTRA_CONFIG_PATH] else null
+
+    val tabs: StateFlow<List<TerminalSession>> = TerminalSessionRepository.sessions
+    val selectedTabId: StateFlow<String> = TerminalSessionRepository.selectedSessionId
+
+    private val _displayState = MutableStateFlow<DisplayState>(DisplayState.Hidden)
+    val displayState: StateFlow<DisplayState> = _displayState.asStateFlow()
+
+    private val _isFullscreen = MutableStateFlow(false)
+    val isFullscreen: StateFlow<Boolean> = _isFullscreen.asStateFlow()
+
+    private val _isImeVisible = MutableStateFlow(false)
+    val isImeVisible: StateFlow<Boolean> = _isImeVisible.asStateFlow()
+
+    private val _isPanZoomMode = MutableStateFlow(false)
+    val isPanZoomMode: StateFlow<Boolean> = _isPanZoomMode.asStateFlow()
+
+    private val _hasMouse = MutableStateFlow(false)
+    val hasMouse: StateFlow<Boolean> = _hasMouse.asStateFlow()
+
+    private val _hasPhysicalKeyboard = MutableStateFlow(false)
+    val hasPhysicalKeyboard: StateFlow<Boolean> = _hasPhysicalKeyboard.asStateFlow()
+
+    private val _isMouseLocked = MutableStateFlow(false)
+    val isMouseLocked: StateFlow<Boolean> =
+        combine(_isMouseLocked, _hasMouse) { locked, hasMouse -> locked && hasMouse }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    private val _useDisplayAsTouchpad = MutableStateFlow(false)
+    val useDisplayAsTouchpad: StateFlow<Boolean> = _useDisplayAsTouchpad.asStateFlow()
+
+    private val _settingsRequest = MutableStateFlow<SettingsDestination?>(null)
+    val settingsRequest: StateFlow<SettingsDestination?> = _settingsRequest.asStateFlow()
+
+    private val _showSettings = MutableStateFlow(false)
+    val showSettings: StateFlow<Boolean> = _showSettings.asStateFlow()
+
+    private val _isFontAdjustMode = MutableStateFlow(false)
+    val isFontAdjustMode: StateFlow<Boolean> = _isFontAdjustMode.asStateFlow()
+
+    private val _hasMandatoryPermissions = MutableStateFlow(false)
+    val hasMandatoryPermissions: StateFlow<Boolean> = _hasMandatoryPermissions.asStateFlow()
+
+    private val _permissionRequired = MutableStateFlow(false)
+    val permissionRequired: StateFlow<Boolean> = _permissionRequired.asStateFlow()
+
+    private val _snackbarMessage = MutableStateFlow<String?>(null)
+    val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
+
+    private val _errorEvent = MutableSharedFlow<MainUiState.ErrorHandler>(replay = 1)
+    val errorEvent: SharedFlow<MainUiState.ErrorHandler> = _errorEvent.asSharedFlow()
+
+    private var lastOomNotificationTime = 0L
+    private val OOM_NOTIFICATION_THROTTLE_MS = 5000L
+
+    private fun emitErrorEvent(handler: MainUiState.ErrorHandler) {
+        if (handler is MainUiState.ErrorHandler.OomError) {
+            val currentTime = System.currentTimeMillis()
+            if (currentTime - lastOomNotificationTime < OOM_NOTIFICATION_THROTTLE_MS) {
+                return
+            }
+            lastOomNotificationTime = currentTime
+        }
+        Log.i("MainViewModel", "Emitting error event: $handler")
+        viewModelScope.launch { _errorEvent.emit(handler) }
+    }
+
+    fun refreshPermissionState() {
+        val context = getApplication<Application>()
+        // TODO(b/492409159): Remove this check if local network is no longer mandatory
+        _hasMandatoryPermissions.value =
+            context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) ==
+                PackageManager.PERMISSION_GRANTED
+    }
+
+    fun handleIntent(intent: Intent) {
+        if (Build.isDebuggable()) {
+            customConfigPath = intent.getStringExtra(MainActivity.EXTRA_CONFIG_PATH)
+        }
+        if (intent.action == MainActivity.ACTION_OPEN_SETTINGS_PORT) {
+            _settingsRequest.value = SettingsDestination.PortControl
+            _showSettings.value = true
+        } else if (intent.action == MainActivity.ACTION_OPEN_SETTINGS_KEEP_AWAKE) {
+            _settingsRequest.value = SettingsDestination.Advanced
+            _showSettings.value = true
+        } else if (intent.action == Intent.ACTION_VIEW) {
+            intent.data?.let { uri ->
+                if (ThemeRepository.importTheme(getApplication(), uri)) {
+                    _settingsRequest.value = SettingsDestination.Theming
+                    _showSettings.value = true
+                } else {
+                    _snackbarMessage.value =
+                        getApplication<Application>()
+                            .getString(R.string.settings_theming_error_invalid)
+                }
+
+                // Clear the intent to avoid re-handling it on configuration changes.
+                intent.data = null
+                intent.action = null
+            }
+        }
+    }
+
+    fun openSettings(destination: SettingsDestination) {
+        _settingsRequest.value = destination
+        _showSettings.value = true
+    }
+
+    fun clearSettingsRequest() {
+        _settingsRequest.value = null
+    }
+
+    fun setShowSettings(show: Boolean) {
+        _showSettings.value = show
+        if (!show) {
+            clearSettingsRequest()
+        }
+    }
+
+    fun startFontAdjustMode() {
+        _isFontAdjustMode.value = true
+    }
+
+    fun stopFontAdjustMode() {
+        _isFontAdjustMode.value = false
+    }
+
+    fun clearSnackbarMessage() {
+        _snackbarMessage.value = null
+    }
+
+    fun toggleDisplay() {
+        _displayState.value =
+            if (_displayState.value == DisplayState.Hidden) {
+                DisplayState.Normal
+            } else {
+                DisplayState.Hidden
+            }
+    }
+
+    fun setIsFullscreen(enabled: Boolean) {
+        _isFullscreen.value = enabled
+    }
+
+    fun setIsImeVisible(visible: Boolean) {
+        _isImeVisible.value = visible
+    }
+
+    fun setPanZoomMode(enabled: Boolean) {
+        _isPanZoomMode.value = enabled
+    }
+
+    fun setMouseLocked(locked: Boolean) {
+        _isMouseLocked.value = locked
+    }
+
+    fun setUseDisplayAsTouchpad(enabled: Boolean) {
+        _useDisplayAsTouchpad.value = enabled
+    }
+
+    fun addTab() {
+        TerminalSessionRepository.addSession()
+    }
+
+    fun closeTab(id: String) {
+        TerminalSessionRepository.removeSession(id)
+    }
+
+    fun selectTab(id: String) {
+        TerminalSessionRepository.selectSession(id)
+        _displayState.value = DisplayState.Hidden
+    }
+
+    val uiState: StateFlow<MainUiState> =
+        VmController.vmState
+            .map { vmState ->
+                when (vmState) {
+                    is VmState.Ready -> {
+                        if (hasVmEverStarted) {
+                            MainUiState.Stopped
+                        } else {
+                            MainUiState.Ready
+                        }
+                    }
+                    is VmState.Starting -> {
+                        hasVmEverStarted = true
+                        MainUiState.Booting
+                    }
+                    is VmState.Rebooting -> MainUiState.Booting
+                    is VmState.Running -> MainUiState.Running(vmState.terminalAddress)
+                    is VmState.Stopping -> MainUiState.Stopping
+                    is VmState.Stopped -> {
+                        if (hasVmEverStarted) {
+                            MainUiState.Stopped
+                        } else {
+                            MainUiState.Ready
+                        }
+                    }
+                    is VmState.Error -> {
+                        setIsImeVisible(false)
+                        val handler =
+                            if (vmState.cause is VmController.OomException) {
+                                MainUiState.ErrorHandler.OomError
+                            } else {
+                                MainUiState.ErrorHandler.ReportBug(vmState.cause)
+                            }
+                        MainUiState.Error(handler)
+                    }
+                }
+            }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = MainUiState.Ready,
+            )
+
+    fun startVm() {
+        if (!hasMandatoryPermissions.value) {
+            return
+        }
+        _permissionRequired.value = false
+        viewModelScope.launch { VmController.start(customConfigPath) }
+    }
+
+    fun onPermissionGranted() {
+        refreshPermissionState()
+        _permissionRequired.value = false
+    }
+
+    fun onPermissionDenied() {
+        refreshPermissionState()
+        _permissionRequired.value = false
+    }
+
+    fun stopVm() {
+        VmController.stop()
+    }
+
+    fun restartVm() {
+        hasVmEverStarted = false
+        TerminalSessionRepository.reset()
+        if (VmController.vmState.value is VmState.Rebooting) {
+            VmController.reset()
+        } else {
+            stopVm()
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        VmController.stop()
+    }
+
+    init {
+        VmController.reset()
+
+        val context = getApplication<Application>()
+        _permissionRequired.value =
+            PERMISSIONS.any { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        refreshPermissionState()
+
+        viewModelScope.launch {
+            Logger.oomEvents.collect { emitErrorEvent(MainUiState.ErrorHandler.OomError) }
+        }
+
+        viewModelScope.launch {
+            VmController.vmState.collect { vmState ->
+                if (vmState is VmState.Error) {
+                    val handler =
+                        if (vmState.cause is VmController.OomException) {
+                            MainUiState.ErrorHandler.OomError
+                        } else {
+                            MainUiState.ErrorHandler.ReportBug(vmState.cause)
+                        }
+                    emitErrorEvent(handler)
+                }
+            }
+        }
+
+        val inputManager = context.getSystemService(InputManager::class.java)
+        val mouseDeviceIds = mutableSetOf<Int>()
+        val keyboardDeviceIds = mutableSetOf<Int>()
+        val updateDeviceStatus = {
+            val currentIds = inputManager.inputDeviceIds.toSet()
+            // Remove devices that are no longer connected
+            mouseDeviceIds.retainAll(currentIds)
+            keyboardDeviceIds.retainAll(currentIds)
+
+            // Add devices that are currently identified as a mouse or keyboard
+            for (id in currentIds) {
+                val device = inputManager.getInputDevice(id) ?: continue
+                if (device.isVirtual) continue
+
+                if (device.sources and InputDevice.SOURCE_MOUSE == InputDevice.SOURCE_MOUSE) {
+                    mouseDeviceIds.add(id)
+                }
+
+                // Only consider real keyboards that have control, alt, and esc keys.
+                // This filters out internal system buttons (power, volume).
+                val isKeyboard =
+                    (device.sources and InputDevice.SOURCE_KEYBOARD) ==
+                        InputDevice.SOURCE_KEYBOARD &&
+                        device
+                            .hasKeys(
+                                KeyEvent.KEYCODE_CTRL_LEFT,
+                                KeyEvent.KEYCODE_ALT_LEFT,
+                                KeyEvent.KEYCODE_ESCAPE,
+                            )
+                            .all { it }
+                if (isKeyboard) {
+                    keyboardDeviceIds.add(id)
+                }
+            }
+            val wasPhysicalKeyboardConnected = _hasPhysicalKeyboard.value
+            _hasPhysicalKeyboard.value = keyboardDeviceIds.isNotEmpty()
+            if (!wasPhysicalKeyboardConnected && _hasPhysicalKeyboard.value) {
+                _isImeVisible.value = false
+            }
+            _hasMouse.value = mouseDeviceIds.isNotEmpty()
+        }
+        updateDeviceStatus()
+        inputManager.registerInputDeviceListener(
+            object : InputManager.InputDeviceListener {
+                override fun onInputDeviceAdded(deviceId: Int) {
+                    updateDeviceStatus()
+                }
+
+                override fun onInputDeviceRemoved(deviceId: Int) {
+                    updateDeviceStatus()
+                }
+
+                override fun onInputDeviceChanged(deviceId: Int) {
+                    updateDeviceStatus()
+                }
+            },
+            null,
+        )
+
+        // Observe installation and UI states to manage VM lifecycle.
+        viewModelScope.launch {
+            hasMandatoryPermissions.collectLatest { hasMandatory ->
+                if (hasMandatory) {
+                    launch {
+                        Installer.installState.collectLatest { installState ->
+                            if (installState is InstallState.Installed) {
+                                // Reset sessions to start fresh upon installation completion.
+                                TerminalSessionRepository.reset()
+
+                                // Once installed, start observing UI state and trigger VM startup
+                                // whenever it returns to a Ready state.
+                                uiState.collect { state ->
+                                    if (state is MainUiState.Ready) {
+                                        startVm()
+                                    }
+                                }
+                            } else {
+                                // If installation is removed or checking, reset flags and UI.
+                                hasVmEverStarted = false
+                                _showSettings.value = false
+                            }
+                        }
+                    }
+
+                    launch { VmController.sessionDiscarded.collect { id -> closeTab(id) } }
+                    launch {
+                        VmController.vmState.collect { state ->
+                            if (state is VmState.Rebooting) {
+                                restartVm()
+                            }
+                        }
+                    }
+                    launch {
+                        TerminalSessionRepository.sessions.collect { sessions ->
+                            if (sessions.isEmpty()) {
+                                stopVm()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

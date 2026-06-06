@@ -5,6 +5,7 @@ package {
 rust_defaults {
     name: "virtualizationmanager_defaults",
     crate_name: "virtualizationmanager",
+    crate_root: "src/main.rs",
     defaults: [
         "avf_build_flags_rust",
         "secretkeeper_use_latest_hal_aidl_rust",
@@ -24,11 +25,15 @@ rust_defaults {
     },
     prefer_rlib: true,
     rustlibs: [
+        "android.frameworks.stats-V2-rust",
+        "android.hardware.security.secureclock-V1-rust",
+        "android.hardware.virtualization.capabilities.capabilities_service-V1-rust",
         "android.system.virtualizationcommon-rust",
         "android.system.virtualizationservice-rust",
         "android.system.virtualizationservice_internal-rust",
         "android.system.virtualmachineservice-rust",
         "android.os.permissions_aidl-rust",
+        "libavf_aconfig_flags_rust",
         "libandroid_logger",
         "libanyhow",
         "libapkverify",
@@ -40,15 +45,17 @@ rust_defaults {
         "libcrosvm_control_static",
         "libcommand_fds",
         "libdisk",
+        "libdm_rust",
         "libdropbox_rs",
         "libglob",
         "libhex",
         "libhypervisor_props",
+        "libindexmap",
         "liblibc",
         "liblog_rust",
         "libmicrodroid_metadata",
         "libmicrodroid_payload_config",
-        "libnested_virt",
+        "libhw_timeout_multiplier",
         "libnix",
         "libonce_cell",
         "libpsi_rs",
@@ -80,12 +87,12 @@ rust_defaults {
     shared_libs: [
         "libselinux",
     ],
+    srcs: [":security_vm_instance_id"],
 }
 
 rust_binary {
     name: "virtmgr",
     defaults: ["virtualizationmanager_defaults"],
-    srcs: ["src/main.rs"],
     apex_available: ["com.android.virt"],
 }
 
@@ -116,25 +123,7 @@ rust_test {
         ":test_avf_debug_policy_without_ramdump",
         ":test_avf_debug_policy_with_adb",
         ":test_avf_debug_policy_without_adb",
+        ":test_avf_reference_dt_fs",
     ],
     test_suites: ["general-tests"],
-}
-
-cc_fuzz {
-    name: "virtualizationmanager_fuzzer",
-    defaults: ["service_fuzzer_defaults"],
-    srcs: ["fuzzer.cpp"],
-    static_libs: [
-        "android.system.virtualizationservice-ndk",
-        "android.system.virtualizationcommon-ndk",
-        "libbase",
-    ],
-    shared_libs: [
-        "libbinder_ndk",
-        "libbinder_rpc_unstable",
-        "liblog",
-    ],
-    fuzz_config: {
-        cc: ["android-kvm@google.com"],
-    },
 }

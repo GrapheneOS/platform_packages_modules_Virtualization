@@ -17,83 +17,156 @@
 <resources xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="app_name" msgid="5597111707986572208">"Útstöð"</string>
-    <string name="terminal_display" msgid="4810127497644015237">"Skjár útstöðvar"</string>
-    <string name="terminal_input" msgid="4602512831433433551">"Bendill"</string>
-    <string name="empty_line" msgid="5012067143408427178">"Auð lína"</string>
-    <string name="double_tap_to_edit_text" msgid="2344363097580051316">"Ýttu tvisvar til að slá inn ílag"</string>
-    <string name="installer_title_text" msgid="500663060973466805">"Setja upp Linux-útstöð"</string>
-    <string name="installer_desc_text_format" msgid="5935117404303982823">"Þú þarft að sækja um <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> af gögnum í gegnum netið til að ræsa Linux-útstöð.\nViltu halda áfram?"</string>
-    <string name="installer_wait_for_wifi_checkbox_text" msgid="5812378362605046639">"Sækja með Wi-Fi eingöngu"</string>
-    <string name="installer_install_button_enabled_text" msgid="6142090640081511103">"Setja upp"</string>
-    <string name="installer_install_button_disabled_text" msgid="8651445004125422467">"Setur upp"</string>
-    <string name="installer_install_network_error_message" msgid="6483202005746623398">"Uppsetning tókst ekki sökum netkerfisvillu. Athugaðu tenginguna og reyndu aftur."</string>
-    <string name="installer_notif_title_text" msgid="471160690081159042">"Setur upp Linux-útstöð"</string>
-    <string name="installer_notif_desc_text" msgid="2353770076549425837">"Linux-útstöð ræsist að uppsetningu lokinni"</string>
-    <string name="installer_error_network" msgid="5627330072955876676">"Uppsetning tókst ekki sökum netkerfisvillu"</string>
-    <string name="installer_error_no_wifi" msgid="1180164894845030969">"Uppsetning tókst ekki vegna þess að Wi-Fi er ekki tiltækt"</string>
-    <string name="installer_error_unknown" msgid="5657920711470180224">"Uppsetning tókst ekki. Reyndu aftur"</string>
     <string name="action_settings" msgid="5729342767795123227">"Stillingar"</string>
-    <string name="action_display" msgid="8487008779926038139">"Skjár"</string>
-    <string name="vm_creation_message" msgid="6594953532721367502">"Undirbýr útstöð"</string>
-    <string name="vm_stop_message" msgid="3978349856095529255">"Stöðvar tengi"</string>
-    <string name="vm_error_message" msgid="5231867246177661525">"Tengi hrundi"</string>
-    <string name="settings_disk_resize_title" msgid="8648082439414122069">"Breyta stærð disks"</string>
-    <string name="settings_disk_resize_sub_title" msgid="568100064927028058">"Breyta stærð rótardeildar"</string>
-    <string name="settings_disk_resize_resize_message" msgid="5990475712303845087">"Stærð disks stillt"</string>
-    <string name="settings_disk_resize_resize_gb_assigned_format" msgid="109301857555401579">"<xliff:g id="ASSIGNED_SIZE">‎%1$s‎</xliff:g> úthlutað"</string>
-    <string name="settings_disk_resize_resize_gb_max_format" msgid="6221210151688630371">"<xliff:g id="MAX_SIZE">‎%1$s‎</xliff:g> hámark"</string>
-    <string name="settings_disk_resize_not_enough_space_message" msgid="6977611919841042576">"Ekki nægt geymslurými í tækinu til að breyta stærð disks"</string>
-    <string name="settings_disk_resize_resize_cancel" msgid="2182388126941686562">"Hætta við"</string>
-    <string name="settings_disk_resize_resize_restart_vm_to_apply" msgid="6651018335906339973">"Nota"</string>
-    <string name="settings_disk_resize_resize_confirm_dialog_message" msgid="6906352501525496328">"Útstöðin verður endurræst til að breyta stærk disks"</string>
-    <string name="settings_disk_resize_resize_confirm_dialog_confirm" msgid="7347432999245803583">"Staðfesta"</string>
-    <string name="settings_port_forwarding_title" msgid="4971368519093858377">"Gáttarstýring"</string>
-    <string name="settings_port_forwarding_sub_title" msgid="6547942778715654953">"Leyfa hlustunargáttir/hafna hlustunargáttum"</string>
-    <string name="settings_port_forwarding_active_ports_title" msgid="1841436780635889858">"Hlustunargáttir"</string>
-    <string name="settings_port_forwarding_active_ports_content" msgid="1818090784030797758">"<xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>)"</string>
-    <string name="settings_port_forwarding_other_enabled_ports_title" msgid="2644381842623436676">"Vistaðar leyfðar gáttir"</string>
-    <string name="settings_port_forwarding_other_enabled_port_add_button" msgid="4402301203801949152">"Bæta við"</string>
-    <string name="settings_port_forwarding_other_enabled_port_close_button" msgid="8475029060852721339">"Eyða <xliff:g id="PORT_NUMBER">%d</xliff:g>"</string>
-    <string name="settings_port_forwarding_dialog_title" msgid="2734992099990516463">"Leyfa nýja gátt"</string>
-    <string name="settings_port_forwarding_dialog_textview_hint" msgid="3514035855169269600">"Slá inn nýtt gáttarnúmer"</string>
-    <string name="settings_port_forwarding_dialog_save" msgid="1097831033824718393">"Vista"</string>
-    <string name="settings_port_forwarding_dialog_cancel" msgid="1972597831318470889">"Hætta við"</string>
-    <string name="settings_port_forwarding_dialog_error_invalid_input" msgid="7589299096002468249">"Sláðu inn númer"</string>
-    <string name="settings_port_forwarding_dialog_error_invalid_port_range" msgid="6682935312557379651">"Ógilt númer tengis"</string>
-    <string name="settings_port_forwarding_dialog_error_existing_port" msgid="768426750758769928">"Tengi er þegar til"</string>
-    <string name="settings_port_forwarding_notification_title" msgid="6950621555592547524">"Útstöðin bað um að opna nýja gátt"</string>
-    <string name="settings_port_forwarding_notification_content" msgid="779450349212040908">"Gátt sem beðið var um: <xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>)"</string>
-    <string name="settings_port_forwarding_notification_accept" msgid="3571520986524038185">"Samþykkja"</string>
-    <string name="settings_port_forwarding_notification_deny" msgid="636848749634710403">"Hafna"</string>
+    <string name="permission_dlg_title_required" msgid="7330907054330473886">"Heimildar krafist"</string>
+    <string name="permission_dlg_message_required" msgid="7912498378440483592">"Ústöð þarf eftirfarandi heimildir til að virka rétt: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
+    <string name="permission_snkbar_message_missing" msgid="4744825588569702643">"Eftirfarandi heimildir vantar. Veittu þær í stillingum: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
+    <string name="permission_screen_title_required_nearby_devices" msgid="4359578610884771259">"Heimild fyrir nálæg tæki er áskilin"</string>
+    <string name="permission_screen_message_required_nearby_devices" msgid="3325660162281238504">"Útstöð krefst heimildar fyrir nálæg tæki til að virka rétt."</string>
+    <string name="installer_desc" msgid="3104802716504777741">"Þú þarft að sækja um <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> af gögnum í gegnum netið til að ræsa Linux-útstöð.\nViltu halda áfram?"</string>
+    <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"Sækja með Wi-Fi eingöngu"</string>
+    <string name="installer_btn_install" msgid="1249687873554194768">"Setja upp"</string>
+    <string name="installer_btn_cancel" msgid="3560257458966328733">"Hætta við uppsetningu"</string>
+    <string name="installer_dlg_title_cancel_install" msgid="2347901416414323603">"Hætta við uppsetningu?"</string>
+    <string name="installer_dlg_message_cancel_install" msgid="7122895060756794760">"Niðurhal verður stöðvað og framvinda glatast."</string>
+    <string name="installer_dlg_btn_cancel_install" msgid="7061500109118550183">"Stöðva niðurhal"</string>
+    <string name="installer_dlg_btn_continue_install" msgid="4038480932377540963">"Halda áfram"</string>
+    <string name="installer_snkbar_error_no_wifi" msgid="152342982965575969">"Uppsetning tókst ekki vegna þess að Wi-Fi er ekki tiltækt"</string>
+    <string name="installer_snkbar_error_unknown" msgid="2448220084258837513">"Tókst ekki að setja upp. Reyndu aftur"</string>
+    <string name="installer_snkbar_error_no_space" msgid="2980013654869871281">"Uppsetning mistókst vegna skorts á diskplássi."</string>
+    <string name="installer_snkbar_action_storage" msgid="3154991131973261946">"Stjórna geymslurými"</string>
+    <string name="installer_msg_mobile_data" msgid="3235093415908956584">"Niðurhal heldur áfram með farsímagögnum..."</string>
+    <string name="installer_msg_waiting_network" msgid="5866026140340225420">"Beðið eftir að nettenging verði endurheimt..."</string>
+    <string name="terminal_hint_display" msgid="7172326332224647219">"Skjár útstöðvar"</string>
+    <string name="terminal_hint_input" msgid="1959459646864329623">"Bendill"</string>
+    <string name="terminal_hint_empty_line" msgid="8470507412532518466">"Auð lína"</string>
+    <string name="terminal_hint_double_tap_to_edit" msgid="1037121969537824275">"Ýttu tvisvar til að slá inn"</string>
+    <string name="terminal_message_connecting" msgid="72536438793490067">"Tengist útstöð..."</string>
+    <string name="terminal_message_disconnected" msgid="8719198973044940614">"Ústöð aftengd."</string>
+    <string name="terminal_message_initializing" msgid="7698390216220661908">"Frumstillir útstöð..."</string>
+    <string name="terminal_hint_btn_close_tab" msgid="7115224975024567306">"Loka flipa"</string>
+    <string name="terminal_hint_btn_add_tab" msgid="4403197195697434349">"Bæta flipa við"</string>
+    <string name="terminal_dlg_title_close_tab" msgid="2050519010340063337">"Loka flipa?"</string>
+    <string name="terminal_dlg_message_close_tab" msgid="1213619281725952067">"Viltu örugglega loka þessum flipa?"</string>
+    <string name="terminal_dlg_btn_close" msgid="4405346002372728095">"Loka"</string>
+    <!-- no translation found for terminal_title_tab_list (878172633467972411) -->
+    <skip />
+    <string name="dispctrl_hint_exit_zoom" msgid="7232909119093538640">"Loka aðdráttar-/hreyfihliðrunarstillingu"</string>
+    <string name="dispctrl_hint_enter_zoom" msgid="5027238651229217214">"Fara í aðdráttar-/hreyfihliðrunarstillingu"</string>
+    <string name="dispctrl_hint_hide_keyboard" msgid="2504262077594922683">"Fela lyklaborð"</string>
+    <string name="dispctrl_hint_show_keyboard" msgid="1394238386037527248">"Sýna lyklaborð"</string>
+    <string name="dispctrl_hint_release_mouse" msgid="1638307883312450668">"Sleppa mús"</string>
+    <string name="dispctrl_hint_lock_mouse" msgid="6856828666411170848">"Læsa mús"</string>
+    <string name="dispctrl_hint_trackpad_mode_off" msgid="7227336875637687013">"Slökkva á snertiflatarstillingu"</string>
+    <string name="dispctrl_hint_trackpad_mode_on" msgid="4375109482589523855">"Kveikja á snertiflatarstillingu"</string>
+    <string name="dispctrl_hint_close" msgid="1033994310925288456">"Loka skjástýringum"</string>
+    <string name="dispctrl_hint_options" msgid="2890925103856317346">"Birtingarvalkostir"</string>
+    <string name="modifierkeys_hint_prev_page" msgid="4608921241544139080">"Fyrri síða"</string>
+    <string name="modifierkeys_hint_next_page" msgid="290308355838833285">"Næsta síða"</string>
+    <string name="notif_action_close" msgid="4558449096473933447">"Loka"</string>
+    <string name="notif_channel_long_running" msgid="185537295740208377">"Langvarandi verkefni"</string>
+    <string name="notif_channel_system_events" msgid="3104042511095878110">"Kerfistilvik"</string>
+    <string name="notif_port_title_request" msgid="7779691701150579835">"Ný gátt opnuð"</string>
+    <string name="notif_port_content_request" msgid="5762561378331864279">"Gátt <xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>) er nú opin. Viltu leyfa framsendingu?"</string>
+    <string name="notif_port_action_accept" msgid="3820564627354207468">"Samþykkja"</string>
+    <string name="notif_port_action_deny" msgid="8360517228582217225">"Hafna"</string>
+    <string name="notif_btn_retry" msgid="6376023692126285362">"Reyna aftur"</string>
+    <string name="notif_terminal_status_channel_id" msgid="1354694854639584368">"Staða útstöðvar"</string>
+    <string name="notif_keep_awake_channel_id" msgid="5299581301990946341">"Halda virku"</string>
+    <string name="notif_port_forwarding_channel_id" msgid="1711769547950910898">"Framsending gáttar"</string>
+    <string name="notif_terminal_app_status_installing_content" msgid="7152102758294473183">"Uppsetning útstöðvar stendur yfir"</string>
+    <string name="notif_terminal_app_status_starting_content" msgid="2984219358045243153">"Útstöð er að ræsast"</string>
+    <string name="notif_terminal_app_status_running_content" msgid="2841714963415326151">"Útstöð er í gangi"</string>
+    <string name="notif_terminal_app_status_shutting_down_content" msgid="6324214533238993691">"Útstöð er að lokast"</string>
+    <string name="settings_title" msgid="3035373808103055663">"Stillingar"</string>
+    <string name="settings_btn_back_desc" msgid="6283250947670033793">"Til baka"</string>
+    <string name="settings_advanced_title" msgid="1935607224859850897">"Ítarlegir"</string>
+    <string name="settings_advanced_memory_title" msgid="8796464072611711320">"Stærð minnis"</string>
+    <string name="settings_advanced_memory_valid_range" msgid="5430734730161446612">"Gilt svið: <xliff:g id="MEMORY_RANGE">%1$s</xliff:g>"</string>
+    <string name="settings_console_type_title" msgid="6436746841321565740">"Gerð stjórnborðs"</string>
+    <string name="settings_console_type_ttyd" msgid="6068245651961952764">"ttyd (sjálfgefið)"</string>
+    <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-stjórnborð"</string>
+    <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"Kveikja á virtio-stjórnborði?"</string>
+    <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"Ef kveikt er á virtio-stjórnborði tengist það beint við stjórnborð sýndarvélarinnar. Slökkt verður á mörgum flipum og sjálfvirkri innskráningu. Þú þarft að skrá þig inn handvirkt (sjálfgefið notandanafn/aðgangsorð: droid / droid). Breytingarnar taka gildi næst þegar þú ræsir Terminal-forritið."</string>
+    <string name="settings_display_resolution_title" msgid="2299422750697419842">"Skjáupplausn"</string>
+    <string name="settings_display_resolution_full" msgid="1934435847075952454">"Heildaraðgangur"</string>
+    <string name="settings_display_resolution_half" msgid="8817295705374047791">"Miðjubrot"</string>
+    <string name="settings_display_resolution_quarter" msgid="3705900552539109641">"Ársfjórðungur"</string>
+    <string name="settings_display_resolution_full_hint" msgid="5979427185150015339">"Afköst kunna að versna."</string>
+    <string name="settings_display_resolution_half_hint" msgid="7952269802485928968">"Mælt með"</string>
+    <string name="settings_display_resolution_quarter_hint" msgid="770354668663140131">"Gæði kunna að versna."</string>
+    <string name="fullscreen_enter" msgid="1119690834808193718">"Allur skjárinn"</string>
+    <string name="fullscreen_exit" msgid="2180595836197188247">"Hætta að nota allan skjáinn"</string>
+    <string name="settings_keep_awake_title" msgid="2658491842018373579">"Ekki fara í biðstöðu"</string>
+    <string name="settings_keep_awake_off" msgid="1013961007629731438">"Slökkt"</string>
+    <string name="settings_keep_awake_1m" msgid="3252559467576414987">"1 mínúta"</string>
+    <string name="settings_keep_awake_5m" msgid="7257186967244534919">"5 mínútur"</string>
+    <string name="settings_keep_awake_10m" msgid="4482250137254948195">"10 mínútur"</string>
+    <string name="settings_keep_awake_30m" msgid="1416475563920477304">"30 mínútur"</string>
+    <string name="settings_keep_awake_1h" msgid="1896550289890397648">"1 klukkustund"</string>
+    <string name="settings_keep_awake_2h" msgid="5992998660827367630">"2 klst."</string>
+    <string name="settings_keep_awake_6h" msgid="5046933582122793047">"6 klukkustundir"</string>
+    <string name="settings_keep_awake_1d" msgid="7827787379531259589">"1 dagur"</string>
+    <string name="settings_keep_awake_battery_warning" msgid="5479518792086179864">"Viðvörun: Ef þú kveikir á „Halda vakandi“ mun það hafa veruleg áhrif á rafhlöðuendingu þar sem það kemur í veg fyrir að tækið fari í svefnstillingu."</string>
+    <string name="notif_keep_awake_active" msgid="7857677816675880040">"Útstöð heldur tækinu vakandi"</string>
+    <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"Slökkva"</string>
+    <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"Stillingar"</string>
+    <string name="settings_port_title" msgid="6973105037111811149">"Gáttarstýring"</string>
+    <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Hlustunargáttir"</string>
+    <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"Vistaðar leyfðar gáttir"</string>
+    <string name="settings_port_btn_add" msgid="5837833933842937774">"Bæta við"</string>
+    <string name="settings_port_btn_delete" msgid="6435164142887621535">"Eyða <xliff:g id="PORT_NUMBER">%d</xliff:g>"</string>
+    <string name="settings_port_dlg_title_add" msgid="4498153850743551094">"Leyfa nýja gátt"</string>
+    <string name="settings_port_dlg_hint_port_number" msgid="2531576518648009431">"Slá inn nýtt gáttarnúmer"</string>
+    <string name="settings_port_dlg_btn_save" msgid="1098574146560965765">"Vista"</string>
+    <string name="settings_port_dlg_btn_cancel" msgid="2389094302460919188">"Hætta við"</string>
+    <string name="settings_port_dlg_error_invalid_input" msgid="8547523480571131695">"Sláðu inn númer"</string>
+    <string name="settings_port_dlg_error_invalid_range" msgid="5104349284627455025">"Ógilt gáttarnúmer"</string>
+    <string name="settings_port_dlg_error_existing" msgid="1821993705509289688">"Gátt er þegar til"</string>
+    <string name="settings_port_message_empty" msgid="9197003967311264281">"Engin gátt er opin"</string>
     <string name="settings_recovery_title" msgid="6586840079226383285">"Endurheimt"</string>
-    <string name="settings_recovery_sub_title" msgid="3906996270508262595">"Endurheimtarkostir deildar"</string>
-    <string name="settings_recovery_reset_title" msgid="5388842560910568731">"Endurstilla í upprunalega útgáfu"</string>
-    <string name="settings_recovery_reset_sub_title" msgid="1079896907344675995">"Fjarlægja öll gögn"</string>
-    <string name="settings_recovery_reset_dialog_title" msgid="874946981716251094">"Endurstilla útstöð"</string>
-    <string name="settings_recovery_reset_dialog_message" msgid="851530339815113000">"Gögn verða fjarlægð"</string>
-    <string name="settings_recovery_reset_dialog_confirm" msgid="6916237820754131902">"Endurstilla"</string>
-    <string name="settings_recovery_reset_dialog_cancel" msgid="1666264288208459725">"Hætta við"</string>
-    <string name="settings_recovery_reset_dialog_backup_option" msgid="2079431035205584614">"Afrita gögn á <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
-    <string name="settings_recovery_error_due_to_backup" msgid="9034741074141274096">"Endurheimt tókst ekki sökum afritunarvillu"</string>
-    <string name="settings_recovery_error" msgid="2451912941535666379">"Endurheimt mistókst"</string>
-    <string name="settings_recovery_error_during_removing_backup" msgid="2447990797766248691">"Ekki tókst að fjarlægja afrituð gögn"</string>
-    <string name="settings_recovery_remove_backup_title" msgid="1540850288876158899">"Fjarlægja afrituð gögn"</string>
-    <string name="settings_recovery_remove_backup_sub_title" msgid="7791375988320242059">"Fjarlægja <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
+    <string name="settings_recovery_title_reset" msgid="1444631721892180834">"Endurstilla í upprunalega útgáfu"</string>
+    <string name="settings_recovery_dlg_title_reset" msgid="4134032634578348207">"Endurstilla útstöð"</string>
+    <string name="settings_recovery_dlg_btn_reset" msgid="4785899192976879993">"Endurstilla"</string>
+    <string name="settings_recovery_dlg_option_backup" msgid="6673986997439944131">"Afrita gögn á <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
+    <string name="settings_recovery_dlg_title_remove_backup" msgid="4140921418062326033">"Fjarlægja afrituð gögn"</string>
+    <string name="settings_recovery_dlg_message_remove_backup" msgid="1194814751247447332">"Fjarlægja <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
+    <string name="settings_recovery_title_remove_backup" msgid="366592364579970048">"Fjarlægja afrituð gögn"</string>
+    <string name="settings_recovery_dlg_title_reset_confirm" msgid="4757660230389635241">"Endurstilla útstöð?"</string>
+    <string name="settings_recovery_dlg_message_reset_confirm" msgid="3836389956069677997">"Ertu viss um að þú viljir endurstilla útstöð í upprunalega útgáfu?"</string>
+    <string name="settings_recovery_dlg_message_reset_warning" msgid="4385303861371558628">"Þú þarft að sækja mynd af útstöðinni aftur."</string>
+    <string name="settings_graphics_title" msgid="6759950044864342703">"Hraðara myndefni"</string>
+    <string name="settings_graphics_renderer_software" msgid="7063975624150283761">"Hugbúnaðarteiknun"</string>
+    <string name="settings_graphics_renderer_gpu" msgid="6477160098761221443">"Hröð skjákortsteiknun"</string>
+    <string name="settings_graphics_dlg_title_restart" msgid="1151250622175027452">"Endurræsing er nauðsynleg"</string>
+    <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"Nauðsynlegt er að endurræsa útstöð til að nota þetta."</string>
+    <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"Endurræsa núna"</string>
+    <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"Seinna"</string>
+    <string name="settings_theming_title" msgid="3492991542904668500">"Þemu"</string>
+    <string name="settings_theming_dark_title" msgid="2838813019095650400">"Dökkt þema"</string>
+    <string name="settings_theming_light_title" msgid="802420526965083485">"Ljóst þema"</string>
+    <string name="settings_theming_follow_dark" msgid="1950894914514922618">"Nota þema sem er valið fyrir dökka stillingu"</string>
+    <string name="settings_theming_follow_light" msgid="9058867046037385530">"Nota þema sem er valið fyrir ljósa stillingu"</string>
+    <string name="settings_theming_btn_download" msgid="5198342078664934474">"Sækja fleiri þemu"</string>
+    <string name="settings_theming_download_hint" msgid="2384995866294706745">"Sæktu þemu á Alacritty-sniði."</string>
+    <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"Eyða þemanu <xliff:g id="THEME_NAME">%s</xliff:g>"</string>
+    <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"Eyða þema?"</string>
+    <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"Ertu viss um að þú viljir eyða þemanu „<xliff:g id="THEME_NAME">%s</xliff:g>“?"</string>
+    <string name="settings_theming_error_invalid" msgid="602865748856200614">"Ógilt þema"</string>
+    <string name="settings_theming_suffix_preset" msgid="2830858685642242046">" (forstilling)"</string>
+    <string name="settings_theming_suffix_invalid" msgid="4594250661282501205">" (ógilt)"</string>
+    <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"Staðlað dökkt (forstilling)"</string>
+    <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"Staðlað ljóst (forstilling)"</string>
+    <string name="settings_theming_intent_label" msgid="8903269210322901503">"Flytja inn þema tengis"</string>
+    <!-- no translation found for settings_font_size_title (3864320418441448348) -->
+    <skip />
+    <!-- no translation found for settings_font_size_label (3951588460605735693) -->
+    <skip />
     <string name="error_title" msgid="405150657301906598">"Óleiðréttanleg villa"</string>
-    <string name="error_desc" msgid="4588252235686826721">"Ekki tókst að endurheimta eftir villu.\nÞú getur prófað að endurræsa útstöðina eða velja einn af endurheimtarkostunum.\nEf allar tilraunir mistakast skaltu hreinsa öll gögn með því að kveikja/slökkva á Linux-útstöð í forritunarvalkostum."</string>
-    <string name="error_code" msgid="3585291676855383649">"Villukóði: <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>
-    <string name="upgrade_title" msgid="2882073508237099774">"Uppfærðu í nýrri stöð"</string>
+    <string name="error_btn_report_bug" msgid="3105758036477373014">"Tilkynna villu"</string>
+    <string name="error_btn_settings" msgid="2671379594530556201">"Stillingar"</string>
+    <string name="error_oom_message" msgid="6421871661085894625">"Minni er á þrotum. Prófaðu að auka stærð vinnsluminnisins."</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"Linux-stöð sem þú varst að nota er úrelt. Uppfærðu til að halda áfram.\nGögn verða afrituð á <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
-    <string name="upgrade_button" msgid="2118716848859611704">"Uppfæra"</string>
-    <string name="upgrade_error" msgid="8195371718626852651">"Ekki tókst að uppfæra"</string>
-    <string name="service_notification_settings" msgid="1437365721184401135">"Stillingar"</string>
-    <string name="service_notification_title" msgid="2918088850910713393">"Útstöð er í gangi"</string>
-    <string name="service_notification_content" msgid="5772901142342308273">"Smelltu til að opna útstöðina"</string>
-    <string name="service_notification_quit_action" msgid="4888327875869277455">"Loka"</string>
-    <string name="service_notification_close_title" msgid="1442526433361428844">"Terminal er að loka"</string>
-    <string name="service_notification_force_quit_action" msgid="3462226330416157775">"Þvinga fram lokun"</string>
-    <string name="virgl_enabled" msgid="5242525588039698086">"Kveikt er á <xliff:g id="ID_1">VirGL</xliff:g>"</string>
-    <string name="notification_channel_long_running_name" msgid="7916541360369402952">"Langvarandi verkefni"</string>
-    <string name="notification_channel_system_events_name" msgid="1004951444029742137">"Kerfistilvik"</string>
-    <string name="tab_default_title" msgid="2300417689389397930">"Flipi"</string>
+    <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"Uppfæra"</string>
+    <string name="mouse_lock_release_hint" msgid="3568671647600437563">"Ýttu á Ctrl+Alt til að losa músarlæsingu"</string>
 </resources>

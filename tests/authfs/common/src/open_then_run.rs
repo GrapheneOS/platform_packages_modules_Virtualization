@@ -18,8 +18,8 @@
 //! descriptors to the specified command. When passing the file descriptors, they are mapped to the
 //! specified numbers in the child process.
 
-use anyhow::{bail, Context, Result};
-use clap::{parser::ValuesRef, Arg, ArgAction};
+use anyhow::{Context, Result, bail};
+use clap::{Arg, ArgAction, parser::ValuesRef};
 use command_fds::{CommandFdExt, FdMapping};
 use log::{debug, error};
 use std::fs::OpenOptions;

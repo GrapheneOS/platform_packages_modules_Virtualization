@@ -14,82 +14,141 @@
 
 //! Page table management.
 
-use crate::arch::x86_64::paging::{Descriptor, MapError, MemoryRegion};
-use core::result;
+use super::idmap::{IdMap, MapError};
+use crate::mmu::{MmuOps, MmuResult};
+use core::arch::x86_64::_mm_mfence;
+use core::ops::Range;
+use x86_64::addr::VirtAddr;
+use x86_64::registers::model_specific::{Efer, EferFlags};
+use x86_64::structures::paging::page::PageRangeInclusive;
+use x86_64::structures::paging::page_table::{PageTableEntry, PageTableFlags};
+use x86_64::structures::paging::{Page, Size4KiB};
 
-type Result<T> = result::Result<T, MapError>;
+/// Software bit used to indicate a device that should be lazily mapped.
+const MMIO_LAZY_MAP_FLAG: PageTableFlags = PageTableFlags::BIT_9;
+
+const DEVICE_LAZY: PageTableFlags =
+    MMIO_LAZY_MAP_FLAG.union(PageTableFlags::WRITABLE).union(PageTableFlags::NO_CACHE);
+const DEVICE: PageTableFlags = DEVICE_LAZY.union(PageTableFlags::PRESENT);
+
+const RODATA: PageTableFlags = PageTableFlags::PRESENT;
+const DATA: PageTableFlags = RODATA.union(PageTableFlags::WRITABLE);
+const CODE: PageTableFlags = PageTableFlags::PRESENT;
+
+fn nxe_supported() -> bool {
+    Efer::read().contains(EferFlags::NO_EXECUTE_ENABLE)
+}
 
 /// High-level API for managing MMU mappings.
-#[derive(Default)]
-pub struct PageTable {}
+pub struct PageTable {
+    idmap: IdMap,
+    nx_flag: PageTableFlags,
+}
 
-impl Drop for PageTable {
-    fn drop(&mut self) {
-        // TODO(b/354116267): implement for x86_64
+impl Default for PageTable {
+    fn default() -> Self {
+        Self {
+            idmap: IdMap::new(),
+            nx_flag: if nxe_supported() {
+                PageTableFlags::NO_EXECUTE
+            } else {
+                PageTableFlags::empty()
+            },
+        }
     }
 }
 
-impl PageTable {
-    /// Activates the page table.
-    ///
-    /// # Safety
-    ///
-    /// The caller must ensure that the PageTable instance has valid and identical mappings for the
-    /// code being currently executed. Otherwise, the Rust execution model (on which the borrow
-    /// checker relies) would be violated.
-    pub unsafe fn activate(&mut self) {}
+impl MmuOps for PageTable {
+    // # SAFETY
+    // Caller should guarantee switching to a different translation is safe.
+    unsafe fn activate(&mut self) {
+        // SAFETY: the caller of this unsafe function asserts that switching to a different
+        // translation is safe.
+        unsafe { self.idmap.activate() }
+    }
 
-    /// Maps the given range of virtual addresses to the physical addresses as lazily mapped
-    /// nGnRE device memory.
-    pub fn map_device_lazy(&mut self, _range: &MemoryRegion) -> Result<()> {
+    fn mark_as_lazy_device(&mut self, range: &Range<usize>) -> MmuResult<()> {
+        self.idmap.map_range(&mut as_page_range(range), DEVICE_LAZY.union(self.nx_flag))?;
         Ok(())
     }
 
-    /// Maps the given range of virtual addresses to the physical addresses as valid device
-    /// nGnRE device memory.
-    pub fn map_device(&mut self, _range: &MemoryRegion) -> Result<()> {
+    fn map_device(&mut self, range: &Range<usize>) -> MmuResult<()> {
+        self.idmap.map_range(&mut as_page_range(range), DEVICE.union(self.nx_flag))?;
         Ok(())
     }
 
-    /// Maps the given range of virtual addresses to the physical addresses as non-executable
-    /// and writable normal memory.
-    pub fn map_data(&mut self, _range: &MemoryRegion) -> Result<()> {
+    fn map_device_expect_lazy(&mut self, range: &Range<usize>) -> MmuResult<()> {
+        let mut region = as_page_range(range);
+
+        self.idmap.modify_range(&mut region, |pte: &mut PageTableEntry| {
+            let flags = pte.flags();
+            if !flags.contains(MMIO_LAZY_MAP_FLAG) || flags.contains(PageTableFlags::PRESENT) {
+                return Err(MapError::PteUpdateFault(pte.clone()));
+            }
+            pte.set_flags(PageTableFlags::PRESENT);
+            Ok(())
+        })?;
         Ok(())
     }
 
-    /// Maps the given range of virtual addresses to the physical addresses as non-executable,
-    /// read-only and writable-clean normal memory.
-    pub fn map_data_dbm(&mut self, _range: &MemoryRegion) -> Result<()> {
+    fn map_data(&mut self, range: &Range<usize>) -> MmuResult<()> {
+        self.idmap.map_range(&mut as_page_range(range), DATA.union(self.nx_flag))?;
         Ok(())
     }
 
-    /// Maps the given range of virtual addresses to the physical addresses as read-only
-    /// normal memory.
-    pub fn map_code(&mut self, _range: &MemoryRegion) -> Result<()> {
+    fn map_data_track_dirty_state(&mut self, range: &Range<usize>) -> MmuResult<()> {
+        // X86 doesn't require dirty stracking in software.
+        self.map_data(range)
+    }
+
+    fn map_code(&mut self, range: &Range<usize>) -> MmuResult<()> {
+        self.idmap.map_range(&mut as_page_range(range), CODE)?;
         Ok(())
     }
 
-    /// Maps the given range of virtual addresses to the physical addresses as non-executable
-    /// and read-only normal memory.
-    pub fn map_rodata(&mut self, _range: &MemoryRegion) -> Result<()> {
+    fn map_rodata(&mut self, range: &Range<usize>) -> MmuResult<()> {
+        self.idmap.map_range(&mut as_page_range(range), RODATA.union(self.nx_flag))?;
         Ok(())
     }
 
-    /// Applies the provided updater function to a number of PTEs corresponding to a given memory
-    /// range.
-    pub fn modify_range<F>(&mut self, _range: &MemoryRegion, _f: &F) -> Result<()>
-    where
-        F: Fn(&MemoryRegion, &mut Descriptor, usize) -> result::Result<(), ()>,
-    {
+    fn mark_data_dirty(&mut self, _range: &Range<usize>) -> MmuResult<()> {
+        // NOP for x86 as there is no need for dirty tracking in software.
         Ok(())
     }
 
-    /// Applies the provided callback function to a number of PTEs corresponding to a given memory
-    /// range.
-    pub fn walk_range<F>(&self, _range: &MemoryRegion, _f: &F) -> Result<()>
-    where
-        F: Fn(&MemoryRegion, &Descriptor, usize) -> result::Result<(), ()>,
-    {
+    fn unmap(&mut self, range: &Range<usize>) -> MmuResult<()> {
+        self.idmap.unmap_range(&mut as_page_range(range))?;
         Ok(())
     }
+
+    fn sync_dirty_state(&mut self) -> MmuResult<()> {
+        // Memory barrier to ensure all hardware updates to the page table have been
+        // observed before accessing PTE.
+        // SAFETY: memory barrer instruction
+        unsafe {
+            _mm_mfence();
+        }
+        Ok(())
+    }
+
+    fn flush_dirty_pages(&mut self, _range: &Range<usize>) -> MmuResult<()> {
+        // NOP for x86. No need for selective data cache flush as x86 cache
+        // coherency protocols take care of data consistency.
+        Ok(())
+    }
+}
+
+impl Drop for PageTable {
+    fn drop(&mut self) {
+        // SAFETY: Static PT is untouched and still valid.
+        unsafe {
+            self.idmap.deactivate();
+        }
+    }
+}
+
+fn as_page_range(range: &Range<usize>) -> PageRangeInclusive<Size4KiB> {
+    let start_page = Page::containing_address(VirtAddr::new(range.start as u64));
+    let end_page = Page::containing_address(VirtAddr::new((range.end - 1) as u64));
+    Page::range_inclusive(start_page, end_page)
 }

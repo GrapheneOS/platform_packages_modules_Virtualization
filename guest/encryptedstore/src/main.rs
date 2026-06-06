@@ -25,25 +25,55 @@ use android_system_virtualizationcommon::aidl::android::system::virtualizationco
 use android_system_virtualization_internal::aidl::android::system::virtualization::internal::IVmInternalService::{IVmInternalService, VM_INTERNAL_SERVICE_SOCKET_NAME};
 use anyhow::{anyhow, ensure, Context, Result};
 use binder::Strong;
-use clap::arg;
+use clap::Parser;
 use dm::{crypt::CipherType, util};
 use log::{error, info, warn};
 use rpcbinder::RpcSession;
-use rustutils::system_properties;
-use std::ffi::CString;
+use rustutils::android::system_properties;
+use std::collections::HashSet;
 use std::fs::{self, create_dir_all, OpenOptions};
-use std::io::{Error, Read, Write};
+use std::io::Read;
+use std::io::Write;
 use std::os::android::fs::MetadataExt;
-use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{FileTypeExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::LazyLock;
+use tenant_management::{DirSpec, ensure_users_dir_permissions, sync_dirs};
+use encryptedstore_query::{needs_formatting, UNFORMATTED_STORAGE_MAGIC};
 
 const E2FSCK_BIN: &str = "/system/bin/e2fsck";
 const MK2FS_BIN: &str = "/system/bin/mke2fs";
 const RESIZE2FS_BIN: &str = "/system/bin/resize2fs";
-const UNFORMATTED_STORAGE_MAGIC: &str = "UNFORMATTED-STORAGE";
+
+#[derive(Parser, Debug)]
+#[command(name = "encryptedstore")]
+struct Cli {
+    #[arg(long, value_name = "FILE", help = "the block device backing the encrypted storage")]
+    blkdevice: PathBuf,
+
+    #[arg(long, value_name = "KEY", help = "key (in hex) equivalent to 32 bytes)")]
+    key: String,
+
+    #[arg(long, value_name = "MOUNTPOINT", help = "mount point for the storage")]
+    mountpoint: PathBuf,
+
+    #[arg(
+        long = "config-dir",
+        value_name = "DIR_SPECS",
+        help = "Configure directories as 'name:uid:gid', comma-separated.\
+        Creates specified directories with the specified owner and group.",
+        value_delimiter = ','
+    )]
+    config_dirs: Vec<DirSpec>,
+
+    #[arg(
+        long = "dm-default-key",
+        value_name = "DM_DEFAULT_KEY",
+        help = "Use dm-default-key for encryption."
+    )]
+    dm_default_key: bool,
+}
 
 static INTERNAL_CONNECTION: LazyLock<Strong<dyn IVmInternalService>> = LazyLock::new(|| {
     warn!("acquiring new connection to IVmInternalService");
@@ -82,24 +112,41 @@ fn main() {
 fn try_main() -> Result<()> {
     info!("Starting encryptedstore binary");
 
-    let matches = clap_command().get_matches();
+    let cli = Cli::parse();
 
-    let blkdevice = Path::new(matches.get_one::<String>("blkdevice").unwrap());
-    let key = matches.get_one::<String>("key").unwrap();
-    let mountpoint = Path::new(matches.get_one::<String>("mountpoint").unwrap());
+    let blkdevice = &cli.blkdevice;
+    let key = &cli.key;
+    let mountpoint = &cli.mountpoint;
+    let config_dir_specs = &cli.config_dirs;
+    validate_unique_dir_names(config_dir_specs)?;
+
     // Note this error context is used in MicrodroidTests.
-    encryptedstore_init(blkdevice, key, mountpoint).with_context(|| {
+    encryptedstore_init(blkdevice, key, mountpoint, cli.dm_default_key).with_context(|| {
         format!("Unable to initialize encryptedstore on {blkdevice:?} & mount at {mountpoint:?}")
     })?;
+
+    if !config_dir_specs.is_empty() {
+        let tenants_dir = mountpoint.join("storage_de");
+        if !tenants_dir.exists() {
+            info!("Creating directory for per-user storage: {tenants_dir:?}");
+            fs::create_dir(&tenants_dir)
+                .with_context(|| format!("Failed to create directory {}", tenants_dir.display()))?;
+            ensure_users_dir_permissions(&tenants_dir)
+                .context("Failed to set up storage_de directory permissions")?;
+        }
+        sync_dirs(&tenants_dir, config_dir_specs)?;
+    }
     Ok(())
 }
 
-fn clap_command() -> clap::Command {
-    clap::Command::new("encryptedstore").args(&[
-        arg!(--blkdevice <FILE> "the block device backing the encrypted storage").required(true),
-        arg!(--key <KEY> "key (in hex) equivalent to 32 bytes)").required(true),
-        arg!(--mountpoint <MOUNTPOINT> "mount point for the storage").required(true),
-    ])
+fn validate_unique_dir_names(dir_specs: &[DirSpec]) -> Result<()> {
+    let mut seen_names = HashSet::with_capacity(dir_specs.len());
+    for spec in dir_specs {
+        if !seen_names.insert(&spec.name) {
+            return Err(anyhow!("Duplicate config-dir name found: {}", spec.name));
+        }
+    }
+    Ok(())
 }
 
 /// Gets the parent block device name from a partition name.
@@ -153,7 +200,12 @@ fn set_queue_tunable(device_path: &Path, tunable: &str, value: &str) -> Result<(
     Ok(())
 }
 
-fn encryptedstore_init(blkdevice: &Path, key: &str, mountpoint: &Path) -> Result<()> {
+fn encryptedstore_init(
+    blkdevice: &Path,
+    key: &str,
+    mountpoint: &Path,
+    dm_default_key: bool,
+) -> Result<()> {
     ensure!(
         std::fs::metadata(blkdevice)
             .with_context(|| format!("Failed to get metadata of {blkdevice:?}"))?
@@ -167,10 +219,19 @@ fn encryptedstore_init(blkdevice: &Path, key: &str, mountpoint: &Path) -> Result
     set_queue_tunable(blkdevice, "rq_affinity", "2")
         .context("Failed to set rq_affinity for virtio-blk device")?;
 
+    // The raw disk contains "UNFORMATTED_STORAGE_MAGIC" to indicate we need to format the crypt
+    // device. This is an indication that its setup has never been done. Zero it & set it up!
     let needs_formatting =
-        needs_formatting(blkdevice).context("Unable to check if formatting is required")?;
-    let crypt_device =
-        enable_crypt(blkdevice, key, "cryptdev").context("Unable to map crypt device")?;
+        needs_formatting(blkdevice).context("Unable to check if data device is unformatted")?;
+    if needs_formatting {
+        zeroize_header(blkdevice).context("Zeroing the header")?;
+    }
+    let crypt_device = if dm_default_key {
+        enable_dm_default_key(blkdevice, key, "defaultkey")
+            .context("Unable to map dm_default_key device")?
+    } else {
+        enable_crypt(blkdevice, key, "crypt").context("Unable to map crypt device")?
+    };
 
     // Set read_ahead_kb for the newly created dm-crypt device (e.g., dm-6)
     set_queue_tunable(&crypt_device, "read_ahead_kb", "512")
@@ -179,7 +240,7 @@ fn encryptedstore_init(blkdevice: &Path, key: &str, mountpoint: &Path) -> Result
     // We might need to format it with filesystem if this is a "seen-for-the-first-time" device.
     if needs_formatting {
         info!("Freshly formatting the crypt device");
-        format_ext4(&crypt_device)?;
+        format_ext4(&crypt_device, dm_default_key)?;
     } else {
         info!("Running e2fsck before potential resize");
         e2fsck(&crypt_device).context("e2fsck failed before potential resize")?;
@@ -198,6 +259,16 @@ fn encryptedstore_init(blkdevice: &Path, key: &str, mountpoint: &Path) -> Result
     mount(&crypt_device, mountpoint)
         .with_context(|| format!("Unable to mount {crypt_device:?}"))?;
     ensure_root_dir_status(mountpoint)?;
+    if dm_default_key {
+        let dir_path = mountpoint.join("users");
+        if !dir_path.exists() {
+            info!("Creating directory for per-user storage: {dir_path:?}");
+            fs::create_dir(&dir_path)
+                .with_context(|| format!("Failed to create directory {}", dir_path.display()))?;
+        }
+        ensure_users_dir_permissions(&dir_path)
+            .context("Failed to set up users directory permissions")?;
+    }
     if cfg!(long_running_vms) {
         system_properties::write("microdroid_manager.encrypted_store.status", "mounted")
             .context("failed to write microdroid_metadata.encryptedstore_store.status sysprop")?;
@@ -252,27 +323,31 @@ fn enable_crypt(data_device: &Path, key: &str, name: &str) -> Result<PathBuf> {
     dm.create_crypt_device(name, &target).context("Failed to create dm-crypt device")
 }
 
-// The disk contains UNFORMATTED_STORAGE_MAGIC to indicate we need to format the crypt device.
-// This function looks for it, zeroing it, if present.
-fn needs_formatting(data_device: &Path) -> Result<bool> {
+fn enable_dm_default_key(data_device: &Path, key: &str, name: &str) -> Result<PathBuf> {
+    let dev_size = util::blkgetsize64(data_device)?;
+    let key = hex::decode(key).context("Unable to decode hex key")?;
+
+    let target = dm::defaultkey::DmDefaultKeyTargetBuilder::default()
+        .data_device(data_device, dev_size)
+        .cipher(CipherType::AES256XTS)
+        .key(&key)
+        .build()
+        .context("Couldn't build the DmDefaultKey target")?;
+    let dm = dm::DeviceMapper::new()?;
+    dm.create_default_key_device(name, &target).context("Failed to create dm-defaultkey device")
+}
+
+fn zeroize_header(data_device: &Path) -> Result<()> {
     let mut file = OpenOptions::new()
-        .read(true)
         .write(true)
         .open(data_device)
         .with_context(|| format!("Failed to open {data_device:?}"))?;
 
-    let mut buf = [0; UNFORMATTED_STORAGE_MAGIC.len()];
-    file.read_exact(&mut buf)?;
-
-    if buf == UNFORMATTED_STORAGE_MAGIC.as_bytes() {
-        buf.fill(0);
-        file.write_all(&buf)?;
-        return Ok(true);
-    }
-    Ok(false)
+    file.write_all(&[0; UNFORMATTED_STORAGE_MAGIC.len()])?;
+    Ok(())
 }
 
-fn format_ext4(device: &Path) -> Result<()> {
+fn format_ext4(device: &Path, dm_default_key: bool) -> Result<()> {
     let root_dir_uid_gid = format!(
         "root_owner={}:{}",
         microdroid_uids::ROOT_UID,
@@ -284,7 +359,8 @@ fn format_ext4(device: &Path) -> Result<()> {
          * extents: Not enabling extents reduces the coverage of metadata checksumming.
          * 64bit: larger fields afforded by this feature enable full-strength checksumming.
          */
-        "-O metadata_csum, extents, 64bit",
+        &("-O metadata_csum, extents, 64bit".to_owned()
+            + if dm_default_key { ", encrypt" } else { "" }),
         "-b 4096", // block size in the filesystem,
         "-E",
         &root_dir_uid_gid,
@@ -299,20 +375,34 @@ fn format_ext4(device: &Path) -> Result<()> {
     Ok(())
 }
 
+// Run `cmd` with both stdout and stderr set to the same pipe to get a combined output.
+fn execute_with_combined_output(mut cmd: Command) -> Result<(std::process::ExitStatus, Vec<u8>)> {
+    let (mut r, w) = std::io::pipe().context("failed to create pipe")?;
+    let mut child = cmd.stdout(w.try_clone()?).stderr(w).spawn().context("failed to spawn")?;
+    // Make sure write end of pipe is dropped by this process.
+    std::mem::drop(cmd);
+    let mut output = Vec::new();
+    r.read_to_end(&mut output).context("failed to read from pipe")?;
+    let status = child.wait().context("failed to wait")?;
+    Ok((status, output))
+}
+
 fn e2fsck(device: &Path) -> Result<()> {
     info!("Running e2fsck");
-    let status = Command::new(E2FSCK_BIN)
-        .arg("-fvy")
-        .arg(device)
-        .status()
-        .context("failed to execute e2fsck")?;
+    let (status, output) = execute_with_combined_output({
+        let mut cmd = Command::new(E2FSCK_BIN);
+        cmd.arg("-fvy").arg(device);
+        cmd
+    })
+    .context("failed to execute e2fsck")?;
+    let output_string = String::from_utf8_lossy(&output[..]);
 
     if status.success() {
-        info!("e2fsck was successful");
+        info!("e2fsck was successful. stdout/stderr:\n\n{output_string}");
         return Ok(());
     }
 
-    info!("e2fsck wasn't successful");
+    error!("e2fsck wasn't successful ({status}). stdout/stderr:\n\n{output_string}");
     let mut exit_code = i32::MAX;
     let result = match status.code() {
         Some(code) => {
@@ -320,7 +410,6 @@ fn e2fsck(device: &Path) -> Result<()> {
             if code & (FsckExitCode::ErrorsLeftUncorrected as i32) != 0 {
                 Err(anyhow!("File system errors left uncorrected: {code}"))
             } else {
-                warn!("e2fsck exited with exitCode: {code}");
                 Ok(())
             }
         }
@@ -364,40 +453,25 @@ fn resize_fs(device: &Path) -> Result<bool> {
 
 fn mount(source: &Path, mountpoint: &Path) -> Result<()> {
     create_dir_all(mountpoint).with_context(|| format!("Failed to create {:?}", &mountpoint))?;
-    let mount_options = CString::new(
-        "fscontext=u:object_r:encryptedstore_fs:s0,context=u:object_r:encryptedstore_file:s0,discard",
-    )
-    .unwrap();
-    let source = CString::new(source.as_os_str().as_bytes())?;
-    let mountpoint = CString::new(mountpoint.as_os_str().as_bytes())?;
-    let fstype = CString::new("ext4").unwrap();
-
-    // SAFETY: The source, target and filesystemtype are valid C strings. For ext4, data is expected
-    // to be a C string as well, which it is. None of these pointers are retained after mount
-    // returns.
-    let ret = unsafe {
-        libc::mount(
-            source.as_ptr(),
-            mountpoint.as_ptr(),
-            fstype.as_ptr(),
-            libc::MS_NOSUID | libc::MS_NODEV | libc::MS_NOEXEC,
-            mount_options.as_ptr() as *const std::ffi::c_void,
-        )
-    };
-    if ret < 0 {
-        Err(Error::last_os_error()).context("mount failed")
-    } else {
-        Ok(())
-    }
+    use nix::mount::MsFlags;
+    nix::mount::mount(
+        Some(source),
+        mountpoint,
+        Some(c"ext4"),
+        MsFlags::MS_NOSUID | MsFlags::MS_NODEV | MsFlags::MS_NOEXEC,
+        Some(c"fscontext=u:object_r:encryptedstore_fs:s0,context=u:object_r:encryptedstore_file:s0,discard"),
+    )?;
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::Cli;
+    use clap::CommandFactory;
 
     #[test]
     fn verify_command() {
         // Check that the command parsing has been configured in a valid way.
-        clap_command().debug_assert();
+        Cli::command().debug_assert();
     }
 }

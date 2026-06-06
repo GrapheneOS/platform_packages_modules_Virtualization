@@ -84,6 +84,22 @@ pub fn attach<P: AsRef<Path>>(
     size_limit: u64,
     options: &LoopConfigOptions,
 ) -> Result<LoopDevice> {
+    let backing_file = OpenOptions::new()
+        .read(true)
+        .write(options.writable)
+        .custom_flags(if options.direct_io { O_DIRECT } else { 0 })
+        .open(&path)
+        .context(format!("failed to open {:?}", path.as_ref()))?;
+    attach_file(&backing_file, offset, size_limit, options)
+}
+
+/// Creates a loop device and attach the given `backing_file` as the backing store.
+pub fn attach_file(
+    backing_file: &File,
+    offset: u64,
+    size_limit: u64,
+    options: &LoopConfigOptions,
+) -> Result<LoopDevice> {
     // Attaching a file to a loop device can make a race condition; a loop device number obtained
     // from LOOP_CTL_GET_FREE might have been used by another thread or process. In that case the
     // subsequent LOOP_CONFIGURE ioctl returns with EBUSY. Try until it succeeds.
@@ -97,7 +113,7 @@ pub fn attach<P: AsRef<Path>>(
 
     let begin = Instant::now();
     loop {
-        match try_attach(&path, offset, size_limit, options) {
+        match try_attach(backing_file, offset, size_limit, options) {
             Ok(loop_device) => return Ok(loop_device),
             Err(e) => {
                 if begin.elapsed() > TIMEOUT {
@@ -115,8 +131,8 @@ const LOOP_DEV_PREFIX: &str = "/dev/loop";
 #[cfg(target_os = "android")]
 const LOOP_DEV_PREFIX: &str = "/dev/block/loop";
 
-fn try_attach<P: AsRef<Path>>(
-    path: P,
+fn try_attach(
+    backing_file: &File,
     offset: u64,
     size_limit: u64,
     options: &LoopConfigOptions,
@@ -131,12 +147,6 @@ fn try_attach<P: AsRef<Path>>(
     let num = loop_ctl_get_free(&ctrl_file).context("Failed to get free loop device")?;
 
     // Construct the loop_info64 struct
-    let backing_file = OpenOptions::new()
-        .read(true)
-        .write(options.writable)
-        .custom_flags(if options.direct_io { O_DIRECT } else { 0 })
-        .open(&path)
-        .context(format!("failed to open {:?}", path.as_ref()))?;
     let mut config = loop_config::new_zeroed();
     config.fd = backing_file.as_raw_fd() as u32;
     config.block_size = 4096;

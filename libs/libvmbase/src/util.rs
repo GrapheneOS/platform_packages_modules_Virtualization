@@ -14,7 +14,6 @@
 
 //! Utility functions.
 
-use crate::arch::paging::MemoryRegion;
 use core::ops::Range;
 
 /// Computes the largest multiple of the provided alignment smaller or equal to the address.
@@ -47,11 +46,7 @@ pub const fn align_up(addr: usize, alignment: usize) -> Option<usize> {
 /// Returns `None` if the alignment isn't a power of two.
 #[allow(dead_code)] // Currently unused but might be needed again.
 const fn align_down(addr: usize, alignment: usize) -> Option<usize> {
-    if !alignment.is_power_of_two() {
-        None
-    } else {
-        Some(unchecked_align_down(addr, alignment))
-    }
+    if !alignment.is_power_of_two() { None } else { Some(unchecked_align_down(addr, alignment)) }
 }
 
 /// Performs an integer division rounding up.
@@ -81,15 +76,5 @@ impl<T: PartialOrd> RangeExt for Range<T> {
 
     fn overlaps(&self, other: &Self) -> bool {
         self.start < other.end && other.start < self.end
-    }
-}
-
-impl RangeExt for MemoryRegion {
-    fn is_within(&self, other: &Self) -> bool {
-        self.start() >= other.start() && self.end() <= other.end()
-    }
-
-    fn overlaps(&self, other: &Self) -> bool {
-        self.start() < other.end() && other.start() < self.end()
     }
 }

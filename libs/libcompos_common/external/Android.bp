@@ -1,0 +1,177 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+rust_defaults {
+    name: "libcomposd_c_common_defaults",
+    edition: "2021",
+    srcs: [
+        "lib.rs",
+    ],
+    prefer_rlib: true,
+    rustlibs: [
+        "libanyhow",
+        "libandroid_logger",
+        "liblog_rust",
+        "android.system.composd-rust",
+        "libbinder_rs",
+        "libcompos_bindgen",
+        "libcompos_manifest_proto",
+        "libfsverity_rs",
+        "libhex",
+        "liblibc",
+        "libnix",
+        "libparking_lot",
+        "libscopeguard",
+        "librustix",
+        "librustutils",
+        "libprotobuf",
+        "libbssl_crypto",
+        "libserde",
+        "libserde_json",
+        "libzip",
+        "libglob",
+        "compos_aidl_interface-rust",
+        "libcompos_common",
+        "libcompos_wrappers",
+    ],
+}
+
+rust_ffi_static {
+    name: "libcom_android_compos_rust_internal",
+    crate_name: "com_android_compos_rust",
+    defaults: ["libcomposd_c_common_defaults"],
+    visibility: [
+        "//packages/modules/Virtualization:__subpackages__",
+        "//system/security/ondevice-signing:__subpackages__",
+    ],
+    apex_available: [
+        "com.android.compos",
+    ],
+}
+
+rust_ffi_static {
+    name: "libcom_android_compos_rust_test_internal",
+    crate_name: "com_android_compos_rust",
+    defaults: ["libcomposd_c_common_defaults"],
+    cfgs: ["compos_key_cache_test"],
+    rustlibs: ["libcompos_wrappers_with_mocks"],
+    visibility: [
+        "//packages/modules/Virtualization:__subpackages__",
+        "//system/security/ondevice-signing:__subpackages__",
+    ],
+    apex_available: [
+        "com.android.compos",
+    ],
+}
+
+cc_library {
+    name: "libcom_android_compos_ffi_c",
+    visibility: [
+        "//packages/modules/Virtualization:__subpackages__",
+        "//system/security/ondevice-signing:__subpackages__",
+    ],
+    whole_static_libs: [
+        "libcom_android_compos_rust_internal",
+    ],
+    shared_libs: [
+        "libbinder_ndk",
+        "libcrypto",
+        "libfsverity",
+        "liblog",
+    ],
+    export_include_dirs: ["include"],
+    version_script: "libcom_android_compos_ffi_c.map.txt",
+    stubs: {
+        symbol_file: "libcom_android_compos_ffi_c.map.txt",
+        versions: ["38"],
+    },
+    apex_available: [
+        "com.android.compos",
+    ],
+}
+
+cc_library_static {
+    name: "libcom_android_compos_ffi_c_test_lib",
+    whole_static_libs: [
+        "libcom_android_compos_rust_test_internal",
+    ],
+    shared_libs: [
+        "libbinder_ndk",
+        "libcrypto",
+        "libfsverity",
+        "liblog",
+    ],
+    export_include_dirs: ["include"],
+}
+
+cc_library_headers {
+    name: "libcom_android_compos_ffi_c_headers",
+    export_include_dirs: ["include"],
+    apex_available: [
+        "com.android.compos",
+    ],
+}
+
+rust_bindgen {
+    name: "libcompos_bindgen",
+    crate_name: "compos_bindgen",
+    wrapper_src: "include/verified_dex2oat.h",
+    source_stem: "c_bindings",
+    header_libs: ["libcom_android_compos_ffi_c_headers"],
+    bindgen_flags: [
+        "--verbose",
+        "--with-derive-partialeq",
+        "--with-derive-eq",
+    ],
+    apex_available: [
+        "com.android.compos",
+    ],
+}
+
+cc_library_static {
+    name: "libcom_android_compos_ffi_cpp_wrapper",
+    host_supported: true,
+    srcs: ["cpp_wrapper/src/verified_dex2oat_compilation_wrapper.cc"],
+    local_include_dirs: [
+        "cpp_wrapper/include",
+        "include",
+    ],
+    export_include_dirs: [
+        "cpp_wrapper/include",
+        "include",
+    ],
+    shared_libs: [
+        "libbase",
+    ],
+    min_sdk_version: "31",
+    apex_available: [
+        "com.android.art",
+        "com.android.art.debug",
+    ],
+}
+
+rust_test {
+    name: "libcom_android_compos_ffi_c_test",
+    auto_gen_config: true,
+    defaults: ["libcomposd_c_common_defaults"],
+    rustlibs: [
+        "libmockall",
+        "libtempfile",
+        "libcompos_wrappers_with_mocks",
+    ],
+    flags: ["-A dead_code"],
+}
+
+cc_test {
+    name: "libcom_android_compos_ffi_cpp_wrapper_test",
+    srcs: ["cpp_wrapper/tests/verified_dex2oat_compilation_wrapper_test.cc"],
+    static_libs: [
+        "libcom_android_compos_ffi_cpp_wrapper",
+    ],
+    shared_libs: [
+        "libbase",
+    ],
+    test_config: "AndroidTest.xml",
+    test_suites: ["general-tests"],
+}

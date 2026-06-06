@@ -54,6 +54,7 @@ int main() {
     if (syscall(SYS_kexec_file_load, open_checked(KERNEL), open_checked(INITRD), cmdline_len,
                 CMDLINE, KEXEC_FILE_ON_CRASH) == -1) {
         fprintf(stderr, "Failed to load panic kernel: %s\n", strerror(errno));
+        if (errno == ENOSYS) return ENOSYS;
         if (errno == EADDRNOTAVAIL) {
             struct stat st;
             off_t kernel_size = 0;
@@ -65,7 +66,7 @@ int main() {
             if (stat(INITRD, &st) == 0) {
                 initrd_size = st.st_size;
             }
-            fprintf(stderr, "Image size too big? %s:%ld bytes, %s:%ld bytes", KERNEL, kernel_size,
+            fprintf(stderr, "Image size too big? %s:%ld bytes, %s:%ld bytes\n", KERNEL, kernel_size,
                     INITRD, initrd_size);
         }
         return 1;

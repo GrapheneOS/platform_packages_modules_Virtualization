@@ -16,20 +16,21 @@
 
 mod aidl;
 mod atom;
+mod device_assignment;
 mod maintenance;
 mod remote_provisioning;
 mod rkpvm;
 
 use crate::aidl::{
-    is_remote_provisioning_hal_declared, remove_temporary_dir, VirtualizationServiceInternal,
-    TEMPORARY_DIRECTORY,
+    TEMPORARY_DIRECTORY, VirtualizationServiceInternal, is_remote_provisioning_hal_declared,
+    remove_temporary_dir,
 };
 use android_logger::{Config, FilterBuilder};
 use android_system_virtualizationmaintenance::aidl::android::system::virtualizationmaintenance;
 use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal;
-use anyhow::{bail, Context, Error, Result};
-use binder::{register_lazy_service, BinderFeatures, ProcessState, ThreadState};
-use log::{error, info, LevelFilter};
+use anyhow::{Context, Error, Result, bail};
+use binder::{BinderFeatures, ProcessState, ThreadState, register_lazy_service};
+use log::{LevelFilter, error, info};
 use std::fs::{create_dir, read_dir};
 use std::os::unix::raw::{pid_t, uid_t};
 use std::path::Path;
@@ -95,6 +96,13 @@ fn try_main() -> Result<()> {
         let maintenance_service =
             BnVirtualizationMaintenance::new_binder(service.clone(), BinderFeatures::default());
         register(MAINTENANCE_SERVICE_NAME, maintenance_service)?;
+    }
+
+    // Keep the accessor provider alive for the life-cycle of the process to serve callers from
+    // mod rkpvm.
+    let mut _accessor_provider: Option<binder::AccessorProvider> = None;
+    if cfg!(use_vm_attestation_service_accessor) {
+        _accessor_provider = Some(rkpvm::get_vm_attestation_accessor_provider()?);
     }
 
     ProcessState::join_thread_pool();

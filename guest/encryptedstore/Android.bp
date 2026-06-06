@@ -14,6 +14,7 @@ rust_defaults {
         "libandroid_logger",
         "libanyhow",
         "libbinder_rs",
+        "libencryptedstore_query",
         "liblibc",
         "libclap",
         "libhex",
@@ -23,6 +24,7 @@ rust_defaults {
         "libdm_rust",
         "librpcbinder_rs",
         "librustutils",
+        "libtenant_management",
     ],
     multilib: {
         lib32: {

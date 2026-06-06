@@ -24,7 +24,7 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/updatable_apex.mk)
 
 PRODUCT_PACKAGES += \
     com.android.compos \
-    features_com.android.virt.xml
+    features_com.android.virt.xml \
 
 ifneq (true, $(RELEASE_INSTALL_APEX_SYSTEMSERVER_DEXPREOPT_SAME_PARTITION))
 PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST := \
@@ -37,6 +37,9 @@ PRODUCT_APEX_SYSTEM_SERVER_JARS := com.android.compos:service-compos
 
 PRODUCT_SYSTEM_EXT_PROPERTIES := ro.config.isolated_compilation_enabled=true
 
+# Keep in sync with build/microdroid/build.prop
+PRODUCT_PRODUCT_PROPERTIES := traced.relay_producer_port=vsock://-1:2010
+
 PRODUCT_FSVERITY_GENERATE_METADATA := true
 
 PRODUCT_AVF_ENABLED := true
@@ -45,18 +48,6 @@ PRODUCT_AVF_ENABLED := true
 ifdef RELEASE_AVF_ENABLE_DEVICE_ASSIGNMENT
   ifndef RELEASE_AVF_ENABLE_VENDOR_MODULES
     $(error RELEASE_AVF_ENABLE_VENDOR_MODULES must also be enabled)
-  endif
-endif
-
-ifdef RELEASE_AVF_ENABLE_LLPVM_CHANGES
-  ifndef RELEASE_AVF_ENABLE_DICE_CHANGES
-    $(error RELEASE_AVF_ENABLE_DICE_CHANGES must also be enabled)
-  endif
-endif
-
-ifdef RELEASE_AVF_ENABLE_REMOTE_ATTESTATION
-  ifndef RELEASE_AVF_ENABLE_DICE_CHANGES
-    $(error RELEASE_AVF_ENABLE_DICE_CHANGES must also be enabled)
   endif
 endif
 

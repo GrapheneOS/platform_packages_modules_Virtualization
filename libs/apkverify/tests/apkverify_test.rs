@@ -16,7 +16,7 @@
 
 use anyhow::Result;
 use apkverify::{
-    extract_signed_data, get_apk_digest, testing::assert_contains, verify, SignatureAlgorithmID,
+    SignatureAlgorithmID, extract_signed_data, get_apk_digest, testing::assert_contains, verify,
 };
 use apkzip::zip_sections;
 use byteorder::{LittleEndian, ReadBytesExt};

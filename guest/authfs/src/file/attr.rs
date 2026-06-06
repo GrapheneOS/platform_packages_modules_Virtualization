@@ -15,7 +15,7 @@
  */
 
 use log::error;
-use nix::sys::stat::{mode_t, Mode, SFlag};
+use nix::sys::stat::{Mode, SFlag, mode_t};
 use std::io;
 
 use super::VirtFdService;

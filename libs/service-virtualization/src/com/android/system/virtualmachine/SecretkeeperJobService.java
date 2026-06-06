@@ -18,6 +18,7 @@ package com.android.system.virtualmachine;
 
 import static android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES;
 
+import android.annotation.Hide;
 import android.app.job.JobInfo;
 import android.app.job.JobParameters;
 import android.app.job.JobScheduler;
@@ -46,9 +47,8 @@ import java.util.concurrent.atomic.AtomicReference;
  *
  * <p>The reconciliation process ensures that Secretkeeper secrets belonging to apps or users that
  * have been removed get deleted.
- *
- * @hide
  */
+@Hide
 public class SecretkeeperJobService extends JobService {
     private static final String TAG = SecretkeeperJobService.class.getName();
     private static final String JOBSCHEDULER_NAMESPACE = "VirtualizationSystemService";

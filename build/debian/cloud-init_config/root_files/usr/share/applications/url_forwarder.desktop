@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=URL Forwarder
+Exec=/usr/bin/url_forwarder_wrapper %u
+Terminal=false
+MimeType=x-scheme-handler/http;x-scheme-handler/https;

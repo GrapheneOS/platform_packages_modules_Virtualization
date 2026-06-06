@@ -41,7 +41,6 @@ import java.util.Map;
 public class CustomPvmfwHostTestCaseBase extends MicrodroidHostTestCaseBase {
     @NonNull public static final String PVMFW_FILE_NAME = "pvmfw_test.bin";
     @NonNull public static final String BCC_FILE_NAME = "dice.dat";
-    @NonNull public static final String PACKAGE_FILE_NAME = "MicrodroidTestHelperApp.apk";
     @NonNull public static final String PACKAGE_NAME = "com.android.microdroid.helper";
     @NonNull public static final String MICRODROID_DEBUG_FULL = "full";
     @NonNull public static final String MICRODROID_DEBUG_NONE = "none";
@@ -55,7 +54,8 @@ public class CustomPvmfwHostTestCaseBase extends MicrodroidHostTestCaseBase {
     @NonNull public static final String MICRODROID_CONSOLE_PATH = TEST_ROOT + "console.txt";
     public static final int BOOT_COMPLETE_TIMEOUT_MS = 30000; // 30 seconds
     public static final int BOOT_FAILURE_WAIT_TIME_MS = 10000; // 10 seconds
-    public static final int CONSOLE_OUTPUT_WAIT_MS = 5000; // 5 seconds
+    public static final int CONSOLE_OUTPUT_TIMEOUT_MS = 15000; // 15 seconds
+    public static final int LOG_OUTPUT_TIMEOUT_MS = 20000; // 20 seconds
 
     @NonNull public static final String CUSTOM_PVMFW_FILE_PREFIX = "pvmfw";
     @NonNull public static final String CUSTOM_PVMFW_FILE_SUFFIX = ".bin";
@@ -68,7 +68,7 @@ public class CustomPvmfwHostTestCaseBase extends MicrodroidHostTestCaseBase {
     @Nullable private File mPvmfwBinFileOnHost;
     @Nullable private File mBccFileOnHost;
     @Nullable private File mVmReferenceDtFile;
-    private boolean mSecretKeeperSupported;
+    private boolean mUpdatableVMSupported;
 
     @NonNull private TestDevice mAndroidDevice;
     @Nullable private ITestDevice mMicrodroidDevice;
@@ -91,7 +91,7 @@ public class CustomPvmfwHostTestCaseBase extends MicrodroidHostTestCaseBase {
         // This is prepared by AndroidTest.xml
         mVmReferenceDtFile = mAndroidDevice.pullFile(VM_REFERENCE_DT_PATH);
 
-        mSecretKeeperSupported = isUpdatableVmSupported();
+        mUpdatableVMSupported = isUpdatableVmSupported();
 
         // Prepare for system properties for custom pvmfw.img.
         // File will be prepared later in individual test and then pushed to device
@@ -101,7 +101,6 @@ public class CustomPvmfwHostTestCaseBase extends MicrodroidHostTestCaseBase {
         setPropertyOrThrow(mAndroidDevice, CUSTOM_PVMFW_IMG_PATH_PROP, CUSTOM_PVMFW_IMG_PATH);
 
         // Prepare for launching microdroid
-        mAndroidDevice.installPackage(findTestFile(PACKAGE_FILE_NAME), /* reinstall */ false);
         prepareVirtualizationTestSetup(mAndroidDevice);
         mMicrodroidDevice = null;
     }
@@ -109,8 +108,6 @@ public class CustomPvmfwHostTestCaseBase extends MicrodroidHostTestCaseBase {
     @After
     public void shutdown() throws Exception {
         shutdownMicrodroid();
-
-        mAndroidDevice.uninstallPackage(PACKAGE_NAME);
 
         FileUtil.deleteFile(mVmReferenceDtFile);
 
@@ -158,13 +155,13 @@ public class CustomPvmfwHostTestCaseBase extends MicrodroidHostTestCaseBase {
     }
 
     /**
-     * Returns whether a secretkeeper is supported.
+     * Returns whether a updatable VM is supported.
      *
      * <p>If {@code true}, then VM reference DT must exist. (i.e. {@link #getVmReferenceDtFile} must
      * exist {@code null}).
      */
-    public boolean isSecretKeeperSupported() {
-        return mSecretKeeperSupported;
+    public boolean isUpdatableVMSupported() {
+        return mUpdatableVMSupported;
     }
 
     /**
@@ -174,12 +171,27 @@ public class CustomPvmfwHostTestCaseBase extends MicrodroidHostTestCaseBase {
     public ITestDevice launchProtectedVmAndWaitForBootCompleted(
             String debugLevel, long adbTimeoutMs, @NonNull Map<String, File> bootFiles)
             throws DeviceNotAvailableException {
+        return launchVmAndWaitForBootCompleted(
+                /* protectedVm= */ true, debugLevel, adbTimeoutMs, bootFiles);
+    }
+
+    /**
+     * Launches VM and wait for boot completed. Custom pvmfw can be created by ({@link
+     * #getCustomPvmfwFile}) and passed in {@code bootFiles}. Throws exception when boot failed.
+     */
+    public ITestDevice launchVmAndWaitForBootCompleted(
+            boolean protectedVm,
+            String debugLevel,
+            long adbTimeoutMs,
+            @NonNull Map<String, File> bootFiles)
+            throws DeviceNotAvailableException {
         MicrodroidBuilder builder =
                 MicrodroidBuilder.fromDevicePath(
                                 getPathForPackage(PACKAGE_NAME), MICRODROID_CONFIG_PATH)
                         .debugLevel(debugLevel)
-                        .protectedVm(/* protectedVm= */ true)
+                        .protectedVm(protectedVm)
                         .addBootFile(mCustomPvmfwFileOnHost, PVMFW_FILE_NAME)
+                        .forceStartAdbd(MICRODROID_DEBUG_NONE.equals(debugLevel))
                         .setAdbConnectTimeoutMs(adbTimeoutMs);
         for (String name : bootFiles.keySet()) {
             File file = bootFiles.get(name);

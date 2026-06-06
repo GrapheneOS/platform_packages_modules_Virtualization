@@ -13,7 +13,7 @@
 // limitations under the License.
 
 //! Attach/Detach bootconfigs to initrd image
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use clap::Parser;
 use std::cmp::min;
 use std::fs::File;

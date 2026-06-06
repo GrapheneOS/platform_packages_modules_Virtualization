@@ -13,12 +13,11 @@
 // limitations under the License.
 
 use avb_bindgen::{
-    avb_descriptor_foreach, avb_descriptor_validate_and_byteswap,
-    avb_hashtree_descriptor_validate_and_byteswap, AvbDescriptor, AvbDescriptorTag,
-    AvbHashtreeDescriptor,
+    AvbDescriptor, AvbDescriptorTag, AvbHashtreeDescriptor, avb_descriptor_foreach,
+    avb_descriptor_validate_and_byteswap, avb_hashtree_descriptor_validate_and_byteswap,
 };
 use std::ffi::c_void;
-use std::mem::{size_of, MaybeUninit};
+use std::mem::{MaybeUninit, size_of};
 use std::slice;
 
 use super::VbMetaImageParseError;
@@ -96,7 +95,7 @@ impl Descriptors<'_> {
     }
 
     /// Get an iterator over the descriptors.
-    pub fn iter(&self) -> slice::Iter<Descriptor> {
+    pub fn iter(&self) -> slice::Iter<'_, Descriptor<'_>> {
         self.descriptors.iter()
     }
 }
@@ -112,7 +111,7 @@ impl<'a> IntoIterator for Descriptors<'a> {
 
 impl Descriptor<'_> {
     /// Parse the descriptor as a hashtree descriptor.
-    pub fn to_hashtree(&self) -> Result<HashtreeDescriptor, VbMetaImageParseError> {
+    pub fn to_hashtree(&self) -> Result<HashtreeDescriptor<'_>, VbMetaImageParseError> {
         match self {
             Self::Hashtree(data) => {
                 // SAFETY: data contains the entire descriptor.

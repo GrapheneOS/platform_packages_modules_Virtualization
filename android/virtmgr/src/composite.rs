@@ -14,12 +14,13 @@
 
 //! Functions for creating a composite disk image.
 
-use crate::aidl;
-use anyhow::{bail, Context, Error};
-use disk::{create_composite_disk, ImagePartitionType, PartitionInfo};
+use crate::aidl as I;
+use anyhow::{Context, Error, bail};
+use disk::{ImagePartitionType, PartitionInfo, create_composite_disk};
+use dm::util::blkgetsize64_from_file;
 use std::fs::{File, OpenOptions};
 use std::io::ErrorKind;
-use std::os::unix::fs::FileExt;
+use std::os::unix::fs::{FileExt, FileTypeExt};
 use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
 use zerocopy::FromBytes;
@@ -34,7 +35,7 @@ use uuid::Uuid;
 /// to any process which wants to use it. This is necessary because the composite image contains
 /// paths of the form `/proc/self/fd/N` for the partition images.
 pub fn make_composite_image(
-    partitions: &[aidl::Partition],
+    partitions: &[I::Partition],
     zero_filler_path: &Path,
     output_path: &Path,
     header_path: &Path,
@@ -89,7 +90,7 @@ pub fn make_composite_image(
 /// partition, returns the corresponding list of PartitionInfo and the list of files whose file
 /// descriptors must be passed to any process using the composite image.
 fn convert_partitions(
-    partitions: &[aidl::Partition],
+    partitions: &[I::Partition],
 ) -> Result<(Vec<PartitionInfo>, Vec<File>), Error> {
     // File descriptors to pass to child process.
     let mut files = vec![];
@@ -134,7 +135,14 @@ fn fd_path_for_file(file: &File) -> PathBuf {
 /// This will work for raw and Android sparse images. QCOW2 and composite images aren't supported.
 fn get_partition_size(file: &File) -> Result<u64, Error> {
     match detect_image_type(file).context("failed to detect partition image type")? {
-        ImageType::Raw => Ok(file.metadata().context("failed to get metadata")?.len()),
+        ImageType::Raw => {
+            let metadata = file.metadata().context("failed to get metadata")?;
+            if metadata.file_type().is_block_device() {
+                Ok(blkgetsize64_from_file(file)?)
+            } else {
+                Ok(metadata.len())
+            }
+        }
         ImageType::AndroidSparse => {
             // Source: system/core/libsparse/sparse_format.h
             #[repr(C)]

@@ -21,11 +21,13 @@
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="test-file-name" value="{MODULE}.apk" />
         <option name="test-file-name" value="MicrodroidVmShareApp.apk" />
+        <option name="test-file-name" value="MicrodroidTestHelperAppAlternateTenant.apk" />
     </target_preparer>
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
         <option name="run-command" value="mkdir -p /data/local/tmp/cts/microdroid" />
         <option name="teardown-command" value="rm -rf /data/local/tmp/cts/microdroid" />
     </target_preparer>
+    <target_preparer class="com.android.microdroid.test.preparer.MicrodroidCanaryTest" />
     <target_preparer class="com.android.compatibility.common.tradefed.targetprep.FilePusher">
         <option name="cleanup" value="true" />
         <option name="push" value="test_microdroid_vendor_image.img->/data/local/tmp/cts/microdroid/test_microdroid_vendor_image.img" />
@@ -50,7 +52,9 @@
     <object type="module_controller" class="com.android.tradefed.testtype.suite.module.NativeBridgeModuleController" />
     <!-- Test only needs to run on Android U (SDK 34) and above -->
     <object type="module_controller" class="com.android.tradefed.testtype.suite.module.Sdk34ModuleController" />
-
+    <object type="module_controller" class="com.android.microdroid.test.preparer.TestInstallAbiModuleController">
+        <option name="test-apk-name" value="{MODULE}.apk" />
+    </object>
 
     {EXTRA_CONFIGS}
 </configuration>

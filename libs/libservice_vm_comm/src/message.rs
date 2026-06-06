@@ -16,11 +16,14 @@
 //! between the host and the service VM.
 
 use alloc::vec::Vec;
-use core::fmt;
+use core::{fmt, result};
 use log::error;
 use serde::{Deserialize, Serialize};
 
 type MacedPublicKey = Vec<u8>;
+
+/// Result type specific for this crate.
+pub type Result<T> = result::Result<T, RequestProcessingError>;
 
 /// The main request type to be sent to the service VM.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -126,9 +129,6 @@ impl Response {
 /// Errors related to request processing.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RequestProcessingError {
-    /// An error happened during the interaction with BoringSSL.
-    BoringSslError(bssl_avf_error::Error),
-
     /// An error happened during the interaction with coset.
     CosetError,
 
@@ -164,14 +164,14 @@ pub enum RequestProcessingError {
 
     /// The vendor partition loaded by the client VM is invalid.
     InvalidVendorPartition,
+
+    /// The UDS certificate chain is invalid.
+    InvalidUdsCerts,
 }
 
 impl fmt::Display for RequestProcessingError {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            Self::BoringSslError(e) => {
-                write!(f, "An error happened during the interaction with BoringSSL: {e}")
-            }
             Self::CosetError => write!(f, "Encountered an error with coset"),
             Self::InternalError => write!(f, "An unexpected internal error occurred"),
             Self::InvalidMac => write!(f, "A key to sign lacks a valid MAC."),
@@ -198,18 +198,29 @@ impl fmt::Display for RequestProcessingError {
             Self::InvalidVendorPartition => {
                 write!(f, "The vendor partition loaded by the client VM is invalid")
             }
+            Self::InvalidUdsCerts => {
+                write!(f, "The UDS certificate chain is invalid")
+            }
         }
-    }
-}
-
-impl From<bssl_avf_error::Error> for RequestProcessingError {
-    fn from(e: bssl_avf_error::Error) -> Self {
-        Self::BoringSslError(e)
     }
 }
 
 impl From<coset::CoseError> for RequestProcessingError {
     fn from(e: coset::CoseError) -> Self {
+        error!("Coset error: {e}");
+        Self::CosetError
+    }
+}
+
+impl From<coset::ParseSec1OctetStringError> for RequestProcessingError {
+    fn from(e: coset::ParseSec1OctetStringError) -> Self {
+        error!("Coset error: {e}");
+        Self::CosetError
+    }
+}
+
+impl From<coset::ToSec1OctetStringError> for RequestProcessingError {
+    fn from(e: coset::ToSec1OctetStringError) -> Self {
         error!("Coset error: {e}");
         Self::CosetError
     }
@@ -222,7 +233,6 @@ impl From<ciborium::value::Error> for RequestProcessingError {
     }
 }
 
-#[cfg(not(feature = "std"))]
 impl From<der::Error> for RequestProcessingError {
     fn from(e: der::Error) -> Self {
         error!("DER encoding/decoding error: {e}");
@@ -240,6 +250,9 @@ pub struct GenerateCertificateRequestParams {
     /// included in the signed data of the CSR structure.
     /// The supported sizes is between 0 and 64 bytes, inclusive.
     pub challenge: Vec<u8>,
+
+    /// Contains the UDS certificate chain.
+    pub uds_certs: Option<Vec<u8>>,
 }
 
 /// Represents an ECDSA P-256 key pair.

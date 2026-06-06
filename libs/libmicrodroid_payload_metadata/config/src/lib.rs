@@ -14,7 +14,10 @@
 
 //! VM Payload Config
 
+#[cfg(target_os = "android")]
+use rustutils::android::system_properties;
 use serde::{Deserialize, Serialize};
+use std::ffi::CString;
 
 /// VM payload config
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -65,6 +68,18 @@ pub struct VmPayloadConfig {
     /// wait for the payload to send a signal to do the setup.
     #[serde(default)]
     pub delay_encrypted_store_setup: bool,
+
+    /// Whether to run the payload as root or not.
+    #[serde(default)]
+    pub run_as_root: bool,
+
+    /// Whether to use dm-default-key to get DE and CE storage
+    #[serde(default)]
+    pub dm_default_key: bool,
+
+    /// Configure Cgroup
+    #[serde(default)]
+    pub cgroup_config: Option<CgroupConfig>,
 }
 
 /// OS config
@@ -104,6 +119,15 @@ pub struct Task {
     /// - For executable task, this is the path to the executable.
     /// - For microdroid_launcher task, this is the name of .so
     pub command: String,
+
+    /// Optional arguments to pass to an executable.
+    /// If this is non-None the arguments will be passed to the executable.
+    /// For type=microdroid_launcher this should be omitted.
+    pub command_args: Option<Vec<String>>,
+
+    /// The "type" (in SELinux Context) applied to the task.
+    /// Default, minimal type is applied if selinux_type = None
+    pub selinux_type: Option<CString>,
 }
 
 /// APEX config
@@ -127,26 +151,101 @@ pub struct ApkConfig {
 pub enum TenantConfig {
     /// APEX Tenant
     #[serde(rename = "apex")]
-    Apex(TenantApexConfig),
+    Apex(TenantConfiguration),
     /// APK Tenant
     #[serde(rename = "apk")]
-    Apk(TenantApkConfig),
+    Apk(TenantConfiguration),
 }
 
-/// Tenant Apex config
+/// A map of signing authorities, keyed by the build type.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-pub struct TenantApexConfig {
-    /// The path of Tenant APK
+pub struct ExpectedAuthority {
+    /// The authority for "dev-keys" builds.
+    #[serde(rename = "dev-keys")]
+    pub dev_key: String,
+    /// The authority for "test-keys" builds.
+    #[serde(rename = "test-keys")]
+    pub test_key: String,
+    /// The authority for "release-keys" builds.
+    #[serde(rename = "release-keys")]
+    pub release_key: String,
+}
+
+#[cfg(target_os = "android")]
+const RO_BUILD_TAGS: &str = "ro.build.tags";
+const DEV_KEYS: &str = "dev-keys";
+const TEST_KEYS: &str = "test-keys";
+const RELEASE_KEYS: &str = "release-keys";
+
+impl ExpectedAuthority {
+    /// Resolves the expected authority based on the build tags from sysprop `ro.build.tags`.
+    pub fn resolve_authority(&self) -> String {
+        #[cfg(target_os = "android")]
+        let build_tags = system_properties::read(RO_BUILD_TAGS)
+            .unwrap_or_default()
+            .unwrap_or(RELEASE_KEYS.to_string());
+        #[cfg(not(target_os = "android"))]
+        let build_tags = RELEASE_KEYS.to_string();
+
+        if build_tags.contains(DEV_KEYS) {
+            self.dev_key.clone()
+        } else if build_tags.contains(TEST_KEYS) {
+            self.test_key.clone()
+        } else {
+            // Fallback to release-keys as expected authority
+            self.release_key.clone()
+        }
+    }
+}
+
+/// Tenant config
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct TenantConfiguration {
+    /// Tenant package name
     pub name: String,
+    /// The UID of the tenant. It must be in the range
+    /// [`microdroid_uids::MICRODROID_TENANT_UID_RANGE_START`,
+    /// `microdroid_uids::MICRODROID_TENANT_UID_RANGE_END`].
+    pub uid: u32,
     /// Tenant task
-    pub task: Task,
+    #[serde(default)]
+    pub task: Option<Task>,
+    /// The minimum acceptable rollback_index (or version_code if rollback_index is missing) of the
+    /// tenant package.
+    pub min_version: u64,
+    /// The signing authority (e.g., certificate hash) of the tenant package.
+    /// b/484251187: This field is mandatory since Microdroid does not support persisting authority
+    /// data in replay protected instance spec.
+    pub expected_authority: ExpectedAuthority,
+    /// Cgroup config for tenant
+    pub cgroup_config: Option<CgroupConfig>,
 }
 
-/// Tenant Apk config
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-pub struct TenantApkConfig {
-    /// The path of Tenant APK
-    pub path: String,
-    /// Tenant task
-    pub task: Task,
+/// Cgroup Config
+#[derive(Default, Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct CgroupConfig {
+    /// Cgroup initial memory high to activate
+    pub memory_high_mib: u64,
+    /// Opt in to have memory_high_mib increase as memory gets close to initial limit
+    pub increase_high_mib: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_resolve_authority_map() {
+        // Since resolve_authority reads system property, we can only verify it falls back to
+        // release key (default) or matches what's on the host.
+        // For unit test stability, we can just ensure it returns one of them.
+        let authority = ExpectedAuthority {
+            dev_key: "dev".to_string(),
+            test_key: "test".to_string(),
+            release_key: "release".to_string(),
+        };
+
+        let result = authority.resolve_authority();
+        assert!(result == "dev" || result == "test" || result == "release");
+    }
 }

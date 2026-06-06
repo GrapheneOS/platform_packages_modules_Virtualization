@@ -21,17 +21,17 @@
 mod inode;
 
 use anyhow::{Context as AnyhowContext, Result};
-use clap::{builder::ValueParser, Arg, ArgAction, Command};
+use clap::{Arg, ArgAction, Command, builder::ValueParser};
 use fuse::filesystem::*;
 use fuse::mount::*;
-use rustutils::system_properties;
+use rustutils::android::system_properties;
 use std::collections::HashMap;
 use std::convert::TryFrom;
 use std::ffi::{CStr, CString};
 use std::fs::{File, OpenOptions};
 use std::io;
 use std::io::Read;
-use std::mem::{size_of, MaybeUninit};
+use std::mem::{MaybeUninit, size_of};
 use std::os::unix::io::AsRawFd;
 use std::path::Path;
 use std::path::PathBuf;
@@ -445,7 +445,7 @@ struct DirIter {
 }
 
 impl fuse::filesystem::DirectoryIterator for DirIter {
-    fn next(&mut self) -> Option<fuse::filesystem::DirEntry> {
+    fn next(&mut self) -> Option<fuse::filesystem::DirEntry<'_>> {
         if self.cur >= self.inner.len() {
             return None;
         }
@@ -468,7 +468,7 @@ impl fuse::filesystem::DirectoryIterator for DirIter {
 mod tests {
     use super::*;
     use anyhow::bail;
-    use nix::sys::statfs::{statfs, FsType};
+    use nix::sys::statfs::{FsType, statfs};
     use std::collections::BTreeSet;
     use std::fs;
     use std::io::Write;
@@ -499,18 +499,20 @@ mod tests {
         // Explicitly spawn a zipfuse process instead.
         // TODO(jiyong): fix this
         let noexec = if opt.noexec { "--noexec" } else { "" };
-        assert!(std::process::Command::new("sh")
-            .arg("-c")
-            .arg(format!(
-                "/data/local/tmp/zipfuse {} -u {} -g {} {} {}",
-                noexec,
-                opt.uid,
-                opt.gid,
-                zip_path.display(),
-                mnt_path.display()
-            ))
-            .spawn()
-            .is_ok());
+        assert!(
+            std::process::Command::new("sh")
+                .arg("-c")
+                .arg(format!(
+                    "/data/local/tmp/zipfuse {} -u {} -g {} {} {}",
+                    noexec,
+                    opt.uid,
+                    opt.gid,
+                    zip_path.display(),
+                    mnt_path.display()
+                ))
+                .spawn()
+                .is_ok()
+        );
     }
 
     fn wait_for_mount(mount_path: &Path) -> Result<()> {

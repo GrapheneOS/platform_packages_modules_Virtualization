@@ -14,11 +14,8 @@
 
 //! Implementation of the AIDL interface of the VirtualizationService.
 
-use crate::atom::{
-    forward_cgroup_memory_breach_reported_atom, forward_fsck_failed_reported_atom,
-    forward_get_or_create_sk_secret_failed_reported_atom, forward_psi_monitor_failed_reported_atom,
-    forward_vm_booted_atom, forward_vm_creation_atom, forward_vm_exited_atom,
-};
+use crate::atom::write_atom;
+use crate::device_assignment::get_assignable_devices;
 use crate::maintenance;
 use crate::remote_provisioning;
 use crate::rkpvm::{generate_ecdsa_p256_key_pair, request_attestation};
@@ -31,6 +28,9 @@ use android_system_virtualizationservice_internal as android_vs_internal;
 use android_system_virtualmachineservice::aidl::android::system::virtualmachineservice;
 use android_system_vmtethering::aidl::android::system::vmtethering;
 use android_vs_internal::aidl::android::system::virtualizationservice_internal;
+use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IAssignableDeviceGuard::{IAssignableDeviceGuard, BnAssignableDeviceGuard};
+use android_system_virtualizationservice::aidl::android::system::virtualizationservice::AssignableDeviceSelector::AssignableDeviceSelector;
+use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IVfioBindingGuard::IVfioBindingGuard;
 use anyhow::{anyhow, ensure, Context, Result};
 use avflog::LogResult;
 use binder::binder_impl::IBinderInternal;
@@ -38,28 +38,31 @@ use binder::{
     self, wait_for_interface, DeathRecipient, ExceptionCode, IBinder, Interface, IntoBinderResult,
     ParcelFileDescriptor, Status, StatusCode, Strong,
 };
+use der::Reader;
 use libc::{VMADDR_CID_HOST, VMADDR_CID_HYPERVISOR, VMADDR_CID_LOCAL};
 use log::{error, info, warn};
 use nix::fcntl::OFlag;
 use nix::sys::signal::{sigaction, SaFlags, SigAction, SigHandler, SigSet, Signal};
 use nix::unistd::{chown, pipe2, Uid};
-use openssl::x509::X509;
 use rand::Fill;
 use rkpd_client::get_rkpd_attestation_key;
-use rustutils::{
+use rustutils::android::{
     system_properties,
-    users::{multiuser_get_app_id, multiuser_get_user_id},
+    users::{multiuser_get_app_id, multiuser_get_uid, multiuser_get_user_id, AID_ROOT, AID_SYSTEM},
 };
-use serde::Deserialize;
 use service_vm_comm::Response;
+use android_system_virtualizationcommon::aidl::android::system::virtualizationcommon::IGuestAgent::IGuestAgent;
+use android_system_virtualizationcommon::aidl::android::system::virtualizationcommon::IMicrodroidGuestAgent::{IMicrodroidGuestAgent, BpMicrodroidGuestAgent};
+use rpcbinder::RpcSession;
 use std::collections::{HashMap, HashSet};
 use std::ffi::CStr;
-use std::fs::{self, create_dir, remove_dir_all, remove_file, set_permissions, File, Permissions};
+use std::fs::{create_dir, remove_dir_all, set_permissions, File, Permissions};
 use std::io::{Read, Write};
+use std::os::fd::{AsFd, OwnedFd};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::raw::uid_t;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Condvar, LazyLock, Mutex};
+use std::sync::{Arc, Condvar, Mutex, OnceLock, Weak};
 use std::thread::JoinHandle;
 use tombstoned_client::{DebuggerdDumpType, TombstonedConnection};
 use virtualizationcommon::{Atom::Atom, Certificate::Certificate};
@@ -67,16 +70,12 @@ use virtualizationmaintenance::{
     IVirtualizationMaintenance::IVirtualizationMaintenance,
     IVirtualizationReconciliationCallback::IVirtualizationReconciliationCallback,
 };
+pub use virtualizationservice::AssignableDevice::AssignableDevice;
 use virtualizationservice::{
-    AssignableDevice::AssignableDevice, IVirtualMachine::IVirtualMachine,
+    IVirtualMachine::IVirtualMachine,
     VirtualMachineDebugInfo::VirtualMachineDebugInfo,
 };
 use virtualizationservice_internal::{
-    AtomVmBooted::AtomVmBooted,
-    AtomVmCreationRequested::AtomVmCreationRequested,
-    AtomVmExited::AtomVmExited,
-    IBoundDevice::IBoundDevice,
-    IVfioHandler::VfioDev::VfioDev,
     IVfioHandler::{BpVfioHandler, IVfioHandler},
     IVirtualizationServiceInternal::IVirtualizationServiceInternal,
     IVirtualizationServiceInternal::VmContext::VmContext,
@@ -88,6 +87,23 @@ use vsock::{VsockListener, VsockStream};
 
 /// The unique ID of a VM used (together with a port number) for vsock communication.
 pub type Cid = u32;
+
+/// Wrapper struct to cleanly format instance IDs for logging
+struct InstanceId<'a>(&'a [u8; 64]);
+
+impl std::fmt::Debug for InstanceId<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self, f)
+    }
+}
+
+impl std::fmt::Display for InstanceId<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // See b/331349693: Do not log the full instance id as it is a private to the app that
+        // owns the VM.
+        write!(f, "{}", hex::encode(&self.0[..8]))
+    }
+}
 
 /// Directory in which to write disk image files used while running VMs.
 pub const TEMPORARY_DIRECTORY: &str = "/data/misc/virtualizationservice";
@@ -167,17 +183,17 @@ const FAKE_CERTIFICATE_FOR_TESTING: &[u8] = &[
 ];
 
 static FAKE_PROVISIONED_KEY_BLOB_FOR_TESTING: Mutex<Option<Vec<u8>>> = Mutex::new(None);
-static VFIO_SERVICE: LazyLock<Strong<dyn IVfioHandler>> = LazyLock::new(|| {
-    wait_for_interface(<BpVfioHandler as IVfioHandler>::get_descriptor())
-        .expect("Could not connect to VfioHandler")
-});
-static NETWORK_SERVICE: LazyLock<Strong<dyn IVmnic>> = LazyLock::new(|| {
-    wait_for_interface(<BpVmnic as IVmnic>::get_descriptor()).expect("Could not connect to Vmnic")
-});
-static TETHERING_SERVICE: LazyLock<Strong<dyn IVmTethering>> = LazyLock::new(|| {
-    wait_for_interface(<BpVmTethering as IVmTethering>::get_descriptor())
-        .expect("Could not connect to VmTethering")
-});
+fn get_vfio_service() -> binder::Result<Strong<dyn IVfioHandler>> {
+    Ok(wait_for_interface(<BpVfioHandler as IVfioHandler>::get_descriptor())?)
+}
+
+fn get_network_service() -> binder::Result<Strong<dyn IVmnic>> {
+    Ok(wait_for_interface(<BpVmnic as IVmnic>::get_descriptor())?)
+}
+
+fn get_tethering_service() -> binder::Result<Strong<dyn IVmTethering>> {
+    Ok(wait_for_interface(<BpVmTethering as IVmTethering>::get_descriptor())?)
+}
 
 fn is_valid_guest_cid(cid: Cid) -> bool {
     (GUEST_CID_MIN..=GUEST_CID_MAX).contains(&cid)
@@ -199,31 +215,34 @@ impl VirtualizationServiceInternal {
             display_service_set: Arc::new(Condvar::new()),
             shutdown_monitor: Arc::new(Mutex::new(ShutdownMonitor::new())),
         };
-        let service_clone = service.clone();
 
+        let service_clone = service.clone();
+        let on_shutdown = move || {
+            // Request all the VMs to stop in parallel.
+            let mut threads = Vec::new();
+            service_clone.state.lock().unwrap().virtual_machines.iter().for_each(|(key, value)| {
+                let cid = *key;
+                let vm = value.0.clone();
+                threads.push(
+                    std::thread::Builder::new()
+                        .name(format!("shutdown_monitor_{cid}"))
+                        .spawn(move || {
+                            let _ = vm.stop().inspect_err(|e| {
+                                error!("Failed to stop virtual machine ({cid}): {e:?}");
+                            });
+                        })
+                        .expect("Failed to create shutdown_monitor thread"),
+                );
+            });
+            for thread in threads {
+                thread.join().unwrap();
+            }
+            info!("All VMs stopped.");
+        };
         // SAFETY: ShutdownMonitor::start is called only once as
         // VirtualizationServiceInternal::init is called only once. This place is the only where
         // ShutdownMonitor is created.
-        unsafe {
-            service.shutdown_monitor.lock().unwrap().start(move || {
-                service_clone.state.lock().unwrap().virtual_machines.iter().for_each(
-                    |(key, value)| {
-                        let cid = *key;
-                        let vm = value.0.clone();
-                        // Don't wait for the VM to be completely killed. Move on to the next VM as
-                        // soon as possible.
-                        std::thread::Builder::new()
-                            .name(format!("shutdown_monitor_{cid}"))
-                            .spawn(move || {
-                                let _ = vm.stop().inspect_err(|e| {
-                                    error!("Failed to stop virtual machine ({cid}): {e:?}");
-                                });
-                            })
-                            .expect("Failed to create shutdown_monitor thread");
-                    },
-                );
-            });
-        }
+        unsafe { service.shutdown_monitor.lock().unwrap().start(on_shutdown) };
 
         std::thread::Builder::new()
             .name("tombstone_handler".to_string())
@@ -247,9 +266,9 @@ impl VirtualizationServiceInternal {
             let user_id = multiuser_get_user_id(uid);
             let app_id = multiuser_get_app_id(uid);
             info!(
-                "Recording possible new owner of Secretkeeper entry={:?}:
+                "Recording possible new owner of Secretkeeper entry={}:
                  (user_id={user_id}, app_id={app_id},)",
-                hex::encode(id)
+                InstanceId(id)
             );
             if let Err(e) = sk_state.add_id(id, user_id, app_id) {
                 error!("Failed to update the Secretkeeper entry owner: {e:?}");
@@ -259,18 +278,24 @@ impl VirtualizationServiceInternal {
         }
     }
 
-    fn debug_list_vms_unchecked(&self) -> Vec<VirtualMachineDebugInfo> {
-        self.state
+    fn debug_list_vms_cached(&self) -> Vec<(Strong<dyn IVirtualMachine>, VirtualMachineDebugInfo)> {
+        // Make a local copy of the list of VMs to avoid holding a lock while they are queried.
+        let vms = self
+            .state
             .lock()
             .unwrap()
             .virtual_machines
             .iter()
+            .map(|(cid, (vm, _))| (*cid, vm.clone()))
+            .collect::<Vec<_>>();
+        vms.iter()
             .filter_map(|(cid, vm)| {
-                vm.0.getDebugInfo()
+                vm.getDebugInfo()
                     .inspect_err(|e| {
                         error!("Failed to get debug info for VM with CID {cid}: {e:?}")
                     })
                     .ok()
+                    .map(|debug_info| (vm.clone(), debug_info))
             })
             .collect()
     }
@@ -280,124 +305,135 @@ impl Interface for VirtualizationServiceInternal {
     fn dump(&self, writer: &mut dyn Write, args: &[&CStr]) -> Result<(), StatusCode> {
         check_permission("android.permission.DUMP").or(Err(StatusCode::PERMISSION_DENIED))?;
 
-        // We also need handles for the VMs, so we can't call debug_list_vms_unchecked here
-        let vms = self
-            .state
-            .lock()
-            .unwrap()
-            .virtual_machines
-            .iter()
-            .filter_map(|(cid, vm)| {
-                vm.0.getDebugInfo()
-                    .inspect_err(|e| {
-                        error!("Failed to get debug info for VM with CID {cid}: {e:?}")
+        let mut dump_internal = || -> Result<()> {
+            let vm_count = self.state.lock().unwrap().virtual_machines.len();
+            writeln!(writer, "Running {} VMs:", vm_count)?;
+            writer.flush()?;
+
+            let vms = self.debug_list_vms_cached();
+            let args = args.iter().map(|x| x.to_string_lossy().to_string()).collect::<Vec<_>>();
+
+            const MAX_VMS_TO_DUMP: usize = 100;
+            for vm in vms.iter().take(MAX_VMS_TO_DUMP) {
+                writeln!(writer, "VM CID: {}", vm.1.cid)?;
+                writeln!(writer, "\tname: {}", &vm.1.name)?;
+                writeln!(writer, "\ttemporary_directory: {}", &vm.1.temporaryDirectory)?;
+                writeln!(writer, "\trequester_uid: {}", vm.1.requesterUid)?;
+                writeln!(writer, "\trequester_debug_pid: {}", vm.1.requesterPid)?;
+
+                writeln!(writer, "\tVM dump begin")?;
+
+                // For whatever reason, calling vm.dump() directly doesn't work.
+                // Workaround it by calling vm.as_binder().dump() instead.
+                // TODO(b/429048207): Use vm.dump().
+                let (read_fd, write_fd) =
+                    pipe2(OFlag::O_CLOEXEC).map_err(|e| anyhow!("pipe2 failed: {e:?}"))?;
+                let args = args.clone();
+                let mut vm_binder = vm.0.as_binder();
+                // Spawn a thread for vm_binder.dump() call, so std::io::copy(...) can be done
+                // simultaneously. If read_fd isn't consumed by std::io::copy, writing to write_fd
+                // may be blocked.
+                let handle = std::thread::Builder::new()
+                    .name(format!("dumper_{}", vm.1.cid))
+                    .spawn(move || {
+                        let args = args.iter().map(|x| x.as_str()).collect::<Vec<_>>();
+                        vm_binder.dump(&ParcelFileDescriptor::new(write_fd), &args)
                     })
-                    .ok()
-                    .map(|debug_info| (vm.0.as_binder(), debug_info))
-            })
-            .collect::<Vec<_>>();
-        writeln!(writer, "Running {0} VMs:", vms.len()).or(Err(StatusCode::UNKNOWN_ERROR))?;
-
-        let args = args.iter().map(|x| x.to_string_lossy().to_string()).collect::<Vec<_>>();
-
-        for vm in vms {
-            writeln!(writer, "VM CID: {}", vm.1.cid).or(Err(StatusCode::UNKNOWN_ERROR))?;
-            writeln!(writer, "\tname: {}", &vm.1.name).or(Err(StatusCode::UNKNOWN_ERROR))?;
-            writeln!(writer, "\ttemporary_directory: {}", &vm.1.temporaryDirectory)
-                .or(Err(StatusCode::UNKNOWN_ERROR))?;
-            writeln!(writer, "\trequester_uid: {}", vm.1.requesterUid)
-                .or(Err(StatusCode::UNKNOWN_ERROR))?;
-            writeln!(writer, "\trequester_debug_pid: {}", vm.1.requesterPid)
-                .or(Err(StatusCode::UNKNOWN_ERROR))?;
-
-            writeln!(writer, "\tVM dump begin").or(Err(StatusCode::UNKNOWN_ERROR))?;
-
-            // For whatever reason, calling vm.dump() directly doesn't work.
-            // Workaround it by calling vm.as_binder().dump() instead.
-            // TODO(b/429048207): Use vm.dump().
-            let (read_fd, write_fd) = pipe2(OFlag::O_CLOEXEC).or(Err(StatusCode::UNKNOWN_ERROR))?;
-            let args = args.clone();
-            let mut vm_binder = vm.0;
-            // Spawn a thread for vm_binder.dump() call, so std::io::copy(...) can be done
-            // simultaneously. If read_fd isn't consumed by std::io::copy, writing to write_fd may
-            // be blocked.
-            let handle = std::thread::Builder::new()
-                .name(format!("dumper_{}", vm.1.cid))
-                .spawn(move || {
-                    let args = args.iter().map(|x| x.as_str()).collect::<Vec<_>>();
-                    vm_binder.dump(&ParcelFileDescriptor::new(write_fd), &args)
-                })
-                .expect("Failed to create dumper thread");
-            if let Err(e) = std::io::copy(&mut File::from(read_fd), writer) {
-                writeln!(writer, "\tskipping dump: io copy failed: {e:?}")
-                    .or(Err(StatusCode::UNKNOWN_ERROR))?;
+                    .map_err(|e| anyhow!("Failed to create dumper thread: {e:?}"))?;
+                if let Err(e) = std::io::copy(&mut File::from(read_fd), writer) {
+                    writeln!(writer, "\tskipping dump: io copy failed: {e:?}")?;
+                }
+                if let Err(e) = handle.join() {
+                    writeln!(writer, "\tskipping dump: dump request failed: {e:?}")?;
+                }
+                writeln!(writer, "\n\tVM dump end")?;
+                writer.flush()?;
             }
-            if let Err(e) = handle.join() {
-                writeln!(writer, "\tskipping dump: dump request failed: {e:?}")
-                    .or(Err(StatusCode::UNKNOWN_ERROR))?;
+            if vms.len() > MAX_VMS_TO_DUMP {
+                writeln!(writer, "... (truncated {} VMs)", vms.len() - MAX_VMS_TO_DUMP)?;
             }
-            writeln!(writer, "\n\tVM dump end").or(Err(StatusCode::UNKNOWN_ERROR))?;
-        }
-        Ok(())
+            writeln!(writer, "\nDumping sk_state:")?;
+
+            if let Some(sk_state) = &mut self.state.lock().unwrap().sk_state {
+                match sk_state.get_all_vms() {
+                    Ok(vms) => {
+                        writeln!(writer, "\tvm.db state: initialized, {} entries", vms.len())?;
+                        for (vm_id, user_id, app_id) in vms {
+                            writeln!(
+                                writer,
+                                "\t\tvm_id: {}, user_id: {}, app_id: {}",
+                                InstanceId(&vm_id),
+                                user_id,
+                                app_id
+                            )?;
+                        }
+                    }
+                    Err(e) => {
+                        writeln!(writer, "\tskipping dump: sk_state.get_all_vms failed: {e:?}")?;
+                    }
+                }
+            } else {
+                writeln!(writer, "\tsk_state is not maintained, Secretkeeper is not available")?;
+            }
+
+            Ok(())
+        };
+
+        dump_internal().map_err(|e| {
+            error!("Dump failed: {e:?}");
+            StatusCode::UNKNOWN_ERROR
+        })
     }
 }
-
 impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
     fn setDisplayService(
         &self,
+        cid: i32,
         ibinder: &binder::SpIBinder,
     ) -> std::result::Result<(), binder::Status> {
         check_manage_access()?;
         check_use_custom_virtual_machine()?;
 
+        let cid = cid as Cid;
         let service = self.clone();
         let mut dr = DeathRecipient::new(move || {
-            warn!("Display service died. Clearing it.");
-            if let Err(e) = service.clearDisplayService() {
-                error!("Failed to clear display service from death recipient: {:?}", e);
-            }
+            warn!("Display service for CID {cid} died. Clearing it.");
+            let mut state = service.state.lock().unwrap();
+            state.display_services.remove(&cid);
+            service.display_service_set.notify_all();
         });
 
         let mut binder = ibinder.clone();
         binder.link_to_death(&mut dr)?;
 
-        let state = &mut *self.state.lock().unwrap();
-        if let Some((mut old_binder, mut old_dr)) = state.display_service.take() {
+        let mut state = self.state.lock().unwrap();
+        if let Some((mut old_binder, mut old_dr)) =
+            state.display_services.insert(cid, (ibinder.clone(), dr))
+        {
             if old_binder.is_binder_alive() {
-                if let Err(e) = old_binder.unlink_to_death(&mut old_dr) {
-                    error!("Failed to unlink old display service: {:?}", e);
-                }
-            }
-        }
-        state.display_service = Some((ibinder.clone(), dr));
-        self.display_service_set.notify_all();
-        Ok(())
-    }
-
-    fn clearDisplayService(&self) -> std::result::Result<(), binder::Status> {
-        check_manage_access()?;
-        check_use_custom_virtual_machine()?;
-        let state = &mut *self.state.lock().unwrap();
-        if let Some((mut binder, mut dr)) = state.display_service.take() {
-            if binder.is_binder_alive() {
-                if let Err(e) = binder.unlink_to_death(&mut dr) {
-                    error!("Failed to unlink display service: {:?}", e);
-                }
+                let _ = old_binder.unlink_to_death(&mut old_dr);
             }
         }
         self.display_service_set.notify_all();
         Ok(())
     }
 
-    fn waitDisplayService(&self) -> std::result::Result<binder::SpIBinder, binder::Status> {
+    fn waitDisplayService(
+        &self,
+        cid: i32,
+    ) -> std::result::Result<binder::SpIBinder, binder::Status> {
         check_manage_access()?;
         check_use_custom_virtual_machine()?;
+        let cid = cid as Cid;
         let state = self
             .display_service_set
-            .wait_while(self.state.lock().unwrap(), |state| state.display_service.is_none())
+            .wait_while(self.state.lock().unwrap(), |state| {
+                !state.display_services.contains_key(&cid)
+            })
             .unwrap();
-        Ok((state.display_service)
-            .as_ref()
+        Ok(state
+            .display_services
+            .get(&cid)
             .map(|(binder, _dr)| binder.clone())
             .expect("Display service cannot be None in this context"))
     }
@@ -432,35 +468,25 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
         vm: &Strong<dyn IVirtualMachine>,
     ) -> binder::Result<()> {
         check_manage_access()?;
+        let state_weak = Arc::downgrade(&self.state);
+        let condvar = self.display_service_set.clone();
         self.state
             .lock()
             .unwrap()
-            .register_virtual_machine(cid as Cid, vm)
+            .register_virtual_machine(cid as Cid, vm, state_weak, condvar)
             .or_binder_exception(ExceptionCode::ILLEGAL_STATE)
     }
 
     fn unregisterVirtualMachine(&self, cid: i32) -> binder::Result<()> {
         check_manage_access()?;
-        self.state
+        let res = self
+            .state
             .lock()
             .unwrap()
             .unregister_virtual_machine(cid as Cid)
-            .or_binder_exception(ExceptionCode::ILLEGAL_STATE)
-    }
-
-    fn atomVmBooted(&self, atom: &AtomVmBooted) -> Result<(), Status> {
-        forward_vm_booted_atom(atom);
-        Ok(())
-    }
-
-    fn atomVmCreationRequested(&self, atom: &AtomVmCreationRequested) -> Result<(), Status> {
-        forward_vm_creation_atom(atom);
-        Ok(())
-    }
-
-    fn atomVmExited(&self, atom: &AtomVmExited) -> Result<(), Status> {
-        forward_vm_exited_atom(atom);
-        Ok(())
+            .or_binder_exception(ExceptionCode::ILLEGAL_STATE);
+        self.display_service_set.notify_all();
+        res
     }
 
     fn forwardAtom(
@@ -469,33 +495,7 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
         vm_requester_uid: i32,
         vm_identifier: &str,
     ) -> Result<(), Status> {
-        match atom {
-            Atom::CgroupMemoryBreachReported(atom) => {
-                forward_cgroup_memory_breach_reported_atom(
-                    atom.highBreachCount,
-                    atom.highMemoryPeakMb,
-                    vm_requester_uid,
-                    vm_identifier,
-                );
-            }
-            Atom::FsckFailedReported(atom) => {
-                forward_fsck_failed_reported_atom(atom.exitCode, vm_requester_uid, vm_identifier);
-            }
-            Atom::GetOrCreateSkSecretFailedReported(atom) => {
-                forward_get_or_create_sk_secret_failed_reported_atom(
-                    atom.retryCount,
-                    vm_requester_uid,
-                    vm_identifier,
-                );
-            }
-            Atom::PsiMonitorFailedReported(atom) => {
-                forward_psi_monitor_failed_reported_atom(
-                    atom.exponentialBackoffSeconds,
-                    vm_requester_uid,
-                    vm_identifier,
-                );
-            }
-        }
+        write_atom(atom, vm_requester_uid, vm_identifier);
         Ok(())
     }
 
@@ -503,22 +503,41 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
         check_debug_access()?;
         info!("debugListVMs");
 
-        Ok(self.debug_list_vms_unchecked())
+        let mut vms: Vec<VirtualMachineDebugInfo> =
+            self.debug_list_vms_cached().into_iter().map(|(_, info)| info).collect();
+
+        let cached_instance_ids: HashSet<[u8; 64]> =
+            vms.iter().map(|info| info.instanceId).collect();
+
+        // Almost all VMs are tracked by sk_state, so we etxract that list and remove the
+        // cached VMs to avoid duplicates.
+        if let Some(sk_state) = &mut self.state.lock().unwrap().sk_state {
+            if let Ok(sk_vms) = sk_state.get_all_vms() {
+                for (vm_id, user_id, app_id) in sk_vms {
+                    if cached_instance_ids.contains(&vm_id) {
+                        continue;
+                    }
+                    let uid = multiuser_get_uid(user_id as u32, app_id as u32);
+                    // These are uncached VMs & therefore CID does not exist.
+                    vms.push(VirtualMachineDebugInfo {
+                        name: InstanceId(&vm_id).to_string(),
+                        cid: -1,
+                        temporaryDirectory: String::new(),
+                        requesterUid: uid as i32,
+                        requesterPid: -1,
+                        hostConsoleName: None,
+                        instanceId: vm_id,
+                    });
+                }
+            }
+        }
+
+        Ok(vms)
     }
 
     fn enableTestAttestation(&self) -> binder::Result<()> {
         check_manage_access()?;
         check_use_custom_virtual_machine()?;
-        if !cfg!(remote_attestation) {
-            return Err(Status::new_exception_str(
-                ExceptionCode::UNSUPPORTED_OPERATION,
-                Some(
-                    "enableTestAttestation is not supported with the remote_attestation \
-                     feature disabled",
-                ),
-            ))
-            .with_log();
-        }
         let res = generate_ecdsa_p256_key_pair()
             .context("Failed to generate ECDSA P-256 key pair for testing")
             .with_log()
@@ -550,16 +569,6 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
         test_mode: bool,
     ) -> binder::Result<Vec<Certificate>> {
         check_manage_access()?;
-        if !cfg!(remote_attestation) {
-            return Err(Status::new_exception_str(
-                ExceptionCode::UNSUPPORTED_OPERATION,
-                Some(
-                    "requestAttestation is not supported with the remote_attestation feature \
-                     disabled",
-                ),
-            ))
-            .with_log();
-        }
         if !is_remote_provisioning_hal_declared()? {
             return Err(Status::new_exception_str(
                 ExceptionCode::UNSUPPORTED_OPERATION,
@@ -629,33 +638,59 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
     fn getAssignableDevices(&self) -> binder::Result<Vec<AssignableDevice>> {
         check_use_custom_virtual_machine()?;
 
-        Ok(get_assignable_devices()?
-            .device
-            .into_iter()
-            .map(|x| AssignableDevice { node: x.sysfs_path, dtbo_label: x.dtbo_label })
-            .collect::<Vec<_>>())
+        let devices = get_assignable_devices().with_log().or_service_specific_exception(-1)?;
+        Ok(devices.into_iter().map(Into::into).collect())
     }
 
-    fn bindDevicesToVfioDriver(
+    fn prepareAssignableDevices(
         &self,
-        devices: &[String],
-    ) -> binder::Result<Vec<Strong<dyn IBoundDevice>>> {
+        selectors: &[AssignableDeviceSelector],
+    ) -> binder::Result<Vec<Strong<dyn IAssignableDeviceGuard>>> {
         check_use_custom_virtual_machine()?;
 
-        let devices = get_assignable_devices()?
-            .device
+        let assignable_devices = get_assignable_devices()
+            .with_log()
+            .or_service_specific_exception(-1)?
             .into_iter()
-            .filter_map(|x| {
-                if devices.contains(&x.sysfs_path) {
-                    Some(VfioDev { sysfsPath: x.sysfs_path, dtboLabel: x.dtbo_label })
-                } else {
-                    warn!("device {} is not assignable", x.sysfs_path);
-                    None
-                }
-            })
-            .collect::<Vec<VfioDev>>();
+            .map(AssignableDevice::from)
+            .collect::<Vec<_>>();
 
-        VFIO_SERVICE.bindDevicesToVfioDriver(devices.as_slice())
+        let mut selected_devices = Vec::new();
+        let mut devices_to_bind = Vec::new();
+        for s in selectors {
+            let device = match s {
+                AssignableDeviceSelector::ByPath(p) => assignable_devices
+                    .iter()
+                    .find(|x| x.sysfsPath.as_ref() == Some(p))
+                    .context(format!("device '{p}' is not assignable")),
+                AssignableDeviceSelector::ByLabel(l) => assignable_devices
+                    .iter()
+                    .find(|x| &x.dtboLabel == l)
+                    .context(format!("device with label '{l}' is not assignable")),
+            }
+            .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT)?;
+            selected_devices.push(device.clone());
+            if device.sysfsPath.is_some() {
+                devices_to_bind.push(device.clone());
+            }
+        }
+
+        let vfio_guards = if devices_to_bind.is_empty() {
+            Vec::new()
+        } else {
+            get_vfio_service()?.bindDevicesToVfioDriver(devices_to_bind.as_slice())?
+        };
+
+        let mut vfio_guards_iter = vfio_guards.into_iter();
+        let devices = selected_devices
+            .into_iter()
+            .map(|device| {
+                let guard = device.sysfsPath.is_some().then(|| vfio_guards_iter.next().unwrap());
+                AssignableDeviceGuard::new_binder(device, guard)
+            })
+            .collect();
+
+        Ok(devices)
     }
 
     fn getDtboFile(&self) -> binder::Result<ParcelFileDescriptor> {
@@ -673,7 +708,7 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
         // assigned IDs.
         id[..4].fill(0x77);
         let uid = get_calling_uid();
-        info!("Allocated a VM's instance_id: {:?}..., for uid: {:?}", &hex::encode(id)[..8], uid);
+        info!("Allocated a VM's instance_id: {:?}..., for uid: {:?}", InstanceId(&id), uid);
         self.try_updating_sk_state(&id);
         Ok(id)
     }
@@ -682,11 +717,7 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
         let state = &mut *self.state.lock().unwrap();
         if let Some(sk_state) = &mut state.sk_state {
             let uid = get_calling_uid();
-            info!(
-                "Removing a VM's instance_id: {:?}, for uid: {:?}",
-                hex::encode(instance_id),
-                uid
-            );
+            info!("Removing a VM's instance_id: {:?}, for uid: {:?}", InstanceId(instance_id), uid);
 
             let user_id = multiuser_get_user_id(uid);
             let app_id = multiuser_get_app_id(uid);
@@ -698,12 +729,12 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
     }
 
     fn claimVmInstance(&self, instance_id: &[u8; 64]) -> binder::Result<()> {
-        info!("Claiming a VM's instance_id: {:?}", hex::encode(instance_id));
+        info!("Claiming a VM's instance_id: {:?}", InstanceId(instance_id));
         self.try_updating_sk_state(instance_id);
         Ok(())
     }
 
-    fn createTapInterface(&self, _iface_name_suffix: &str) -> binder::Result<ParcelFileDescriptor> {
+    fn createTapInterface(&self, iface_name_suffix: &str) -> binder::Result<ParcelFileDescriptor> {
         check_internet_permission()?;
         check_use_custom_virtual_machine()?;
         if !cfg!(network) {
@@ -713,14 +744,12 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
             ))
             .with_log();
         }
-        // TODO(340377643): Use iface_name_suffix after introducing bridge interface, not fixed
-        // value.
-        let tap_fd = NETWORK_SERVICE.createTapInterface("fixed")?;
+        let tap_fd = get_network_service()?.createTapInterface(iface_name_suffix)?;
 
         // TODO(340377643): Due to lack of implementation of creating bridge interface, tethering is
         // enabled for TAP interface instead of bridge interface. After introducing creation of
         // bridge interface in AVF, we should modify it.
-        TETHERING_SERVICE.enableVmTethering()?;
+        get_tethering_service()?.enableVmTethering(iface_name_suffix)?;
 
         Ok(tap_fd)
     }
@@ -737,20 +766,55 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
         }
 
         // TODO(340377643): Disabling tethering should be for bridge interface, not TAP interface.
-        TETHERING_SERVICE.disableVmTethering()?;
+        get_tethering_service()?.disableVmTethering()?;
 
-        NETWORK_SERVICE.deleteTapInterface(tap_fd)
+        get_network_service()?.deleteTapInterface(tap_fd)
     }
 
     fn claimSecretkeeperEntry(&self, id: &[u8; 64]) -> binder::Result<()> {
-        info!("Claiming Secretkeeper entry: {:?}", hex::encode(id));
+        info!("Claiming Secretkeeper entry: {:?}", InstanceId(id));
         self.try_updating_sk_state(id);
         Ok(())
     }
+
+    fn startOrStopAdbd(&self, cid: i32, start: bool) -> binder::Result<()> {
+        check_debug_access()?;
+        let cid = cid as Cid;
+        let vm = self.state.lock().unwrap().virtual_machines.get(&cid).map(|(vm, _)| vm.clone());
+        if let Some(vm) = vm {
+            let agent = get_microdroid_guest_agent(cid, &vm)?;
+            agent.startOrStopAdbd(start)
+        } else {
+            Err(anyhow!("Unknown CID {cid}")).or_binder_exception(ExceptionCode::ILLEGAL_STATE)
+        }
+    }
+}
+
+fn get_microdroid_guest_agent(
+    cid: Cid,
+    vm: &Strong<dyn IVirtualMachine>,
+) -> binder::Result<Strong<dyn IMicrodroidGuestAgent>> {
+    let port = vm.getGuestAgentPort()? as u32;
+    let session = RpcSession::new();
+    let guest_agent: Strong<dyn IGuestAgent> = session
+        .setup_vsock_client(cid, port)
+        .map_err(|e| anyhow!("Failed to setup vsock client: {:?}", e))
+        .or_binder_exception(ExceptionCode::ILLEGAL_STATE)?;
+
+    let ext_binder = guest_agent
+        .getAgentExtension(<BpMicrodroidGuestAgent as IMicrodroidGuestAgent>::get_descriptor())?
+        .ok_or_else(|| anyhow!("VM with CID {cid} doesn't have IMicrodroidGuestAgent extension"))
+        .or_binder_exception(ExceptionCode::ILLEGAL_STATE)?;
+
+    ext_binder
+        .into_interface::<dyn IMicrodroidGuestAgent>()
+        .map_err(|_| anyhow!("Failed to cast extension to IMicrodroidGuestAgent"))
+        .or_binder_exception(ExceptionCode::ILLEGAL_STATE)
 }
 
 impl IVirtualizationMaintenance for VirtualizationServiceInternal {
     fn appRemoved(&self, user_id: i32, app_id: i32) -> binder::Result<()> {
+        check_is_core_android_service()?;
         let state = &mut *self.state.lock().unwrap();
         if let Some(sk_state) = &mut state.sk_state {
             info!("packageRemoved(user_id={user_id}, app_id={app_id})");
@@ -762,6 +826,7 @@ impl IVirtualizationMaintenance for VirtualizationServiceInternal {
     }
 
     fn userRemoved(&self, user_id: i32) -> binder::Result<()> {
+        check_is_core_android_service()?;
         let state = &mut *self.state.lock().unwrap();
         if let Some(sk_state) = &mut state.sk_state {
             info!("userRemoved({user_id})");
@@ -776,6 +841,7 @@ impl IVirtualizationMaintenance for VirtualizationServiceInternal {
         &self,
         callback: &Strong<dyn IVirtualizationReconciliationCallback>,
     ) -> binder::Result<()> {
+        check_is_core_android_service()?;
         let state = &mut *self.state.lock().unwrap();
         if let Some(sk_state) = &mut state.sk_state {
             info!("performReconciliation()");
@@ -787,65 +853,39 @@ impl IVirtualizationMaintenance for VirtualizationServiceInternal {
     }
 }
 
-#[derive(Debug, Deserialize)]
-struct Device {
-    dtbo_label: String,
-    sysfs_path: String,
-}
-
-#[derive(Debug, Default, Deserialize)]
-struct Devices {
-    device: Vec<Device>,
-}
-
-fn get_assignable_devices() -> binder::Result<Devices> {
-    let xml_path = Path::new("/vendor/etc/avf/assignable_devices.xml");
-    if !xml_path.exists() {
-        return Ok(Devices { ..Default::default() });
-    }
-
-    let xml = fs::read(xml_path)
-        .context("Failed to read assignable_devices.xml")
-        .with_log()
-        .or_service_specific_exception(-1)?;
-
-    let xml = String::from_utf8(xml)
-        .context("assignable_devices.xml is not a valid UTF-8 file")
-        .with_log()
-        .or_service_specific_exception(-1)?;
-
-    let mut devices: Devices = serde_xml_rs::from_str(&xml)
-        .context("can't parse assignable_devices.xml")
-        .with_log()
-        .or_service_specific_exception(-1)?;
-
-    let mut device_set = HashSet::new();
-    devices.device.retain(move |device| {
-        if device_set.contains(&device.sysfs_path) {
-            warn!("duplicated assignable device {device:?}; ignoring...");
-            return false;
-        }
-
-        if !Path::new(&device.sysfs_path).exists() {
-            warn!("assignable device {device:?} doesn't exist; ignoring...");
-            return false;
-        }
-
-        device_set.insert(device.sysfs_path.clone());
-        true
-    });
-    Ok(devices)
-}
-
-fn split_x509_certificate_chain(mut cert_chain: &[u8]) -> Result<Vec<Certificate>> {
+fn split_x509_certificate_chain(cert_chain: &[u8]) -> Result<Vec<Certificate>> {
     let mut out = Vec::new();
-    while !cert_chain.is_empty() {
-        let cert = X509::from_der(cert_chain)?;
-        let end = cert.to_der()?.len();
-        out.push(Certificate { encodedCertificate: cert_chain[..end].to_vec() });
-        cert_chain = &cert_chain[end..];
+    let mut reader = der::SliceReader::new(cert_chain)?;
+    while !reader.is_finished() {
+        let certificate = reader.tlv_bytes()?;
+        out.push(Certificate { encodedCertificate: certificate.to_vec() });
     }
     Ok(out)
+}
+
+struct AssignableDeviceGuard {
+    device: AssignableDevice,
+    _guard: Option<Strong<dyn IVfioBindingGuard>>,
+}
+
+impl AssignableDeviceGuard {
+    fn new_binder(
+        device: AssignableDevice,
+        guard: Option<Strong<dyn IVfioBindingGuard>>,
+    ) -> Strong<dyn IAssignableDeviceGuard> {
+        BnAssignableDeviceGuard::new_binder(
+            Self { device, _guard: guard },
+            binder::BinderFeatures::default(),
+        )
+    }
+}
+
+impl Interface for AssignableDeviceGuard {}
+
+impl IAssignableDeviceGuard for AssignableDeviceGuard {
+    fn getDeviceInfo(&self) -> binder::Result<AssignableDevice> {
+        Ok(self.device.clone())
+    }
 }
 
 /// The mutable state of the VirtualizationServiceInternal. There should only be one instance
@@ -858,7 +898,7 @@ struct GlobalState {
     /// State relating to secrets held by (optional) Secretkeeper instance on behalf of VMs.
     sk_state: Option<maintenance::State>,
 
-    display_service: Option<(binder::SpIBinder, DeathRecipient)>,
+    display_services: HashMap<Cid, (binder::SpIBinder, DeathRecipient)>,
 }
 
 impl GlobalState {
@@ -891,11 +931,7 @@ impl GlobalState {
             });
 
         let first_cid = if let Some(last_cid) = last_cid_prop {
-            if last_cid == GUEST_CID_MAX {
-                GUEST_CID_MIN
-            } else {
-                last_cid + 1
-            }
+            if last_cid == GUEST_CID_MAX { GUEST_CID_MIN } else { last_cid + 1 }
         } else {
             GUEST_CID_MIN
         };
@@ -932,8 +968,30 @@ impl GlobalState {
         &mut self,
         cid: Cid,
         vm: &Strong<dyn IVirtualMachine>,
+        state_weak: Weak<Mutex<GlobalState>>,
+        condvar: Arc<Condvar>,
     ) -> Result<()> {
+        let vm_clone = vm.clone();
         let mut dr = DeathRecipient::new(move || {
+            let Some(state) = state_weak.upgrade() else { return };
+            let mut state = state.lock().unwrap();
+            // Check if the VM stored in the map is still the one that just died.
+            // It's possible that the CID was already reused for a new VM registration
+            // before this death recipient was executed.
+            let is_same = state
+                .virtual_machines
+                .get(&cid)
+                .map(|(v, _)| v.as_binder() == vm_clone.as_binder())
+                .unwrap_or(false);
+            if !is_same {
+                return;
+            }
+
+            state.virtual_machines.remove(&cid);
+            state.display_services.remove(&cid);
+            condvar.notify_all();
+            info!("Virtual machine with CID {cid} unregistered due to death");
+
             let temp_dir = format!("{TEMPORARY_DIRECTORY}/{cid}").into();
             remove_temporary_dir(&temp_dir).unwrap_or_else(|e| {
                 warn!("Could not delete temporary directory {temp_dir:?}: {e}");
@@ -950,8 +1008,13 @@ impl GlobalState {
     }
 
     fn unregister_virtual_machine(&mut self, cid: Cid) -> Result<()> {
+        self.display_services.remove(&cid);
         if self.virtual_machines.remove(&cid).is_some() {
             info!("Virtual machine with CID {cid} unregistered");
+            let temp_dir = format!("{TEMPORARY_DIRECTORY}/{cid}").into();
+            remove_temporary_dir(&temp_dir).unwrap_or_else(|e| {
+                warn!("Could not delete temporary directory {temp_dir:?}: {e}");
+            });
             Ok(())
         } else {
             Err(anyhow!("Unknown CID {cid}"))
@@ -960,16 +1023,11 @@ impl GlobalState {
 
     fn get_dtbo_file(&mut self) -> Result<File> {
         let path = get_or_create_common_dir()?.join("vm.dtbo");
-        if path.exists() {
-            // All temporary files are deleted when the service is started.
-            // If the file exists but the FD is not cached, the file is
-            // likely corrupted.
-            remove_file(&path).context("Failed to clone cached VM DTBO file descriptor")?;
+        if !path.exists() {
+            // Open a write-only file descriptor for vfio_handler.
+            let write_fd = File::create(&path).context("Failed to create VM DTBO file")?;
+            get_vfio_service()?.writeVmDtbo(&ParcelFileDescriptor::new(write_fd))?;
         }
-
-        // Open a write-only file descriptor for vfio_handler.
-        let write_fd = File::create(&path).context("Failed to create VM DTBO file")?;
-        VFIO_SERVICE.writeVmDtbo(&ParcelFileDescriptor::new(write_fd))?;
 
         // Open read-only. This FD will be cached and returned to clients.
         let read_fd = File::open(&path).context("Failed to open VM DTBO file")?;
@@ -1092,11 +1150,25 @@ fn check_permission(perm: &str) -> binder::Result<()> {
         return Ok(());
     }
     let perm_svc: Strong<dyn IPermissionController::IPermissionController> =
-        binder::wait_for_interface("permission")?;
+        binder::wait_for_interface("permission")
+            .context("failed to find 'permission' service")
+            .with_log()
+            .or_service_specific_exception(-1)?;
     if perm_svc.checkPermission(perm, calling_pid, calling_uid as i32)? {
         Ok(())
     } else {
         Err(anyhow!("does not have the {} permission", perm))
+            .or_binder_exception(ExceptionCode::SECURITY)
+    }
+}
+
+/// Checks that the caller is a core Android service (system server or root).
+fn check_is_core_android_service() -> binder::Result<()> {
+    let calling_uid = get_calling_uid();
+    if calling_uid == AID_SYSTEM || calling_uid == AID_ROOT {
+        Ok(())
+    } else {
+        Err(anyhow!("Only core Android services are allowed to call this"))
             .or_binder_exception(ExceptionCode::SECURITY)
     }
 }
@@ -1163,16 +1235,9 @@ impl ShutdownMonitor {
         self.threads[1] = {
             let (reader, writer) = pipe2(OFlag::O_CLOEXEC).expect("pipe failed");
 
-            // SAFETY: SIGNAL_PIPE_WRITE_FD is read only by the handle_sigterm function. The
-            // function gets executed far after this write is done; the function first needs to be
-            // registered as a signal handler (done just below), and then SIGTERM should be sent to
-            // this process, which is out of our control, but usually is during the shutdown of the
-            // device. Lastly, this part is executed only once by the safety requirement of the
-            // containing function `start`.
-            unsafe {
-                use std::os::fd::AsRawFd;
-                SIGNAL_PIPE_WRITE_FD = writer.as_raw_fd();
-            }
+            SIGNAL_PIPE_WRITE_FD
+                .set(writer)
+                .expect("ShutdownMonitor::start should only be called once");
 
             let sa_handler = SigHandler::Handler(handle_sigterm);
             let sa_flags = SaFlags::SA_RESTART | SaFlags::SA_RESETHAND;
@@ -1201,7 +1266,10 @@ impl ShutdownMonitor {
                                 }
                             }
                         }
-                        drop(writer);
+                        // In response to SIGTERM, we kill ourselves without waiting for init to
+                        // come to use with SIGKILL (which would take up to 3s after SIGTERM is
+                        // sent).
+                        std::process::exit(0);
                     })
                     .expect("Failed to create shutdown_monitor thread"),
             )
@@ -1225,14 +1293,10 @@ impl Drop for ShutdownMonitor {
     }
 }
 
-static mut SIGNAL_PIPE_WRITE_FD: i32 = -1;
+static SIGNAL_PIPE_WRITE_FD: OnceLock<OwnedFd> = OnceLock::new();
 
 extern "C" fn handle_sigterm(_signal: libc::c_int) {
-    // SAFETY: the FD is open because it is owned by the shutdown thread above and this variable
-    // was set "before" this function is registered as a signal handler and gets executed. Also
-    // note that this handler is registered with SA_RESETHAND, so it's called at most once, which
-    // means it's not called after the FD is closed by the thread.
-    let fd = unsafe { std::os::fd::BorrowedFd::borrow_raw(SIGNAL_PIPE_WRITE_FD) };
+    let fd = SIGNAL_PIPE_WRITE_FD.get().unwrap().as_fd();
     let one_byte: [u8; 1] = [1];
     let _ = nix::unistd::write(fd, &one_byte);
 }
@@ -1240,6 +1304,9 @@ extern "C" fn handle_sigterm(_signal: libc::c_int) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use der::{Decode, Encode};
+    use std::fs;
+    use x509_cert::Certificate;
 
     const TEST_RKP_CERT_CHAIN_PATH: &str = "testdata/rkp_cert_chain.der";
 
@@ -1250,7 +1317,7 @@ mod tests {
 
         assert_eq!(4, cert_chain.len());
         for cert in cert_chain {
-            let x509_cert = X509::from_der(&cert.encodedCertificate)?;
+            let x509_cert = Certificate::from_der(&cert.encodedCertificate)?;
             assert_eq!(x509_cert.to_der()?.len(), cert.encodedCertificate.len());
         }
         Ok(())

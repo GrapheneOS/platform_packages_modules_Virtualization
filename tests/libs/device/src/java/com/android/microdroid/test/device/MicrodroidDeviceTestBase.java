@@ -20,9 +20,11 @@ import static android.content.pm.PackageManager.FEATURE_LEANBACK;
 import static android.content.pm.PackageManager.FEATURE_VIRTUALIZATION_FRAMEWORK;
 import static android.content.pm.PackageManager.FEATURE_WATCH;
 
+import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 import static com.google.common.truth.TruthJUnit.assume;
 
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
@@ -30,6 +32,9 @@ import android.app.ActivityManager;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
 import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemProperties;
@@ -49,8 +54,12 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.android.microdroid.test.common.DeviceProperties;
 import com.android.microdroid.test.common.MetricsProcessor;
 import com.android.microdroid.testservice.ITestService;
+import com.android.system.virtualmachine.flags.Flags;
 import com.android.virt.vm_attestation.testservice.IAttestationService;
 import com.android.virt.vm_attestation.testservice.IAttestationService.SigningResult;
+import com.android.virt.vm_attestation.util.X509Utils;
+
+import org.junit.function.ThrowingRunnable;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
@@ -58,6 +67,11 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -213,6 +227,44 @@ public abstract class MicrodroidDeviceTestBase {
         }
     }
 
+    protected void deleteAllExistingVMsByApp() {
+        Context context = getContext();
+        Path vmDir = Paths.get(context.getDataDir().getPath(), "vm");
+
+        if (!Files.exists(vmDir)) {
+            Log.w(
+                    TAG,
+                    "Deletion of all existing Vms requested, but VM directory does not exist"
+                            + vmDir);
+        }
+        VirtualMachineManager vmm = getVirtualMachineManager();
+        if (vmm == null) {
+            Log.w(TAG, "VirtualMachineManager is not available");
+            return;
+        }
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(vmDir)) {
+            // Iterate over all the VM directories to find names of the VM
+            for (Path entry : stream) {
+                if (Files.isDirectory(entry)) {
+                    // subdirectoryName is the vm name!
+                    String name = entry.getFileName().toString();
+                    VirtualMachine vm = vmm.get(name);
+                    if (vm != null) {
+                        try {
+                            vm.close();
+                        } catch (Exception ignored) {
+                        }
+                    }
+                    vmm.delete(name);
+                    Log.i(TAG, "Deletion an existing VM " + name);
+                }
+            }
+            vmm.testOnlyClearCache();
+        } catch (Exception e) {
+            Log.e(TAG, "Deletion of existing VMs by the app failed " + e);
+        }
+    }
+
     public void prepareTestSetup(boolean protectedVm, String os) {
         assumeFeatureVirtualizationFramework();
 
@@ -224,10 +276,6 @@ public abstract class MicrodroidDeviceTestBase {
             assume().withMessage("Skip where protected VMs aren't supported")
                     .that(capabilities & VirtualMachineManager.CAPABILITY_PROTECTED_VM)
                     .isNotEqualTo(0);
-            // TODO(b/376870129): remove this
-            assume().withMessage("pVMs with 16k kernel are not supported yet :(")
-                    .that(mOs)
-                    .doesNotContain("_16k");
         } else {
             assume().withMessage("Skip where VMs aren't supported")
                     .that(capabilities & VirtualMachineManager.CAPABILITY_NON_PROTECTED_VM)
@@ -244,6 +292,30 @@ public abstract class MicrodroidDeviceTestBase {
         }
     }
 
+    protected boolean isNetworkConnected() {
+        ConnectivityManager cm = mCtx.getSystemService(ConnectivityManager.class);
+        Network network = cm.getActiveNetwork();
+        NetworkCapabilities capabilities = cm.getNetworkCapabilities(network);
+        return capabilities != null
+                && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+    }
+
+    protected void assumeVmAttestationSupportedWithInternet() throws Exception {
+        assume().withMessage("Internet connection is required for this test")
+                .that(isNetworkConnected())
+                .isTrue();
+        assume().withMessage("The RKP server hostname is not configured -- assume RKP disabled.")
+                .that(SystemProperties.get("remote_provisioning.hostname"))
+                .isNotEmpty();
+        assume().withMessage("AVF key provisioning is not supported on CF.")
+                .that(isCuttlefish())
+                .isFalse();
+        // pVM remote attestation is only supported on protected VMs.
+        assumeProtectedVM();
+        ensureVmAttestationSupported();
+    }
+
     protected void assumeFeatureVirtualizationFramework() {
         assume().withMessage("Device doesn't support AVF")
                 .that(mCtx.getPackageManager().hasSystemFeature(FEATURE_VIRTUALIZATION_FRAMEWORK))
@@ -254,6 +326,10 @@ public abstract class MicrodroidDeviceTestBase {
         assume().withMessage("GSI with vendor API level < 202404 may not support AVF")
                 .that(isGsi && vendorApiLevel < 202404)
                 .isFalse();
+
+        assume().withMessage("AVF is not mandatory for API level < 35")
+                .that(Build.VERSION.SDK_INT >= 35)
+                .isTrue();
     }
 
     protected void assumeVsrCompliant() {
@@ -292,10 +368,6 @@ public abstract class MicrodroidDeviceTestBase {
                                 + " b/341889915")
                 .that(isCuttlefishArm64() || isGoldfishArm64())
                 .isFalse();
-    }
-
-    protected void assumeNoUpdatableVmSupport() throws VirtualMachineException {
-        assume().withMessage("Secretkeeper not supported").that(isUpdatableVmSupported()).isFalse();
     }
 
     protected void assumeDebuggableBuild() {
@@ -345,7 +417,12 @@ public abstract class MicrodroidDeviceTestBase {
         return Build.VERSION.SDK_INT >= 35;
     }
 
+    protected boolean isApiLevel37Supported() throws VirtualMachineException {
+        return Build.VERSION.SDK_INT >= 37;
+    }
+
     public abstract static class VmEventListener implements VirtualMachineCallback {
+        public void onGuestAgentRegistered(VirtualMachine vm, int port) {}
         private ExecutorService mExecutorService = Executors.newSingleThreadExecutor();
         private OptionalLong mVcpuStartedNanoTime = OptionalLong.empty();
         private OptionalLong mKernelStartedNanoTime = OptionalLong.empty();
@@ -648,6 +725,46 @@ public abstract class MicrodroidDeviceTestBase {
         }
     }
 
+    protected void installApp(String apkName, String... additionalArgs) throws Exception {
+        String apkFile = new File("/data/local/tmp/cts/microdroid/", apkName).getAbsolutePath();
+        UiAutomation uai = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        Log.i(TAG, "Installing apk " + apkFile);
+        // We read the output of the shell command not only to see if it succeeds, but also to make
+        // sure that the installation finishes. This avoids a race condition when test tries to
+        // create a context of the installed package before the installation finished.
+        String installCmd = "pm install " + String.join(" ", additionalArgs) + " " + apkFile;
+        try (ParcelFileDescriptor pfd = uai.executeShellCommand(installCmd)) {
+            try (InputStream is = new ParcelFileDescriptor.AutoCloseInputStream(pfd)) {
+                try (BufferedReader br = new BufferedReader(new InputStreamReader(is))) {
+                    String line;
+                    while ((line = br.readLine()) != null) {
+                        Log.i(TAG, line);
+                    }
+                }
+            }
+        }
+    }
+
+    protected void uninstallApp(String packageName) {
+        UiAutomation uai = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        Log.i(TAG, "Uninstalling " + packageName);
+        String uninstallCmd = "pm uninstall " + packageName;
+        try (ParcelFileDescriptor pfd = uai.executeShellCommand(uninstallCmd)) {
+            // Drain the output to make sure the command finishes
+            try (InputStream is = new ParcelFileDescriptor.AutoCloseInputStream(pfd)) {
+                try (BufferedReader br = new BufferedReader(new InputStreamReader(is))) {
+                    String line;
+                    while ((line = br.readLine()) != null) {
+                        Log.i(TAG, line);
+                    }
+                }
+            }
+        } catch (IOException e) {
+            // Ignore for uninstall. It might have failed if the package was not installed.
+            Log.w(TAG, "Failed to uninstall " + packageName, e);
+        }
+    }
+
     // The function returns the list of pids that were killed
     protected static String kill(String tag, String processName) {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
@@ -674,6 +791,8 @@ public abstract class MicrodroidDeviceTestBase {
     }
 
     protected static class TestResults {
+        public TestResults() {}
+
         public Exception mException;
         public Integer mAddInteger;
         public String mAppRunProp;
@@ -694,6 +813,10 @@ public abstract class MicrodroidDeviceTestBase {
         public int mPageSize;
         public byte[] mPayloadRpData;
         public boolean mIsNewInstance;
+        public String mHostname;
+        public String mEncryptedAssetsPath;
+        public String mBuildId;
+        public String mBuildVersionIncremental;
 
         public void assertNoException() {
             if (mException != null) {
@@ -849,5 +972,64 @@ public abstract class MicrodroidDeviceTestBase {
 
     protected void assumeNonProtectedVM() {
         assumeFalse("Skip on protected VM", mProtectedVm);
+    }
+
+    protected void verifyAttestationResult(
+            SigningResult signingResult,
+            byte[] challenge,
+            String[] tenantPackageNames,
+            String testAppPackageName,
+            byte[] vmAttestationMessage)
+            throws Exception {
+        X509Certificate[] certs =
+                X509Utils.validateAndParseX509CertChain(signingResult.certificateChain);
+        boolean isAdvMultiTenancyEnabled = isFeatureEnabled("com.android.kvm.ADVANCE_MULTITENANCY");
+        X509Utils.verifyAvfRelatedCerts(
+                certs,
+                challenge,
+                testAppPackageName,
+                tenantPackageNames,
+                isAdvMultiTenancyEnabled);
+        X509Utils.verifySignature(certs[0], vmAttestationMessage, signingResult.signature);
+    }
+
+    protected void runAndVerifyVmAttestationSucceeds(
+            VirtualMachine vm,
+            String tenantPackageName,
+            String testAppPackageName,
+            String vmAttestationMessage)
+            throws Exception {
+        byte[] challenge = new byte[32];
+        java.util.Arrays.fill(challenge, (byte) 0xac);
+        SigningResult signingResult =
+                runVmAttestationService(TAG, vm, challenge, vmAttestationMessage.getBytes());
+        assertWithMessage("VM attestation should succeed when network is available")
+                .that(signingResult.status)
+                .isEqualTo(com.android.virt.vm_attestation.testservice.IAttestationService
+                                .AttestationStatus.OK);
+        String[] tenantNames =
+                tenantPackageName.isEmpty() ? new String[0] : new String[] {tenantPackageName};
+        verifyAttestationResult(
+                signingResult,
+                challenge,
+                tenantNames,
+                testAppPackageName,
+                vmAttestationMessage.getBytes());
+    }
+
+    protected BootResult tryBootVmWithConfig(VirtualMachineConfig config, String vmName)
+            throws Exception {
+        try (VirtualMachine ignored = forceCreateNewVirtualMachine(vmName, config)) {
+            return tryBootVm(TAG, vmName);
+        }
+    }
+
+    protected void assertThrowsVmException(ThrowingRunnable runnable, int code, String msg) {
+        VirtualMachineException e = assertThrows(VirtualMachineException.class, runnable);
+        if (Flags.virtualmachineexceptionCode()) {
+            assertThat(e.getCode()).isEqualTo(code);
+        } else if (msg != null) {
+            assertThat(e).hasMessageThat().contains(msg);
+        }
     }
 }

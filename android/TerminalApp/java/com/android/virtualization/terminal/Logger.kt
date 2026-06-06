@@ -15,69 +15,130 @@
  */
 package com.android.virtualization.terminal
 
+import android.content.Context
 import android.system.virtualmachine.VirtualMachine
 import android.system.virtualmachine.VirtualMachineConfig
 import android.util.Log
+import androidx.annotation.WorkerThread
 import java.io.BufferedOutputStream
 import java.io.BufferedReader
 import java.io.IOException
 import java.io.InputStream
 import java.io.InputStreamReader
 import java.io.OutputStream
-import java.lang.RuntimeException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
 import java.time.LocalDateTime
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutorService
-import libcore.io.Streams
+import java.util.concurrent.TimeUnit
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 
 /**
  * Forwards VM's console output to a file on the Android side, and VM's log output to Android logd.
  */
 internal object Logger {
-    fun setup(vm: VirtualMachine, dir: Path, executor: ExecutorService) {
+    private val TAG = "Logger"
+    private val OOM_PATTERNS =
+        listOf("Out of memory", "oom-kill", "Kernel panic - not syncing: Out of memory")
+
+    private var oomDetectedInCurrentSession = false
+    private val _oomEvents =
+        Channel<Unit>(capacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    val oomEvents = _oomEvents.receiveAsFlow()
+
+    private var consoleLoggingTask: CompletableFuture<Void>? = null
+
+    fun setup(
+        context: Context,
+        vm: VirtualMachine,
+        executor: ExecutorService,
+        skipConsole: Boolean = false,
+    ) {
         val tag = vm.name
+        val dir = context.getFileStreamPath(vm.name + ".log").toPath()
+
+        oomDetectedInCurrentSession = false
+        consoleLoggingTask = CompletableFuture<Void>()
 
         if (vm.config.debugLevel != VirtualMachineConfig.DEBUG_LEVEL_FULL) {
             Log.i(tag, "Logs are not captured. Non-debuggable VM.")
             return
         }
 
-        try {
-            if (Files.isRegularFile(dir)) {
-                Log.i(tag, "Removed legacy log file: $dir")
-                Files.delete(dir)
-            }
-            Files.createDirectories(dir)
-            deleteOldLogs(dir, 10)
-            val logPath = dir.resolve(LocalDateTime.now().toString() + ".txt")
+        if (Files.isRegularFile(dir)) {
+            Log.i(tag, "Removed legacy log file: $dir")
+            Files.delete(dir)
+        }
+        Files.createDirectories(dir)
+        deleteOldLogs(dir, 10)
+        val logPath = dir.resolve(LocalDateTime.now().toString() + ".txt")
+        if (!skipConsole) {
             val console = vm.getConsoleOutput()
-            val file = Files.newOutputStream(logPath, StandardOpenOption.CREATE)
             executor.execute({
                 try {
-                    console.use { console ->
-                        LineBufferedOutputStream(file).use { fileOutput ->
-                            Streams.copy(console, fileOutput)
+                    console.use { input ->
+                        val reader = input.bufferedReader()
+                        Files.newOutputStream(logPath, StandardOpenOption.CREATE).use { output ->
+                            reader.forEachLine { line ->
+                                if (OOM_PATTERNS.any { line.contains(it, ignoreCase = true) }) {
+                                    Log.i(tag, "OOM detected in console: $line")
+                                    oomDetectedInCurrentSession = true
+                                    _oomEvents.trySend(Unit)
+                                }
+                                output.write((line + "\n").toByteArray())
+                                output.flush()
+                            }
                         }
                     }
                 } catch (e: Exception) {
                     Log.w(tag, "Failed to log console output. VM may be shutting down", e)
+                } finally {
+                    consoleLoggingTask?.complete(null)
                 }
             })
+        } else {
+            consoleLoggingTask?.complete(null)
+        }
 
-            val log = vm.getLogOutput()
-            executor.execute({
-                log.use {
-                    try {
-                        writeToLogd(it, tag)
-                    } catch (e: Exception) {
-                        Log.w(tag, "Failed to log VM log output. VM may be shutting down", e)
+        val log = vm.getLogOutput()
+        executor.execute({
+            log.use {
+                try {
+                    writeToLogd(it, tag)
+                } catch (e: Exception) {
+                    Log.w(tag, "Failed to log VM log output. VM may be shutting down", e)
+                }
+            }
+        })
+    }
+
+    // Called by ErrorActivity in another process.
+    @WorkerThread
+    public fun zipLogs(context: Context, logZipFilePath: Path) {
+        Files.newOutputStream(logZipFilePath, StandardOpenOption.CREATE).use { fos ->
+            ZipOutputStream(fos).use { zos ->
+                val logDirs =
+                    context.filesDir.listFiles { it.isDirectory() && it.name.endsWith(".log") }
+                        ?: return
+                for (dir in logDirs) {
+                    val logFiles =
+                        dir.listFiles { it.isFile() && it.name.endsWith(".txt") } ?: continue
+                    for (file in logFiles) {
+                        // To prevent absolute paths in the zip
+                        val entryName = file.toRelativeString(context.filesDir)
+
+                        zos.putNextEntry(ZipEntry(entryName))
+                        Files.copy(file.toPath(), zos)
+                        zos.closeEntry()
                     }
                 }
-            })
-        } catch (e: Exception) {
-            throw RuntimeException(e)
+            }
         }
     }
 
@@ -99,6 +160,48 @@ internal object Logger {
                     // don't bother
                 }
             }
+    }
+
+    fun isOomDetected(context: Context, vmName: String): Boolean {
+        if (oomDetectedInCurrentSession) {
+            return true
+        }
+        val dir = context.getFileStreamPath("$vmName.log").toPath()
+        if (!Files.isDirectory(dir)) {
+            return false
+        }
+        val latestLog =
+            try {
+                Files.list(dir)
+                    .filter { Files.isRegularFile(it) }
+                    .max(
+                        Comparator.comparingLong { f: Path ->
+                            Files.getLastModifiedTime(f).toMillis()
+                        }
+                    )
+                    .orElse(null)
+            } catch (e: IOException) {
+                null
+            } ?: return false
+
+        try {
+            Files.newBufferedReader(latestLog).use { reader ->
+                return reader.lines().anyMatch { line ->
+                    OOM_PATTERNS.any { line.contains(it, ignoreCase = true) }
+                }
+            }
+        } catch (e: IOException) {
+            Log.w(vmName, "Failed to read log file for OOM detection", e)
+            return false
+        }
+    }
+
+    fun waitForLoggingToFinish() {
+        try {
+            consoleLoggingTask?.get(200, TimeUnit.MILLISECONDS)
+        } catch (e: Exception) {
+            Log.w(TAG, "Timed out waiting for console logging to finish", e)
+        }
     }
 
     @Throws(IOException::class)

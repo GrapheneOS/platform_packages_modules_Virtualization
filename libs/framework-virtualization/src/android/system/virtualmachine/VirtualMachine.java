@@ -43,6 +43,7 @@ import static android.system.virtualmachine.VirtualMachineCallback.STOP_REASON_V
 import static java.util.Objects.requireNonNull;
 
 import android.annotation.CallbackExecutor;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -68,12 +69,14 @@ import android.system.OsConstants;
 import android.system.virtualizationcommon.DeathReason;
 import android.system.virtualizationcommon.ErrorCode;
 import android.system.virtualizationcommon.IEncryptedStoreKEK;
+import android.system.virtualizationservice.DisplayConfig;
 import android.system.virtualizationservice.IVirtualMachine;
 import android.system.virtualizationservice.IVirtualMachineCallback;
 import android.system.virtualizationservice.IVirtualizationService;
 import android.system.virtualizationservice.InputDevice;
 import android.system.virtualizationservice.PartitionType;
 import android.system.virtualizationservice.VirtualMachineAppConfig;
+import android.system.virtualizationservice.VirtualMachineDisplay;
 import android.system.virtualizationservice.VirtualMachineRawConfig;
 import android.system.virtualizationservice.VirtualMachineState;
 import android.util.JsonReader;
@@ -97,6 +100,7 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.lang.ref.Cleaner;
 import java.lang.ref.WeakReference;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -112,13 +116,15 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
-import java.util.function.Consumer;
 import java.util.zip.ZipFile;
 
 /**
@@ -138,8 +144,6 @@ import java.util.zip.ZipFile;
  * VM configuration, and a random per-instance salt. The secret can be accessed by the payload code
  * running inside the VM (using {@code AVmPayload_getVmInstanceSecret}) but is not made available
  * outside it.
- *
- * @hide
  */
 @SystemApi
 public class VirtualMachine implements AutoCloseable {
@@ -171,6 +175,8 @@ public class VirtualMachine implements AutoCloseable {
     @SuppressLint("MinMaxConstant") // Won't change: see man 7 vsock.
     public static final long MAX_VSOCK_PORT = (1L << 32) - 1;
 
+    private static final Cleaner sCleaner = Cleaner.create();
+
     private ParcelFileDescriptor mTouchSock;
     private ParcelFileDescriptor mKeySock;
     private ParcelFileDescriptor mMouseSock;
@@ -188,9 +194,8 @@ public class VirtualMachine implements AutoCloseable {
 
     /**
      * Status of a virtual machine
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(
             prefix = "STATUS_",
@@ -239,6 +244,32 @@ public class VirtualMachine implements AutoCloseable {
     /** Size of the instance image. 10 MB. */
     private static final long INSTANCE_FILE_SIZE = 10 * 1024 * 1024;
 
+    /**
+     * Fixed pressure value to be sent for trackpad events when pressed.
+     *
+     * <p>1. The value of MotionEvent.getPressure() varies by device. For example, it is [0, 1] on
+     * some devices, but not always. 2. Even for devices that send values between [0, 1], some only
+     * send 0 for not pressed and 1 for pressed. In such cases, if we send the maximum pressure
+     * (e.g., 255), libraries like libinput on the guest side might perceive it as an abnormal touch
+     * (like a palm) and trigger palm rejection, ignoring the input. 3. Therefore, 50 is a sweet
+     * spot that ensures reliable input without triggering rejection. We ignore the actual pressure
+     * from the event and always send this fixed value.
+     */
+    private static final int TRACKPAD_PRESSURE_PRESSED = 50;
+
+    /**
+     * The UID of the first tenant. Tenant UIDs are allocated sequentially, starting from this
+     * value. This is analogous to `AID_APP_START` for Android apps. See
+     * packages/modules/Virtualization/libs/microdroid_uids/src/lib.rs
+     */
+    private static final int MICRODROID_TENANT_UID_RANGE_START = 10000;
+
+    /**
+     * The maximum allowed UID for a tenant. See
+     * packages/modules/Virtualization/libs/microdroid_uids/src/lib.rs
+     */
+    private static final int MICRODROID_TENANT_UID_RANGE_END = 65534;
+
     /** Name of the file backing the encrypted storage */
     private static final String ENCRYPTED_STORE_FILE = "storage.img";
 
@@ -246,8 +277,8 @@ public class VirtualMachine implements AutoCloseable {
     private static final String ENCRYPTED_STORE_KEK_FILE = "encrypted_store_kek.bin";
 
     // Both binders are for virtmgr, and not virtualizationservice
-    @NonNull private final IBinder.DeathRecipient mVSDeathRecipient;
-    @NonNull private final IBinder.DeathRecipient mVMDeathRecipient;
+    private IBinder.DeathRecipient mVSDeathRecipient;
+    private IBinder.DeathRecipient mVMDeathRecipient;
 
     /** The package which owns this VM. */
     @NonNull private final String mPackageName;
@@ -289,8 +320,9 @@ public class VirtualMachine implements AutoCloseable {
      */
     @NonNull private final List<ApkSpec> mExtraApks;
 
+    // TODO(b/455544131): mTenantApks should be part of VirtualMachineConfig.
     /** Unmodifiable list of tenant apks. */
-    @NonNull private final List<ApkSpec> mTenantApks;
+    @NonNull private List<ApkSpec> mTenantApks;
 
     @NonNull private final Executor mMemoryCallbackExecutor = Executors.newSingleThreadExecutor();
 
@@ -322,7 +354,7 @@ public class VirtualMachine implements AutoCloseable {
                                 "onTrimMemory: Completed setMemoryBalloonByPercent on thread: "
                                         + Thread.currentThread().getName());
                     });
-            }
+        }
     }
 
     private final MemoryManagementCallbacks mMemoryManagementCallbacks;
@@ -331,14 +363,11 @@ public class VirtualMachine implements AutoCloseable {
 
     // A note on lock ordering:
     // You can take mLock while holding VirtualMachineManager.sCreateLock, but not vice versa.
-    // We never take any other lock while holding mCallbackLock; therefore you can
-    // take mCallbackLock while holding any other lock.
+    // We never take any other lock while holding CallbackTranslator.mLock; therefore you can
+    // take CallbackTranslator.mLock while holding any other lock.
 
     /** Lock protecting our mutable state (other than callbacks). */
     private final Object mLock = new Object();
-
-    /** Lock protecting callbacks. */
-    private final Object mCallbackLock = new Object();
 
     private final boolean mVmOutputCaptured;
 
@@ -364,6 +393,10 @@ public class VirtualMachine implements AutoCloseable {
     @GuardedBy("mLock")
     @Nullable
     private IVirtualMachine mVirtualMachine;
+
+    /** CID of the "running" VM. */
+    @GuardedBy("mLock")
+    private int mCid = -1;
 
     @GuardedBy("mLock")
     @Nullable
@@ -415,15 +448,31 @@ public class VirtualMachine implements AutoCloseable {
     @GuardedBy("mLock")
     private boolean mStopHandled = false;
 
-    /** The registered callback */
-    @GuardedBy("mCallbackLock")
-    @Nullable
-    private VirtualMachineCallback mCallback;
+    @GuardedBy("mLock")
+    private Cleaner.Cleanable mCleanable;
 
-    /** The executor on which the callback will be executed */
-    @GuardedBy("mCallbackLock")
+    /**
+     * The registered callback.
+     *
+     * <p>Don't use directly for callbacks! Only for creating CallbackTranslator.
+     */
+    @GuardedBy("mLock")
     @Nullable
-    private Executor mCallbackExecutor;
+    private VirtualMachineCallback mConfiguredCallback;
+
+    /**
+     * The executor on which the callback will be executed.
+     *
+     * <p>Don't use directly for callbacks! Only for creating CallbackTranslator.
+     */
+    @GuardedBy("mLock")
+    @Nullable
+    private Executor mConfiguredCallbackExecutor;
+
+    /** The actual callback binder object registered for the current VM. */
+    @GuardedBy("mLock")
+    @Nullable
+    private CallbackTranslator mCallbackTranslator;
 
     private static class ApkSpec {
         public final File apk;
@@ -491,9 +540,6 @@ public class VirtualMachine implements AutoCloseable {
         } else {
             mMemoryManagementCallbacks = null;
         }
-
-        mVSDeathRecipient = () -> handleStopped(STOP_REASON_VIRTUALIZATION_SERVICE_DIED);
-        mVMDeathRecipient = () -> handleStopped(STOP_REASON_VIRTUALIZATION_SERVICE_DIED);
     }
 
     /**
@@ -513,12 +559,13 @@ public class VirtualMachine implements AutoCloseable {
             @NonNull String name,
             @NonNull VirtualMachineDescriptor vmDescriptor)
             throws VirtualMachineException {
+        VirtualizationService service = VirtualizationService.getInstance();
         File vmDir = createVmDir(context, name);
+
         try {
             VirtualMachine vm;
             try (vmDescriptor) {
                 VirtualMachineConfig config = VirtualMachineConfig.from(vmDescriptor.getConfigFd());
-                VirtualizationService service = VirtualizationService.getInstance();
                 vm = new VirtualMachine(context, name, config, service);
                 config.serialize(vm.mConfigFilePath);
                 try {
@@ -547,7 +594,7 @@ public class VirtualMachine implements AutoCloseable {
         } catch (VirtualMachineException | RuntimeException e) {
             // If anything goes wrong, delete any files created so far and the VM's directory
             try {
-                deleteRecursively(vmDir);
+                vmInstanceCleanup(context, name);
             } catch (Exception innerException) {
                 e.addSuppressed(innerException);
             }
@@ -565,12 +612,11 @@ public class VirtualMachine implements AutoCloseable {
     static VirtualMachine create(
             @NonNull Context context, @NonNull String name, @NonNull VirtualMachineConfig config)
             throws VirtualMachineException {
+        VirtualizationService virtualizationService = VirtualizationService.getInstance();
         File vmDir = createVmDir(context, name);
 
         try {
-            VirtualizationService virtualizationService = VirtualizationService.getInstance();
             VirtualMachine vm = new VirtualMachine(context, name, config, virtualizationService);
-            config.serialize(vm.mConfigFilePath);
             try {
                 vm.mInstanceFilePath.createNewFile();
             } catch (IOException e) {
@@ -633,6 +679,8 @@ public class VirtualMachine implements AutoCloseable {
                             "failed to create encrypted storage partition", e);
                 }
             }
+            // persist the config only after we pass all the checks above.
+            config.serialize(vm.mConfigFilePath);
             return vm;
         } catch (VirtualMachineException | RuntimeException e) {
             // If anything goes wrong, delete any files created so far and the VM's directory
@@ -743,7 +791,10 @@ public class VirtualMachine implements AutoCloseable {
             // already created), FileAlreadyExistsException is thrown.
             Files.createDirectory(vmDir.toPath());
         } catch (FileAlreadyExistsException e) {
-            throw new VirtualMachineException("virtual machine already exists", e);
+            throw new VirtualMachineException(
+                    "virtual machine already exists",
+                    e,
+                    VirtualMachineException.CODE_NAME_ALREADY_EXISTS);
         } catch (IOException e) {
             throw new VirtualMachineException("failed to create directory for VM", e);
         }
@@ -762,8 +813,6 @@ public class VirtualMachine implements AutoCloseable {
     /**
      * Returns the name of this virtual machine. The name is unique in the package and can't be
      * changed.
-     *
-     * @hide
      */
     @SystemApi
     @NonNull
@@ -778,8 +827,6 @@ public class VirtualMachine implements AutoCloseable {
      * machine can change its config, which can be done by calling {@link #setConfig}.
      *
      * <p>NOTE: This method may block and should not be called on the main thread.
-     *
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -794,8 +841,6 @@ public class VirtualMachine implements AutoCloseable {
      * Returns the current status of this virtual machine.
      *
      * <p>NOTE: This method may block and should not be called on the main thread.
-     *
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -830,6 +875,16 @@ public class VirtualMachine implements AutoCloseable {
         return status;
     }
 
+    /**
+     * Returns the cid of this VM
+     */
+    @Hide
+    public int getCid() {
+        synchronized (mLock) {
+            return mCid;
+        }
+    }
+
     private int stateToStatus(@VirtualMachineState int state) {
         switch (state) {
             case VirtualMachineState.STARTING:
@@ -852,21 +907,28 @@ public class VirtualMachine implements AutoCloseable {
                 // no-op
                 return;
             case STATUS_RUNNING:
-                throw new VirtualMachineException("VM is not in stopped state");
+                throw new VirtualMachineException(
+                        "VM is not in stopped state",
+                        VirtualMachineException.CODE_VIRTUAL_MACHINE_RUNNING);
             case STATUS_DELETED:
-                throw new VirtualMachineException("VM has been deleted");
+                throw new VirtualMachineException(
+                        "VM has been deleted",
+                        VirtualMachineException.CODE_VIRTUAL_MACHINE_DELETED);
         }
     }
 
-    private void handleStopped(@VirtualMachineCallback.StopReason int reason) {
+    private void handleStopped(int cid, @VirtualMachineCallback.StopReason int reason) {
         synchronized (mLock) {
-            if (mStopHandled) {
-                return;
+            // Since we just took the lock, we can't assume the stopped
+            // notification is for the current VM.
+            if (mCid == cid) {
+                if (mStopHandled) {
+                    return;
+                }
+                mStopHandled = true;
+                dropVm();
             }
-            mStopHandled = true;
-            dropVm();
         }
-        executeCallback((cb) -> cb.onStopped(VirtualMachine.this, reason));
     }
 
 
@@ -881,9 +943,18 @@ public class VirtualMachine implements AutoCloseable {
             mInputEventExecutor.shutdownNow();
             mInputEventExecutor = null;
         }
+
+        Pair<InputEventType, MotionEvent> pendingEvent;
+        while ((pendingEvent = mInputEventQueue.poll()) != null) {
+            pendingEvent.second.recycle();
+        }
+
         if (mMemoryManagementCallbacks != null) {
             mContext.unregisterComponentCallbacks(mMemoryManagementCallbacks);
         }
+
+        clearCallback();
+
         if (mVirtualMachine != null) {
             try {
                 mVirtualMachine.asBinder().unlinkToDeath(mVMDeathRecipient, /* flags= */ 0);
@@ -891,6 +962,7 @@ public class VirtualMachine implements AutoCloseable {
                 Log.w(TAG, "Ignore exception unlinkToDeath() for IVirtualMachine, exception=" + e);
             }
             mVirtualMachine = null;
+            mCid = -1;
         }
         if (mVirtualizationService != null) {
             try {
@@ -906,6 +978,12 @@ public class VirtualMachine implements AutoCloseable {
             }
             mVirtualizationService = null;
         }
+
+        if (mCleanable != null) {
+            mCleanable.clean();
+            mCleanable = null;
+        }
+        mCallbackTranslator = null;
     }
 
     /** If we have an IVirtualMachine in the running state return it, otherwise throw. */
@@ -913,11 +991,15 @@ public class VirtualMachine implements AutoCloseable {
     private IVirtualMachine getRunningVm() throws VirtualMachineException {
         switch (getStatus()) {
             case STATUS_STOPPED:
-                throw new VirtualMachineException("VM is not in running state");
+                throw new VirtualMachineException(
+                        "VM is not in running state",
+                        VirtualMachineException.CODE_VIRTUAL_MACHINE_STOPPED);
             case STATUS_RUNNING:
                 return mVirtualMachine;
             case STATUS_DELETED:
-                throw new VirtualMachineException("VM has been deleted");
+                throw new VirtualMachineException(
+                        "VM has been deleted",
+                        VirtualMachineException.CODE_VIRTUAL_MACHINE_DELETED);
             default:
                 // unreachable code. Just make compiler happy.
                 return null;
@@ -927,48 +1009,44 @@ public class VirtualMachine implements AutoCloseable {
     /**
      * Registers the callback object to get events from the virtual machine. If a callback was
      * already registered, it is replaced with the new one.
-     *
-     * @hide
      */
     @SystemApi
     public void setCallback(
             @NonNull @CallbackExecutor Executor executor,
             @NonNull VirtualMachineCallback callback) {
-        synchronized (mCallbackLock) {
-            mCallback = callback;
-            mCallbackExecutor = executor;
+        synchronized (mLock) {
+            mConfiguredCallback = callback;
+            mConfiguredCallbackExecutor = executor;
+            if (mCallbackTranslator != null) {
+                synchronized (mCallbackTranslator.mLock) {
+                    mCallbackTranslator.mCallback = callback;
+                    mCallbackTranslator.mCallbackExecutor = executor;
+                }
+            }
         }
     }
 
     /**
      * Clears the currently registered callback.
-     *
-     * @hide
      */
     @SystemApi
     public void clearCallback() {
-        synchronized (mCallbackLock) {
-            mCallback = null;
-            mCallbackExecutor = null;
-        }
-    }
-
-    /** Executes a callback on the callback executor. */
-    private void executeCallback(Consumer<VirtualMachineCallback> fn) {
-        final VirtualMachineCallback callback;
-        final Executor executor;
-        synchronized (mCallbackLock) {
-            callback = mCallback;
-            executor = mCallbackExecutor;
-        }
-        if (callback == null || executor == null) {
-            return;
-        }
-        final long restoreToken = Binder.clearCallingIdentity();
-        try {
-            executor.execute(() -> fn.accept(callback));
-        } finally {
-            Binder.restoreCallingIdentity(restoreToken);
+        synchronized (mLock) {
+            mConfiguredCallback = null;
+            mConfiguredCallbackExecutor = null;
+            if (mCallbackTranslator != null) {
+                synchronized (mCallbackTranslator.mLock) {
+                    mCallbackTranslator.mCallback = null;
+                    mCallbackTranslator.mCallbackExecutor = null;
+                }
+                if (mVirtualMachine != null) {
+                    try {
+                        mVirtualMachine.unregisterCallback(mCallbackTranslator);
+                    } catch (Exception e) {
+                        // Ignore
+                    }
+                }
+            }
         }
     }
 
@@ -1015,8 +1093,10 @@ public class VirtualMachine implements AutoCloseable {
                 mTrackpadSock = pfds[0];
                 InputDevice.Trackpad t = new InputDevice.Trackpad();
                 // TODO(b/347253952): make it configurable
-                t.width = 2380;
-                t.height = 1369;
+                // Set a large square area to avoid aspect ratio distortion.
+                // We only use a portion of this area (mapped from the screen).
+                t.width = 3000;
+                t.height = 3000;
                 t.pfd = pfds[1];
                 inputDevices.add(InputDevice.trackpad(t));
             }
@@ -1033,7 +1113,7 @@ public class VirtualMachine implements AutoCloseable {
 
     private static record InputEvent(short type, short code, int value) {}
 
-    /** @hide */
+    @Hide
     public boolean sendKeyEvent(short hardwareKeyCode, boolean down) {
         if (mKeySock == null) {
             Log.d(TAG, "mKeySock == null");
@@ -1051,9 +1131,12 @@ public class VirtualMachine implements AutoCloseable {
                         new InputEvent(EV_SYN, SYN_REPORT, 0)));
     }
 
-    /** @hide */
+    @Hide
     public boolean sendMouseEvent(MotionEvent event) {
         try {
+            if (mInputEventExecutor == null) {
+                return false;
+            }
             mInputEventQueue.add(
                     Pair.create(InputEventType.MOUSE, MotionEvent.obtainNoHistory(event)));
             return true;
@@ -1063,7 +1146,7 @@ public class VirtualMachine implements AutoCloseable {
         }
     }
 
-    /** @hide */
+    @Hide
     private boolean sendMouseEventInternal(MotionEvent event) {
         if (mMouseSock == null) {
             Log.d(TAG, "mMouseSock == null");
@@ -1151,9 +1234,12 @@ public class VirtualMachine implements AutoCloseable {
         }
     }
 
-    /** @hide */
+    @Hide
     public boolean sendMultiTouchEvent(MotionEvent event) {
         try {
+            if (mInputEventExecutor == null) {
+                return false;
+            }
             mInputEventQueue.add(
                     Pair.create(InputEventType.TOUCH, MotionEvent.obtainNoHistory(event)));
             return true;
@@ -1163,7 +1249,7 @@ public class VirtualMachine implements AutoCloseable {
         }
     }
 
-    /** @hide */
+    @Hide
     private boolean sendMultiTouchEventInternal(MotionEvent event) {
         if (mTouchSock == null) {
             Log.d(TAG, "mTouchSock == null");
@@ -1230,7 +1316,7 @@ public class VirtualMachine implements AutoCloseable {
                         new InputEvent(EV_SYN, SYN_REPORT, 0)));
     }
 
-    /** @hide */
+    @Hide
     public boolean sendLidEvent(boolean close) {
         if (mSwitchesSock == null) {
             Log.d(TAG, "mSwitcheSock == null");
@@ -1249,7 +1335,7 @@ public class VirtualMachine implements AutoCloseable {
                         new InputEvent(EV_SYN, SYN_REPORT, 0)));
     }
 
-    /** @hide */
+    @Hide
     public boolean sendTabletModeEvent(boolean tabletMode) {
         if (mSwitchesSock == null) {
             Log.d(TAG, "mSwitcheSock == null");
@@ -1268,9 +1354,12 @@ public class VirtualMachine implements AutoCloseable {
                         new InputEvent(EV_SYN, SYN_REPORT, 0)));
     }
 
-    /** @hide */
+    @Hide
     public boolean sendTrackpadEvent(MotionEvent event) {
         try {
+            if (mInputEventExecutor == null) {
+                return false;
+            }
             mInputEventQueue.add(
                     Pair.create(InputEventType.TRACKPAD, MotionEvent.obtainNoHistory(event)));
             return true;
@@ -1280,7 +1369,7 @@ public class VirtualMachine implements AutoCloseable {
         }
     }
 
-    /** @hide */
+    @Hide
     private boolean sendTrackpadEventInternal(MotionEvent event) {
         if (mTrackpadSock == null) {
             Log.d(TAG, "mTrackpadSock == null");
@@ -1330,7 +1419,7 @@ public class VirtualMachine implements AutoCloseable {
                         return false;
                 }
                 return writeEventsToSock(
-                        mMouseSock,
+                        mTrackpadSock,
                         Arrays.asList(
                                 new InputEvent(
                                         EV_KEY,
@@ -1345,9 +1434,10 @@ public class VirtualMachine implements AutoCloseable {
                                 event.getPointerCount() * 10 /*InputEvent per a pointer*/
                                         + 1 /*SYN*/);
                 for (int actionIdx = 0; actionIdx < event.getPointerCount(); actionIdx++) {
-                    int pointerId = event.getPointerId(actionIdx);
-                    int x = (int) event.getRawX(actionIdx);
-                    int y = (int) event.getRawY(actionIdx);
+                    // Linux expects pointerId to be positive.
+                    int pointerId = event.getPointerId(actionIdx) + 1;
+                    int x = (int) event.getX(actionIdx);
+                    int y = (int) event.getY(actionIdx);
                     events.add(new InputEvent(EV_ABS, ABS_MT_SLOT, pointerId));
                     events.add(new InputEvent(EV_ABS, ABS_MT_TRACKING_ID, pointerId));
                     events.add(new InputEvent(EV_ABS, ABS_MT_POSITION_X, x));
@@ -1364,16 +1454,8 @@ public class VirtualMachine implements AutoCloseable {
                                     (short) event.getTouchMinor(actionIdx)));
                     events.add(new InputEvent(EV_ABS, ABS_X, x));
                     events.add(new InputEvent(EV_ABS, ABS_Y, y));
-                    events.add(
-                            new InputEvent(
-                                    EV_ABS,
-                                    ABS_PRESSURE,
-                                    (short) (255 * event.getPressure(actionIdx))));
-                    events.add(
-                            new InputEvent(
-                                    EV_ABS,
-                                    ABS_MT_PRESSURE,
-                                    (short) (255 * event.getPressure(actionIdx))));
+                    events.add(new InputEvent(EV_ABS, ABS_PRESSURE, TRACKPAD_PRESSURE_PRESSED));
+                    events.add(new InputEvent(EV_ABS, ABS_MT_PRESSURE, TRACKPAD_PRESSURE_PRESSED));
                 }
                 events.add(new InputEvent(EV_SYN, SYN_REPORT, 0));
                 return writeEventsToSock(mTrackpadSock, events);
@@ -1390,9 +1472,10 @@ public class VirtualMachine implements AutoCloseable {
                 event.getActionMasked() == MotionEvent.ACTION_DOWN
                         || event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN;
         int actionIdx = event.getActionIndex();
-        int pointerId = event.getPointerId(actionIdx);
-        int x = (int) event.getRawX(actionIdx);
-        int y = (int) event.getRawY(actionIdx);
+        // Linux expects pointerId to be positive.
+        int pointerId = event.getPointerId(actionIdx) + 1;
+        int x = (int) event.getX(actionIdx);
+        int y = (int) event.getY(actionIdx);
         return writeEventsToSock(
                 mTrackpadSock,
                 Arrays.asList(
@@ -1418,16 +1501,12 @@ public class VirtualMachine implements AutoCloseable {
                                 EV_ABS, ABS_MT_TOUCH_MINOR, (short) event.getTouchMinor(actionIdx)),
                         new InputEvent(EV_ABS, ABS_X, x),
                         new InputEvent(EV_ABS, ABS_Y, y),
-                        new InputEvent(
-                                EV_ABS, ABS_PRESSURE, (short) (255 * event.getPressure(actionIdx))),
-                        new InputEvent(
-                                EV_ABS,
-                                ABS_MT_PRESSURE,
-                                (short) (255 * event.getPressure(actionIdx))),
+                        new InputEvent(EV_ABS, ABS_PRESSURE, TRACKPAD_PRESSURE_PRESSED),
+                        new InputEvent(EV_ABS, ABS_MT_PRESSURE, TRACKPAD_PRESSURE_PRESSED),
                         new InputEvent(EV_SYN, SYN_REPORT, 0)));
     }
 
-    /** @hide */
+    @Hide
     public long getActualMemoryBalloonBytes() {
         long bytes = 0;
 
@@ -1449,7 +1528,7 @@ public class VirtualMachine implements AutoCloseable {
         return bytes;
     }
 
-    /** @hide */
+    @Hide
     public void setMemoryBalloon(long bytes) {
         if (mMemoryManagementCallbacks != null) {
             Log.d(TAG, "Auto balloon enabled in setMemoryBalloon");
@@ -1467,7 +1546,68 @@ public class VirtualMachine implements AutoCloseable {
         }
     }
 
-    /** @hide */
+    /**
+     * Adds a new display to the virtual machine.
+     *
+     * @param config The configuration for the new display.
+     * @throws VirtualMachineException if the display could not be added.
+     */
+    @Hide
+    public void addDisplay(@NonNull DisplayConfig config) throws VirtualMachineException {
+        synchronized (mLock) {
+            if (mVirtualMachine == null) {
+                throw new VirtualMachineException("Failed to add display: VM is not running");
+            }
+            try {
+                mVirtualMachine.addDisplay(config);
+            } catch (RemoteException | ServiceSpecificException e) {
+                throw new VirtualMachineException("Failed to add display", e);
+            }
+        }
+    }
+
+    /**
+     * Removes a display from the virtual machine.
+     *
+     * @param displayId The ID of the display to remove.
+     * @throws VirtualMachineException if the display could not be removed.
+     */
+    @Hide
+    public void removeDisplay(int displayId) throws VirtualMachineException {
+        synchronized (mLock) {
+            if (mVirtualMachine == null) {
+                throw new VirtualMachineException("Failed to remove display: VM is not running");
+            }
+            try {
+                mVirtualMachine.removeDisplay(displayId);
+            } catch (RemoteException | ServiceSpecificException e) {
+                throw new VirtualMachineException("Failed to remove display", e);
+            }
+        }
+    }
+
+    /**
+     * Returns the list of displays currently attached to the virtual machine.
+     *
+     * @return A list of {@link VirtualMachineDisplay} objects.
+     * @throws VirtualMachineException if the displays could not be retrieved.
+     */
+    @Hide
+    @NonNull
+    public List<VirtualMachineDisplay> getDisplays() throws VirtualMachineException {
+        synchronized (mLock) {
+            if (mVirtualMachine == null) {
+                throw new VirtualMachineException("Failed to get displays: VM is not running");
+            }
+            try {
+                return Arrays.asList(mVirtualMachine.getDisplays());
+            } catch (RemoteException | ServiceSpecificException e) {
+                throw new VirtualMachineException("Failed to get displays", e);
+            }
+        }
+    }
+
+    @Hide
     public void setMemoryBalloonByPercent(int percent) {
         if (percent < 0 || percent > 100) {
             Log.e(TAG, String.format("Invalid percent value: %d", percent));
@@ -1536,7 +1676,10 @@ public class VirtualMachine implements AutoCloseable {
                 try {
                     extraApkFiles.add(ParcelFileDescriptor.open(extraApk.apk, MODE_READ_ONLY));
                 } catch (FileNotFoundException e) {
-                    throw new VirtualMachineException("Failed to open extra APK", e);
+                    throw new VirtualMachineException(
+                            "Failed to open extra APK",
+                            e,
+                            VirtualMachineException.CODE_PAYLOAD_CONFIG_MALFORMED);
                 }
             }
             appConfig.payload.getPayloadConfig().extraApks = extraApkFiles;
@@ -1562,17 +1705,17 @@ public class VirtualMachine implements AutoCloseable {
      *
      * @throws VirtualMachineException if the virtual machine is not stopped or could not be
      *     started.
-     * @hide
      */
     @SystemApi
     @WorkerThread
     @RequiresPermission(MANAGE_VIRTUAL_MACHINE_PERMISSION)
     public void run() throws VirtualMachineException {
-        synchronized (mLock) {
-            checkStopped();
+        synchronized (VirtualMachineManager.sCreateLock) {
+            synchronized (mLock) {
+                checkStopped();
 
-            mVirtualizationService = VirtualizationService.getInstance();
-            mStopHandled = false;
+                mVirtualizationService = VirtualizationService.getInstance();
+                mStopHandled = false;
 
             try {
                 mIdsigFilePath.createNewFile();
@@ -1589,6 +1732,7 @@ public class VirtualMachine implements AutoCloseable {
 
             IVirtualizationService service = mVirtualizationService.getBinder();
 
+            boolean success = false;
             try {
                 if (mConnectVmConsole) {
                     createPtyConsole();
@@ -1626,11 +1770,17 @@ public class VirtualMachine implements AutoCloseable {
                 } else if (mVmOutputCaptured) {
                     consoleOutFd = mConsoleOutWriter;
                 }
+                if (mInputEventExecutor != null) {
+                    mInputEventExecutor.shutdownNow();
+                }
                 mInputEventExecutor = Executors.newSingleThreadExecutor();
                 mInputEventExecutor.execute(
                         () -> {
                             while (true) {
                                 try {
+                                    if (Thread.currentThread().isInterrupted()) {
+                                        break;
+                                    }
                                     Pair<InputEventType, MotionEvent> event =
                                             mInputEventQueue.take();
                                     switch (event.first) {
@@ -1645,12 +1795,12 @@ public class VirtualMachine implements AutoCloseable {
                                             break;
                                     }
                                     event.second.recycle();
+                                } catch (InterruptedException e) {
+                                    Log.d(TAG, "Input event executor interrupted");
+                                    Thread.currentThread().interrupt();
+                                    break;
                                 } catch (Exception e) {
-                                    Log.w(
-                                            TAG,
-                                            "Exception in input event executor. Maybe shutting"
-                                                    + " down? "
-                                                    + e.toString());
+                                    Log.w(TAG, "Exception in input event executor: ", e);
                                 }
                             }
                         });
@@ -1676,10 +1826,42 @@ public class VirtualMachine implements AutoCloseable {
                 mVirtualMachine =
                         service.createVm(
                                 vmConfigParcel, consoleOutFd, consoleInFd, mLogWriter, null);
-                int cid = mVirtualMachine.getCid();
-                mVirtualMachine.registerCallback(new CallbackTranslator(this, service, cid));
+                mCid = mVirtualMachine.getCid();
+                mCallbackTranslator =
+                        new CallbackTranslator(
+                                this, service, mConfiguredCallback, mConfiguredCallbackExecutor);
+                mVirtualMachine.registerCallback(mCallbackTranslator);
+
+                // Copy to a local variable so that the lambdas below are not
+                // updated when mCid or mCallbackTranslator are mutated.
+                final int cid = mCid;
+                final CallbackTranslator callbackTranslator = mCallbackTranslator;
+                mVSDeathRecipient =
+                        () ->
+                                callbackTranslator.onDied(
+                                        cid, STOP_REASON_VIRTUALIZATION_SERVICE_DIED);
+                mVMDeathRecipient =
+                        () ->
+                                callbackTranslator.onDied(
+                                        cid, STOP_REASON_VIRTUALIZATION_SERVICE_DIED);
+
                 mVirtualMachine.asBinder().linkToDeath(mVMDeathRecipient, /* flags= */ 0);
                 service.asBinder().linkToDeath(mVSDeathRecipient, /* flags= */ 0);
+
+                if (mCleanable != null) {
+                    mCleanable.clean();
+                }
+                mCleanable =
+                        sCleaner.register(
+                                this,
+                                new DeathAction(
+                                        mName,
+                                        mContext,
+                                        mMemoryManagementCallbacks,
+                                        mVirtualMachine,
+                                        mVMDeathRecipient,
+                                        callbackTranslator));
+
                 if (mMemoryManagementCallbacks != null) {
                     mContext.registerComponentCallbacks(mMemoryManagementCallbacks);
                 }
@@ -1690,16 +1872,28 @@ public class VirtualMachine implements AutoCloseable {
                 if (mConnectVmConsole) {
                     mVirtualMachine.setHostConsoleName(getHostConsoleName());
                 }
+                success = true;
             } catch (IOException e) {
                 throw new VirtualMachineException("failed to persist files", e);
-            } catch (IllegalStateException | ServiceSpecificException e) {
+                } catch (IllegalStateException e) {
+                    throw new VirtualMachineException(e);
+                } catch (ServiceSpecificException e) {
+                    if (e.errorCode == ErrorCode.PAYLOAD_INVALID_CONFIG) {
+                        throw new VirtualMachineException(
+                                e, VirtualMachineException.CODE_PAYLOAD_CONFIG_MALFORMED);
+                    }
                 throw new VirtualMachineException(e);
             } catch (RemoteException e) {
                 throw e.rethrowAsRuntimeException();
+            } finally {
+                if (!success && mInputEventExecutor != null) {
+                    mInputEventExecutor.shutdownNow();
+                    mInputEventExecutor = null;
+                }
             }
         }
     }
-
+    }
     private void createIdSigsAndUpdateConfig(
             IVirtualizationService service, VirtualMachineAppConfig appConfig)
             throws RemoteException, FileNotFoundException {
@@ -1721,14 +1915,17 @@ public class VirtualMachine implements AutoCloseable {
         }
         appConfig.extraIdsigs = extraIdsigs;
 
+        List<ParcelFileDescriptor> tenantApks = new ArrayList<>();
         List<ParcelFileDescriptor> tenantIdsigs = new ArrayList<>();
         for (ApkSpec apk : mTenantApks) {
             service.createOrUpdateIdsigFile(
                     ParcelFileDescriptor.open(apk.apk, MODE_READ_ONLY),
                     ParcelFileDescriptor.open(apk.idsig, MODE_READ_WRITE));
             // Re-open idsig files in read-only mode
+            tenantApks.add(ParcelFileDescriptor.open(apk.apk, MODE_READ_ONLY));
             tenantIdsigs.add(ParcelFileDescriptor.open(apk.idsig, MODE_READ_ONLY));
         }
+        appConfig.tenantApks = tenantApks;
         appConfig.tenantIdsigs = tenantIdsigs;
     }
 
@@ -1817,12 +2014,13 @@ public class VirtualMachine implements AutoCloseable {
      *
      * @throws VirtualMachineException if the host pseudoterminal could not be created, or
      *     connecting to the VM console is not enabled.
-     * @hide
      */
+    @Hide
     @NonNull
     private String getHostConsoleName() throws VirtualMachineException {
         if (!mConnectVmConsole) {
-            throw new VirtualMachineException("Host console is not enabled");
+            throw new VirtualMachineException(
+                    "Host console is not enabled", VirtualMachineException.CODE_FEATURE_DISABLED);
         }
         synchronized (mLock) {
             createPtyConsole();
@@ -1842,14 +2040,15 @@ public class VirtualMachine implements AutoCloseable {
      *
      * @throws VirtualMachineException if the stream could not be created, or capturing is turned
      *     off.
-     * @hide
      */
     @SystemApi
     @WorkerThread
     @NonNull
     public InputStream getConsoleOutput() throws VirtualMachineException {
         if (!mVmOutputCaptured) {
-            throw new VirtualMachineException("Capturing vm outputs is turned off");
+            throw new VirtualMachineException(
+                    "Capturing vm outputs is turned off",
+                    VirtualMachineException.CODE_FEATURE_DISABLED);
         }
         synchronized (mLock) {
             createVmOutputPipes();
@@ -1866,14 +2065,15 @@ public class VirtualMachine implements AutoCloseable {
      *
      * @throws VirtualMachineException if the stream could not be created, or console input is not
      *     supported.
-     * @hide
      */
     @TestApi
     @WorkerThread
     @NonNull
     public OutputStream getConsoleInput() throws VirtualMachineException {
         if (!mVmConsoleInputSupported) {
-            throw new VirtualMachineException("VM console input is not supported");
+            throw new VirtualMachineException(
+                    "VM console input is not supported",
+                    VirtualMachineException.CODE_FEATURE_DISABLED);
         }
         synchronized (mLock) {
             createVmInputPipes();
@@ -1893,14 +2093,15 @@ public class VirtualMachine implements AutoCloseable {
      *
      * @throws VirtualMachineException if the stream could not be created, or capturing is turned
      *     off.
-     * @hide
      */
     @SystemApi
     @WorkerThread
     @NonNull
     public InputStream getLogOutput() throws VirtualMachineException {
         if (!mVmOutputCaptured) {
-            throw new VirtualMachineException("Capturing vm outputs is turned off");
+            throw new VirtualMachineException(
+                    "Capturing vm outputs is turned off",
+                    VirtualMachineException.CODE_FEATURE_DISABLED);
         }
         synchronized (mLock) {
             createVmOutputPipes();
@@ -1923,7 +2124,6 @@ public class VirtualMachine implements AutoCloseable {
      *
      * @throws VirtualMachineException if the virtual machine is not running or could not be
      *     stopped.
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -1941,14 +2141,16 @@ public class VirtualMachine implements AutoCloseable {
                 }
             }
         }
-        throw new VirtualMachineException("VM is not running");
+        throw new VirtualMachineException(
+                "VM is not running", VirtualMachineException.CODE_VIRTUAL_MACHINE_STOPPED);
     }
 
-    /** @hide */
+    @Hide
     public void suspend() throws VirtualMachineException {
         synchronized (mLock) {
             if (mVirtualMachine == null) {
-                throw new VirtualMachineException("VM is not running");
+                throw new VirtualMachineException(
+                        "VM is not running", VirtualMachineException.CODE_VIRTUAL_MACHINE_STOPPED);
             }
             try {
                 mVirtualMachine.suspend();
@@ -1960,11 +2162,12 @@ public class VirtualMachine implements AutoCloseable {
         }
     }
 
-    /** @hide */
+    @Hide
     public void resume() throws VirtualMachineException {
         synchronized (mLock) {
             if (mVirtualMachine == null) {
-                throw new VirtualMachineException("VM is not running");
+                throw new VirtualMachineException(
+                        "VM is not running", VirtualMachineException.CODE_VIRTUAL_MACHINE_STOPPED);
             }
             try {
                 mVirtualMachine.resume();
@@ -1982,7 +2185,6 @@ public class VirtualMachine implements AutoCloseable {
      * <p>NOTE: This method may block and should not be called on the main thread.
      *
      * @see #stop()
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -1991,14 +2193,69 @@ public class VirtualMachine implements AutoCloseable {
         try {
             stop();
 
-            mVirtualizationService
-                    .getBinder()
-                    .asBinder()
-                    .unlinkToDeath(mVSDeathRecipient, /* flags= */ 0);
+            synchronized (mLock) {
+                if (mVirtualizationService != null) {
+                    mVirtualizationService
+                            .getBinder()
+                            .asBinder()
+                            .unlinkToDeath(mVSDeathRecipient, /* flags= */ 0);
+                }
+            }
         } catch (Exception e) {
             // Deliberately ignored; this almost certainly means the VM exited just as
             // we tried to stop it.
             Log.i(TAG, "Ignoring error on close()", e);
+        }
+    }
+
+    /**
+     * Action to be performed when a VirtualMachine object is garbage collected. This ensures that
+     * even if the client forgets to call close(), the underlying VM is stopped and the binder death
+     * recipient is unlinked, preventing resource leaks (especially binder connections) that could
+     * interfere with the lifecycle of the virtualization service.
+     */
+    private static class DeathAction implements Runnable {
+        private final String mName;
+        private final Context mContext;
+        private final MemoryManagementCallbacks mMemoryCallbacks;
+        private final IVirtualMachine mVirtualMachine;
+        private final IBinder.DeathRecipient mVMDeathRecipient;
+        private final IVirtualMachineCallback mCallbackTranslator;
+
+        DeathAction(
+                String name,
+                Context context,
+                MemoryManagementCallbacks memoryCallbacks,
+                IVirtualMachine virtualMachine,
+                IBinder.DeathRecipient vmDeathRecipient,
+                IVirtualMachineCallback callbackTranslator) {
+            mName = name;
+            mContext = context;
+            mMemoryCallbacks = memoryCallbacks;
+            mVirtualMachine = virtualMachine;
+            mVMDeathRecipient = vmDeathRecipient;
+            mCallbackTranslator = callbackTranslator;
+        }
+
+        @Override
+        public void run() {
+            try {
+                if (mMemoryCallbacks != null) {
+                    mContext.unregisterComponentCallbacks(mMemoryCallbacks);
+                }
+                if (mVirtualMachine != null) {
+                    try {
+                        if (mCallbackTranslator != null) {
+                            mVirtualMachine.unregisterCallback(mCallbackTranslator);
+                        }
+                        mVirtualMachine.stop();
+                    } catch (Exception ignored) {
+                    }
+                    mVirtualMachine.asBinder().unlinkToDeath(mVMDeathRecipient, 0);
+                }
+            } catch (Exception e) {
+                Log.i(TAG, "Ignoring error on cleaner run for " + mName, e);
+            }
         }
     }
 
@@ -2037,12 +2294,12 @@ public class VirtualMachine implements AutoCloseable {
      *
      * <p>NOTE: Modification of the encrypted storage size is restricted to expansion only and is an
      * irreversible operation.
+     *
      * <p>NOTE: This method may block and should not be called on the main thread.
      *
      * @return the old config
      * @throws VirtualMachineException if the virtual machine is not stopped, or the new config is
      *     incompatible.
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -2054,15 +2311,21 @@ public class VirtualMachine implements AutoCloseable {
             if (!oldConfig.isCompatibleWith(newConfig)
                     || oldConfig.getEncryptedStorageBytes()
                             > newConfig.getEncryptedStorageBytes()) {
-                throw new VirtualMachineException("incompatible config");
+                throw new VirtualMachineException(
+                        "incompatible config", VirtualMachineException.CODE_CONFIG_INCOMPATIBLE);
             }
             checkStopped();
 
             if (oldConfig != newConfig) {
-                // Delete any existing file before recreating; that ensures any
-                // VirtualMachineDescriptor that refers to the old file does not see the new config.
-                mConfigFilePath.delete();
+                // Note that VirtualMachineConfig.serialize replaces the old config atomically.
+                // This ensures that errors while writing the new config won't leave the config on
+                // disk in a broken state and also that any VirtualMachineDescriptor that refers to
+                // the old file does not see the new config.
                 newConfig.serialize(mConfigFilePath);
+                if (!Objects.equals(
+                        oldConfig.getPayloadConfigPath(), newConfig.getPayloadConfigPath())) {
+                    mTenantApks = setupTenantApks(mContext, newConfig, mVmRootPath);
+                }
                 mConfig = newConfig;
             }
             return oldConfig;
@@ -2078,8 +2341,6 @@ public class VirtualMachine implements AutoCloseable {
      * <p>It is recommended to convert other types of exceptions (e.g. remote exceptions) to
      * VirtualMachineException, so that all connection failures will be visible under the same type
      * of exception.
-     *
-     * @hide
      */
     @SystemApi
     @SuppressLint("UnflaggedApi") // already existing functionality exposed, users should flag
@@ -2097,9 +2358,8 @@ public class VirtualMachine implements AutoCloseable {
 
     /**
      * Class to make it easy to use JNI, without needing PFD and other classes.
-     *
-     * @hide
      */
+    @Hide
     private static class NativeProviderWrapper {
         private VsockConnectionProvider mProvider = null;
 
@@ -2126,7 +2386,6 @@ public class VirtualMachine implements AutoCloseable {
      *
      * @throws VirtualMachineException if the virtual machine is not running or the connection
      *     failed.
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -2165,8 +2424,6 @@ public class VirtualMachine implements AutoCloseable {
      *     provider: a provider that provides the vsock connection. This
      *              provider should return connections from
      *              {@link #connectVsock}, from the VM owner.
-     *
-     * @hide
      */
     @SystemApi
     @SuppressLint("UnflaggedApi") // already existing functionality exposed, users should flag
@@ -2196,7 +2453,6 @@ public class VirtualMachine implements AutoCloseable {
      * <p>NOTE: This method may block and should not be called on the main thread.
      *
      * @throws VirtualMachineException if connecting fails.
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -2228,8 +2484,6 @@ public class VirtualMachine implements AutoCloseable {
     /**
      * Returns the root directory where all files related to this {@link VirtualMachine} (e.g.
      * {@code instance.img}, {@code apk.idsig}, etc) are stored.
-     *
-     * @hide
      */
     @TestApi
     @NonNull
@@ -2245,15 +2499,15 @@ public class VirtualMachine implements AutoCloseable {
      *
      * <p>The provisioned key pair can only be used in subsequent calls to {@link
      * AVmPayload_requestAttestationForTesting} within a running VM.
-     *
-     * @hide
      */
     // TODO: Make this static API.
     @TestApi
     @RequiresPermission(USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION)
     public void enableTestAttestation() throws VirtualMachineException {
         try {
-            VirtualizationService.getInstance().getBinder().enableTestAttestation();
+            synchronized (VirtualMachineManager.sCreateLock) {
+                VirtualizationService.getInstance().getBinder().enableTestAttestation();
+            }
         } catch (RemoteException e) {
             throw e.rethrowAsRuntimeException();
         }
@@ -2272,7 +2526,6 @@ public class VirtualMachine implements AutoCloseable {
      * @return a {@link VirtualMachineDescriptor} instance that represents the VM's state.
      * @throws VirtualMachineException if the virtual machine is not stopped, or the state could not
      *     be captured.
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -2280,6 +2533,11 @@ public class VirtualMachine implements AutoCloseable {
     public VirtualMachineDescriptor toDescriptor() throws VirtualMachineException {
         synchronized (mLock) {
             checkStopped();
+            if (mEncryptedStoreKEK != null) {
+                throw new VirtualMachineException(
+                        "`toDescriptor` is disabled for VMs with encryptedstore keyblob in CE",
+                        VirtualMachineException.CODE_FEATURE_DISABLED);
+            }
             try {
                 return new VirtualMachineDescriptor(
                         ParcelFileDescriptor.open(mConfigFilePath, MODE_READ_ONLY),
@@ -2345,22 +2603,38 @@ public class VirtualMachine implements AutoCloseable {
 
     private static List<ApkSpec> setupTenantApksFromConfigFile(
             Context context, File vmDir, String configPath) throws VirtualMachineException {
+        List<String> apkList;
         try (ZipFile zipFile = new ZipFile(context.getPackageCodePath())) {
             InputStream inputStream = zipFile.getInputStream(zipFile.getEntry(configPath));
-            List<String> apkList =
+            apkList =
                     parseTenantApkListFromPayloadConfig(
                             new JsonReader(new InputStreamReader(inputStream)));
-            List<ApkSpec> apks = new ArrayList<>(apkList.size());
-            for (int i = 0; i < apkList.size(); ++i) {
-                apks.add(
-                        new ApkSpec(
-                                new File(apkList.get(i)),
-                                new File(vmDir, TENANT_IDSIG_FILE_PREFIX + i)));
-            }
-            return apks;
         } catch (IOException e) {
-            throw new VirtualMachineException("Couldn't parse tenant apks from the vm config", e);
+            throw new VirtualMachineException(
+                    "Couldn't parse tenant apks from the vm config",
+                    e,
+                    VirtualMachineException.CODE_PAYLOAD_CONFIG_MALFORMED);
         }
+
+        List<ApkSpec> apks = new ArrayList<>(apkList.size());
+        for (int i = 0; i < apkList.size(); ++i) {
+            String packageName = apkList.get(i);
+            ApplicationInfo appInfo;
+            try {
+                appInfo =
+                        context.getPackageManager()
+                                .getApplicationInfo(
+                                        packageName, PackageManager.ApplicationInfoFlags.of(0));
+            } catch (PackageManager.NameNotFoundException e) {
+                throw new VirtualMachineException(
+                        "Tenant apk package " + packageName + " not found", e);
+            }
+            apks.add(
+                    new ApkSpec(
+                            new File(appInfo.sourceDir),
+                            new File(vmDir, TENANT_IDSIG_FILE_PREFIX + i)));
+        }
+        return apks;
     }
 
     private static List<String> parseExtraApkListFromPayloadConfig(JsonReader reader)
@@ -2395,7 +2669,8 @@ public class VirtualMachine implements AutoCloseable {
             reader.endObject();
             return apks;
         } catch (IOException e) {
-            throw new VirtualMachineException(e);
+            throw new VirtualMachineException(
+                    e, VirtualMachineException.CODE_PAYLOAD_CONFIG_MALFORMED);
         }
     }
 
@@ -2403,6 +2678,7 @@ public class VirtualMachine implements AutoCloseable {
             throws VirtualMachineException {
         try {
             List<String> apks = new ArrayList<>();
+            Set<Integer> seenUids = new HashSet<>();
             reader.beginObject(); // Start of the main JSON object
             while (reader.hasNext()) {
                 if (reader.nextName().equals("tenants")) {
@@ -2410,21 +2686,48 @@ public class VirtualMachine implements AutoCloseable {
                     while (reader.hasNext()) {
                         reader.beginObject(); // Start of a tenant object
                         String pkg = "";
-                        String path = "";
+                        String name = "";
+                        boolean hasUid = false;
+                        int uid = 0;
                         while (reader.hasNext()) {
                             String tenantName = reader.nextName();
                             if (tenantName.equals("package")) {
                                 pkg = reader.nextString();
-                            } else if (tenantName.equals("path")) {
-                                path = reader.nextString();
+                            } else if (tenantName.equals("name")) {
+                                name = reader.nextString();
+                            } else if (tenantName.equals("uid")) {
+                                uid = reader.nextInt();
+                                hasUid = true;
                             } else {
                                 reader.skipValue(); // Skip other fields
                             }
                         }
+                        if (!hasUid) {
+                            throw new VirtualMachineException(
+                                    "missing field `uid`",
+                                    VirtualMachineException.CODE_PAYLOAD_CONFIG_MALFORMED);
+                        }
+                        if (uid < MICRODROID_TENANT_UID_RANGE_START
+                                || uid > MICRODROID_TENANT_UID_RANGE_END) {
+                            throw new VirtualMachineException(
+                                    "Tenant UID "
+                                            + uid
+                                            + " is invalid. It must be in range ["
+                                            + MICRODROID_TENANT_UID_RANGE_START
+                                            + ", "
+                                            + MICRODROID_TENANT_UID_RANGE_END
+                                            + "]",
+                                    VirtualMachineException.CODE_PAYLOAD_CONFIG_MALFORMED);
+                        }
+                        if (!seenUids.add(uid)) {
+                            throw new VirtualMachineException(
+                                    "Duplicate tenant UID found: " + uid,
+                                    VirtualMachineException.CODE_PAYLOAD_CONFIG_MALFORMED);
+                        }
                         reader.endObject(); // End of a tenant object
 
                         if ("apk".equals(pkg)) {
-                            apks.add(path);
+                            apks.add(name);
                         }
                     }
                     reader.endArray(); // End of the tenants array
@@ -2434,8 +2737,9 @@ public class VirtualMachine implements AutoCloseable {
             }
             reader.endObject(); // End of the main JSON object
             return apks;
-        } catch (IOException e) {
-            throw new VirtualMachineException(e);
+        } catch (IOException | IllegalStateException e) {
+            throw new VirtualMachineException(
+                    e, VirtualMachineException.CODE_PAYLOAD_CONFIG_MALFORMED);
         }
     }
 
@@ -2457,7 +2761,10 @@ public class VirtualMachine implements AutoCloseable {
 
             return extraApks;
         } catch (IOException e) {
-            throw new VirtualMachineException("Couldn't parse extra apks from the vm config", e);
+            throw new VirtualMachineException(
+                    "Couldn't parse extra apks from the vm config",
+                    e,
+                    VirtualMachineException.CODE_PAYLOAD_CONFIG_MALFORMED);
         }
     }
 
@@ -2474,7 +2781,10 @@ public class VirtualMachine implements AutoCloseable {
                                 .getApplicationInfo(
                                         packageName, PackageManager.ApplicationInfoFlags.of(0));
             } catch (PackageManager.NameNotFoundException e) {
-                throw new VirtualMachineException("Extra APK package not found", e);
+                throw new VirtualMachineException(
+                        "Extra APK package not found",
+                        e,
+                        VirtualMachineException.CODE_PAYLOAD_CONFIG_MALFORMED);
             }
 
             extraApks.add(
@@ -2515,66 +2825,100 @@ public class VirtualMachine implements AutoCloseable {
         }
     }
 
-    /** Map the raw AIDL (& binder) callbacks to what the client expects.
+    /**
+     * Map the raw AIDL (& binder) callbacks to what the client expects.
      *
-     * Must to be static to avoid keeping an implicit strong reference on the
-     * parent VirtualMachine object, otherwise, because IVirtualizationService
-     * will have a cross-process reference, we can end up with a cross-process
-     * circular ref count, resulting in a leak.
+     * <p>Must to be static to avoid keeping an implicit strong reference on the parent
+     * VirtualMachine object, otherwise, because IVirtualizationService will have a cross-process
+     * reference, we can end up with a cross-process circular ref count, resulting in a leak.
      */
     private static class CallbackTranslator extends IVirtualMachineCallback.Stub {
         private final WeakReference<VirtualMachine> mVirtualMachine;
         private final WeakReference<IVirtualizationService> mService;
-        private final int mCid;
+
+        private final Object mLock = new Object();
+
+        /** The registered callback */
+        @GuardedBy("mLock")
+        @Nullable
+        private VirtualMachineCallback mCallback;
+
+        /** The executor on which the callback will be executed */
+        @GuardedBy("mLock")
+        @Nullable
+        private Executor mCallbackExecutor;
 
         public CallbackTranslator(
-                VirtualMachine virtualMachine, IVirtualizationService service, int cid)
+                VirtualMachine virtualMachine,
+                IVirtualizationService service,
+                VirtualMachineCallback callback,
+                Executor callbackExecutor)
                 throws RemoteException {
             this.mVirtualMachine = new WeakReference<>(virtualMachine);
             this.mService = new WeakReference<>(service);
-            this.mCid = cid;
+            this.mCallback = callback;
+            this.mCallbackExecutor = callbackExecutor;
+        }
+
+        @FunctionalInterface
+        interface CallbackFunc {
+            public void apply(VirtualMachineCallback cb, VirtualMachine vm);
+        }
+
+        /** Executes a callback on the callback executor. */
+        private void executeCallback(CallbackFunc fn) {
+            final VirtualMachineCallback callback;
+            final Executor executor;
+            synchronized (mLock) {
+                callback = mCallback;
+                executor = mCallbackExecutor;
+            }
+            VirtualMachine vm = mVirtualMachine.get();
+            if (callback == null || executor == null || vm == null) {
+                return;
+            }
+            final long restoreToken = Binder.clearCallingIdentity();
+            try {
+                executor.execute(() -> fn.apply(callback, vm));
+            } finally {
+                Binder.restoreCallingIdentity(restoreToken);
+            }
         }
 
         @Override
         public void onPayloadStarted(int cid) {
-            VirtualMachine vm = mVirtualMachine.get();
-            if (vm != null && mCid == cid) {
-                vm.executeCallback((cb) -> cb.onPayloadStarted(vm));
-            }
+            executeCallback((cb, vm) -> cb.onPayloadStarted(vm));
         }
 
         @Override
         public void onPayloadReady(int cid) {
-            VirtualMachine vm = mVirtualMachine.get();
-            if (vm != null && mCid == cid) {
-                vm.executeCallback((cb) -> cb.onPayloadReady(vm));
-            }
+            executeCallback((cb, vm) -> cb.onPayloadReady(vm));
         }
 
         @Override
         public void onPayloadFinished(int cid, int exitCode) {
-            VirtualMachine vm = mVirtualMachine.get();
-            if (vm != null && mCid == cid) {
-                vm.executeCallback((cb) -> cb.onPayloadFinished(vm, exitCode));
-            }
+            executeCallback((cb, vm) -> cb.onPayloadFinished(vm, exitCode));
         }
 
         @Override
         public void onError(int cid, int errorCode, String message) {
             int translatedError = getTranslatedError(errorCode);
-            VirtualMachine vm = mVirtualMachine.get();
-            if (vm != null && mCid == cid) {
-                vm.executeCallback((cb) -> cb.onError(vm, translatedError, message));
-            }
+            executeCallback((cb, vm) -> cb.onError(vm, translatedError, message));
         }
 
         @Override
         public void onDied(int cid, int reason) {
             int translatedReason = getTranslatedReason(reason);
-            VirtualMachine vm = mVirtualMachine.get();
-            if (vm != null && mCid == cid) {
-                vm.handleStopped(translatedReason);
-            }
+            executeCallback(
+                    (cb, vm) -> {
+                        vm.handleStopped(cid, translatedReason);
+                        cb.onStopped(vm, translatedReason);
+                    });
+        }
+
+        @Override
+        public void onGuestAgentRegistered(int cid, int port) {
+            executeCallback((cb, vm) -> cb.onGuestAgentRegistered(vm, port));
         }
 
         @VirtualMachineCallback.ErrorCode
@@ -2709,6 +3053,10 @@ public class VirtualMachine implements AutoCloseable {
         @Override
         public void onKEKCreated(byte[] kekBlob) {
             try {
+                if (mKEKFile.exists()) {
+                    Log.w(TAG, "KEK existed, overwriting..." + mKEKFile.getAbsolutePath());
+                    mKEKFile.delete();
+                }
                 mKEKFile.getParentFile().mkdirs();
                 mKEKFile.createNewFile();
             } catch (IOException e) {
@@ -2716,13 +3064,14 @@ public class VirtualMachine implements AutoCloseable {
             }
             try (FileOutputStream fos = new FileOutputStream(mKEKFile.getAbsolutePath())) {
                 fos.write(kekBlob);
+                fos.getFD().sync();
             } catch (IOException e) {
                 throw new RuntimeException("Failed to write to " + mKEKFile.getAbsolutePath(), e);
             }
         }
     }
 
-    /** @hide */
+    @Hide
     public void setTouchScale(Float touchScale) {
         this.touchScale = touchScale;
     }

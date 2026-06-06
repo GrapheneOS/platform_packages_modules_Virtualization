@@ -16,7 +16,7 @@
 
 //! Provides extension methods Bytes::read<T>(), which calls back ReadFromBytes::read_from_byte()
 
-use anyhow::{ensure, Result};
+use anyhow::{Result, ensure};
 use bytes::{Buf, Bytes};
 use std::ops::Deref;
 

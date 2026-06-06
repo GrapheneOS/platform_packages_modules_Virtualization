@@ -17,83 +17,156 @@
 <resources xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="app_name" msgid="5597111707986572208">"टर्मिनल"</string>
-    <string name="terminal_display" msgid="4810127497644015237">"टर्मिनल डिस्प्ले"</string>
-    <string name="terminal_input" msgid="4602512831433433551">"कर्सर"</string>
-    <string name="empty_line" msgid="5012067143408427178">"खाली लाइन"</string>
-    <string name="double_tap_to_edit_text" msgid="2344363097580051316">"इनपुट टाइप गर्न डबल ट्याप गर्नुहोस्"</string>
-    <string name="installer_title_text" msgid="500663060973466805">"Linux टर्मिनल इन्स्टल गर्नुहोस्"</string>
-    <string name="installer_desc_text_format" msgid="5935117404303982823">"Linux टर्मिनल सुरु गर्न तपाईंले नेटवर्क प्रयोग गरेर लगभग <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> जति डेटा डाउनलोड गर्नु पर्ने हुन्छ।\nतपाईं अघि बढ्नु चाहनुहुन्छ?"</string>
-    <string name="installer_wait_for_wifi_checkbox_text" msgid="5812378362605046639">"Wi-Fi मार्फत मात्र डाउनलोड गर्नुहोस्"</string>
-    <string name="installer_install_button_enabled_text" msgid="6142090640081511103">"इन्स्टल गर्नुहोस्"</string>
-    <string name="installer_install_button_disabled_text" msgid="8651445004125422467">"इन्स्टल गरिँदै छ"</string>
-    <string name="installer_install_network_error_message" msgid="6483202005746623398">"नेटवर्कसम्बन्धी त्रुटिका कारण इन्स्टल गर्न सकिएन। इन्टरनेट कनेक्सन जाँच्नुहोस् र फेरि प्रयास गर्नुहोस्।"</string>
-    <string name="installer_notif_title_text" msgid="471160690081159042">"Linux टर्मिनल इन्स्टल गरिँदै छ"</string>
-    <string name="installer_notif_desc_text" msgid="2353770076549425837">"इन्स्टल गर्ने कार्य पूरा भएपछि Linux टर्मिनल सुरु हुने छ"</string>
-    <string name="installer_error_network" msgid="5627330072955876676">"नेटवर्कसम्बन्धी समस्याका कारण इन्स्टल गर्न सकिएन"</string>
-    <string name="installer_error_no_wifi" msgid="1180164894845030969">"Wi-Fi उपलब्ध नभएकाले इन्स्टल गर्न सकिएन"</string>
-    <string name="installer_error_unknown" msgid="5657920711470180224">"इन्स्टल गर्न सकिएन। कृपया फेरि प्रयास गर्नुहोस्"</string>
     <string name="action_settings" msgid="5729342767795123227">"सेटिङ"</string>
-    <string name="action_display" msgid="8487008779926038139">"डिस्प्ले"</string>
-    <string name="vm_creation_message" msgid="6594953532721367502">"टर्मिनल तयार पारिँदै छ"</string>
-    <string name="vm_stop_message" msgid="3978349856095529255">"टर्मिनल रोकिँदै छ"</string>
-    <string name="vm_error_message" msgid="5231867246177661525">"टर्मिनल क्र्यास भयो"</string>
-    <string name="settings_disk_resize_title" msgid="8648082439414122069">"डिस्कको आकार बदल्नुहोस्"</string>
-    <string name="settings_disk_resize_sub_title" msgid="568100064927028058">"मूल पार्टिसनको आकार बदल्नुहोस्"</string>
-    <string name="settings_disk_resize_resize_message" msgid="5990475712303845087">"डिस्कको आकारको सेट गरियो"</string>
-    <string name="settings_disk_resize_resize_gb_assigned_format" msgid="109301857555401579">"असाइन गरिएको: <xliff:g id="ASSIGNED_SIZE">‎%1$s‎</xliff:g>"</string>
-    <string name="settings_disk_resize_resize_gb_max_format" msgid="6221210151688630371">"अधिकतम <xliff:g id="MAX_SIZE">‎%1$s‎</xliff:g>"</string>
-    <string name="settings_disk_resize_not_enough_space_message" msgid="6977611919841042576">"डिस्कको साइज बदल्न डिभाइसमा पर्याप्त खाली ठाउँ छैन"</string>
-    <string name="settings_disk_resize_resize_cancel" msgid="2182388126941686562">"रद्द गर्नुहोस्"</string>
-    <string name="settings_disk_resize_resize_restart_vm_to_apply" msgid="6651018335906339973">"लागू गर्नुहोस्"</string>
-    <string name="settings_disk_resize_resize_confirm_dialog_message" msgid="6906352501525496328">"डिस्कको आकार बदल्न टर्मिनल रिस्टार्ट गरिने छ"</string>
-    <string name="settings_disk_resize_resize_confirm_dialog_confirm" msgid="7347432999245803583">"पुष्टि गर्नुहोस्"</string>
-    <string name="settings_port_forwarding_title" msgid="4971368519093858377">"पोर्टसम्बन्धी कन्ट्रोल"</string>
-    <string name="settings_port_forwarding_sub_title" msgid="6547942778715654953">"लिसनिङ पोर्टहरू हाल्ने अनुमति दिनुहोस्/नदिनुहोस्"</string>
-    <string name="settings_port_forwarding_active_ports_title" msgid="1841436780635889858">"लिसनिङ पोर्टहरू"</string>
-    <string name="settings_port_forwarding_active_ports_content" msgid="1818090784030797758">"<xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>)"</string>
-    <string name="settings_port_forwarding_other_enabled_ports_title" msgid="2644381842623436676">"सेभ गरिएका अनुमति दिइएका पोर्टहरू"</string>
-    <string name="settings_port_forwarding_other_enabled_port_add_button" msgid="4402301203801949152">"हाल्नुहोस्"</string>
-    <string name="settings_port_forwarding_other_enabled_port_close_button" msgid="8475029060852721339">"<xliff:g id="PORT_NUMBER">%d</xliff:g> मेटाउनुहोस्"</string>
-    <string name="settings_port_forwarding_dialog_title" msgid="2734992099990516463">"नयाँ पोर्ट नम्बर हाल्ने अनुमति दिनुहोस्"</string>
-    <string name="settings_port_forwarding_dialog_textview_hint" msgid="3514035855169269600">"नयाँ पोर्ट नम्बर हाल्नुहोस्"</string>
-    <string name="settings_port_forwarding_dialog_save" msgid="1097831033824718393">"सेभ गर्नुहोस्"</string>
-    <string name="settings_port_forwarding_dialog_cancel" msgid="1972597831318470889">"रद्द गर्नुहोस्"</string>
-    <string name="settings_port_forwarding_dialog_error_invalid_input" msgid="7589299096002468249">"कृपया नम्बर हाल्नुहोस्"</string>
-    <string name="settings_port_forwarding_dialog_error_invalid_port_range" msgid="6682935312557379651">"अवैध पोर्ट नम्बर"</string>
-    <string name="settings_port_forwarding_dialog_error_existing_port" msgid="768426750758769928">"पोर्ट पहिल्यैदेखि छ"</string>
-    <string name="settings_port_forwarding_notification_title" msgid="6950621555592547524">"टर्मिनलले एउटा नयाँ पोर्ट खोल्न अनुरोध गरिरहेको छ"</string>
-    <string name="settings_port_forwarding_notification_content" msgid="779450349212040908">"निम्न पोर्ट खोल्न अनुरोध गरिएको छ: <xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>)"</string>
-    <string name="settings_port_forwarding_notification_accept" msgid="3571520986524038185">"स्वीकार गर्नुहोस्"</string>
-    <string name="settings_port_forwarding_notification_deny" msgid="636848749634710403">"अस्वीकार गर्नुहोस्"</string>
+    <string name="permission_dlg_title_required" msgid="7330907054330473886">"अनुमति दिनु पर्ने हुन्छ"</string>
+    <string name="permission_dlg_message_required" msgid="7912498378440483592">"टर्मिनलले सही तरिकाले काम गर्नका निम्ति निम्न अनुमतिहरू चाहिन्छ: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
+    <string name="permission_snkbar_message_missing" msgid="4744825588569702643">"निम्न अनुमतिहरू दिइएका छैनन्। कृपया सेटिङमा गई निम्न अनुमति दिनुहोस्: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
+    <string name="permission_screen_title_required_nearby_devices" msgid="4359578610884771259">"नजिकैका डिभाइसहरूसम्बन्धी अनुमति दिनु पर्ने हुन्छ"</string>
+    <string name="permission_screen_message_required_nearby_devices" msgid="3325660162281238504">"टर्मिनलले सही तरिकाले काम गर्नका निम्ति त्यसलाई नजिकैका डिभाइसहरूसम्बन्धी अनुमति दिनु पर्ने हुन्छ।"</string>
+    <string name="installer_desc" msgid="3104802716504777741">"Linux टर्मिनल सुरु गर्न तपाईंले नेटवर्कमार्फत लगभग <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> जति डेटा डाउनलोड गर्नु पर्ने हुन्छ।\nतपाईं अघि बढ्नु चाहनुहुन्छ?"</string>
+    <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"Wi-Fi मार्फत मात्र डाउनलोड गर्नुहोस्"</string>
+    <string name="installer_btn_install" msgid="1249687873554194768">"इन्स्टल गर्नुहोस्"</string>
+    <string name="installer_btn_cancel" msgid="3560257458966328733">"इन्स्टल गर्ने प्रक्रिया रद्द गर्नुहोस्"</string>
+    <string name="installer_dlg_title_cancel_install" msgid="2347901416414323603">"इन्स्टल गर्ने प्रक्रिया रद्द गर्ने हो?"</string>
+    <string name="installer_dlg_message_cancel_install" msgid="7122895060756794760">"डाउनलोड गर्ने प्रक्रिया रोकिने छ र प्रगति गुम्ने छ।"</string>
+    <string name="installer_dlg_btn_cancel_install" msgid="7061500109118550183">"डाउनलोड गर्ने प्रक्रिया रोक्नुहोस्"</string>
+    <string name="installer_dlg_btn_continue_install" msgid="4038480932377540963">"जारी राख्नुहोस्"</string>
+    <string name="installer_snkbar_error_no_wifi" msgid="152342982965575969">"Wi-Fi उपलब्ध नभएकाले इन्स्टल गर्न सकिएन"</string>
+    <string name="installer_snkbar_error_unknown" msgid="2448220084258837513">"इन्स्टल गर्न सकिएन। कृपया फेरि प्रयास गर्नुहोस्"</string>
+    <string name="installer_snkbar_error_no_space" msgid="2980013654869871281">"डिस्कमा पर्याप्त खाली ठाउँ नभएकाले इन्स्टल गर्न सकिएन।"</string>
+    <string name="installer_snkbar_action_storage" msgid="3154991131973261946">"भण्डारण व्यवस्थापन गर्नुहोस्"</string>
+    <string name="installer_msg_mobile_data" msgid="3235093415908956584">"मोबाइल डेटा प्रयोग गरी डाउनलोड गर्ने प्रक्रिया जारी राखिँदै छ..."</string>
+    <string name="installer_msg_waiting_network" msgid="5866026140340225420">"नेटवर्कमा पुनः कनेक्ट हुने प्रतीक्षा गरिँदै छ..."</string>
+    <string name="terminal_hint_display" msgid="7172326332224647219">"टर्मिनल डिस्प्ले"</string>
+    <string name="terminal_hint_input" msgid="1959459646864329623">"कर्सर"</string>
+    <string name="terminal_hint_empty_line" msgid="8470507412532518466">"खाली लाइन"</string>
+    <string name="terminal_hint_double_tap_to_edit" msgid="1037121969537824275">"इन्पुट टाइप गर्न डबल ट्याप गर्नुहोस्"</string>
+    <string name="terminal_message_connecting" msgid="72536438793490067">"टर्मिनलमा कनेक्ट गरिँदै छ..."</string>
+    <string name="terminal_message_disconnected" msgid="8719198973044940614">"टर्मिनल डिस्कनेक्ट गरिएको छ।"</string>
+    <string name="terminal_message_initializing" msgid="7698390216220661908">"टर्मिनल सुरु गरिँदै छ..."</string>
+    <string name="terminal_hint_btn_close_tab" msgid="7115224975024567306">"ट्याब बन्द गर्नुहोस्"</string>
+    <string name="terminal_hint_btn_add_tab" msgid="4403197195697434349">"ट्याब हाल्नुहोस्"</string>
+    <string name="terminal_dlg_title_close_tab" msgid="2050519010340063337">"ट्याब बन्द गर्ने हो?"</string>
+    <string name="terminal_dlg_message_close_tab" msgid="1213619281725952067">"तपाईंले यो ट्याब बन्द गर्न खोज्नुभएकै हो?"</string>
+    <string name="terminal_dlg_btn_close" msgid="4405346002372728095">"बन्द गर्नुहोस्"</string>
+    <!-- no translation found for terminal_title_tab_list (878172633467972411) -->
+    <skip />
+    <string name="dispctrl_hint_exit_zoom" msgid="7232909119093538640">"जुम/प्यान मोडबाट बाहिरिनुहोस्"</string>
+    <string name="dispctrl_hint_enter_zoom" msgid="5027238651229217214">"जुम/प्यान मोडमा जानुहोस्"</string>
+    <string name="dispctrl_hint_hide_keyboard" msgid="2504262077594922683">"किबोर्ड लुकाउनुहोस्"</string>
+    <string name="dispctrl_hint_show_keyboard" msgid="1394238386037527248">"किबोर्ड देखाउनुहोस्"</string>
+    <string name="dispctrl_hint_release_mouse" msgid="1638307883312450668">"माउस थिच्न छाड्नुहोस्"</string>
+    <string name="dispctrl_hint_lock_mouse" msgid="6856828666411170848">"माउस लक गर्नुहोस्"</string>
+    <string name="dispctrl_hint_trackpad_mode_off" msgid="7227336875637687013">"ट्र्याकप्याड मोड अफ गर्नुहोस्"</string>
+    <string name="dispctrl_hint_trackpad_mode_on" msgid="4375109482589523855">"ट्र्याकप्याड मोड अन गर्नुहोस्"</string>
+    <string name="dispctrl_hint_close" msgid="1033994310925288456">"डिस्प्ले कन्ट्रोलहरू बन्द गर्नुहोस्"</string>
+    <string name="dispctrl_hint_options" msgid="2890925103856317346">"डिस्प्लेसम्बन्धी विकल्पहरू"</string>
+    <string name="modifierkeys_hint_prev_page" msgid="4608921241544139080">"अघिल्लो पेज"</string>
+    <string name="modifierkeys_hint_next_page" msgid="290308355838833285">"अर्को पेज"</string>
+    <string name="notif_action_close" msgid="4558449096473933447">"बन्द गर्नुहोस्"</string>
+    <string name="notif_channel_long_running" msgid="185537295740208377">"लामो समयसम्म चलिरहने कार्यहरू"</string>
+    <string name="notif_channel_system_events" msgid="3104042511095878110">"सिस्टमसम्बन्धी गतिविधिहरू"</string>
+    <string name="notif_port_title_request" msgid="7779691701150579835">"नयाँ पोर्ट खोलिएको छ"</string>
+    <string name="notif_port_content_request" msgid="5762561378331864279">"पोर्ट <xliff:g id="PORT_NUMBER">%1$d</xliff:g> (<xliff:g id="PROCESS_NAME">%2$s</xliff:g>) अहिले खुला छ। फर्वार्ड गर्ने अनुमति दिने हो?"</string>
+    <string name="notif_port_action_accept" msgid="3820564627354207468">"स्वीकार गर्नुहोस्"</string>
+    <string name="notif_port_action_deny" msgid="8360517228582217225">"अस्वीकार गर्नुहोस्"</string>
+    <string name="notif_btn_retry" msgid="6376023692126285362">"पुनः प्रयास गर्नुहोस्"</string>
+    <string name="notif_terminal_status_channel_id" msgid="1354694854639584368">"टर्मिनलको स्थिति"</string>
+    <string name="notif_keep_awake_channel_id" msgid="5299581301990946341">"स्क्रिन अन राखिराख्नुहोस्"</string>
+    <string name="notif_port_forwarding_channel_id" msgid="1711769547950910898">"पोर्ट फर्वार्डिङ"</string>
+    <string name="notif_terminal_app_status_installing_content" msgid="7152102758294473183">"टर्मिनल इन्स्टल गरिँदै छ"</string>
+    <string name="notif_terminal_app_status_starting_content" msgid="2984219358045243153">"टर्मिनल सुरु हुँदै छ"</string>
+    <string name="notif_terminal_app_status_running_content" msgid="2841714963415326151">"टर्मिनल चलिरहेको छ"</string>
+    <string name="notif_terminal_app_status_shutting_down_content" msgid="6324214533238993691">"टर्मिनल सट डाउन हुँदै छ"</string>
+    <string name="settings_title" msgid="3035373808103055663">"सेटिङ"</string>
+    <string name="settings_btn_back_desc" msgid="6283250947670033793">"पछाडि"</string>
+    <string name="settings_advanced_title" msgid="1935607224859850897">"उन्नत"</string>
+    <string name="settings_advanced_memory_title" msgid="8796464072611711320">"मेमोरीको आकार"</string>
+    <string name="settings_advanced_memory_valid_range" msgid="5430734730161446612">"वैध दायरा: <xliff:g id="MEMORY_RANGE">%1$s</xliff:g>"</string>
+    <string name="settings_console_type_title" msgid="6436746841321565740">"कन्सोलको प्रकार"</string>
+    <string name="settings_console_type_ttyd" msgid="6068245651961952764">"ttyd (डिफल्ट)"</string>
+    <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
+    <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"virtio-console अन गर्ने हो?"</string>
+    <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"तपाईंले virtio-console अन गर्नुभयो भने यो सीधै VM कन्सोलमा कनेक्ट हुन्छ। एकभन्दा बढी ट्याब र स्वतः लग इन गर्ने सुविधा अफ गरिने छन्। तपाईंले म्यानुअल तरिकाले लग इन गर्नु पर्ने हुन्छ (डिफल्ट युजरनेम/पासवर्ड: droid / droid)। तपाईंले अर्को पटक टर्मिनल एप सुरु गर्दा परिवर्तनहरू लागू हुने छन्।"</string>
+    <string name="settings_display_resolution_title" msgid="2299422750697419842">"डिस्प्लेको रिजोल्युसन"</string>
+    <string name="settings_display_resolution_full" msgid="1934435847075952454">"पूरा"</string>
+    <string name="settings_display_resolution_half" msgid="8817295705374047791">"आधा"</string>
+    <string name="settings_display_resolution_quarter" msgid="3705900552539109641">"त्रैमासिक"</string>
+    <string name="settings_display_resolution_full_hint" msgid="5979427185150015339">"पर्फर्मेन्स घट्न सक्छ।"</string>
+    <string name="settings_display_resolution_half_hint" msgid="7952269802485928968">"सिफारिस गरिएको"</string>
+    <string name="settings_display_resolution_quarter_hint" msgid="770354668663140131">"गुणस्तर घट्न सक्छ।"</string>
+    <string name="fullscreen_enter" msgid="1119690834808193718">"फुल स्क्रिन"</string>
+    <string name="fullscreen_exit" msgid="2180595836197188247">"फुल स्क्रिन मोडबाट बाहिरिनुहोस्"</string>
+    <string name="settings_keep_awake_title" msgid="2658491842018373579">"स्क्रिन अन राखिराख्नुहोस्"</string>
+    <string name="settings_keep_awake_off" msgid="1013961007629731438">"अफ छ"</string>
+    <string name="settings_keep_awake_1m" msgid="3252559467576414987">"१ मिनेट"</string>
+    <string name="settings_keep_awake_5m" msgid="7257186967244534919">"५ मिनेट"</string>
+    <string name="settings_keep_awake_10m" msgid="4482250137254948195">"१० मिनेट"</string>
+    <string name="settings_keep_awake_30m" msgid="1416475563920477304">"३० मिनेट"</string>
+    <string name="settings_keep_awake_1h" msgid="1896550289890397648">"१ घन्टा"</string>
+    <string name="settings_keep_awake_2h" msgid="5992998660827367630">"२ घन्टा"</string>
+    <string name="settings_keep_awake_6h" msgid="5046933582122793047">"६ घन्टा"</string>
+    <string name="settings_keep_awake_1d" msgid="7827787379531259589">"१ दिन"</string>
+    <string name="settings_keep_awake_battery_warning" msgid="5479518792086179864">"चेतावनी: स्क्रिन अन राखिराख्ने सुविधा अन गर्दा डिभाइस स्लिप मोडमा जान नदिने भएकाले ब्याट्री टिक्ने अवधिमा उल्लेखनीय प्रभाव पर्ने छ।"</string>
+    <string name="notif_keep_awake_active" msgid="7857677816675880040">"टर्मिनलले डिभाइसको स्क्रिन अन राखिरहेको छ"</string>
+    <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"अफ गर्नुहोस्"</string>
+    <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"सेटिङ"</string>
+    <string name="settings_port_title" msgid="6973105037111811149">"पोर्टसम्बन्धी कन्ट्रोल"</string>
+    <string name="settings_port_title_active_ports" msgid="5302611451522156465">"लिसनिङ पोर्टहरू"</string>
+    <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"सेभ गरिएका अनुमति दिइएका पोर्टहरू"</string>
+    <string name="settings_port_btn_add" msgid="5837833933842937774">"हाल्नुहोस्"</string>
+    <string name="settings_port_btn_delete" msgid="6435164142887621535">"<xliff:g id="PORT_NUMBER">%d</xliff:g> मेटाउनुहोस्"</string>
+    <string name="settings_port_dlg_title_add" msgid="4498153850743551094">"नयाँ पोर्ट नम्बर हाल्ने अनुमति दिनुहोस्"</string>
+    <string name="settings_port_dlg_hint_port_number" msgid="2531576518648009431">"नयाँ पोर्ट नम्बर हाल्नुहोस्"</string>
+    <string name="settings_port_dlg_btn_save" msgid="1098574146560965765">"सेभ गर्नुहोस्"</string>
+    <string name="settings_port_dlg_btn_cancel" msgid="2389094302460919188">"रद्द गर्नुहोस्"</string>
+    <string name="settings_port_dlg_error_invalid_input" msgid="8547523480571131695">"कृपया नम्बर हाल्नुहोस्"</string>
+    <string name="settings_port_dlg_error_invalid_range" msgid="5104349284627455025">"अवैध पोर्ट नम्बर"</string>
+    <string name="settings_port_dlg_error_existing" msgid="1821993705509289688">"पोर्ट पहिल्यैदेखि छ"</string>
+    <string name="settings_port_message_empty" msgid="9197003967311264281">"कुनै पनि पोर्ट खोलिएको छैन"</string>
     <string name="settings_recovery_title" msgid="6586840079226383285">"रिकभरी"</string>
-    <string name="settings_recovery_sub_title" msgid="3906996270508262595">"पार्टिसन रिकभर गर्ने विकल्पहरू"</string>
-    <string name="settings_recovery_reset_title" msgid="5388842560910568731">"रिसेट गरी सुरुको संस्करण बनाउनुहोस्"</string>
-    <string name="settings_recovery_reset_sub_title" msgid="1079896907344675995">"सबै डेटा हटाउनुहोस्"</string>
-    <string name="settings_recovery_reset_dialog_title" msgid="874946981716251094">"टर्मिनल रिसेट गर्नुहोस्"</string>
-    <string name="settings_recovery_reset_dialog_message" msgid="851530339815113000">"डेटा हटाइने छ"</string>
-    <string name="settings_recovery_reset_dialog_confirm" msgid="6916237820754131902">"रिसेट गर्नुहोस्"</string>
-    <string name="settings_recovery_reset_dialog_cancel" msgid="1666264288208459725">"रद्द गर्नुहोस्"</string>
-    <string name="settings_recovery_reset_dialog_backup_option" msgid="2079431035205584614">"<xliff:g id="PATH">/mnt/backup</xliff:g> मा डेटा ब्याकअप गर्नुहोस्"</string>
-    <string name="settings_recovery_error_due_to_backup" msgid="9034741074141274096">"ब्याकअपसम्बन्धी त्रुटिका कारण रिकभर गर्न सकिएन"</string>
-    <string name="settings_recovery_error" msgid="2451912941535666379">"रिकभर गर्न सकिएन"</string>
-    <string name="settings_recovery_error_during_removing_backup" msgid="2447990797766248691">"ब्याकअप गरिएको डेटा हटाउन सकिएन"</string>
-    <string name="settings_recovery_remove_backup_title" msgid="1540850288876158899">"ब्याकअप डेटा हटाउनुहोस्"</string>
-    <string name="settings_recovery_remove_backup_sub_title" msgid="7791375988320242059">"<xliff:g id="PATH">/mnt/backup</xliff:g> हटाउनुहोस्"</string>
+    <string name="settings_recovery_title_reset" msgid="1444631721892180834">"रिसेट गरी सुरुको संस्करण बनाउनुहोस्"</string>
+    <string name="settings_recovery_dlg_title_reset" msgid="4134032634578348207">"टर्मिनल रिसेट गर्नुहोस्"</string>
+    <string name="settings_recovery_dlg_btn_reset" msgid="4785899192976879993">"रिसेट गर्नुहोस्"</string>
+    <string name="settings_recovery_dlg_option_backup" msgid="6673986997439944131">"<xliff:g id="PATH">/mnt/backup</xliff:g> मा डेटा ब्याकअप गर्नुहोस्"</string>
+    <string name="settings_recovery_dlg_title_remove_backup" msgid="4140921418062326033">"ब्याकअप डेटा हटाउनुहोस्"</string>
+    <string name="settings_recovery_dlg_message_remove_backup" msgid="1194814751247447332">"<xliff:g id="PATH">/mnt/backup</xliff:g> हटाउनुहोस्"</string>
+    <string name="settings_recovery_title_remove_backup" msgid="366592364579970048">"ब्याकअप डेटा हटाउनुहोस्"</string>
+    <string name="settings_recovery_dlg_title_reset_confirm" msgid="4757660230389635241">"टर्मिनल रिसेट गर्ने हो?"</string>
+    <string name="settings_recovery_dlg_message_reset_confirm" msgid="3836389956069677997">"तपाईंले टर्मिनल रिसेट गरी यसको सुरुको संस्करण बनाउन खोज्नुभएकै हो?"</string>
+    <string name="settings_recovery_dlg_message_reset_warning" msgid="4385303861371558628">"तपाईंले टर्मिनलको इमेज फेरि डाउनलोड गर्नु पर्ने हुन्छ।"</string>
+    <string name="settings_graphics_title" msgid="6759950044864342703">"ग्राफिक्स एक्सेलेरेसन"</string>
+    <string name="settings_graphics_renderer_software" msgid="7063975624150283761">"सफ्टवेयर रेन्डरर"</string>
+    <string name="settings_graphics_renderer_gpu" msgid="6477160098761221443">"GPU एक्सेलेरेटेड रेन्डरर"</string>
+    <string name="settings_graphics_dlg_title_restart" msgid="1151250622175027452">"रिस्टार्ट गर्नु पर्ने हुन्छ"</string>
+    <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"यो परिवर्तन लागू गर्न टर्मिनल रिस्टार्ट गर्नु पर्ने हुन्छ।"</string>
+    <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"अहिले नै रिस्टार्ट गर्नुहोस्"</string>
+    <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"पछि"</string>
+    <string name="settings_theming_title" msgid="3492991542904668500">"थिमिङ"</string>
+    <string name="settings_theming_dark_title" msgid="2838813019095650400">"अँध्यारो थिम"</string>
+    <string name="settings_theming_light_title" msgid="802420526965083485">"उज्यालो थिम"</string>
+    <string name="settings_theming_follow_dark" msgid="1950894914514922618">"अँध्यारो मोडका लागि चयन गरिएको थिम प्रयोग गर्नुहोस्"</string>
+    <string name="settings_theming_follow_light" msgid="9058867046037385530">"उज्यालो मोडका लागि चयन गरिएको थिम प्रयोग गर्नुहोस्"</string>
+    <string name="settings_theming_btn_download" msgid="5198342078664934474">"थप थिमहरू डाउनलोड गर्नुहोस्"</string>
+    <string name="settings_theming_download_hint" msgid="2384995866294706745">"कृपया थिमहरू Alacritty फर्म्याटमा डाउनलोड गर्नुहोस्।"</string>
+    <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"<xliff:g id="THEME_NAME">%s</xliff:g> थिम मेटाउनुहोस्"</string>
+    <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"थिम मेटाउने हो?"</string>
+    <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"तपाईंले \"<xliff:g id="THEME_NAME">%s</xliff:g>\" थिम मेटाउन खोज्नुभएकै हो?"</string>
+    <string name="settings_theming_error_invalid" msgid="602865748856200614">"अवैध थिम"</string>
+    <string name="settings_theming_suffix_preset" msgid="2830858685642242046">" (प्रिसेट)"</string>
+    <string name="settings_theming_suffix_invalid" msgid="4594250661282501205">" (अवैध)"</string>
+    <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"डिफल्ट अँध्यारो थिम (प्रिसेट)"</string>
+    <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"डिफल्ट लाइट (प्रिसेट)"</string>
+    <string name="settings_theming_intent_label" msgid="8903269210322901503">"टर्मिनल थिम इम्पोर्ट गर्नुहोस्"</string>
+    <!-- no translation found for settings_font_size_title (3864320418441448348) -->
+    <skip />
+    <!-- no translation found for settings_font_size_label (3951588460605735693) -->
+    <skip />
     <string name="error_title" msgid="405150657301906598">"रिकभर गर्न नदिने त्रुटि"</string>
-    <string name="error_desc" msgid="4588252235686826721">"कुनै त्रुटिका कारण रिकभर गर्न सकिएन।\nतपाईं टर्मिनल रिस्टार्ट गरी हेर्न वा रिकभर गर्ने विकल्पहरूमध्ये कुनै एउटा विकल्प अपनाई हेर्न सक्नुहुन्छ।\nसबै विकल्प अपनाउँदा पनि त्रुटि समाधान भएन भने विकासकर्ता मोडबाट Linux टर्मिनल अन/अफ गरी सबै डेटा मेटाउनुहोस्।"</string>
-    <string name="error_code" msgid="3585291676855383649">"त्रुटिको कोड: <xliff:g id="ERROR_CODE">%s</xliff:g>"</string>
-    <string name="upgrade_title" msgid="2882073508237099774">"अपग्रेड गरी अझ नयाँ टर्मिनल प्रयोग गर्नुहोस्"</string>
+    <string name="error_btn_report_bug" msgid="3105758036477373014">"त्रुटि रिपोर्ट गर्नुहोस्"</string>
+    <string name="error_btn_settings" msgid="2671379594530556201">"सेटिङ"</string>
+    <string name="error_oom_message" msgid="6421871661085894625">"मेमोरी भरिएको छ भन्ने कुरा पत्ता लागेको छ। RAM को साइज बढाई हेर्नुहोस्।"</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"तपाईंले प्रयोग गरिरहनुभएको Linux टर्मिनल पुरानो भइसकेको छ। कृपया अगाडि बढ्न अपग्रेड गर्नुहोस्।\nडेटा <xliff:g id="PATH">/mnt/backup</xliff:g> मा ब्याकअप गरिने छ"</string>
-    <string name="upgrade_button" msgid="2118716848859611704">"अपग्रेड गर्नुहोस्"</string>
-    <string name="upgrade_error" msgid="8195371718626852651">"अपग्रेड गर्न सकिएन"</string>
-    <string name="service_notification_settings" msgid="1437365721184401135">"सेटिङ"</string>
-    <string name="service_notification_title" msgid="2918088850910713393">"टर्मिनल चलिरहेको छ"</string>
-    <string name="service_notification_content" msgid="5772901142342308273">"टर्मिनल खोल्न क्लिक गर्नुहोस्"</string>
-    <string name="service_notification_quit_action" msgid="4888327875869277455">"बन्द गर्नुहोस्"</string>
-    <string name="service_notification_close_title" msgid="1442526433361428844">"टर्मिनल एप बन्द हुँदै छ"</string>
-    <string name="service_notification_force_quit_action" msgid="3462226330416157775">"बलपूर्वक बन्द गर्नुहोस्"</string>
-    <string name="virgl_enabled" msgid="5242525588039698086">"<xliff:g id="ID_1">VirGL</xliff:g> अन गरिएको छ"</string>
-    <string name="notification_channel_long_running_name" msgid="7916541360369402952">"लामो समयसम्म चलिरहने कार्यहरू"</string>
-    <string name="notification_channel_system_events_name" msgid="1004951444029742137">"सिस्टमसम्बन्धी गतिविधिहरू"</string>
-    <string name="tab_default_title" msgid="2300417689389397930">"ट्याब"</string>
+    <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"अपग्रेड गर्नुहोस्"</string>
+    <string name="mouse_lock_release_hint" msgid="3568671647600437563">"माउसको लक हटाउन Ctrl+Alt थिच्नुहोस्"</string>
 </resources>

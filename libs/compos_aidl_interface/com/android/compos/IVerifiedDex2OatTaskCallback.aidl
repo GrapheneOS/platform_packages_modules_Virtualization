@@ -20,22 +20,62 @@ package com.android.compos;
  * verified dex2oat task completes.
  */
 oneway interface IVerifiedDex2OatTaskCallback {
+    @RustDerive(PartialEq=true, Clone=true, Copy=true)
+    parcelable GuestDex2OatMetrics {
+        /**
+         * The total amount of time the compilation took from the time
+         * dex2oat was called until the compilation finished.
+         */
+        int wallclock_time_milliseconds;
+        /**
+         * The total amount of time dex2oat was actively compiling.
+         */
+        int cpu_time_milliseconds;
+    }
     /**
-     * Called if a compilation successfully completes, generating all the required artifacts.
-     * cpuTimeMs is the cpu time (in milliseconds) of dex2oat during compilation within the
-     * pVM.
+     * On a successful compilation this function is called.
      *
-     * wallTimeMs is the amount of total elapsed time from the start of invoking dex2oat
-     * in the pVM until it exits.
+     * {@param} metrics pertaining to the successful compilation.
      */
-    void onSuccess(int cpuTimeMs, int wallTimeMs, byte exitCode);
+    void onSuccess(in GuestDex2OatMetrics metrics);
 
     /**
-     * Called if a verified dex2oat task has failed.
-     *
-     * message is a descriptive message of the failure.
-     *
-     * exitCode is the exit code of the dex2oat ran within the pVM.
+     * Failures where dex2oat returned an exit code.
      */
-    void onFailure(String message, byte exitCode);
+    @RustDerive(PartialEq=true, Clone=true)
+    parcelable Dex2OatExitCode {
+        int exit_code;
+        GuestDex2OatMetrics metrics;
+    }
+    /**
+     * Failures where dex2oat was terminated by a signal.
+     */
+    @RustDerive(PartialEq=true, Clone=true)
+    parcelable Dex2OatSignal {
+        int signal;
+        GuestDex2OatMetrics metrics;
+    }
+    /**
+     * Failures that occurred while preparing to run dex2oat.
+     */
+    @RustDerive(PartialEq=true, Clone=true)
+    parcelable Dex2OatSetupFailure {
+        String message;
+        int[] relevant_fds;
+    }
+    /**
+     * The details of why a verifiedDex2Oat failed.
+     */
+    @RustDerive(PartialEq=true, Clone=true)
+    union GuestFailureDetails {
+        Dex2OatExitCode exit_code;
+        Dex2OatSignal signal;
+        Dex2OatSetupFailure setup;
+    }
+    /**
+     * On a failed compilation this function is called.
+     *
+     * {@param} failureDetails contains the details of why verifiedDex2Oat failed.
+     */
+    void onFailure(in GuestFailureDetails failureDetails);
 }

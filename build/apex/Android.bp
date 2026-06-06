@@ -3,7 +3,7 @@ package {
 }
 
 microdroid_filesystem_images = [
-    "microdroid_super",
+    "microdroid",
     "microdroid_vbmeta",
 ]
 
@@ -55,7 +55,10 @@ apex_defaults {
     jni_libs: [
         "libvirtualizationservice_jni",
         "libvirtualmachine_jni",
-    ],
+    ] + select(release_flag("RELEASE_AVF_ENABLE_ADVANCE_MULTITENANCY"), {
+        true: ["MicrodroidExitNativeLib"],
+        default: [],
+    }),
     native_shared_libs: ["libavf"],
     // TODO(b/295593640) Unfortunately these are added to the apex even though they are unused.
     // Once the build system is fixed, remove this.
@@ -84,16 +87,17 @@ apex_defaults {
         arm64: {
             binaries: [
                 "crosvm",
+                "crosvm_minimal",
+                "crosvm_vu_fs",
+                "crosvm_vu_snd",
                 "virtmgr",
                 "virtualizationservice",
+                "early_virtmgr",
             ] + select(release_flag("RELEASE_AVF_ENABLE_DEVICE_ASSIGNMENT"), {
                 true: ["vfio_handler"],
                 default: [],
             }) + select(release_flag("RELEASE_AVF_ENABLE_NETWORK"), {
                 true: ["vmnic"],
-                default: [],
-            }) + select(release_flag("RELEASE_AVF_ENABLE_EARLY_VM"), {
-                true: ["early_virtmgr"],
                 default: [],
             }),
             filesystems: microdroid_filesystem_images,
@@ -105,16 +109,17 @@ apex_defaults {
         x86_64: {
             binaries: [
                 "crosvm",
+                "crosvm_minimal",
+                "crosvm_vu_fs",
+                "crosvm_vu_snd",
                 "virtmgr",
                 "virtualizationservice",
+                "early_virtmgr",
             ] + select(release_flag("RELEASE_AVF_ENABLE_DEVICE_ASSIGNMENT"), {
                 true: ["vfio_handler"],
                 default: [],
             }) + select(release_flag("RELEASE_AVF_ENABLE_NETWORK"), {
                 true: ["vmnic"],
-                default: [],
-            }) + select(release_flag("RELEASE_AVF_ENABLE_EARLY_VM"), {
-                true: ["early_virtmgr"],
                 default: [],
             }),
             filesystems: microdroid_filesystem_images,
@@ -133,6 +138,7 @@ apex_defaults {
         "microdroid.json",
         "microdroid_kernel",
         "com.android.virt.init.rc",
+        "preinstalled-packages-apex-com.android.virt.xml",
     ] + select(soong_config_variable("ANDROID", "avf_microdroid_guest_gki_version"), {
         "android15_66": [
             "microdroid_gki-android15-6.6_initrd_debuggable",
@@ -145,6 +151,19 @@ apex_defaults {
             "microdroid_gki-android16-6.12_initrd_normal",
             "microdroid_gki-android16-6.12_kernel",
             "microdroid_gki-android16-6.12.json",
+        ],
+        "android17_618": [
+            "microdroid_gki-android17-6.18_initrd_debuggable",
+            "microdroid_gki-android17-6.18_initrd_normal",
+            "microdroid_gki-android17-6.18_kernel",
+            "microdroid_gki-android17-6.18.json",
+        ],
+        // TODO: b/402758258 - remove this variant when GKI supports PKVM-IA
+        "android16_612-desktop-experimental": [
+            "microdroid_gki-android16-6.12-desktop_initrd_debuggable",
+            "microdroid_gki-android16-6.12-desktop_initrd_normal",
+            "microdroid_gki-android16-6.12-desktop_kernel",
+            "microdroid_gki-android16-6.12-desktop.json",
         ],
         // Internal option used by pkvm team while developing new features.
         // Should not be used on production kernels.
@@ -169,6 +188,9 @@ apex_defaults {
             "microdroid_16k.json",
         ],
         default: [],
+    }) + select(release_flag("RELEASE_AVF_VM_PROFILES"), {
+        true: ["virt_apex_vm_profiles.json"],
+        default: [],
     }),
     host_required: [
         "vm_shell",
@@ -185,6 +207,11 @@ apex_defaults {
         true: "AndroidManifest.xml",
         default: unset,
     }),
+
+    payload_fs_type: "erofs",
+    erofs: {
+        pcluster_size: 32768,
+    },
 }
 
 apex_defaults {
@@ -238,6 +265,12 @@ prebuilt_etc {
     src: "vmnic.rc",
     filename: "vmnic.rc",
     no_full_install: true,
+}
+
+prebuilt_etc {
+    name: "preinstalled-packages-apex-com.android.virt.xml",
+    src: "preinstalled-packages-apex-com.android.virt.xml",
+    sub_dir: "sysconfig",
 }
 
 // Virt apex needs a custom signer for its payload
@@ -366,4 +399,10 @@ systemserverclasspath_fragment {
         true: true,
         default: false,
     }),
+}
+
+prebuilt_etc {
+    name: "virt_apex_vm_profiles.json",
+    src: "vm_profiles.json",
+    filename: "vm_profiles.json",
 }

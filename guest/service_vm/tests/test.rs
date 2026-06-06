@@ -21,10 +21,15 @@ use android_system_virtualizationservice::{
     },
     binder::{ParcelFileDescriptor, ProcessState},
 };
-use anyhow::{bail, Context, Result};
-use bssl_avf::{rand_bytes, sha256, EcKey, PKey};
+use anyhow::{Context, Result, bail};
+use bssl_crypto::{ec::P256, ecdsa};
+use cbor_util::get_label_value;
+use ciborium::value::Value;
 use client_vm_csr::generate_attestation_key_and_csr;
-use coset::{CborSerializable, CoseMac0, CoseSign};
+use coset::{
+    Algorithm, CborSerializable, CoseKey, CoseMac0, CoseSign, Label,
+    iana::{self, EnumI64},
+};
 use hwtrust::{
     rkp,
     session::{Options, RkpInstance, Session},
@@ -35,7 +40,7 @@ use service_vm_comm::{
     Request, RequestProcessingError, Response, VmType,
 };
 use service_vm_fake_chain::client_vm::{
-    fake_client_vm_dice_artifacts, fake_sub_components, SubComponent,
+    SubComponent, fake_client_vm_dice_artifacts, fake_sub_components,
 };
 use service_vm_manager::{ServiceVm, VM_MEMORY_MB};
 use std::fs;
@@ -45,7 +50,7 @@ use std::str::FromStr;
 use vmclient::VmInstance;
 use x509_cert::{
     certificate::{Certificate, Version},
-    der::{self, asn1, Decode, Encode},
+    der::{self, Decode, Encode, asn1},
     name::Name,
     spki::{AlgorithmIdentifier, ObjectIdentifier, SubjectPublicKeyInfo},
 };
@@ -54,6 +59,7 @@ const UNSIGNED_SERVICE_VM_KERNEL_PATH: &str =
     "/data/local/tmp/service_vm_test/arm64/service_vm_unsigned.bin";
 const INSTANCE_IMG_PATH: &str = "/data/local/tmp/service_vm_test/arm64/instance.img";
 const TEST_CERT_CHAIN_PATH: &str = "testdata/rkp_cert_chain.der";
+const NON_PROTECTED_UDS_CERTS_PATH: &str = "tests/testdata/non_protected_uds_certs.cbor";
 
 #[test]
 fn process_requests_in_protected_vm() -> Result<()> {
@@ -77,7 +83,7 @@ fn check_processing_requests(vm_type: VmType, vm_memory_mb: Option<i32>) -> Resu
 
     check_processing_reverse_request(&mut vm)?;
     let key_pair = check_processing_generating_key_pair_request(&mut vm)?;
-    check_processing_generating_certificate_request(&mut vm, &key_pair.maced_public_key)?;
+    check_processing_generating_certificate_request(&mut vm, &key_pair.maced_public_key, vm_type)?;
     check_attestation_request(&mut vm, &key_pair, vm_type)?;
     Ok(())
 }
@@ -117,10 +123,18 @@ fn assert_array_has_nonzero(v: &[u8]) {
 fn check_processing_generating_certificate_request(
     vm: &mut ServiceVm,
     maced_public_key: &[u8],
+    vm_type: VmType,
 ) -> Result<()> {
+    let uds_certs = match vm_type {
+        VmType::ProtectedVm => None,
+        VmType::NonProtectedVm => {
+            Some(fs::read(NON_PROTECTED_UDS_CERTS_PATH).expect("Failed to read UDS certs"))
+        }
+    };
     let params = GenerateCertificateRequestParams {
         keys_to_sign: vec![maced_public_key.to_vec()],
         challenge: vec![],
+        uds_certs,
     };
     let request = Request::GenerateCertificateRequest(params);
 
@@ -192,11 +206,24 @@ fn check_attestation_request(
     }
 }
 
-fn check_vm_components(vm_components: &asn1::SequenceOf<asn1::Any, 4>) -> Result<()> {
+fn check_vm_payload_components(
+    vm_payload_components: &asn1::SequenceOf<asn1::Any, /* max_limit */ 4>,
+) -> Result<()> {
     let expected_components = fake_sub_components();
-    assert_eq!(expected_components.len(), vm_components.len());
+    assert_eq!(expected_components.len(), vm_payload_components.len());
     for (i, expected_component) in expected_components.iter().enumerate() {
-        check_vm_component(vm_components.get(i).unwrap(), expected_component)?;
+        check_vm_component(vm_payload_components.get(i).unwrap(), expected_component)?;
+    }
+    Ok(())
+}
+
+fn check_vm_tenant_components(
+    vm_tenant_components: &asn1::SequenceOf<asn1::Any, /* max_limit */ 10>,
+) -> Result<()> {
+    let expected_components = fake_sub_components();
+    assert_eq!(expected_components.len(), vm_tenant_components.len());
+    for (i, expected_component) in expected_components.iter().enumerate() {
+        check_vm_component(vm_tenant_components.get(i).unwrap(), expected_component)?;
     }
     Ok(())
 }
@@ -216,6 +243,15 @@ fn check_vm_component(vm_component: &asn1::Any, expected_component: &SubComponen
     Ok(())
 }
 
+fn check_p256_cose_key(key: &[u8]) -> ecdsa::PublicKey<P256> {
+    let key = CoseKey::from_slice(key).unwrap();
+    assert_eq!(key.alg, Some(Algorithm::Assigned(iana::Algorithm::ES256)));
+    let crv = get_label_value(&key, Label::Int(iana::Ec2KeyParameter::Crv.to_i64())).unwrap();
+    assert_eq!(crv, &Value::from(iana::EllipticCurve::P_256.to_i64()));
+    let sec1 = key.to_sec1_octet_string().unwrap();
+    ecdsa::PublicKey::<P256>::from_x962_uncompressed(&sec1).unwrap()
+}
+
 fn check_certificate_for_client_vm(
     certificate: &[u8],
     maced_public_key: &[u8],
@@ -223,8 +259,6 @@ fn check_certificate_for_client_vm(
     parent_certificate: &Certificate,
 ) -> Result<()> {
     let cose_mac = CoseMac0::from_slice(maced_public_key)?;
-    let authority_public_key =
-        EcKey::from_cose_public_key_slice(&cose_mac.payload.unwrap()).unwrap();
     let cert = Certificate::from_der(certificate).unwrap();
 
     // Checks the certificate signature against the authority public key.
@@ -233,19 +267,17 @@ fn check_certificate_for_client_vm(
     let expected_algorithm = AlgorithmIdentifier { oid: ECDSA_WITH_SHA_256, parameters: None };
     assert_eq!(expected_algorithm, cert.signature_algorithm);
     let tbs_cert = cert.tbs_certificate;
-    let digest = sha256(&tbs_cert.to_der().unwrap()).unwrap();
-    authority_public_key
-        .ecdsa_verify_der(cert.signature.raw_bytes(), &digest)
+    check_p256_cose_key(&cose_mac.payload.unwrap())
+        .verify(&tbs_cert.to_der().unwrap(), cert.signature.raw_bytes())
         .expect("Failed to verify the certificate signature with the authority public key");
 
     // Checks that the certificate's subject public key is equal to the key in the CSR.
     let cose_sign = CoseSign::from_slice(&csr.signed_csr_payload)?;
     let csr_payload =
         cose_sign.payload.as_ref().and_then(|v| CsrPayload::from_cbor_slice(v).ok()).unwrap();
-    let subject_public_key = EcKey::from_cose_public_key_slice(&csr_payload.public_key).unwrap();
-    let expected_spki_data =
-        PKey::try_from(subject_public_key).unwrap().subject_public_key_info().unwrap();
-    let expected_spki = SubjectPublicKeyInfo::from_der(&expected_spki_data).unwrap();
+    let subject_public_key = check_p256_cose_key(&csr_payload.public_key);
+    let expected_spki_data = subject_public_key.to_der_subject_public_key_info();
+    let expected_spki = SubjectPublicKeyInfo::from_der(expected_spki_data.as_ref()).unwrap();
     assert_eq!(expected_spki, tbs_cert.subject_public_key_info);
 
     // Checks the certificate extension.
@@ -257,7 +289,10 @@ fn check_certificate_for_client_vm(
     assert_eq!(ATTESTATION_EXTENSION_OID, extension.extn_id);
     assert!(!extension.critical);
     let attestation_ext =
-        asn1::SequenceOf::<asn1::Any, 3>::from_der(extension.extn_value.as_bytes()).unwrap();
+        asn1::SequenceOf::<asn1::Any, 4>::from_der(extension.extn_value.as_bytes()).unwrap();
+    #[cfg(advance_multitenancy)]
+    assert_eq!(4, attestation_ext.len());
+    #[cfg(not(advance_multitenancy))]
     assert_eq!(3, attestation_ext.len());
     let challenge = attestation_ext.get(0).unwrap().decode_as::<asn1::OctetString>().unwrap();
     assert_eq!(csr_payload.challenge, challenge.as_bytes());
@@ -266,9 +301,20 @@ fn check_certificate_for_client_vm(
         !is_vm_secure,
         "The VM shouldn't be secure as the last payload added in the test is in Debug mode"
     );
-    let vm_components =
-        attestation_ext.get(2).unwrap().decode_as::<asn1::SequenceOf<asn1::Any, 4>>().unwrap();
-    check_vm_components(&vm_components)?;
+    let vm_payload_components = attestation_ext
+        .get(2)
+        .unwrap()
+        .decode_as::<asn1::SequenceOf<asn1::Any, /* max_limit */ 4>>()
+        .unwrap();
+    check_vm_payload_components(&vm_payload_components)?;
+    if cfg!(advance_multitenancy) {
+        let vm_tenant_components = attestation_ext
+            .get(3)
+            .unwrap()
+            .decode_as::<asn1::SequenceOf<asn1::Any, /* max_limit */ 10>>()
+            .unwrap();
+        check_vm_tenant_components(&vm_tenant_components)?;
+    }
 
     // Checks other fields on the certificate
     assert_eq!(Version::V3, tbs_cert.version);
@@ -321,10 +367,9 @@ fn nonprotected_vm_instance(memory_mib: i32) -> Result<VmInstance> {
     // Do not use `#allocateInstanceId` to generate the instance ID because the method
     // also adds an instance ID to the database it manages.
     // This is not necessary for this test.
-    let mut instance_id = [0u8; 64];
-    rand_bytes(&mut instance_id).unwrap();
+    let instance_id: [u8; 64] = bssl_crypto::rand_array();
     let config = VirtualMachineConfig::RawConfig(VirtualMachineRawConfig {
-        name: format!("Non protected Service VM kernel ({memory_mib}MiB)"),
+        name: format!("non_protected_service_vm_{memory_mib}MiB"),
         kernel: Some(ParcelFileDescriptor::new(service_vm)),
         protectedVm: false,
         memoryMib: memory_mib,

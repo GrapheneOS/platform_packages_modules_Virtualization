@@ -18,15 +18,17 @@ pub use android_os_permissions_aidl::aidl::android::os::{
     IPermissionController::IPermissionController,
 };
 pub use android_system_virtualizationcommon::aidl::android::system::virtualizationcommon::{
-    Atom::{Atom, PsiMonitorFailedReported::PsiMonitorFailedReported},
+    Atom::{Atom, PsiMonitorFailedReported::PsiMonitorFailedReported, VmBooted::VmBooted, VmCreationRequested::VmCreationRequested, VmExited::VmExited},
     Certificate::Certificate,
     DeathReason::DeathReason,
     ErrorCode::ErrorCode,
     IEncryptedStoreKEK::{BnEncryptedStoreKEK, IEncryptedStoreKEK},
+    IGuestAgent::IGuestAgent,
+    IMicrodroidGuestAgent::{BnMicrodroidGuestAgent, IMicrodroidGuestAgent},
 };
 pub use android_system_virtualizationservice::aidl::android::system::virtualizationservice::{
     AssignableDevice::AssignableDevice,
-    AssignedDevices::AssignedDevices,
+    DeviceAssignmentConfig::DeviceAssignmentConfig,
     CpuOptions::CpuOptions,
     CpuOptions::CpuTopology::CpuTopology,
     DiskImage::DiskImage,
@@ -40,20 +42,16 @@ pub use android_system_virtualizationservice::aidl::android::system::virtualizat
     VirtualMachineAppConfig::{DebugLevel::DebugLevel, Payload::Payload, VirtualMachineAppConfig},
     VirtualMachineConfig::VirtualMachineConfig,
     VirtualMachineDebugInfo::VirtualMachineDebugInfo,
+    VirtualMachineDisplay::VirtualMachineDisplay,
+    DisplayConfig::DisplayConfig,
     VirtualMachinePayloadConfig::VirtualMachinePayloadConfig,
     VirtualMachineRawConfig::VirtualMachineRawConfig,
     VirtualMachineState::VirtualMachineState,
 };
 pub use android_system_virtualmachineservice::aidl::android::system::virtualmachineservice::{
-    IGuestAgent::IGuestAgent,
     IVirtualMachineService::{BnVirtualMachineService, IVirtualMachineService},
 };
-pub use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::{
-    AtomVmBooted::AtomVmBooted,
-    AtomVmCreationRequested::AtomVmCreationRequested,
-    AtomVmExited::AtomVmExited,
-    IVirtualizationServiceInternal::IVirtualizationServiceInternal,
-};
+pub use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IVirtualizationServiceInternal::IVirtualizationServiceInternal;
 pub use android_hardware_security_secretkeeper::aidl::android::hardware::security::secretkeeper::{
     ISecretkeeper::{BnSecretkeeper, ISecretkeeper},
     SecretId::SecretId,
@@ -61,7 +59,7 @@ pub use android_hardware_security_secretkeeper::aidl::android::hardware::securit
 };
 pub use android_hardware_security_authgraph::aidl::android::hardware::security::authgraph::{
     Arc::Arc,
-    IAuthGraphKeyExchange::{BnAuthGraphKeyExchange, IAuthGraphKeyExchange},
+    IAuthGraphKeyExchange::{BnAuthGraphKeyExchange, BpAuthGraphKeyExchange, IAuthGraphKeyExchange},
     Identity::Identity,
     KeInitResult::KeInitResult,
     Key::Key,
@@ -69,4 +67,12 @@ pub use android_hardware_security_authgraph::aidl::android::hardware::security::
     SessionIdSignature::SessionIdSignature,
     SessionInfo::SessionInfo,
     SessionInitiationInfo::SessionInitiationInfo,
+};
+pub use android_frameworks_stats::aidl::android::frameworks::stats::{
+    IStats::{BnStats, BpStats, IStats},
+    VendorAtom::VendorAtom,
+};
+pub use android_hardware_security_secureclock::aidl::android::hardware::security::secureclock::{
+    ISecureClock::{BnSecureClock, BpSecureClock, ISecureClock},
+    TimeStampToken::TimeStampToken,
 };

@@ -16,23 +16,28 @@
 
 package android.system.virtualmachine;
 
+import android.annotation.Hide;
+import android.annotation.NonNull;
 import android.annotation.Nullable;
+import android.os.ParcelFileDescriptor;
 import android.os.PersistableBundle;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/** @hide */
+@Hide
 public class VirtualMachineCustomImageConfig {
     private static final String KEY_NAME = "name";
     private static final String KEY_OS_NAME = "os_name";
     private static final String KEY_KERNEL = "kernel";
     private static final String KEY_INITRD = "initrd";
     private static final String KEY_BOOTLOADER = "bootloader";
+    private static final String KEY_PFLASH = "pflash";
     private static final String KEY_PARAMS = "params";
     private static final String KEY_DISK_WRITABLES = "disk_writables";
     private static final String KEY_DISK_IMAGES = "disk_images";
+    private static final String KEY_DISK_IDS = "disk_ids";
     private static final String KEY_PARTITION_LABELS = "partition_labels_";
     private static final String KEY_PARTITION_IMAGES = "partition_images_";
     private static final String KEY_PARTITION_WRITABLES = "partition_writables_";
@@ -48,17 +53,20 @@ public class VirtualMachineCustomImageConfig {
     private static final String KEY_TRACKPAD = "trackpad";
     private static final String KEY_AUTO_MEMORY_BALLOON = "auto_memory_balloon";
     private static final String KEY_USB_CONFIG = "usb_config";
+    private static final String KEY_SMBIOS = "smbios";
 
     @Nullable private final String name;
     @Nullable private final String osName;
     @Nullable private final String kernelPath;
     @Nullable private final String initrdPath;
     @Nullable private final String bootloaderPath;
+    @Nullable private final String[] pflashPaths;
     @Nullable private final String[] params;
     @Nullable private final Disk[] disks;
     @Nullable private final SharedPath[] sharedPaths;
     @Nullable private final DisplayConfig displayConfig;
     @Nullable private final AudioConfig audioConfig;
+    @Nullable private final SmbiosOptions smbiosOptions;
     private final boolean touch;
     private final boolean keyboard;
     private final boolean mouse;
@@ -77,6 +85,11 @@ public class VirtualMachineCustomImageConfig {
     @Nullable
     public String getBootloaderPath() {
         return bootloaderPath;
+    }
+
+    @Nullable
+    public String[] getPflashPaths() {
+        return pflashPaths;
     }
 
     @Nullable
@@ -126,7 +139,7 @@ public class VirtualMachineCustomImageConfig {
     }
 
     public boolean useTrackpad() {
-        return mouse;
+        return trackpad;
     }
 
     public boolean useAutoMemoryBalloon() {
@@ -137,13 +150,14 @@ public class VirtualMachineCustomImageConfig {
         return network;
     }
 
-    /** @hide */
+    @Hide
     public VirtualMachineCustomImageConfig(
             String name,
             String osName,
             String kernelPath,
             String initrdPath,
             String bootloaderPath,
+            String[] pflashPaths,
             String[] params,
             Disk[] disks,
             SharedPath[] sharedPaths,
@@ -157,12 +171,14 @@ public class VirtualMachineCustomImageConfig {
             AudioConfig audioConfig,
             boolean trackpad,
             boolean autoMemoryBalloon,
-            UsbConfig usbConfig) {
+            UsbConfig usbConfig,
+            SmbiosOptions smbiosOptions) {
         this.name = name;
         this.osName = osName;
         this.kernelPath = kernelPath;
         this.initrdPath = initrdPath;
         this.bootloaderPath = bootloaderPath;
+        this.pflashPaths = pflashPaths;
         this.params = params;
         this.disks = disks;
         this.sharedPaths = sharedPaths;
@@ -177,6 +193,7 @@ public class VirtualMachineCustomImageConfig {
         this.trackpad = trackpad;
         this.autoMemoryBalloon = autoMemoryBalloon;
         this.usbConfig = usbConfig;
+        this.smbiosOptions = smbiosOptions;
     }
 
     static VirtualMachineCustomImageConfig from(PersistableBundle customImageConfigBundle) {
@@ -186,6 +203,7 @@ public class VirtualMachineCustomImageConfig {
         builder.setKernelPath(customImageConfigBundle.getString(KEY_KERNEL));
         builder.setInitrdPath(customImageConfigBundle.getString(KEY_INITRD));
         builder.setBootloaderPath(customImageConfigBundle.getString(KEY_BOOTLOADER));
+        builder.setPflashPaths(customImageConfigBundle.getStringArray(KEY_PFLASH));
         String[] params = customImageConfigBundle.getStringArray(KEY_PARAMS);
         if (params != null) {
             for (String param : params) {
@@ -194,12 +212,15 @@ public class VirtualMachineCustomImageConfig {
         }
         boolean[] writables = customImageConfigBundle.getBooleanArray(KEY_DISK_WRITABLES);
         String[] diskImages = customImageConfigBundle.getStringArray(KEY_DISK_IMAGES);
+        String[] diskIds = customImageConfigBundle.getStringArray(KEY_DISK_IDS);
         if (writables != null && diskImages != null) {
             if (writables.length == diskImages.length) {
                 for (int i = 0; i < writables.length; i++) {
                     String diskImage = diskImages[i];
                     diskImage = diskImage.equals("") ? null : diskImage;
-                    Disk disk = writables[i] ? Disk.RWDisk(diskImage) : Disk.RODisk(diskImage);
+                    String diskId = (diskIds != null && i < diskIds.length) ? diskIds[i] : "";
+                    diskId = diskId.equals("") ? null : diskId;
+                    Disk disk = new Disk(writables[i], diskImage, diskId);
                     String[] labels =
                             customImageConfigBundle.getStringArray(KEY_PARTITION_LABELS + i);
                     String[] images =
@@ -233,6 +254,9 @@ public class VirtualMachineCustomImageConfig {
         PersistableBundle usbConfigPb =
                 customImageConfigBundle.getPersistableBundle(KEY_USB_CONFIG);
         builder.setUsbConfig(UsbConfig.from(usbConfigPb));
+        PersistableBundle smbiosOptionsPb =
+                customImageConfigBundle.getPersistableBundle(KEY_SMBIOS);
+        builder.setSmbiosOptions(SmbiosOptions.from(smbiosOptionsPb));
         return builder.build();
     }
 
@@ -242,16 +266,20 @@ public class VirtualMachineCustomImageConfig {
         pb.putString(KEY_OS_NAME, this.osName);
         pb.putString(KEY_KERNEL, this.kernelPath);
         pb.putString(KEY_BOOTLOADER, this.bootloaderPath);
+        pb.putStringArray(KEY_PFLASH, this.pflashPaths);
         pb.putString(KEY_INITRD, this.initrdPath);
         pb.putStringArray(KEY_PARAMS, this.params);
 
         if (disks != null) {
             boolean[] writables = new boolean[disks.length];
             String[] images = new String[disks.length];
+            String[] ids = new String[disks.length];
             for (int i = 0; i < disks.length; i++) {
                 writables[i] = disks[i].writable;
                 String imagePath = disks[i].imagePath;
                 images[i] = imagePath == null ? "" : imagePath;
+                String id = disks[i].id;
+                ids[i] = id == null ? "" : id;
 
                 int numPartitions = disks[i].getPartitions().size();
                 String[] partitionLabels = new String[numPartitions];
@@ -273,6 +301,7 @@ public class VirtualMachineCustomImageConfig {
             }
             pb.putBooleanArray(KEY_DISK_WRITABLES, writables);
             pb.putStringArray(KEY_DISK_IMAGES, images);
+            pb.putStringArray(KEY_DISK_IDS, ids);
         }
         pb.putPersistableBundle(
                 KEY_DISPLAY_CONFIG,
@@ -295,6 +324,11 @@ public class VirtualMachineCustomImageConfig {
         pb.putPersistableBundle(
                 KEY_USB_CONFIG,
                 Optional.ofNullable(usbConfig).map(uc -> uc.toPersistableBundle()).orElse(null));
+        pb.putPersistableBundle(
+                KEY_SMBIOS,
+                Optional.ofNullable(smbiosOptions)
+                        .map(so -> so.toPersistableBundle())
+                        .orElse(null));
         return pb;
     }
 
@@ -318,7 +352,79 @@ public class VirtualMachineCustomImageConfig {
         return usbConfig;
     }
 
-    /** @hide */
+    @Nullable
+    public SmbiosOptions getSmbiosOptions() {
+        return smbiosOptions;
+    }
+
+    @Hide
+    public static final class SmbiosOptions {
+        @Nullable public final String biosVendor;
+        @Nullable public final String biosVersion;
+        @Nullable public final String manufacturer;
+        @Nullable public final String productName;
+        @Nullable public final String serialNumber;
+        @Nullable public final String uuid;
+        @NonNull public final String[] oemStrings;
+
+        public SmbiosOptions(
+                String biosVendor,
+                String biosVersion,
+                String manufacturer,
+                String productName,
+                String serialNumber,
+                String uuid,
+                String[] oemStrings) {
+            this.biosVendor = biosVendor;
+            this.biosVersion = biosVersion;
+            this.manufacturer = manufacturer;
+            this.productName = productName;
+            this.serialNumber = serialNumber;
+            this.uuid = uuid;
+            this.oemStrings = (oemStrings != null) ? oemStrings : new String[0];
+        }
+
+        android.system.virtualizationservice.SmbiosOptions toParcelable() {
+            android.system.virtualizationservice.SmbiosOptions parcelable =
+                    new android.system.virtualizationservice.SmbiosOptions();
+            parcelable.biosVendor = this.biosVendor;
+            parcelable.biosVersion = this.biosVersion;
+            parcelable.manufacturer = this.manufacturer;
+            parcelable.productName = this.productName;
+            parcelable.serialNumber = this.serialNumber;
+            parcelable.uuid = this.uuid;
+            parcelable.oemStrings = this.oemStrings;
+            return parcelable;
+        }
+
+        private static SmbiosOptions from(PersistableBundle pb) {
+            if (pb == null) {
+                return null;
+            }
+            return new SmbiosOptions(
+                    pb.getString("bios_vendor"),
+                    pb.getString("bios_version"),
+                    pb.getString("manufacturer"),
+                    pb.getString("product_name"),
+                    pb.getString("serial_number"),
+                    pb.getString("uuid"),
+                    pb.getStringArray("oem_strings"));
+        }
+
+        private PersistableBundle toPersistableBundle() {
+            PersistableBundle pb = new PersistableBundle();
+            pb.putString("bios_vendor", biosVendor);
+            pb.putString("bios_version", biosVersion);
+            pb.putString("manufacturer", manufacturer);
+            pb.putString("product_name", productName);
+            pb.putString("serial_number", serialNumber);
+            pb.putString("uuid", uuid);
+            pb.putStringArray("oem_strings", oemStrings);
+            return pb;
+        }
+    }
+
+    @Hide
     public static final class SharedPath {
         private final String path;
         private final int hostUid;
@@ -328,7 +434,6 @@ public class VirtualMachineCustomImageConfig {
         private final int mask;
         private final String tag;
         private final String socket;
-        private final boolean appDomain;
         private final String socketPath;
 
         public SharedPath(
@@ -340,7 +445,6 @@ public class VirtualMachineCustomImageConfig {
                 int mask,
                 String tag,
                 String socket,
-                boolean appDomain,
                 String socketPath) {
             this.path = path;
             this.hostUid = hostUid;
@@ -350,7 +454,6 @@ public class VirtualMachineCustomImageConfig {
             this.mask = mask;
             this.tag = tag;
             this.socket = socket;
-            this.appDomain = appDomain;
             this.socketPath = socketPath;
         }
 
@@ -365,106 +468,118 @@ public class VirtualMachineCustomImageConfig {
             parcelable.mask = this.mask;
             parcelable.tag = this.tag;
             parcelable.socketPath = this.socket;
-            parcelable.appDomain = this.appDomain;
             return parcelable;
         }
 
-        /** @hide */
+        @Hide
         public String getSharedPath() {
             return path;
         }
 
-        /** @hide */
+        @Hide
         public int getHostUid() {
             return hostUid;
         }
 
-        /** @hide */
+        @Hide
         public int getHostGid() {
             return hostGid;
         }
 
-        /** @hide */
+        @Hide
         public int getGuestUid() {
             return guestUid;
         }
 
-        /** @hide */
+        @Hide
         public int getGuestGid() {
             return guestGid;
         }
 
-        /** @hide */
+        @Hide
         public int getMask() {
             return mask;
         }
 
-        /** @hide */
+        @Hide
         public String getTag() {
             return tag;
         }
 
-        /** @hide */
+        @Hide
         public String getSocket() {
             return socket;
         }
 
-        /** @hide */
-        public boolean getAppDomain() {
-            return appDomain;
-        }
-
-        /** @hide */
+        @Hide
         public String getSocketPath() {
             return socketPath;
         }
     }
 
-    /** @hide */
+    @Hide
     public static final class Disk {
         private final boolean writable;
         private final String imagePath;
+        @Nullable private final String id;
         private final List<Partition> partitions;
 
-        private Disk(boolean writable, String imagePath) {
+        private Disk(boolean writable, String imagePath, @Nullable String id) {
             this.writable = writable;
             this.imagePath = imagePath;
+            this.id = id;
             this.partitions = new ArrayList<>();
         }
 
-        /** @hide */
+        @Hide
         public static Disk RWDisk(String imagePath) {
-            return new Disk(true, imagePath);
+            return new Disk(true, imagePath, null);
         }
 
-        /** @hide */
+        @Hide
         public static Disk RODisk(String imagePath) {
-            return new Disk(false, imagePath);
+            return new Disk(false, imagePath, null);
         }
 
-        /** @hide */
+        @Hide
+        public static Disk RWDisk(String imagePath, String id) {
+            return new Disk(true, imagePath, id);
+        }
+
+        @Hide
+        public static Disk RODisk(String imagePath, String id) {
+            return new Disk(false, imagePath, id);
+        }
+
+        @Hide
         public boolean isWritable() {
             return writable;
         }
 
-        /** @hide */
+        @Hide
         public String getImagePath() {
             return imagePath;
         }
 
-        /** @hide */
+        @Hide
+        @Nullable
+        public String getId() {
+            return id;
+        }
+
+        @Hide
         public Disk addPartition(Partition p) {
             this.partitions.add(p);
             return this;
         }
 
-        /** @hide */
+        @Hide
         public List<Partition> getPartitions() {
             return partitions;
         }
     }
 
-    /** @hide */
+    @Hide
     public static final class Partition {
         public final String name;
         public final String imagePath;
@@ -479,13 +594,14 @@ public class VirtualMachineCustomImageConfig {
         }
     }
 
-    /** @hide */
+    @Hide
     public static final class Builder {
         private String name;
         private String osName;
         private String kernelPath;
         private String initrdPath;
         private String bootloaderPath;
+        private String[] pflashPaths;
         private List<String> params = new ArrayList<>();
         private List<Disk> disks = new ArrayList<>();
         private List<SharedPath> sharedPaths = new ArrayList<>();
@@ -500,125 +616,138 @@ public class VirtualMachineCustomImageConfig {
         private boolean trackpad;
         private boolean autoMemoryBalloon = false;
         private UsbConfig usbConfig;
+        private SmbiosOptions smbiosOptions;
 
-        /** @hide */
+        @Hide
         public Builder() {}
 
-        /** @hide */
+        @Hide
         public Builder setName(String name) {
             this.name = name;
             return this;
         }
 
-        /** @hide */
+        @Hide
         public Builder setOsName(String osName) {
             this.osName = osName;
             return this;
         }
 
-        /** @hide */
+        @Hide
         public Builder setKernelPath(String kernelPath) {
             this.kernelPath = kernelPath;
             return this;
         }
 
-        /** @hide */
+        @Hide
         public Builder setBootloaderPath(String bootloaderPath) {
             this.bootloaderPath = bootloaderPath;
             return this;
         }
 
-        /** @hide */
+        @Hide
+        public Builder setPflashPaths(String[] pflashPaths) {
+            this.pflashPaths = pflashPaths;
+            return this;
+        }
+
+        @Hide
         public Builder setInitrdPath(String initrdPath) {
             this.initrdPath = initrdPath;
             return this;
         }
 
-        /** @hide */
+        @Hide
         public Builder addDisk(Disk disk) {
             this.disks.add(disk);
             return this;
         }
 
-        /** @hide */
+        @Hide
         public Builder addSharedPath(SharedPath path) {
             this.sharedPaths.add(path);
             return this;
         }
 
-        /** @hide */
+        @Hide
         public Builder addParam(String param) {
             this.params.add(param);
             return this;
         }
 
-        /** @hide */
+        @Hide
         public Builder setDisplayConfig(DisplayConfig displayConfig) {
             this.displayConfig = displayConfig;
             return this;
         }
 
-        /** @hide */
+        @Hide
         public Builder setGpuConfig(GpuConfig gpuConfig) {
             this.gpuConfig = gpuConfig;
             return this;
         }
 
-        /** @hide */
+        @Hide
         public Builder useTouch(boolean touch) {
             this.touch = touch;
             return this;
         }
 
-        /** @hide */
+        @Hide
         public Builder useKeyboard(boolean keyboard) {
             this.keyboard = keyboard;
             return this;
         }
 
-        /** @hide */
+        @Hide
         public Builder useMouse(boolean mouse) {
             this.mouse = mouse;
             return this;
         }
 
-        /** @hide */
+        @Hide
         public Builder useSwitches(boolean switches) {
             this.switches = switches;
             return this;
         }
 
-        /** @hide */
+        @Hide
         public Builder useTrackpad(boolean trackpad) {
             this.trackpad = trackpad;
             return this;
         }
 
-        /** @hide */
+        @Hide
         public Builder useAutoMemoryBalloon(boolean autoMemoryBalloon) {
             this.autoMemoryBalloon = autoMemoryBalloon;
             return this;
         }
 
-        /** @hide */
+        @Hide
         public Builder useNetwork(boolean network) {
             this.network = network;
             return this;
         }
 
-        /** @hide */
+        @Hide
         public Builder setAudioConfig(AudioConfig audioConfig) {
             this.audioConfig = audioConfig;
             return this;
         }
 
-        /** @hide */
+        @Hide
         public Builder setUsbConfig(UsbConfig usbConfig) {
             this.usbConfig = usbConfig;
             return this;
         }
 
-        /** @hide */
+        @Hide
+        public Builder setSmbiosOptions(SmbiosOptions smbiosOptions) {
+            this.smbiosOptions = smbiosOptions;
+            return this;
+        }
+
+        @Hide
         public VirtualMachineCustomImageConfig build() {
             return new VirtualMachineCustomImageConfig(
                     this.name,
@@ -626,6 +755,7 @@ public class VirtualMachineCustomImageConfig {
                     this.kernelPath,
                     this.initrdPath,
                     this.bootloaderPath,
+                    this.pflashPaths,
                     this.params.toArray(new String[0]),
                     this.disks.toArray(new Disk[0]),
                     this.sharedPaths.toArray(new SharedPath[0]),
@@ -639,11 +769,12 @@ public class VirtualMachineCustomImageConfig {
                     audioConfig,
                     trackpad,
                     autoMemoryBalloon,
-                    usbConfig);
+                    usbConfig,
+                    smbiosOptions);
         }
     }
 
-    /** @hide */
+    @Hide
     public static final class UsbConfig {
         private static final String KEY_USE_CONTROLLER = "use_controller";
         public final boolean controller;
@@ -678,27 +809,27 @@ public class VirtualMachineCustomImageConfig {
             return pb;
         }
 
-        /** @hide */
+        @Hide
         public static class Builder {
             private boolean useController = false;
 
-            /** @hide */
+            @Hide
             public Builder() {}
 
-            /** @hide */
+            @Hide
             public Builder setController(boolean useController) {
                 this.useController = useController;
                 return this;
             }
 
-            /** @hide */
+            @Hide
             public UsbConfig build() {
                 return new UsbConfig(useController);
             }
         }
     }
 
-    /** @hide */
+    @Hide
     public static final class AudioConfig {
         private static final String KEY_USE_MICROPHONE = "use_microphone";
         private static final String KEY_USE_SPEAKER = "use_speaker";
@@ -710,12 +841,12 @@ public class VirtualMachineCustomImageConfig {
             this.useSpeaker = useSpeaker;
         }
 
-        /** @hide */
+        @Hide
         public boolean useMicrophone() {
             return useMicrophone;
         }
 
-        /** @hide */
+        @Hide
         public boolean useSpeaker() {
             return useSpeaker;
         }
@@ -746,34 +877,34 @@ public class VirtualMachineCustomImageConfig {
             return pb;
         }
 
-        /** @hide */
+        @Hide
         public static class Builder {
             private boolean useMicrophone = false;
             private boolean useSpeaker = false;
 
-            /** @hide */
+            @Hide
             public Builder() {}
 
-            /** @hide */
+            @Hide
             public Builder setUseMicrophone(boolean useMicrophone) {
                 this.useMicrophone = useMicrophone;
                 return this;
             }
 
-            /** @hide */
+            @Hide
             public Builder setUseSpeaker(boolean useSpeaker) {
                 this.useSpeaker = useSpeaker;
                 return this;
             }
 
-            /** @hide */
+            @Hide
             public AudioConfig build() {
                 return new AudioConfig(useMicrophone, useSpeaker);
             }
         }
     }
 
-    /** @hide */
+    @Hide
     public static final class DisplayConfig {
         private static final String KEY_WIDTH = "width";
         private static final String KEY_HEIGHT = "height";
@@ -795,27 +926,27 @@ public class VirtualMachineCustomImageConfig {
             this.refreshRate = refreshRate;
         }
 
-        /** @hide */
+        @Hide
         public int getWidth() {
             return width;
         }
 
-        /** @hide */
+        @Hide
         public int getHeight() {
             return height;
         }
 
-        /** @hide */
+        @Hide
         public int getHorizontalDpi() {
             return horizontalDpi;
         }
 
-        /** @hide */
+        @Hide
         public int getVerticalDpi() {
             return verticalDpi;
         }
 
-        /** @hide */
+        @Hide
         public int getRefreshRate() {
             return refreshRate;
         }
@@ -855,7 +986,7 @@ public class VirtualMachineCustomImageConfig {
             return pb;
         }
 
-        /** @hide */
+        @Hide
         public static class Builder {
             // Default values come from external/crosvm/vm_control/src/gpu.rs
             private int width;
@@ -864,40 +995,40 @@ public class VirtualMachineCustomImageConfig {
             private int verticalDpi = 320;
             private int refreshRate = 60;
 
-            /** @hide */
+            @Hide
             public Builder() {}
 
-            /** @hide */
+            @Hide
             public Builder setWidth(int width) {
                 this.width = width;
                 return this;
             }
 
-            /** @hide */
+            @Hide
             public Builder setHeight(int height) {
                 this.height = height;
                 return this;
             }
 
-            /** @hide */
+            @Hide
             public Builder setHorizontalDpi(int horizontalDpi) {
                 this.horizontalDpi = horizontalDpi;
                 return this;
             }
 
-            /** @hide */
+            @Hide
             public Builder setVerticalDpi(int verticalDpi) {
                 this.verticalDpi = verticalDpi;
                 return this;
             }
 
-            /** @hide */
+            @Hide
             public Builder setRefreshRate(int refreshRate) {
                 this.refreshRate = refreshRate;
                 return this;
             }
 
-            /** @hide */
+            @Hide
             public DisplayConfig build() {
                 if (this.width == 0 || this.height == 0) {
                     throw new IllegalStateException("width and height must be specified");
@@ -907,7 +1038,7 @@ public class VirtualMachineCustomImageConfig {
         }
     }
 
-    /** @hide */
+    @Hide
     public static final class GpuConfig {
         private static final String KEY_BACKEND = "backend";
         private static final String KEY_CONTEXT_TYPES = "context_types";
@@ -928,6 +1059,7 @@ public class VirtualMachineCustomImageConfig {
         private final boolean rendererUseGlx;
         private final boolean rendererUseSurfaceless;
         private final boolean rendererUseVulkan;
+        @Nullable private final ParcelFileDescriptor waylandSocketFd;
 
         private GpuConfig(
                 String backend,
@@ -938,7 +1070,8 @@ public class VirtualMachineCustomImageConfig {
                 boolean rendererUseGles,
                 boolean rendererUseGlx,
                 boolean rendererUseSurfaceless,
-                boolean rendererUseVulkan) {
+                boolean rendererUseVulkan,
+                @Nullable ParcelFileDescriptor waylandSocketFd) {
             this.backend = backend;
             this.contextTypes = contextTypes;
             this.pciAddress = pciAddress;
@@ -948,49 +1081,56 @@ public class VirtualMachineCustomImageConfig {
             this.rendererUseGlx = rendererUseGlx;
             this.rendererUseSurfaceless = rendererUseSurfaceless;
             this.rendererUseVulkan = rendererUseVulkan;
+            this.waylandSocketFd = waylandSocketFd;
         }
 
-        /** @hide */
+        @Hide
+        @Nullable
+        public ParcelFileDescriptor getWaylandSocketFd() {
+            return waylandSocketFd;
+        }
+
+        @Hide
         public String getBackend() {
             return backend;
         }
 
-        /** @hide */
+        @Hide
         public String[] getContextTypes() {
             return contextTypes;
         }
 
-        /** @hide */
+        @Hide
         public String getPciAddress() {
             return pciAddress;
         }
 
-        /** @hide */
+        @Hide
         public String getRendererFeatures() {
             return rendererFeatures;
         }
 
-        /** @hide */
+        @Hide
         public boolean getRendererUseEgl() {
             return rendererUseEgl;
         }
 
-        /** @hide */
+        @Hide
         public boolean getRendererUseGles() {
             return rendererUseGles;
         }
 
-        /** @hide */
+        @Hide
         public boolean getRendererUseGlx() {
             return rendererUseGlx;
         }
 
-        /** @hide */
+        @Hide
         public boolean getRendererUseSurfaceless() {
             return rendererUseSurfaceless;
         }
 
-        /** @hide */
+        @Hide
         public boolean getRendererUseVulkan() {
             return rendererUseVulkan;
         }
@@ -1007,6 +1147,7 @@ public class VirtualMachineCustomImageConfig {
             parcelable.rendererUseGlx = this.rendererUseGlx;
             parcelable.rendererUseSurfaceless = this.rendererUseSurfaceless;
             parcelable.rendererUseVulkan = this.rendererUseVulkan;
+            parcelable.waylandSocketFd = this.waylandSocketFd;
             return parcelable;
         }
 
@@ -1041,7 +1182,7 @@ public class VirtualMachineCustomImageConfig {
             return pb;
         }
 
-        /** @hide */
+        @Hide
         public static class Builder {
             private String backend;
             private String[] contextTypes;
@@ -1052,65 +1193,72 @@ public class VirtualMachineCustomImageConfig {
             private boolean rendererUseGlx = false;
             private boolean rendererUseSurfaceless = true;
             private boolean rendererUseVulkan = false;
+            @Nullable private ParcelFileDescriptor waylandSocketFd;
 
-            /** @hide */
+            @Hide
             public Builder() {}
 
-            /** @hide */
+            @Hide
+            public Builder setWaylandSocketFd(@Nullable ParcelFileDescriptor fd) {
+                this.waylandSocketFd = fd;
+                return this;
+            }
+
+            @Hide
             public Builder setBackend(String backend) {
                 this.backend = backend;
                 return this;
             }
 
-            /** @hide */
+            @Hide
             public Builder setContextTypes(String[] contextTypes) {
                 this.contextTypes = contextTypes;
                 return this;
             }
 
-            /** @hide */
+            @Hide
             public Builder setPciAddress(String pciAddress) {
                 this.pciAddress = pciAddress;
                 return this;
             }
 
-            /** @hide */
+            @Hide
             public Builder setRendererFeatures(String rendererFeatures) {
                 this.rendererFeatures = rendererFeatures;
                 return this;
             }
 
-            /** @hide */
+            @Hide
             public Builder setRendererUseEgl(Boolean rendererUseEgl) {
                 this.rendererUseEgl = rendererUseEgl;
                 return this;
             }
 
-            /** @hide */
+            @Hide
             public Builder setRendererUseGles(Boolean rendererUseGles) {
                 this.rendererUseGles = rendererUseGles;
                 return this;
             }
 
-            /** @hide */
+            @Hide
             public Builder setRendererUseGlx(Boolean rendererUseGlx) {
                 this.rendererUseGlx = rendererUseGlx;
                 return this;
             }
 
-            /** @hide */
+            @Hide
             public Builder setRendererUseSurfaceless(Boolean rendererUseSurfaceless) {
                 this.rendererUseSurfaceless = rendererUseSurfaceless;
                 return this;
             }
 
-            /** @hide */
+            @Hide
             public Builder setRendererUseVulkan(Boolean rendererUseVulkan) {
                 this.rendererUseVulkan = rendererUseVulkan;
                 return this;
             }
 
-            /** @hide */
+            @Hide
             public GpuConfig build() {
                 return new GpuConfig(
                         backend,
@@ -1121,7 +1269,8 @@ public class VirtualMachineCustomImageConfig {
                         rendererUseGles,
                         rendererUseGlx,
                         rendererUseSurfaceless,
-                        rendererUseVulkan);
+                        rendererUseVulkan,
+                        waylandSocketFd);
             }
         }
     }

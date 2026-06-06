@@ -27,16 +27,17 @@ use std::result;
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
+use android_logger::Config;
 use forwarder::forwarder::ForwarderSession;
-use jni::objects::{JIntArray, JObject, JValue};
-use jni::sys::jint;
 use jni::JNIEnv;
-use log::{debug, error, info, warn};
-use nix::sys::eventfd::EventFd;
+use jni::objects::{JClass, JIntArray, JObject, JValue};
+use jni::sys::jint;
+use log::{LevelFilter, debug, error, info, warn};
+use nix::sys::eventfd::{EfdFlags, EventFd};
 use poll_token_derive::PollToken;
 use vmm_sys_util::poll::{PollContext, PollToken};
-use vsock::VsockListener;
 use vsock::VMADDR_CID_ANY;
+use vsock::VsockListener;
 
 const CHUNNEL_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -45,8 +46,9 @@ const VMADDR_PORT_ANY: u32 = u32::MAX;
 static SHUTDOWN_EVT: LazyLock<EventFd> =
     LazyLock::new(|| EventFd::new().expect("Could not create shutdown eventfd"));
 
-static UPDATE_EVT: LazyLock<EventFd> =
-    LazyLock::new(|| EventFd::new().expect("Could not create update eventfd"));
+static UPDATE_EVT: LazyLock<EventFd> = LazyLock::new(|| {
+    EventFd::from_flags(EfdFlags::EFD_SEMAPHORE).expect("Could not create update eventfd")
+});
 
 static UPDATE_QUEUE: LazyLock<Arc<Mutex<VecDeque<u16>>>> =
     LazyLock::new(|| Arc::new(Mutex::new(VecDeque::new())));
@@ -369,7 +371,6 @@ fn create_forwarder_session(
     }
 }
 
-// TODO(b/340126051): Host can receive opened ports from the guest.
 fn run_forwarder_host(cid: i32, jni_env: JNIEnv, jni_cb: JObject) -> Result<()> {
     debug!("Starting forwarder_host");
     let mut sessions = ForwarderSessions::new(cid, jni_env, jni_cb)?;
@@ -377,13 +378,17 @@ fn run_forwarder_host(cid: i32, jni_env: JNIEnv, jni_cb: JObject) -> Result<()> 
 }
 
 /// JNI function for running forwarder_host.
-#[no_mangle]
-pub extern "C" fn Java_com_android_virtualization_terminal_DebianServiceImpl_runForwarderHost(
+#[unsafe(no_mangle)]
+pub extern "C" fn Java_com_android_virtualization_terminal_ForwarderHost_run(
     env: JNIEnv,
-    _class: JObject,
+    _clazz: JClass,
     cid: jint,
     callback: JObject,
 ) {
+    android_logger::init_once(
+        Config::default().with_max_level(LevelFilter::Debug).with_tag("ForwarderHost"),
+    );
+
     // Clear shutdown event FD before running forwarder host.
     SHUTDOWN_EVT.write(1).expect("Failed to write shutdown event FD");
     SHUTDOWN_EVT.read().expect("Failed to consume shutdown event FD");
@@ -399,19 +404,19 @@ pub extern "C" fn Java_com_android_virtualization_terminal_DebianServiceImpl_run
 }
 
 /// JNI function for terminating forwarder_host.
-#[no_mangle]
-pub extern "C" fn Java_com_android_virtualization_terminal_DebianServiceImpl_terminateForwarderHost(
+#[unsafe(no_mangle)]
+pub extern "C" fn Java_com_android_virtualization_terminal_ForwarderHost_shutdown(
     _env: JNIEnv,
-    _class: JObject,
+    _clazz: JClass,
 ) {
     SHUTDOWN_EVT.write(1).expect("Failed to write shutdown event FD");
 }
 
 /// JNI function for updating listening ports.
-#[no_mangle]
-pub extern "C" fn Java_com_android_virtualization_terminal_DebianServiceImpl_updateListeningPorts(
+#[unsafe(no_mangle)]
+pub extern "C" fn Java_com_android_virtualization_terminal_ForwarderHost_updateListeningPorts(
     env: JNIEnv,
-    _class: JObject,
+    _clazz: JClass,
     ports: JIntArray,
 ) {
     let length = env.get_array_length(&ports).expect("Failed to get length of port array");

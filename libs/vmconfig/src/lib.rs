@@ -16,25 +16,27 @@
 
 use android_system_virtualizationservice::{
     aidl::android::system::virtualizationservice::{
-        AssignedDevices::AssignedDevices, CpuOptions::CpuOptions,
-        CpuOptions::CpuTopology::CpuTopology, DiskImage::DiskImage as AidlDiskImage,
-        Partition::Partition as AidlPartition, UsbConfig::UsbConfig as AidlUsbConfig,
-        VirtualMachineAppConfig::DebugLevel::DebugLevel,
+        AssignableDeviceSelector::AssignableDeviceSelector, CpuOptions::CpuOptions,
+        CpuOptions::CpuTopology::CpuTopology, DeviceAssignmentConfig::DeviceAssignmentConfig,
+        DiskImage::DiskImage as AidlDiskImage, Partition::Partition as AidlPartition,
+        UsbConfig::UsbConfig as AidlUsbConfig, VirtualMachineAppConfig::DebugLevel::DebugLevel,
         VirtualMachineConfig::VirtualMachineConfig,
         VirtualMachineRawConfig::VirtualMachineRawConfig,
     },
     binder::ParcelFileDescriptor,
 };
 
-use anyhow::{anyhow, bail, Context, Error, Result};
+use anyhow::{Context, Error, Result, anyhow, bail, ensure};
 use semver::VersionReq;
 use serde::{Deserialize, Serialize};
 use std::convert::TryInto;
 use std::fs::{File, OpenOptions};
-use std::io::BufReader;
+use std::io::{BufReader, Read};
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
+
+const INSTANCE_ID_SIZE: usize = 64;
 
 /// Configuration for a particular VM to be started.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -51,6 +53,9 @@ pub struct VmConfig {
     /// The bootloader to use. If this is supplied then the kernel and initrd must not be supplied;
     /// the bootloader is instead responsibly for loading the kernel from one of the disks.
     pub bootloader: Option<PathBuf>,
+    /// The pflash images to use.
+    #[serde(default)]
+    pub pflash: Vec<PathBuf>,
     /// Disk images to be made available to the VM.
     #[serde(default)]
     pub disks: Vec<DiskImage>,
@@ -72,6 +77,10 @@ pub struct VmConfig {
     pub console_input_device: Option<String>,
     /// The USB config of the VM.
     pub usb_config: Option<UsbConfig>,
+    /// VM Instance ID
+    pub instance_id: Option<PathBuf>,
+    /// SMBIOS configuration
+    pub smbios: Option<SmbiosConfig>,
 }
 
 impl VmConfig {
@@ -102,6 +111,7 @@ impl VmConfig {
 
     /// Convert the `VmConfig` to a [`VirtualMachineConfig`] which can be passed to the Virt
     /// Manager.
+    #[allow(clippy::needless_update)]
     pub fn to_parcelable(&self) -> Result<VirtualMachineRawConfig, Error> {
         let memory_mib = if let Some(memory_mib) = self.memory_mib {
             memory_mib.get().try_into().context("Invalid memory_mib")?
@@ -114,34 +124,69 @@ impl VmConfig {
             Some("match_host") => CpuTopology::MatchHost(true),
             Some(cpu_topology) => bail!("Invalid cpu topology {}", cpu_topology),
         };
-        let cpu_options = CpuOptions { cpuTopology: cpu_topology };
+        let cpu_options = CpuOptions { cpuTopology: cpu_topology, ..Default::default() };
         let usb_config = self.usb_config.clone().map(|x| x.to_parcelable()).transpose()?;
+        let instance_id = if let Some(path) = self.instance_id.as_ref() {
+            load_instance_id(path)?
+        } else {
+            [0u8; INSTANCE_ID_SIZE]
+        };
         Ok(VirtualMachineRawConfig {
-            kernel: maybe_open_parcel_file(&self.kernel, false)?,
-            initrd: maybe_open_parcel_file(&self.initrd, false)?,
+            kernel: maybe_open_parcel_file(self.kernel.as_ref(), false)?,
+            initrd: maybe_open_parcel_file(self.initrd.as_ref(), false)?,
             params: self.params.clone(),
-            bootloader: maybe_open_parcel_file(&self.bootloader, false)?,
+            bootloader: maybe_open_parcel_file(self.bootloader.as_ref(), false)?,
+            pflash: self
+                .pflash
+                .iter()
+                .map(|p| open_parcel_file(p, true))
+                .collect::<Result<Vec<_>, Error>>()?,
             disks: self.disks.iter().map(DiskImage::to_parcelable).collect::<Result<_, Error>>()?,
             protectedVm: self.protected,
             memoryMib: memory_mib,
             cpuOptions: cpu_options,
             platformVersion: self.platform_version.to_string(),
-            devices: AssignedDevices::Devices(
-                self.devices
+            deviceAssignmentConfig: DeviceAssignmentConfig {
+                devices: self
+                    .devices
                     .iter()
                     .map(|x| {
                         x.to_str()
-                            .map(String::from)
+                            .map(|s| AssignableDeviceSelector::ByPath(String::from(s)))
                             .ok_or(anyhow!("Failed to convert {x:?} to String"))
                     })
-                    .collect::<Result<_>>()?,
-            ),
+                    .collect::<Result<Vec<_>>>()?,
+            },
             consoleInputDevice: self.console_input_device.clone(),
             usbConfig: usb_config,
             balloon: true,
+            instanceId: instance_id,
+            smbiosOptions: self.smbios.as_ref().map(|x| x.to_parcelable()),
             ..Default::default()
         })
     }
+}
+
+fn load_instance_id(path: &Path) -> anyhow::Result<[u8; INSTANCE_ID_SIZE]> {
+    let mut file =
+        File::open(path).with_context(|| format!("open VM Instance ID file: {:?}", path))?;
+
+    let metadata = file
+        .metadata()
+        .with_context(|| format!("get metadata for VM Instance ID file: {:?}", path))?;
+
+    ensure!(
+        metadata.len() == INSTANCE_ID_SIZE as u64,
+        "VM Instance ID file {:?} has incorrect size. Expected {}, Got {}",
+        path,
+        INSTANCE_ID_SIZE,
+        metadata.len()
+    );
+
+    let mut buffer = [0u8; INSTANCE_ID_SIZE];
+    file.read_exact(&mut buffer)
+        .with_context(|| format!("read VM Instance ID file: {:?}", path))?;
+    Ok(buffer)
 }
 
 /// Returns the debug level of the VM from its configuration.
@@ -164,6 +209,8 @@ pub struct DiskImage {
     pub partitions: Vec<Partition>,
     /// Whether this disk should be writable by the VM.
     pub writable: bool,
+    /// Identifier for the disk device.
+    pub id: Option<String>,
 }
 
 impl DiskImage {
@@ -171,9 +218,10 @@ impl DiskImage {
         let partitions =
             self.partitions.iter().map(Partition::to_parcelable).collect::<Result<_>>()?;
         Ok(AidlDiskImage {
-            image: maybe_open_parcel_file(&self.image, self.writable)?,
+            image: maybe_open_parcel_file(self.image.as_ref(), self.writable)?,
             writable: self.writable,
             partitions,
+            id: self.id.clone(),
         })
     }
 }
@@ -217,6 +265,43 @@ impl UsbConfig {
     }
 }
 
+/// SMBIOS configuration
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct SmbiosConfig {
+    /// BIOS vendor name.
+    pub bios_vendor: Option<String>,
+    /// BIOS version number (free-form string).
+    pub bios_version: Option<String>,
+    /// System manufacturer name.
+    pub manufacturer: Option<String>,
+    /// System product name.
+    pub product_name: Option<String>,
+    /// System serial number.
+    pub serial_number: Option<String>,
+    /// System UUID.
+    pub uuid: Option<String>,
+    /// Free-form OEM strings (SMBIOS type 11).
+    #[serde(default)]
+    pub oem_strings: Vec<String>,
+}
+
+impl SmbiosConfig {
+    fn to_parcelable(
+        &self,
+    ) -> android_system_virtualizationservice::aidl::android::system::virtualizationservice::SmbiosOptions::SmbiosOptions
+    {
+        android_system_virtualizationservice::aidl::android::system::virtualizationservice::SmbiosOptions::SmbiosOptions {
+            biosVendor: self.bios_vendor.clone(),
+            biosVersion: self.bios_version.clone(),
+            manufacturer: self.manufacturer.clone(),
+            productName: self.product_name.clone(),
+            serialNumber: self.serial_number.clone(),
+            uuid: self.uuid.clone(),
+            oemStrings: self.oem_strings.clone(),
+        }
+    }
+}
+
 /// Try to open the given file and wrap it in a [`ParcelFileDescriptor`].
 pub fn open_parcel_file(filename: &Path, writable: bool) -> Result<ParcelFileDescriptor> {
     Ok(ParcelFileDescriptor::new(
@@ -230,8 +315,8 @@ pub fn open_parcel_file(filename: &Path, writable: bool) -> Result<ParcelFileDes
 
 /// If the given filename is `Some`, try to open it and wrap it in a [`ParcelFileDescriptor`].
 fn maybe_open_parcel_file(
-    filename: &Option<PathBuf>,
+    filename: Option<&PathBuf>,
     writable: bool,
 ) -> Result<Option<ParcelFileDescriptor>> {
-    filename.as_deref().map(|filename| open_parcel_file(filename, writable)).transpose()
+    filename.map(|filename| open_parcel_file(filename, writable)).transpose()
 }

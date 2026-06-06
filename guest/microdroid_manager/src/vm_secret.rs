@@ -14,7 +14,7 @@
 
 //! Class for encapsulating & managing represent VM secrets.
 
-use anyhow::{anyhow, ensure, Context, Result};
+use anyhow::{anyhow, ensure, Context, bail, Result};
 use android_system_virtualizationcommon::aidl::android::system::virtualizationcommon::Atom::{
     Atom,
     GetOrCreateSkSecretFailedReported::GetOrCreateSkSecretFailedReported,
@@ -23,14 +23,13 @@ use android_system_virtualmachineservice::aidl::android::system::virtualmachines
 use android_hardware_security_secretkeeper::aidl::android::hardware::security::secretkeeper::ISecretkeeper::ISecretkeeper;
 use secretkeeper_comm::data_types::request::Request;
 use binder::{Strong};
+use bssl_crypto::digest::{Sha256, Sha512};
+use bssl_crypto::hkdf::{self, HkdfSha256};
 use coset::{CoseKey, CborSerializable, CborOrdering};
 use dice_policy_builder::{TargetEntry, ConstraintSpec, ConstraintType, policy_for_dice_chain, MissingAction, WILDCARD_FULL_ARRAY};
-use diced_open_dice::{DiceArtifacts, OwnedDiceArtifacts};
+use diced_open_dice::{DiceArtifacts, OwnedDiceArtifacts, CDI_SIZE};
 use explicitkeydice::OwnedDiceArtifactsWithExplicitKey;
 use keystore2_crypto::ZVec;
-use openssl::hkdf::hkdf;
-use openssl::md::Md;
-use openssl::sha;
 use secretkeeper_client::SkSession;
 use secretkeeper_comm::data_types::{Id, ID_SIZE, Secret, SECRET_SIZE};
 use secretkeeper_comm::data_types::response::Response;
@@ -104,6 +103,30 @@ pub enum VmSecret {
     },
 }
 
+// This lets clients have access to a statically typed DiceArtifacts object.
+impl DiceArtifacts for VmSecret {
+    fn cdi_attest(&self) -> &[u8; CDI_SIZE] {
+        match self {
+            Self::V1 { dice_artifacts } => dice_artifacts.cdi_attest(),
+            Self::V2 { dice_artifacts, .. } => dice_artifacts.cdi_attest(),
+        }
+    }
+
+    fn cdi_seal(&self) -> &[u8; CDI_SIZE] {
+        match self {
+            Self::V1 { dice_artifacts } => dice_artifacts.cdi_seal(),
+            Self::V2 { dice_artifacts, .. } => dice_artifacts.cdi_seal(),
+        }
+    }
+
+    fn bcc(&self) -> Option<&[u8]> {
+        match self {
+            Self::V1 { dice_artifacts } => dice_artifacts.bcc(),
+            Self::V2 { dice_artifacts, .. } => dice_artifacts.bcc(),
+        }
+    }
+}
+
 // For supporting V2 secrets, guest expects the public key to be present in the Linux device tree.
 fn get_secretkeeper_identity() -> Result<CoseKey> {
     let key = fs::read(super::SECRETKEEPER_KEY)?;
@@ -113,14 +136,22 @@ fn get_secretkeeper_identity() -> Result<CoseKey> {
 }
 
 impl VmSecret {
+    // Returns the VmSecret, along with a boolean indicating whether it was newly created.
     pub fn new(
         dice_artifacts: OwnedDiceArtifacts,
         vm_service: &Strong<dyn IVirtualMachineService>,
-        state: &mut VmInstanceState,
-    ) -> Result<Self> {
+        state: VmInstanceState,
+    ) -> Result<(Self, bool)> {
         ensure!(dice_artifacts.bcc().is_some(), "Dice chain missing");
         if !crate::should_defer_rollback_protection() {
-            return Ok(Self::V1 { dice_artifacts });
+            let is_new_instance = match state {
+                VmInstanceState::NewlyCreated => true,
+                VmInstanceState::PreviouslySeen => false,
+                VmInstanceState::Unknown => {
+                    bail!("Vm instance state is unknown, this should not have happened");
+                }
+            };
+            return Ok((Self::V1 { dice_artifacts }, is_new_instance));
         }
 
         let explicit_dice = OwnedDiceArtifactsWithExplicitKey::from_owned_artifacts(dice_artifacts)
@@ -132,8 +163,7 @@ impl VmSecret {
         let policy = sealing_policy(explicit_dice_chain)
             .map_err(|e| anyhow!("Failed to build a sealing_policy: {e}"))?;
         let session = SkVmSession::new(vm_service, &explicit_dice, policy)?;
-        let mut skp_secret = Zeroizing::new([0u8; SECRET_SIZE]);
-        get_or_create_sk_secret(&session, id, &mut skp_secret, state).or_else(|e| {
+        let (skp_secret, newly_created) = get_or_create_sk_secret(&session, id).or_else(|e| {
             // TODO(b/399304956): Secretkeeper rejects requests when overloaded with
             // connections from multiple clients. Backoff & retry again, hoping it is
             // less busy then. Secretkeeper changes are required for more robust solutions.
@@ -151,7 +181,7 @@ impl VmSecret {
             let backoff = rng.gen_range(BACKOFF_SK_ACCESS_MS..2 * BACKOFF_SK_ACCESS_MS);
             thread::sleep(Duration::from_millis(backoff));
             session.refresh()?;
-            get_or_create_sk_secret(&session, id, &mut skp_secret, state).inspect_err(|_| {
+            get_or_create_sk_secret(&session, id).inspect_err(|_| {
                 if let Err(statsd_e) =
                     vm_service.forwardAtom(&Atom::GetOrCreateSkSecretFailedReported(
                         GetOrCreateSkSecretFailedReported { retryCount: 1 },
@@ -161,35 +191,34 @@ impl VmSecret {
                 }
             })
         })?;
-        Ok(Self::V2 {
-            instance_id: id,
-            dice_artifacts: explicit_dice,
-            skp_secret: ZVec::try_from(skp_secret.to_vec())?,
-            secretkeeper_session: session,
-            virtual_machine_service: vm_service.clone(),
-        })
+        Ok((
+            Self::V2 {
+                instance_id: id,
+                dice_artifacts: explicit_dice,
+                skp_secret: ZVec::try_from(skp_secret.to_vec())?,
+                secretkeeper_session: session,
+                virtual_machine_service: vm_service.clone(),
+            },
+            newly_created,
+        ))
     }
 
-    pub fn dice_artifacts(&self) -> &dyn DiceArtifacts {
-        match self {
-            Self::V2 { dice_artifacts, .. } => dice_artifacts,
-            Self::V1 { dice_artifacts } => dice_artifacts,
-        }
+    pub fn dice_artifacts(&self) -> &impl DiceArtifacts {
+        self
     }
 
     fn get_vm_secret(&self, salt: &[u8], identifier: &[u8], key: &mut [u8]) -> Result<()> {
-        match self {
+        let secret = match self {
             Self::V2 { dice_artifacts, skp_secret, .. } => {
-                let mut hasher = sha::Sha256::new();
+                let mut hasher = Sha256::new();
                 hasher.update(dice_artifacts.cdi_seal());
                 hasher.update(skp_secret);
-                hkdf(key, Md::sha256(), &hasher.finish(), salt, identifier)?
+                &hasher.digest()
             }
-            Self::V1 { dice_artifacts } => {
-                hkdf(key, Md::sha256(), dice_artifacts.cdi_seal(), salt, identifier)?
-            }
-        }
-        Ok(())
+            Self::V1 { dice_artifacts } => dice_artifacts.cdi_seal(),
+        };
+        HkdfSha256::derive_into(secret, hkdf::Salt::NonEmpty(salt), identifier, key)
+            .map_err(|_| anyhow!("HKDF can't produce that much"))
     }
 
     /// Derive sealing key for payload with following identifier.
@@ -213,8 +242,8 @@ impl VmSecret {
 
     /// Derives a key with random salt.
     pub fn derive_random_key(&self, key: &mut [u8]) -> Result<()> {
-        let salt = rand::random::<[u8; 32]>();
-        let id = rand::random::<[u8; 16]>();
+        let salt: [u8; 32] = bssl_crypto::rand_array();
+        let id: [u8; 16] = bssl_crypto::rand_array();
         self.get_vm_secret(&salt, &id, key)
     }
 
@@ -222,7 +251,7 @@ impl VmSecret {
         let Self::V2 { instance_id, secretkeeper_session, .. } = self else {
             return Err(anyhow!("Rollback protected data is not available with V1 secrets"));
         };
-        let payload_id = sha::sha512(instance_id);
+        let payload_id = Sha512::hash(instance_id);
         secretkeeper_session.get_secret(payload_id).or_else(|e| {
             log::info!("Secretkeeper get failed with {e:?}. Refreshing connection & retrying!");
             secretkeeper_session.refresh()?;
@@ -236,7 +265,7 @@ impl VmSecret {
         else {
             return Err(anyhow!("Rollback protected data is not available with V1 secrets"));
         };
-        let payload_id = sha::sha512(instance_id);
+        let payload_id = Sha512::hash(instance_id);
         // Claim the Secretkeeper entry - this pings AVF host to account this Secretkeeper entry
         // correctly.
         virtual_machine_service.claimSecretkeeperEntry(&payload_id).map_err(|e| {
@@ -340,7 +369,11 @@ impl SkVmSession {
         sealing_policy: Vec<u8>,
     ) -> Result<Self> {
         let secretkeeper_proxy = get_secretkeeper_service(vm_service)?;
-        let session = SkSession::new(secretkeeper_proxy, dice, Some(get_secretkeeper_identity()?))?;
+        let session = SkSession::new(
+            secretkeeper_proxy,
+            dice,
+            Some(get_secretkeeper_identity().context("Failed to get secretkeeper identity")?),
+        )?;
         let session = Mutex::new(session);
         Ok(Self { session, sealing_policy })
     }
@@ -422,17 +455,16 @@ fn get_secretkeeper_service(
 fn get_or_create_sk_secret(
     session: &SkVmSession,
     id: [u8; ID_SIZE],
-    skp_secret: &mut Zeroizing<[u8; SECRET_SIZE]>,
-    state: &mut VmInstanceState,
-) -> Result<()> {
-    if let Some(secret) = session.get_secret(id)? {
-        **skp_secret = secret;
-        *state = VmInstanceState::PreviouslySeen;
+) -> Result<(Zeroizing<[u8; SECRET_SIZE]>, bool)> {
+    let mut skp_secret = Zeroizing::new([0u8; SECRET_SIZE]);
+    let newly_created = if let Some(secret) = session.get_secret(id)? {
+        *skp_secret = secret;
+        false
     } else {
         log::warn!("No entry found in Secretkeeper for this VM instance, creating new secret.");
-        **skp_secret = rand::random();
+        *skp_secret = bssl_crypto::rand_array();
         session.store_secret(id, skp_secret.clone())?;
-        *state = VmInstanceState::NewlyCreated;
-    }
-    Ok(())
+        true
+    };
+    Ok((skp_secret, newly_created))
 }

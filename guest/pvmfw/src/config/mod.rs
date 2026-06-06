@@ -14,20 +14,34 @@
 
 //! Support for the pvmfw configuration data format.
 
+#[cfg(test)]
+extern crate alloc;
+
+mod rollback;
+mod trusted_keys;
+
 use core::fmt;
 use core::mem;
 use core::num::NonZeroUsize;
 use core::ops::Range;
 use core::result;
 use log::{info, warn};
+pub use rollback::RollbackConfig;
+pub use rollback::RollbackConfigEntry;
+pub use rollback::RollbackConfigKeyId;
+pub use rollback::RollbackConfigPolicy;
 use static_assertions::const_assert_eq;
-use vmbase::util::RangeExt;
+pub use trusted_keys::TrustedKeysConfig;
 use zerocopy::FromBytes;
 use zerocopy::Immutable;
 use zerocopy::KnownLayout;
 use zerocopy::Ref;
 
 pub mod reserved_mem;
+
+fn is_within<T: PartialOrd>(range: &core::ops::Range<T>, limits: &core::ops::Range<T>) -> bool {
+    range.start >= limits.start && range.end <= limits.end
+}
 
 /// Configuration data header.
 #[repr(C, packed)]
@@ -43,45 +57,33 @@ struct Header {
     flags: u32,
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// Reserved region can't fit configuration header.
+    #[error("Reserved region is smaller than config header")]
     BufferTooSmall,
     /// Header has the wrong alignment
+    #[error("Reserved region is misaligned")]
     HeaderMisaligned,
     /// Header doesn't contain the expect magic value.
+    #[error("Wrong magic number")]
     InvalidMagic,
     /// Version of the header isn't supported.
+    #[error("Version {0} not supported")]
     UnsupportedVersion(Version),
     /// Header describes configuration data that doesn't fit in the expected buffer.
+    #[error("Total size ({0:#x}) overflows reserved region")]
     InvalidSize(usize),
     #[allow(dead_code)]
     /// Header entry is missing.
+    #[error("Mandatory {0:?} entry is missing")]
     MissingEntry(Entry),
     /// Range described by entry does not fit within config data.
+    #[error("Entry {0:?} out of bounds: {1:#x?} must be within range {2:#x?}")]
     EntryOutOfBounds(Entry, Range<usize>, Range<usize>),
     /// Entries are in out of order
+    #[error("Entries are out of order")]
     EntryOutOfOrder,
-}
-
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match self {
-            Self::BufferTooSmall => write!(f, "Reserved region is smaller than config header"),
-            Self::HeaderMisaligned => write!(f, "Reserved region is misaligned"),
-            Self::InvalidMagic => write!(f, "Wrong magic number"),
-            Self::UnsupportedVersion(v) => write!(f, "Version {v} not supported"),
-            Self::InvalidSize(sz) => write!(f, "Total size ({sz:#x}) overflows reserved region"),
-            Self::MissingEntry(entry) => write!(f, "Mandatory {entry:?} entry is missing"),
-            Self::EntryOutOfBounds(entry, range, limits) => {
-                write!(
-                    f,
-                    "Entry {entry:?} out of bounds: {range:#x?} must be within range {limits:#x?}"
-                )
-            }
-            Self::EntryOutOfOrder => write!(f, "Entries are out of order"),
-        }
-    }
 }
 
 pub type Result<T> = result::Result<T, Error>;
@@ -92,6 +94,7 @@ impl Header {
     const VERSION_1_1: Version = Version { major: 1, minor: 1 };
     const VERSION_1_2: Version = Version { major: 1, minor: 2 };
     const VERSION_1_3: Version = Version { major: 1, minor: 3 };
+    const VERSION_1_4: Version = Version { major: 1, minor: 4 };
 
     pub fn total_size(&self) -> usize {
         self.total_size as usize
@@ -115,8 +118,9 @@ impl Header {
             Self::VERSION_1_1 => Entry::VmDtbo,
             Self::VERSION_1_2 => Entry::VmBaseDtbo,
             Self::VERSION_1_3 => Entry::ReservedMem,
+            Self::VERSION_1_4 => Entry::ExtraRollback,
             v @ Version { major: 1, .. } => {
-                const LATEST: Version = Header::VERSION_1_3;
+                const LATEST: Version = Header::VERSION_1_4;
                 warn!("Parsing unknown config data version {v} as version {LATEST}");
                 return Ok(Entry::COUNT);
             }
@@ -134,6 +138,8 @@ pub enum Entry {
     VmDtbo,
     VmBaseDtbo,
     ReservedMem,
+    TrustedKeys,
+    ExtraRollback,
     #[allow(non_camel_case_types)] // TODO: Use mem::variant_count once stable.
     _VARIANT_COUNT,
 }
@@ -141,8 +147,15 @@ pub enum Entry {
 impl Entry {
     const COUNT: usize = Self::_VARIANT_COUNT as usize;
 
-    const ALL_ENTRIES: [Entry; Self::COUNT] =
-        [Self::DiceHandover, Self::DebugPolicy, Self::VmDtbo, Self::VmBaseDtbo, Self::ReservedMem];
+    const ALL_ENTRIES: [Entry; Self::COUNT] = [
+        Self::DiceHandover,
+        Self::DebugPolicy,
+        Self::VmDtbo,
+        Self::VmBaseDtbo,
+        Self::ReservedMem,
+        Self::TrustedKeys,
+        Self::ExtraRollback,
+    ];
 }
 
 #[derive(Default)]
@@ -152,6 +165,8 @@ pub struct Entries<'a> {
     pub vm_dtbo: Option<&'a mut [u8]>,
     pub vm_ref_dt: Option<&'a [u8]>,
     pub reserved_mem: Option<&'a mut [u8]>,
+    pub trusted_keys: Option<&'a [u8]>,
+    pub extra_rollback: Option<&'a [u8]>,
 }
 
 #[repr(C, packed)]
@@ -262,7 +277,7 @@ impl<'a> Config<'a> {
             let entry_size = header_entry.size.try_into().unwrap();
             let Some(range) = NonEmptyRange::new(entry_offset, entry_size) else { continue };
             let range = range.as_range();
-            if !range.is_within(&limits) {
+            if !is_within(&range, &limits) {
                 return Err(Error::EntryOutOfBounds(entry, range, limits));
             }
 
@@ -298,12 +313,83 @@ impl<'a> Config<'a> {
                 entries[i] = Some(chunk);
             }
         }
-        let [dice_handover, debug_policy, vm_dtbo, vm_ref_dt, reserved_mem] = entries;
+        let [
+            dice_handover,
+            debug_policy,
+            vm_dtbo,
+            vm_ref_dt,
+            reserved_mem,
+            trusted_keys,
+            extra_rollback,
+        ] = entries;
 
         // We have no reason to mutate so drop the `mut`.
         let debug_policy = debug_policy.map(|x| &*x);
         let vm_ref_dt = vm_ref_dt.map(|x| &*x);
+        let trusted_keys = trusted_keys.map(|x| &*x);
+        let extra_rollback = extra_rollback.map(|x| &*x);
 
-        Entries { dice_handover, debug_policy, vm_dtbo, vm_ref_dt, reserved_mem }
+        Entries {
+            dice_handover,
+            debug_policy,
+            vm_dtbo,
+            vm_ref_dt,
+            reserved_mem,
+            trusted_keys,
+            extra_rollback,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    extern crate alloc;
+    use alloc::vec::Vec;
+
+    #[test]
+    fn test_config_parsing() {
+        // Construct a valid header for version 1.4
+        let mut buffer = Vec::new();
+
+        // Header
+        buffer.extend_from_slice(b"pvmf"); // magic
+        buffer.extend_from_slice(&4u16.to_ne_bytes()); // minor
+        buffer.extend_from_slice(&1u16.to_ne_bytes()); // major
+
+        let total_size = 16 + 56 + 7 * 4; // header + 7 entries + 7 * 4 bytes of data
+        buffer.extend_from_slice(&(total_size as u32).to_ne_bytes()); // total_size
+        buffer.extend_from_slice(&0u32.to_ne_bytes()); // flags
+
+        // Entries
+        let mut offset = 16 + 56;
+        let size = 4;
+
+        for _ in 0..7 {
+            buffer.extend_from_slice(&(offset as u32).to_ne_bytes());
+            buffer.extend_from_slice(&(size as u32).to_ne_bytes());
+            offset += size;
+        }
+
+        // Body data
+        buffer.extend_from_slice(b"DICE"); // DiceHandover
+        buffer.extend_from_slice(b"DEBG"); // DebugPolicy
+        buffer.extend_from_slice(b"DTBO"); // VmDtbo
+        buffer.extend_from_slice(b"BDTB"); // VmBaseDtbo
+        buffer.extend_from_slice(b"RESR"); // ReservedMem
+        buffer.extend_from_slice(b"KEYS"); // TrustedKeys
+        buffer.extend_from_slice(b"ROLL"); // ExtraRollback
+
+        let mut config_bytes = buffer.clone();
+        let config = Config::new(&mut config_bytes).unwrap();
+        let entries = config.get_entries();
+
+        assert_eq!(entries.dice_handover.unwrap(), b"DICE");
+        assert_eq!(entries.debug_policy.unwrap(), b"DEBG");
+        assert_eq!(entries.vm_dtbo.unwrap(), b"DTBO");
+        assert_eq!(entries.vm_ref_dt.unwrap(), b"BDTB");
+        assert_eq!(entries.reserved_mem.unwrap(), b"RESR");
+        assert_eq!(entries.trusted_keys.unwrap(), b"KEYS");
+        assert_eq!(entries.extra_rollback.unwrap(), b"ROLL");
     }
 }

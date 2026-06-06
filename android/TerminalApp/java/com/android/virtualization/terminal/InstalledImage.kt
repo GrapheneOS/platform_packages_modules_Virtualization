@@ -21,14 +21,20 @@ import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
 import android.util.Log
-import com.android.virtualization.terminal.MainActivity.Companion.TAG
+import androidx.annotation.VisibleForTesting
+import com.android.virtualization.terminal.Constants.TAG
 import java.io.BufferedReader
 import java.io.FileReader
 import java.io.IOException
 import java.io.RandomAccessFile
+import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.io.path.readText
 import kotlin.math.ceil
 
 /** Collection of files that consist of a VM image. */
@@ -39,46 +45,133 @@ public class InstalledImage private constructor(val installDir: Path) {
     /** The path to the VM config file. */
     val configPath: Path = installDir.resolve(CONFIG_FILENAME)
     private val marker: Path = installDir.resolve(MARKER_FILENAME)
-    /** The build ID of the installed image */
-    val buildId: String by lazy { readBuildId() }
+    private val cidataBuildIdPath: Path = installDir.resolve(CIDATA_BUILD_ID_FILENAME)
+
+    data class BuildInfo(
+        val rawString: String,
+        val target: String, // "ferrochrome/aarch64/hourly"
+        val buildId: Int, // 5106
+        val timestamp: ZonedDateTime,
+    ) {
+        companion object {
+            // Regex captures: Group 1 (Target), Group 2 (ID), Group 3 (Date)
+            // This handles cases where the target itself might contain hyphens.
+            private val PATTERN = """^(.*?)-(\d+)-(.*)$""".toRegex()
+
+            // Matches: "Fri Nov 28 04:09:48 UTC 2025"
+            private val DATE_FORMATTER =
+                DateTimeFormatter.ofPattern("EEE MMM dd HH:mm:ss z yyyy", Locale.US)
+
+            fun parse(input: String): BuildInfo {
+                val match =
+                    PATTERN.find(input)
+                        ?: throw IllegalArgumentException(
+                            "String does not match 'target-id-date' format: $input"
+                        )
+
+                val (target, idStr, dateStr) = match.destructured
+
+                return BuildInfo(
+                    rawString = input,
+                    target = target,
+                    buildId = idStr.toInt(),
+                    timestamp = ZonedDateTime.parse(dateStr, DATE_FORMATTER),
+                )
+            }
+        }
+    }
+
+    /** The build info of the installed image */
+    val buildInfo: BuildInfo? by lazy { readBuildInfo() }
+
+    var cidataBuildId: String? = null
+        get() {
+            field = field ?: readCidataBuildId()
+            return field
+        }
+        private set
 
     /** Tests if this InstalledImage is actually installed. */
-    fun isInstalled(): Boolean {
+    @VisibleForTesting
+    public fun isInstalled(): Boolean {
         return Files.exists(marker)
+    }
+
+    fun isAidlGuestAgent(): Boolean {
+        return !cidataBuildId.isNullOrEmpty()
     }
 
     /** Fully uninstall this InstalledImage by deleting everything. */
     @Throws(IOException::class)
     fun uninstallFully() {
+        cidataBuildId = null
+        // Deleting marker first to ensure that the next installation check
+        // is guaranteed to return 'not installed'.
+        Files.delete(marker)
         FileUtils.deleteContentsAndDir(installDir.toFile())
     }
 
-    private fun readBuildId(): String {
+    private fun readBuildInfo(): BuildInfo? {
         val file = installDir.resolve(BUILD_ID_FILENAME)
         if (!Files.exists(file)) {
-            return "<no build id>"
+            return null
         }
         try {
             BufferedReader(FileReader(file.toFile())).use { r ->
-                return r.readLine()
+                return BuildInfo.parse(r.readLine())
             }
         } catch (e: IOException) {
             throw RuntimeException("Failed to read build ID", e)
+        } catch (e: IllegalArgumentException) {
+            Log.d(TAG, "Failed to parse build ID", e)
+            return null
         }
     }
 
-    fun isOlderThanCurrentVersion(): Boolean {
-        val year =
-            try {
-                buildId.split(" ").last().toInt()
-            } catch (_: Exception) {
-                0
+    private fun readCidataBuildId(): String {
+        try {
+            return cidataBuildIdPath.readText()
+        } catch (e: IOException) {
+            Log.d(
+                TAG,
+                "Failed to read CIDATA build id. Maybe guest agent over gRPC. err=" + e.toString(),
+            )
+            return ""
+        }
+    }
+
+    fun isCompatible(context: Context): Boolean {
+        if (Files.exists(java.nio.file.Paths.get("/sdcard/linux/force_upgrade"))) {
+            Log.d(TAG, "Terminal image would be forcefully upgraded")
+            return false
+        }
+        val info = buildInfo ?: return false
+        if (info.timestamp.year < RELEASE_YEAR) {
+            Log.d(TAG, "Base image is outdated")
+            return false
+        }
+        if (cidataBuildId == null) {
+            Log.d(TAG, "cidata.iso is outdated. Should use bundled cidata.iso")
+            return false
+        }
+        if (cidataBuildId == "dev") {
+            Log.d(TAG, "Upgrade is disabled for dev image")
+            return true
+        }
+        val bundledCidataBuildId =
+            context.assets.open(CIDATA_BUILD_ID_FILENAME).use {
+                String(it.readBytes(), StandardCharsets.UTF_8)
             }
-        return year < RELEASE_YEAR
+        if (cidataBuildId != "dev" && cidataBuildId != bundledCidataBuildId) {
+            Log.d(TAG, "cidata.iso is outdated")
+            return false
+        }
+        return true
     }
 
     @Throws(IOException::class)
     fun uninstallAndBackup(): Path {
+        cidataBuildId = null
         Files.delete(marker)
         Files.move(rootPartition, backupFile, StandardCopyOption.REPLACE_EXISTING)
         return backupFile
@@ -198,10 +291,11 @@ public class InstalledImage private constructor(val installDir: Path) {
         private const val BACKUP_FILENAME = "root_part_backup"
         private const val CONFIG_FILENAME = "vm_config.json"
         private const val BUILD_ID_FILENAME = "build_id"
+        const val CIDATA_BUILD_ID_FILENAME = "cidata.build_id"
         const val MARKER_FILENAME: String = "completed"
 
         const val RESIZE_STEP_BYTES: Long = 4 shl 20 // 4 MiB
-        const val RELEASE_YEAR: Int = 2025
+        const val RELEASE_YEAR: Int = 2026
 
         /** Returns InstalledImage for a given app context */
         fun getDefault(context: Context): InstalledImage {

@@ -22,20 +22,20 @@
 
 mod authfs;
 
-use anyhow::{bail, Result};
-use log::*;
-use rpcbinder::RpcServer;
-use rustutils::sockets::android_get_control_socket;
-use std::ffi::OsString;
-use std::fs::{create_dir, read_dir, remove_dir_all, remove_file};
-use std::sync::atomic::{AtomicUsize, Ordering};
-
+use anyhow::{Result, bail};
 use authfs_aidl_interface::aidl::com::android::virt::fs::AuthFsConfig::AuthFsConfig;
 use authfs_aidl_interface::aidl::com::android::virt::fs::IAuthFs::IAuthFs;
 use authfs_aidl_interface::aidl::com::android::virt::fs::IAuthFsService::{
-    BnAuthFsService, IAuthFsService, AUTHFS_SERVICE_SOCKET_NAME,
+    AUTHFS_SERVICE_SOCKET_NAME, BnAuthFsService, IAuthFsService,
 };
 use binder::{self, BinderFeatures, ExceptionCode, Interface, Status, Strong};
+use command_fds::inherited::init_inherited_fds;
+use log::*;
+use rpcbinder::RpcServer;
+use rustutils::android::sockets::android_get_control_socket;
+use std::ffi::OsString;
+use std::fs::{create_dir, read_dir, remove_dir_all, remove_file};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 const SERVICE_ROOT: &str = "/data/misc/authfs";
 
@@ -111,7 +111,7 @@ fn clean_up_working_directory() -> Result<()> {
 fn try_main() -> Result<()> {
     // SAFETY: This is very early in the process. Nobody has taken ownership of the inherited FDs
     // yet.
-    unsafe { rustutils::inherited_fd::init_once()? };
+    unsafe { init_inherited_fds()? };
 
     let debuggable = env!("TARGET_BUILD_VARIANT") != "user";
     let log_level = if debuggable { log::LevelFilter::Trace } else { log::LevelFilter::Info };

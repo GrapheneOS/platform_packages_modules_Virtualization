@@ -16,11 +16,11 @@
 
 //! Rust bindgen interface for FSVerity Metadata file (.fsv_meta)
 use authfs_fsverity_metadata_bindgen::{
-    fsverity_descriptor, fsverity_metadata_header, FSVERITY_HASH_ALG_SHA256,
-    FSVERITY_SIGNATURE_TYPE_NONE, FSVERITY_SIGNATURE_TYPE_PKCS7, FSVERITY_SIGNATURE_TYPE_RAW,
+    FSVERITY_HASH_ALG_SHA256, FSVERITY_SIGNATURE_TYPE_NONE, FSVERITY_SIGNATURE_TYPE_PKCS7,
+    FSVERITY_SIGNATURE_TYPE_RAW, fsverity_descriptor, fsverity_metadata_header,
 };
 
-use openssl::sha::sha256;
+use bssl_crypto::digest::Sha256;
 use std::cmp::min;
 use std::ffi::OsString;
 use std::fs::File;
@@ -96,7 +96,7 @@ pub fn parse_fsverity_metadata(mut metadata_file: File) -> io::Result<Box<FSVeri
 
         // Digest needs to be calculated with the raw value (without changing the endianness).
         let digest = match header.descriptor.hash_algorithm {
-            FSVERITY_HASH_ALG_SHA256 => Ok(sha256(
+            FSVERITY_HASH_ALG_SHA256 => Ok(Sha256::hash(
                 &back_buffer
                     [DESCRIPTOR_OFFSET..DESCRIPTOR_OFFSET + size_of::<fsverity_descriptor>()],
             )

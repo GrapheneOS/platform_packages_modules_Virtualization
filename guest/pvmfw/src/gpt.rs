@@ -15,7 +15,6 @@
 //! Support for parsing GUID partition tables.
 
 use core::cmp::min;
-use core::fmt;
 use core::mem::size_of;
 use core::ops::RangeInclusive;
 use core::slice;
@@ -24,46 +23,40 @@ use static_assertions::const_assert_eq;
 use uuid::Uuid;
 use virtio_drivers::device::blk::SECTOR_SIZE;
 use vmbase::util::ceiling_div;
-use vmbase::virtio::{pci, HalImpl};
+use vmbase::virtio::{HalImpl, pci};
 use zerocopy::FromBytes;
 
-type VirtIOBlk = pci::VirtIOBlk<HalImpl>;
+type VirtIOBlk<'a> = pci::VirtIOBlk<'a, HalImpl>;
 
+#[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// VirtIO error during read operation.
+    #[error("Failed to read from disk: {0}")]
     FailedRead(virtio_drivers::Error),
     /// VirtIO error during write operation.
+    #[error("Failed to write to disk: {0}")]
     FailedWrite(virtio_drivers::Error),
     /// Invalid GPT header.
+    #[error("Found invalid GPT header")]
     InvalidHeader,
     /// Invalid partition block index.
+    #[error("Accessed invalid block index {0}")]
     BlockOutsidePartition(usize),
-}
-
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match self {
-            Self::FailedRead(e) => write!(f, "Failed to read from disk: {e}"),
-            Self::FailedWrite(e) => write!(f, "Failed to write to disk: {e}"),
-            Self::InvalidHeader => write!(f, "Found invalid GPT header"),
-            Self::BlockOutsidePartition(i) => write!(f, "Accessed invalid block index {i}"),
-        }
-    }
 }
 
 pub type Result<T> = core::result::Result<T, Error>;
 
-pub struct Partition {
-    partitions: Partitions,
+pub struct Partition<'a> {
+    partitions: Partitions<'a>,
     indices: RangeInclusive<usize>,
 }
 
-impl Partition {
-    pub fn get_by_name(device: VirtIOBlk, name: &str) -> Result<Option<Self>> {
+impl<'a> Partition<'a> {
+    pub fn get_by_name(device: VirtIOBlk<'a>, name: &'a str) -> Result<Option<Self>> {
         Partitions::new(device)?.get_partition_by_name(name)
     }
 
-    fn new(partitions: Partitions, entry: &Entry) -> Self {
+    fn new(partitions: Partitions<'a>, entry: &Entry) -> Self {
         let first = entry.first_lba().try_into().unwrap();
         let last = entry.last_lba().try_into().unwrap();
 
@@ -85,23 +78,19 @@ impl Partition {
     }
 
     fn block_index(&self, index: usize) -> Option<usize> {
-        if self.indices.contains(&index) {
-            Some(index)
-        } else {
-            None
-        }
+        if self.indices.contains(&index) { Some(index) } else { None }
     }
 }
 
-pub struct Partitions {
-    device: VirtIOBlk,
+pub struct Partitions<'a> {
+    device: VirtIOBlk<'a>,
     entries_count: usize,
 }
 
-impl Partitions {
+impl<'a> Partitions<'a> {
     pub const LBA_SIZE: usize = SECTOR_SIZE;
 
-    fn new(mut device: VirtIOBlk) -> Result<Self> {
+    fn new(mut device: VirtIOBlk<'a>) -> Result<Self> {
         let mut blk = [0; Self::LBA_SIZE];
         device.read_blocks(Header::LBA, &mut blk).map_err(Error::FailedRead)?;
         let header = Header::read_from_prefix(blk.as_slice()).unwrap().0;
@@ -113,7 +102,7 @@ impl Partitions {
         Ok(Self { device, entries_count })
     }
 
-    fn get_partition_by_name(mut self, name: &str) -> Result<Option<Partition>> {
+    fn get_partition_by_name(mut self, name: &'a str) -> Result<Option<Partition<'a>>> {
         const_assert_eq!(Partitions::LBA_SIZE.rem_euclid(size_of::<Entry>()), 0);
         let entries_per_blk = Partitions::LBA_SIZE.checked_div(size_of::<Entry>()).unwrap();
 

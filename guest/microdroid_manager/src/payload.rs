@@ -18,7 +18,7 @@ use crate::instance::ApexData;
 use crate::ioutil::wait_for_file;
 use anyhow::{Context, Result};
 use log::{info, warn};
-use microdroid_metadata::{read_metadata, ApexPayload, Metadata};
+use microdroid_metadata::{ApexPayload, Metadata, read_metadata};
 use std::time::Duration;
 
 const PAYLOAD_METADATA_PATH: &str = "/dev/block/by-name/payload-metadata";
@@ -37,11 +37,9 @@ fn verify_single_apex(apex: &ApexPayload) -> ApexData {
     let extracted =
         apexutil::verify(&apex_path).context(format!("Failed to parse {}", &apex_path)).unwrap();
 
-    if let Some(manifest_name) = &extracted.name {
-        if &apex.name != manifest_name {
-            warn!("Apex named {} is named {} in its manifest", apex.name, manifest_name);
-        }
-    };
+    if apex.name != extracted.name {
+        warn!("Apex named {} is named {} in its manifest", apex.name, extracted.name);
+    }
 
     ApexData {
         name: apex.name.clone(),
@@ -56,13 +54,14 @@ fn verify_single_apex(apex: &ApexPayload) -> ApexData {
 
 /// Loads (name, public_key, root_digest) from payload APEXes
 pub fn get_apex_data_from_payload(metadata: &Metadata) -> Result<Vec<ApexData>> {
-    let mut apex_data: Vec<ApexData> = metadata.apexes.iter().map(verify_single_apex).collect();
-    //TODO(b/433698158): Do not include tenant apex in DICE chain. For now, we are clubbing it
-    // with apex_data
-    let tenant_apex_data: Vec<ApexData> =
-        metadata.tenant_apexes.iter().map(verify_single_apex).collect();
-    apex_data.extend(tenant_apex_data);
+    let apex_data: Vec<ApexData> = metadata.apexes.iter().map(verify_single_apex).collect();
     Ok(apex_data)
+}
+
+/// Loads (name, public_key, root_digest) from tenant payload APEXes.
+pub fn get_tenant_apex_data_from_payload(metadata: &Metadata) -> Result<Vec<ApexData>> {
+    let tenant_apex_data = metadata.tenant_apexes.iter().map(verify_single_apex).collect();
+    Ok(tenant_apex_data)
 }
 
 /// Convert vector of ApexData into Metadata
@@ -74,8 +73,8 @@ pub fn to_metadata(apex_data: &[ApexData]) -> Metadata {
                 name: data.name.clone(),
                 public_key: data.public_key.clone(),
                 root_digest: data.root_digest.clone(),
-                manifest_name: data.manifest_name.clone().unwrap_or_default(),
-                manifest_version: data.manifest_version.unwrap_or_default(),
+                manifest_name: data.manifest_name.clone(),
+                manifest_version: data.manifest_version,
                 last_update_seconds: data.last_update_seconds,
                 is_factory: data.is_factory,
                 ..Default::default()

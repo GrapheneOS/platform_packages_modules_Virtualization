@@ -17,13 +17,13 @@
 mod descriptor;
 
 use avb_bindgen::{
+    AvbAlgorithmType, AvbFooter, AvbVBMetaImageHeader, AvbVBMetaVerifyResult,
     avb_footer_validate_and_byteswap, avb_vbmeta_image_header_to_host_byte_order,
-    avb_vbmeta_image_verify, AvbAlgorithmType, AvbFooter, AvbVBMetaImageHeader,
-    AvbVBMetaVerifyResult,
+    avb_vbmeta_image_verify,
 };
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
-use std::mem::{size_of, transmute, MaybeUninit};
+use std::mem::{MaybeUninit, size_of, transmute};
 use std::path::Path;
 use std::ptr::null_mut;
 use thiserror::Error;

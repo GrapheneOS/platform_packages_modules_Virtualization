@@ -28,4 +28,6 @@ parcelable CpuOptions {
     }
 
     CpuTopology cpuTopology;
+
+    // TODO(ioffe): this should also specify virtcpufreq.
 }

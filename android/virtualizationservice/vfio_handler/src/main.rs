@@ -15,6 +15,8 @@
 //! Android VfioHandler
 
 mod aidl;
+mod vfio;
+mod vm_dtbo;
 
 use crate::aidl::VfioHandler;
 use android_logger::Config;

@@ -1,0 +1,49 @@
+/*
+ * Copyright 2025 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.android.virtualization.debian.aidl;
+
+import com.android.virtualization.debian.aidl.IVmActivePortListener;
+import com.android.virtualization.debian.aidl.IVmLogCallback;
+import com.android.virtualization.debian.aidl.IVmUrlCallback;
+
+// Controls debian guest agents from Terminal App
+interface IDebianService {
+    const long VSOCK_PORT = 4000;
+
+    oneway void setVmActivePortListener(IVmActivePortListener listener);
+    oneway void requestForwarding(int guestTcpPort, int vsockPort);
+    oneway void requestStorageBalloon(long availableBytes);
+
+    /**
+     * Updates the clipboard in the guest.
+     */
+    oneway void updateClipboard(String text);
+
+    /**
+     * Reads the current clipboard content from the guest.
+     */
+    String readClipboard();
+
+    /** Passes a callback to the guest, for when the guest wants to open a url in the host. */
+    oneway void setVmUrlCallback(IVmUrlCallback callback);
+
+    /**
+     * Starts streaming logs from the guest using a callback.
+     * @param source The source of the logs (e.g. "syslog", "journald", etc.)
+     * @param callback The callback to receive log lines.
+     */
+    oneway void startStreamingLogs(String source, IVmLogCallback callback);
+}

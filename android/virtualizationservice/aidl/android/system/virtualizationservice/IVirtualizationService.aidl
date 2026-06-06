@@ -22,11 +22,10 @@ import android.system.virtualizationservice.VirtualMachineConfig;
 import android.system.virtualizationservice.VirtualMachineDebugInfo;
 
 interface IVirtualizationService {
-    const String FEATURE_DICE_CHANGES = "com.android.kvm.DICE_CHANGES";
     const String FEATURE_LLPVM_CHANGES = "com.android.kvm.LLPVM_CHANGES";
     const String FEATURE_NETWORK = "com.android.kvm.NETWORK";
-    const String FEATURE_REMOTE_ATTESTATION = "com.android.kvm.REMOTE_ATTESTATION";
     const String FEATURE_VENDOR_MODULES = "com.android.kvm.VENDOR_MODULES";
+    const String FEATURE_ADVANCE_MULTITENANCY = "com.android.kvm.ADVANCE_MULTITENANCY";
 
     /**
      * Create the VM with the given config file, and return a handle to it ready to start it. If
@@ -73,7 +72,7 @@ interface IVirtualizationService {
     void createOrUpdateIdsigFile(in ParcelFileDescriptor inputFd, in ParcelFileDescriptor idsigFd);
 
     /**
-     * Get a list of all currently running VMs. This method is only intended for debug purposes,
+     * Get a list of all on device VMs. This method is only intended for debug purposes,
      * and as such is only permitted from the shell user.
      */
     VirtualMachineDebugInfo[] debugListVms();
@@ -128,4 +127,16 @@ interface IVirtualizationService {
      * @param instanceId The ID for the VM.
      */
     void claimVmInstance(in byte[64] instanceId);
+
+    /**
+     * Starts or stop adbd inside the VM with given {@code cid}.
+     *
+     * This method is protected by the DEBUG_VIRTUAL_MACHINE permission.
+     */
+    void startOrStopAdbd(in int cid, in boolean start);
+
+    /**
+     * Notification that the virtualization service should shut down.
+     */
+    void requestShutdown();
 }

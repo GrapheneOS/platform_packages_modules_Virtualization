@@ -1,0 +1,182 @@
+/*
+ * Copyright (C) 2025 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.android.virtualization.terminal.new2.ui.main
+
+import android.app.Application
+import android.content.Context
+import android.hardware.display.DisplayManager
+import android.util.Log
+import android.view.Display.DEFAULT_DISPLAY
+import android.view.WindowManager.LayoutParams.TYPE_APPLICATION
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.android.virtualization.terminal.R
+import com.android.virtualization.terminal.new2.core.ConsoleView
+import com.android.virtualization.terminal.new2.core.TerminalAddress
+import com.android.virtualization.terminal.new2.core.TtydView
+import com.android.virtualization.terminal.new2.core.VmController
+import com.android.virtualization.terminal.new2.util.LoggingMutableStateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+
+sealed interface TerminalUiState {
+    data object Initializing : TerminalUiState
+
+    data object Connecting : TerminalUiState
+
+    data object Ready : TerminalUiState
+
+    data object Disconnected : TerminalUiState
+
+    data object Error : TerminalUiState
+}
+
+class TerminalViewModel(application: Application) : AndroidViewModel(application) {
+    private val _uiState =
+        LoggingMutableStateFlow<TerminalUiState>(
+            MutableStateFlow(TerminalUiState.Initializing),
+            "TerminalViewModel",
+        )
+    val uiState: StateFlow<TerminalUiState> = _uiState.asStateFlow()
+
+    private val _title = MutableStateFlow<String>(application.getString(R.string.app_name))
+    val title: StateFlow<String> = _title.asStateFlow()
+
+    private val context: Context by lazy {
+        val dm = application.getSystemService(DisplayManager::class.java)
+        val disp = dm.getDisplay(DEFAULT_DISPLAY)
+        application.createDisplayContext(disp).createWindowContext(TYPE_APPLICATION, null)
+    }
+    private var ttydView: TtydView? = null
+    private var consoleView: ConsoleView? = null
+
+    fun getOrCreateConsoleView(): ConsoleView {
+        if (consoleView == null) {
+            Log.d("TerminalViewModel", "Creating new ConsoleView")
+            _uiState.value = TerminalUiState.Connecting
+            consoleView =
+                ConsoleView(context).apply {
+                    onTerminalReady = { _uiState.value = TerminalUiState.Ready }
+                    onTerminalDisconnected = { _uiState.value = TerminalUiState.Disconnected }
+                    val vm = VmController.virtualMachine
+                    if (vm != null) {
+                        try {
+                            startPiping(vm.consoleOutput, vm.consoleInput, vm.name)
+                        } catch (e: Exception) {
+                            Log.e("TerminalViewModel", "Failed to start console piping", e)
+                            _uiState.value = TerminalUiState.Disconnected
+                        }
+                    } else {
+                        _uiState.value = TerminalUiState.Disconnected
+                    }
+                }
+        }
+        return consoleView!!
+    }
+
+    fun getOrCreateTtydView(sessionId: String, terminalAddress: TerminalAddress): TtydView {
+        if (ttydView == null) {
+            Log.d("TerminalViewModel", "Creating new TtydView")
+            _uiState.value = TerminalUiState.Connecting
+            ttydView =
+                TtydView(context).apply {
+                    onTerminalReady = { _uiState.value = TerminalUiState.Ready }
+                    onTerminalDisconnected = { _uiState.value = TerminalUiState.Disconnected }
+                    onSessionDiscard = { VmController.requestSessionDiscard(sessionId) }
+                    onTitleChanged = { title -> _title.value = title }
+                    showError = { _uiState.value = TerminalUiState.Error }
+                    onFontSizeChanged = { preferredSize ->
+                        sharedSettingsViewModel.setFontSize(preferredSize, isManual = true)
+                    }
+                    onFontSizeResetRequested = {
+                        sharedSettingsViewModel.resetFontSize()
+                    }
+                    load(terminalAddress)
+                }
+
+            viewModelScope.launch {
+                combine(sharedThemeViewModel.currentTheme, uiState) { theme, state ->
+                        Pair(theme, state)
+                    }
+                    .collect { (theme, state) ->
+                        if (theme != null && state == TerminalUiState.Ready) {
+                            ttydView?.setTheme(theme)
+                        }
+                    }
+            }
+
+            viewModelScope.launch {
+                combine(
+                        sharedSettingsViewModel.fontSize,
+                        sharedSettingsViewModel.isManualZoom,
+                        uiState,
+                    ) { fontSize, isManualZoom, state ->
+                        Triple(fontSize, isManualZoom, state)
+                    }
+                    .collect { (fontSize, isManualZoom, state) ->
+                        if (state == TerminalUiState.Ready) {
+                            ttydView?.setPreferredFontSize(fontSize, isManualZoom)
+                        }
+                    }
+            }
+        }
+        return ttydView!!
+    }
+
+    fun terminalClose() {
+        ttydView?.terminalClose()
+        ttydView = null
+        consoleView?.stopPiping()
+        consoleView = null
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        Log.d("TerminalViewModel", "Clearing views")
+        ttydView?.terminalClose()
+        ttydView = null
+        consoleView?.stopPiping()
+        consoleView = null
+    }
+
+    private val sharedThemeViewModel: ThemeViewModel
+        get() = getSharedThemeViewModel(getApplication())
+
+    private val sharedSettingsViewModel: SettingsViewModel
+        get() = getSharedSettingsViewModel(getApplication())
+
+    companion object {
+        private var _sharedThemeViewModel: ThemeViewModel? = null
+        private var _sharedSettingsViewModel: SettingsViewModel? = null
+
+        fun getSharedThemeViewModel(application: Application): ThemeViewModel {
+            if (_sharedThemeViewModel == null) {
+                _sharedThemeViewModel = ThemeViewModel(application)
+            }
+            return _sharedThemeViewModel!!
+        }
+
+        fun getSharedSettingsViewModel(application: Application): SettingsViewModel {
+            if (_sharedSettingsViewModel == null) {
+                _sharedSettingsViewModel = SettingsViewModel(application)
+            }
+            return _sharedSettingsViewModel!!
+        }
+    }
+}

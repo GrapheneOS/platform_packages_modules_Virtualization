@@ -4,14 +4,14 @@
 
 / {
     node_c: node_c {
-        phandle = <0x30>;
+        phandle = <0x3b>;
         loop_dep = <&node_c_loop>;
         reg = <0x0 0xFF200 0x0 0x1>;
         interrupts = <0x0 0xF 0x4>;
     };
 
     node_c_loop: node_c_loop {
-        phandle = <0x36>;
+        phandle = <0x41>;
         loop_dep = <&node_c>;
     };
 
@@ -25,4 +25,14 @@
     /delete-node/ pviommu7;
     /delete-node/ pviommu8;
     /delete-node/ pviommu9;
+    /delete-node/ dev_pd0;
+    /delete-node/ dev_pd1;
+    /delete-node/ dev_pd2;
+    /delete-node/ dev_pd3;
+    /delete-node/ dev_pd4;
+    /delete-node/ dev_pd5;
+    /delete-node/ dev_pd6;
+    /delete-node/ dev_pd7;
+    /delete-node/ dev_pd8;
+    /delete-node/ dev_pd9;
 };

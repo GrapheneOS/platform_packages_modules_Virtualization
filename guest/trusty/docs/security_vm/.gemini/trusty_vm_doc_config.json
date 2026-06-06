@@ -1,0 +1,78 @@
+{
+  "components": [
+    {
+      "name": "security_vm payload",
+      "artifacts": [
+        {
+          "name": "vm-arm64-security*.mk",
+          "artifact_type": "Trusty rules.mk makefile",
+          "path": "trusty/device/arm/generic-arm64/project/vm-arm64-security*.mk"
+        },
+        {
+          "name": "trusty_security_vm_unsigned",
+          "artifact_type": "soong rule",
+          "path": "trusty/vendor/google/aosp/scripts/Android.bp"
+        },
+        {
+          "name": "trusty_security_vm.elf",
+          "artifact_type": "soong rule",
+          "path": "trusty/vendor/google/aosp/scripts/Android.bp"
+        },
+        {
+          "name": "Keymint TA",
+          "parent": "TrustyVMPayload",
+          "artifact_type": "source code path",
+          "path": "trusty/user/app/keymint/security_vm_app"
+        },
+        {
+          "name": "Gatekeeper TA",
+          "parent": "TrustyVMPayload",
+          "artifact_type": "source code path",
+          "path": "trusty/user/app/gatekeeper/see/gatekeeper/app"
+        },
+        {
+          "name": "AuthMgrFE TA",
+          "parent": "TrustyVMPayload",
+          "artifact_type": "source code path",
+          "path": "trusty/user/app/authmgr/authmgr-fe"
+        }
+      ]
+    },
+    {
+      "name": "security_vm launcher",
+      "path": "packages/modules/Virtualization/guest/trusty/security_vm/launcher/"
+    },
+    {
+      "name": "Keymint HAL",
+      "artifact_type": "source code path",
+      "path": "system/core/trusty/keymint"
+    },
+    {
+      "name": "Keymint vendor apex",
+      "artifact_type": "source code path",
+      "path": "device/generic/trusty/apex/com.android.hardware.keymint"
+    },
+    {
+      "name": "Gatekeeper HAL",
+      "artifact_type": "source code path",
+      "path": "system/core/trusty/gatekeeper/"
+    },
+    {
+      "name": "Gatekeeper vendor apex",
+      "artifact_type": "source code path",
+      "path": "device/generic/trusty/apex/com.android.hardware.gatekeeper/"
+    },
+    {
+      "name": "Device Makefile Example",
+      "artifact_type": "source code path",
+      "path": "device/generic/trusty/qemu_trusty_base.mk"
+    }
+  ],
+  "soong_variable_to_trace":["trusty_system_vm", "trusty_vendor_vm"],
+  "refined_topics":[
+    {
+      "name": "Porting Guide",
+      "description": "Describe the process for porting security VM to new devices."
+    }
+  ]
+}

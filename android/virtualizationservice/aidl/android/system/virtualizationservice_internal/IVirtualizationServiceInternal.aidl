@@ -18,12 +18,10 @@ package android.system.virtualizationservice_internal;
 import android.system.virtualizationcommon.Atom;
 import android.system.virtualizationcommon.Certificate;
 import android.system.virtualizationservice.AssignableDevice;
+import android.system.virtualizationservice.AssignableDeviceSelector;
 import android.system.virtualizationservice.IVirtualMachine;
 import android.system.virtualizationservice.VirtualMachineDebugInfo;
-import android.system.virtualizationservice_internal.AtomVmBooted;
-import android.system.virtualizationservice_internal.AtomVmCreationRequested;
-import android.system.virtualizationservice_internal.AtomVmExited;
-import android.system.virtualizationservice_internal.IBoundDevice;
+import android.system.virtualizationservice_internal.IAssignableDeviceGuard;
 import android.system.virtualizationservice_internal.IGlobalVmContext;
 
 interface IVirtualizationServiceInternal {
@@ -56,19 +54,10 @@ interface IVirtualizationServiceInternal {
      */
     void unregisterVirtualMachine(int cid);
 
-    /** Forwards a VmBooted atom to statsd. */
-    void atomVmBooted(in AtomVmBooted atom);
-
-    /** Forwards a VmCreationRequested atom to statsd. */
-    void atomVmCreationRequested(in AtomVmCreationRequested atom);
-
-    /** Forwards a VmExited atom to statsd. */
-    void atomVmExited(in AtomVmExited atom);
-
     /** Forwards an atom to statsd. */
     void forwardAtom(in Atom atom, in int requesterUid, in String vmIdentifier);
 
-    /** Get a list of all currently running VMs. */
+    /** Get a list of all on device VMs. */
     VirtualMachineDebugInfo[] debugListVms();
 
     /**
@@ -105,12 +94,12 @@ interface IVirtualizationServiceInternal {
     AssignableDevice[] getAssignableDevices();
 
     /**
-     * Bind given devices to vfio driver.
+     * Prepare given devices for assignment.
      *
-     * @param devices paths of sysfs nodes of devices to assign.
-     * @return a list of IBoundDevices representing VFIO bound devices.
+     * @param devices selectors of devices to prepare.
+     * @return a list of IAssignableDeviceGuard.
      */
-    IBoundDevice[] bindDevicesToVfioDriver(in String[] devices);
+    IAssignableDeviceGuard[] prepareAssignableDevices(in AssignableDeviceSelector[] devices);
 
     /** Returns a read-only file descriptor of the VM DTBO file. */
     ParcelFileDescriptor getDtboFile();
@@ -136,9 +125,8 @@ interface IVirtualizationServiceInternal {
     void claimVmInstance(in byte[64] instanceId);
 
     // TODO(b/330257000): Remove these functions when a display service is running with binder RPC.
-    void setDisplayService(IBinder ibinder);
-    void clearDisplayService();
-    IBinder waitDisplayService();
+    void setDisplayService(int cid, IBinder displayService);
+    IBinder waitDisplayService(int cid);
 
     /**
      * Create TAP network interface for a VM.
@@ -158,4 +146,11 @@ interface IVirtualizationServiceInternal {
      * @param id Identifier for the secret held in Secretkeeper for the caller
      */
     void claimSecretkeeperEntry(in byte[64] id);
+
+    /**
+     * Starts or stop adbd inside the VM with given {@code cid}.
+     *
+     * This method is protected by the DEBUG_VIRTUAL_MACHINE permission.
+     */
+    void startOrStopAdbd(in int cid, in boolean start);
 }

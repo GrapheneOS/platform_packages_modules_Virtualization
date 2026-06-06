@@ -14,19 +14,16 @@
 
 //! Functions to scan the PCI bus for VirtIO device.
 
-use alloc::alloc::{alloc_zeroed, dealloc, handle_alloc_error, Layout};
+use alloc::alloc::{Layout, alloc_zeroed, dealloc, handle_alloc_error};
 use core::{mem::size_of, ptr::NonNull};
 use log::{debug, info};
 use virtio_drivers::{
+    BufferDirection, Error, Hal, PAGE_SIZE, PhysAddr,
     device::console::VirtIOConsole,
     transport::{
-        pci::{
-            bus::{ConfigurationAccess, PciRoot},
-            PciTransport,
-        },
-        DeviceType, Transport,
+        DeviceType, SomeTransport, Transport,
+        pci::bus::{ConfigurationAccess, PciRoot},
     },
-    BufferDirection, Error, Hal, PhysAddr, PAGE_SIZE,
 };
 use vmbase::virtio::pci::{self, PciTransportIterator};
 
@@ -71,7 +68,7 @@ pub fn check_pci(pci_root: &mut PciRoot<impl ConfigurationAccess>) {
 }
 
 /// Checks the given VirtIO block device.
-fn check_virtio_block_device(transport: PciTransport, index: usize) {
+fn check_virtio_block_device(transport: SomeTransport, index: usize) {
     let mut blk = pci::VirtIOBlk::<HalImpl>::new(transport).expect("failed to create blk driver");
     info!("Found {} KiB block device.", blk.capacity() * SECTOR_SIZE_BYTES as u64 / 1024);
     match index {
@@ -97,15 +94,15 @@ fn check_virtio_block_device(transport: PciTransport, index: usize) {
 }
 
 /// Checks the given VirtIO socket device.
-fn check_virtio_socket_device(transport: PciTransport) {
+fn check_virtio_socket_device(transport: SomeTransport) {
     let socket = pci::VirtIOSocket::<HalImpl>::new(transport)
         .expect("Failed to create VirtIO socket driver");
     info!("Found socket device: guest_cid={}", socket.guest_cid());
 }
 
 /// Checks the given VirtIO console device.
-fn check_virtio_console_device(transport: PciTransport) {
-    let mut console = VirtIOConsole::<HalImpl, PciTransport>::new(transport)
+fn check_virtio_console_device(transport: SomeTransport) {
+    let mut console = VirtIOConsole::<HalImpl, _>::new(transport)
         .expect("Failed to create VirtIO console driver");
     info!(
         "Found console device with size {:?}",

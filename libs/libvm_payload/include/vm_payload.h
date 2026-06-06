@@ -68,6 +68,69 @@ typedef enum AVmAccessRollbackProtectedSecretStatus : int32_t {
 } AVmAccessRollbackProtectedSecretStatus;
 
 /**
+ * Introduced in API 37.
+ * Status codes for AVmPayload_mountEncryptedAssets.
+ */
+typedef enum AVmMountEncryptedAssetsStatus : int32_t {
+    /** The operation completed successfully. */
+    AVMMOUNTENCRYPTEDASSETSSTATUS_OK = 0,
+
+    /**
+     * An invalid argument was provided. This includes but is not limited to:
+     * - Invalid image_path (e.g., not under APK assets, not found).
+     * - Unsupported fs_type or cipher.
+     * - Invalid sector_size (e.g., not a power of two, out of range).
+     * - Invalid key_size for the chosen cipher.
+     * - mount_point buffer being too small.
+     */
+    AVMMOUNTENCRYPTEDASSETSSTATUS_ILLEGAL_ARGUMENT = -1,
+
+    /**
+     * An internal error occurred during the setup or mount process.
+     * This can indicate issues with loop device setup, dm-crypt mapping, or the mount system call
+     * itself.
+     */
+    AVMMOUNTENCRYPTEDASSETSSTATUS_INTERNAL_ERROR = -2,
+} AVmMountEncryptedAssetsStatus;
+
+/**
+ * Introduced in API 38.
+ * Enum to indicate the state of the per-user encrypted storage.
+ */
+typedef enum AVmUserStorageState : int32_t {
+    /** The user storage is unlocked and available. */
+    AVMUSERSTORAGESTATE_UNLOCKED = 0,
+    /** The user storage is being locked and its availability can no longer be guaranteed. */
+    AVMUSERSTORAGESTATE_LOCKING = 1,
+} AVmUserStorageState;
+
+/**
+ * Introduced in API 38.
+ *
+ * Callback for per-user encrypted storage state changes.
+ *
+ * This callback is invoked when the state of the per-user encrypted storage changes for a user,
+ * such as when the user locks or unlocks their device.
+ *
+ * This callback is invoked on a thread from the binder threadpool for incoming connections. It can
+ * be called multiple times as the state of per-user encrypted storage changes for different users.
+ * Only one instance of the callback will be running at any given time, preventing parallel calls.
+ *
+ * The callback and its associated context must remain valid until the callback is unregistered by
+ * calling `AVmPayload_setUserStorageStateCallback` with NULL or replaced with a new callback.
+ * The callback and its associated context are locked from being changed during callback execution,
+ * so unregistering from the callback itself may result in deadlock.
+ *
+ * Once unregistered, this callback will not be invoked again.
+ *
+ * \param userId the ID of the Android user whose storage state has changed.
+ * \param state the new state of the per-user encrypted storage.
+ * \param context the context pointer provided when registering the callback.
+ */
+typedef void (*AVmPayload_UserStorageStateCallback)(int64_t userId, AVmUserStorageState state,
+                                                    void* _Nullable context);
+
+/**
  * Notifies the host that the payload is ready.
  *
  * If the host app has set a `VirtualMachineCallback` for the VM, its
@@ -77,6 +140,27 @@ typedef enum AVmAccessRollbackProtectedSecretStatus : int32_t {
  * `onPayloadReady` is never called more than once.
  */
 void AVmPayload_notifyPayloadReady(void);
+
+/**
+ * Runs a binder RPC server, serving the supplied binder service implementation on the unix
+ * domain socket.
+ *
+ * This function creates the Unix domain socket with the given name and binds it.
+ * Starts the server listening on the socket with the service Binder.
+ *
+ * Note that this function does not return. The calling thread joins the binder
+ * thread pool to handle incoming messages.
+ *
+ * \param name the null-terminated name of the unix domain socket, UTF-8 encoded.
+ * \param service the service to bind to the socket.
+ * \param on_ready the callback to execute once the server is ready for connections. If not null the
+ * callback will be called at most once.
+ * \param param parameter to be passed to the `on_ready` callback.
+ */
+__attribute__((noreturn)) void AVmPayload_runUnixDomainRpcServer(
+        const char* _Nonnull name, AIBinder* _Nonnull service,
+        void (*_Nullable on_ready)(void* _Nullable param), void* _Nullable param)
+        __INTRODUCED_IN(37);
 
 /**
  * Runs a binder RPC server, serving the supplied binder service implementation on the given vsock
@@ -316,5 +400,83 @@ int32_t AVmPayload_readRollbackProtectedSecret(void* _Nullable buf, size_t n) __
  *  \return true if this is the first run of an instance, false otherwise.
  */
 bool AVmPayload_isNewInstance(void) __INTRODUCED_IN(36);
+
+/**
+ * Creates a dm-crypt mapping over an encrypted image file and mounts the contained filesystem.
+ *
+ * This function allows a payload to mount a read-only filesystem image that is encrypted.
+ * The image must be located within the APK's assets directory.
+ * The filesystem is mounted read-only and executable.
+ *
+ * See also https://docs.kernel.org/admin-guide/device-mapper/dm-crypt.html for detailed information
+ * about the related parameters.
+ *
+ * \param image_path Absolute path to the encrypted filesystem image file, UTF-8 encoded.
+ *                   Must be under the APK assets directory.
+ * \param fs_type The filesystem type of the image, UTF-8 encoded.
+ *                Currently only "erofs" is supported.
+ * \param cipher The encryption cipher to use for dm-crypt, UTF-8 encoded.
+ *               Supported values are "aes-xts-plain64" and "aes-hctr2-plain64".
+ * \param key Pointer to the raw encryption key bytes.
+ * \param key_size Size of the encryption key in bytes.
+ * \param sector_size The logical sector size of the block device in bytes.
+ *                    Must be a power of two between 512 and 4096.
+ * \param mount_point Output buffer to write the null-terminated absolute path of the mount point,
+ *                    UTF-8 encoded.
+ * \param mount_point_size Size of the mount_point buffer, should be at least `PATH_MAX`.
+ *
+ * \return AVMMOUNTENCRYPTEDASSETSSTATUS_OK on success,
+ *         or a negative error code in AVmMountEncryptedAssetsStatus on failure.
+ */
+AVmMountEncryptedAssetsStatus AVmPayload_mountEncryptedAssets(
+        const char* _Nonnull image_path, const char* _Nonnull fs_type, const char* _Nonnull cipher,
+        const void* _Nonnull key, size_t key_size, int32_t sector_size, char* _Nonnull mount_point,
+        size_t mount_point_size) __INTRODUCED_IN(37);
+
+/**
+ * Gets the path to the per-user encrypted persistent storage for the VM, if any.
+ *
+ * This is a directory that is encrypted using a key tied to the VM instance and Android user
+ * credentials. User in this context refers to the user ID provided to the VM by the host app
+ * running the VM using IMicrodroidGuestAgent.userUnlocked method.
+ *
+ * Host application stores the key encryption key (KEK) and forward lock and unlock signals to the
+ * VM through IMicrodroidGuestAgent.userUnlocked and IMicrodroidGuestAgent.userLocked methods.
+ * The VM cannot access this storage until KEK is provided by the host app. It is the host app's
+ * responsibility to store the KEK in a CE-encrypted storage on the host side to ensure that
+ * the storage is only accessible when the Android user is unlocked.
+ *
+ * This API is only supported when the VM is configured with per-user encrypted storage support
+ * ("dm_default_key": true in the VM config JSON).
+ *
+ * \param userId the id of the Android user that encrypts the storage.
+ *
+ * \return the path to the per-user encrypted storage directory (UTF-8 encoded), or NULL if
+ * per-user encrypted storage is not configured for the VM. Non-null returned value doesn't
+ * guarantee that the storage is unlocked and available for use, you should use other APIs to check
+ * the storage state.
+ *
+ * If non-null the returned string should not be deleted or freed by the application and remains
+ * valid for the lifetime of the VM.
+ */
+const char* _Nullable AVmPayload_getPerUserEncryptedStoragePath(int64_t userId)
+        __INTRODUCED_IN(38);
+
+/**
+ * Sets a callback to be notified of per-user encrypted storage state changes.
+ * Setting a new callback replaces the old one. Passing NULL unregisters the callback.
+ *
+ * When a callback is set, it will be immediately called with all users that had storage state
+ * changes before the callback was set.
+ *
+ * Caller should ensure that context is not freed until callback is unregistered or replaced.
+ * Callback and context are locked from being changed during callback execution, so calling
+ * this function from the callback itself may result in deadlock.
+ *
+ * \param callback The callback to register, or NULL to unregister.
+ * \param context A context pointer to be passed to the callback.
+ */
+void AVmPayload_setUserStorageStateCallback(AVmPayload_UserStorageStateCallback _Nullable callback,
+                                            void* _Nullable context) __INTRODUCED_IN(38);
 
 __END_DECLS

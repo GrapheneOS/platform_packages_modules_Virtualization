@@ -15,8 +15,7 @@
 //! Wrappers around calls to the KVM hypervisor.
 
 use super::{Hypervisor, MemSharingHypervisor};
-use crate::{mem::SIZE_4KB, Error, Result};
-use core::fmt::{self, Display, Formatter};
+use crate::{Error, Result, mem::SIZE_4KB};
 
 const KVM_HC_PKVM_OP: u32 = 20;
 const PKVM_GHC_SHARE_MEM: u32 = KVM_HC_PKVM_OP + 1;
@@ -30,13 +29,16 @@ const KVM_EINVAL: i64 = -22;
 pub const KVM_CPUID_SIGNATURE: u32 = 0x40000000;
 
 /// Error from a KVM HVC call.
-#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum KvmError {
     /// The call is not supported by the implementation.
+    #[error("KVM call not supported")]
     NotSupported,
     /// One of the call parameters has a non-supported value.
+    #[error("KVM call received non-supported value")]
     InvalidParameter,
     /// There was an unexpected return value.
+    #[error("Unknown return value from KVM {0} ({0:#x})")]
     Unknown(i64),
 }
 
@@ -53,16 +55,6 @@ impl From<i64> for KvmError {
 impl From<i32> for KvmError {
     fn from(value: i32) -> Self {
         i64::from(value).into()
-    }
-}
-
-impl Display for KvmError {
-    fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        match self {
-            Self::NotSupported => write!(f, "KVM call not supported"),
-            Self::InvalidParameter => write!(f, "KVM call received non-supported value"),
-            Self::Unknown(e) => write!(f, "Unknown return value from KVM {e} ({e:#x})"),
-        }
     }
 }
 
@@ -90,9 +82,10 @@ impl Hypervisor for ProtectedKvmHypervisor {
     }
 }
 
-macro_rules! vmcall {
-    ($hypcall:expr, $base:expr, $size:expr) => {{
+macro_rules! __vmcall_impl {
+    ($hypcall:expr_2021, $a1:expr_2021, $a2:expr_2021, $a3:expr_2021, $a4:expr_2021) => {{
         let ret;
+
         // SAFETY:
         // Any undeclared register aren't clobbered except rbx but rbx value is restored at the end
         // of the asm block.
@@ -101,17 +94,40 @@ macro_rules! vmcall {
                 "xchg %rbx, {0:r}",
                 "vmcall",
                 "xchg %rbx, {0:r}",
-                in(reg) $base,
+                in(reg) $a1,
                 inout("rax") $hypcall => ret,
-                in("rcx") $size,
+                in("rcx") $a2,
+                in("rdx") $a3,
+                in("rsi") $a4,
                 options(att_syntax, nomem));
         };
         ret
     }};
 }
 
+// This block uses inline assembly to perform a vmcall, interacting directly with the hypervisor.
+// The pKVM hypervisor can share RAX/RBX/RCX/RDX/RSI with pKVM host during hypercall
+// handling. Make sure no valuable information are stored in non-used arguments.
+macro_rules! vmcall {
+    ($hypcall:expr_2021) => {
+        __vmcall_impl!($hypcall, 0, 0, 0, 0)
+    };
+    ($hypcall:expr_2021, $a1:expr_2021) => {
+        __vmcall_impl!($hypcall, $a1, 0, 0, 0)
+    };
+    ($hypcall:expr_2021, $a1:expr_2021, $a2:expr_2021) => {
+        __vmcall_impl!($hypcall, $a1, $a2, 0, 0)
+    };
+    ($hypcall:expr_2021, $a1:expr_2021, $a2:expr_2021, $a3:expr_2021) => {
+        __vmcall_impl!($hypcall, $a1, $a2, $a3, 0)
+    };
+    ($hypcall:expr_2021, $a1:expr_2021, $a2:expr_2021, $a3:expr_2021, $a4:expr_2021) => {
+        __vmcall_impl!($hypcall, $a1, $a2, $a3, $a4)
+    };
+}
+
 macro_rules! cpuid {
-    ($hypcall:expr) => {{
+    ($hypcall:expr_2021) => {{
         let ret_1: u32;
         let ret_2: u32;
         let ret_3: u32;
@@ -139,7 +155,7 @@ macro_rules! cpuid {
 }
 
 impl MemSharingHypervisor for ProtectedKvmHypervisor {
-    fn share(&self, base_ipa: u64) -> Result<()> {
+    fn share(&self, base_ipa: usize) -> Result<()> {
         let ret: u32 = vmcall!(PKVM_GHC_SHARE_MEM, base_ipa, SIZE_4KB);
 
         if ret != 0 {
@@ -149,7 +165,7 @@ impl MemSharingHypervisor for ProtectedKvmHypervisor {
         Ok(())
     }
 
-    fn unshare(&self, base_ipa: u64) -> Result<()> {
+    fn unshare(&self, base_ipa: usize) -> Result<()> {
         let ret: u32 = vmcall!(PKVM_GHC_UNSHARE_MEM, base_ipa, SIZE_4KB);
         if ret != 0 {
             return Err(Error::KvmError(KvmError::from(ret as i32), PKVM_GHC_UNSHARE_MEM));

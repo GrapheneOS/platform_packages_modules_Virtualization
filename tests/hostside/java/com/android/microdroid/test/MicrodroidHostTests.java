@@ -64,7 +64,6 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TestName;
@@ -94,8 +93,6 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
     private static final String APK_NAME = "MicrodroidTestHelperApp.apk";
     private static final String APK_UPDATED_NAME = "MicrodroidTestHelperAppUpdated.apk";
     private static final String PACKAGE_NAME = "com.android.microdroid.helper";
-    private static final String EMPTY_AOSP_PACKAGE_NAME = "com.android.microdroid.empty_payload";
-    private static final String EMPTY_PACKAGE_NAME = "com.google.android.microdroid.empty_payload";
     private static final String SHELL_PACKAGE_NAME = "com.android.shell";
     private static final String VIRT_APEX = "/apex/com.android.virt/";
     private static final String INSTANCE_IMG = TEST_ROOT + "instance.img";
@@ -304,9 +301,18 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
         assertWithMessage("Failed to mkdir " + virtApexEtcDir)
                 .that(virtApexEtcDir.mkdirs())
                 .isTrue();
+
+        // SELinux denies adbd access to some files in VIRT_APEX + "etc", but shell can read them.
+        // So we copy them to a temporary location as shell, then pull them.
+        String remoteEtcCopy = TEST_ROOT + "etc_copy";
+        android.run("rm", "-rf", remoteEtcCopy);
+        android.run("mkdir", "-p", remoteEtcCopy);
+        android.run("cp", "-r", VIRT_APEX + "etc/*", remoteEtcCopy);
+
         assertWithMessage("Failed to pull " + VIRT_APEX + "etc")
-                .that(getDevice().pullDir(VIRT_APEX + "etc", virtApexEtcDir))
+                .that(getDevice().pullDir(remoteEtcCopy, virtApexEtcDir))
                 .isTrue();
+        android.run("rm", "-rf", remoteEtcCopy);
 
         resignVirtApex(virtApexDir, key, keyOverrides, updateBootconfigs);
 
@@ -418,7 +424,7 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     @GmsTest(requirements = {"GMS-3-7.1-002", "GMS-VSR-7.1-001.006"})
     @VsrTest(requirements = {"VSR-7.1-001.007"})
     public void UpgradedPackageIsAcceptedWithSecretkeeper() throws Exception {
@@ -444,7 +450,7 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     @GmsTest(requirements = {"GMS-3-7.1-002", "GMS-VSR-7.1-001.006"})
     @VsrTest(requirements = {"VSR-7.1-001.007"})
     public void DowngradedPackageIsRejectedProtectedVm() throws Exception {
@@ -737,7 +743,6 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
     @Test
     @Parameters(method = "params")
     @TestCaseName("{method}_protectedVm_{0}_os_{1}")
-    @Ignore("b/341087884") // TODO(b/341087884): fix & re-enable
     public void testTombstonesAreGeneratedUponKernelCrash(boolean protectedVm, String os)
             throws Exception {
         // Preconditions
@@ -1048,21 +1053,21 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
     @Test
     @Parameters(method = "params")
     @TestCaseName("{method}_protectedVm_{0}_os_{1}")
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     @GmsTest(requirements = {"GMS-3-7.1-001.002"})
-    public void testMicrodroidBoots(boolean protectedVm, String os) throws Exception {
+    public void testMicrodroidCgroupConfig(boolean protectedVm, String os) throws Exception {
         // Preconditions
         assumeKernelSupported(os);
         assumeVmTypeSupported(os, protectedVm);
 
-        final String configPath = "assets/vm_config.json"; // path inside the APK
+        final String configPath = "assets/vm_config_cgroup.json"; // path inside the APK
         MicrodroidBuilder microdroidBuilder =
                 MicrodroidBuilder.fromDevicePath(getPathForPackage(PACKAGE_NAME), configPath)
                         .debugLevel(DEBUG_LEVEL_FULL)
                         .memoryMib(minMemorySize())
                         .cpuTopology("match_host")
                         .protectedVm(protectedVm)
-                        .name("test_microdroid_boots");
+                        .name("test_microdroid_boots_with_cgroup_config");
         if (getAndroidDevice().getApiLevel() >= 36) {
             microdroidBuilder.os(SUPPORTED_OSES.get(os));
         }
@@ -1143,7 +1148,7 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testPathToBinaryIsRejected() throws Exception {
         CommandRunner android = new CommandRunner(getDevice());
 
@@ -1180,73 +1185,6 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
         assertThat(ret).contains("Payload binary name must not specify a path");
     }
 
-    private boolean hasAppPackage(String pkgName, CommandRunner android) throws DeviceNotAvailableException {
-        String hasPackage =
-        android.run(
-                "pm list package | grep -w " + pkgName + " 1> /dev/null" + "; echo $?");
-        if (hasPackage.equals("0")) {
-            return true;
-        }
-
-        return false;
-    }
-
-    @Test
-    @CddTest
-    public void testRunEmptyPayload() throws Exception {
-        assumeVmTypeSupported("microdroid", false);
-
-        CommandRunner android = new CommandRunner(getDevice());
-
-        // Create the idsig file for the APK
-        String apkPath;
-        if (hasAppPackage(EMPTY_AOSP_PACKAGE_NAME, android))
-            apkPath = getPathForPackage(EMPTY_AOSP_PACKAGE_NAME);
-        else
-            apkPath = getPathForPackage(EMPTY_PACKAGE_NAME);
-
-        final String idSigPath = TEST_ROOT + "idsig";
-        final String instanceImgPath = TEST_ROOT + "instance.img";
-
-        android.run(VIRT_APEX + "bin/vm", "create-idsig", apkPath, idSigPath);
-
-        List<String> cmd =
-                new ArrayList<>(
-                        Arrays.asList(
-                                "adb",
-                                "-s",
-                                getDevice().getSerialNumber(),
-                                "shell",
-                                VIRT_APEX + "bin/vm",
-                                "run-app",
-                                "--debug " + DEBUG_LEVEL_FULL,
-                                "--console " + CONSOLE_PATH,
-                                "--payload-binary-name",
-                                "MicrodroidEmptyPayloadJniLib.so",
-                                apkPath,
-                                idSigPath,
-                                instanceImgPath));
-        if (isFeatureEnabled("com.android.kvm.LLPVM_CHANGES")) {
-            cmd.add("--instance-id-file");
-            cmd.add(TEST_ROOT + "instance_id");
-        }
-
-        PipedInputStream pis = new PipedInputStream();
-        Process process = createRunUtil().runCmdInBackground(cmd, new PipedOutputStream(pis));
-        String bufferedInput = "";
-
-        do {
-            byte[] pipeBuffer = new byte[4096];
-            pis.read(pipeBuffer, 0, 4096);
-            bufferedInput += new String(pipeBuffer);
-        } while (!bufferedInput.contains("payload is ready"));
-
-        String consoleLog = getDevice().pullFileContents(CONSOLE_PATH);
-        assertThat(consoleLog).contains("Hello Microdroid");
-
-        process.destroy();
-    }
-
     @Test
     public void testAllVbmetaUseSHA256() throws Exception {
         File virtApexDir = FileUtil.createTempDir("virt_apex");
@@ -1264,7 +1202,7 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testNoAvfDebugPolicyInLockedDevice() throws Exception {
         ITestDevice device = getDevice();
 
@@ -1358,7 +1296,7 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
     @Test
     @Parameters(method = "params")
     @TestCaseName("{method}_protectedVm_{0}_os_{1}")
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testDeviceAssignment(boolean protectedVm, String os) throws Exception {
         // Preconditions
         assumeKernelSupported(os);
@@ -1372,11 +1310,11 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
 
         // Try assign devices one by one
         for (AssignableDevice device : devices) {
-            launchWithDeviceAssignment(device.node, protectedVm, os);
+            launchWithDeviceAssignment(device.sysfsPath(), protectedVm, os);
 
             String dtPath =
                     new CommandRunner(mMicrodroidDevice)
-                            .run("cat", dtSysfsPath + "__symbols__/" + device.dtbo_label);
+                            .run("cat", dtSysfsPath + "__symbols__/" + device.dtboLabel());
             assertThat(dtPath).isNotEmpty();
 
             String resolvedDtPath =
@@ -1416,7 +1354,7 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
     }
 
     @Test
-    @CddTest
+    @CddTest(requirements = {"3.1/C-0-1"})
     @GmsTest(requirements = {"GMS-3-7.1-001.002"})
     public void testOsVersions() throws Exception {
         for (String os : getSupportedOSList()) {
@@ -1468,6 +1406,33 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
         }
     }
 
+    @Test
+    @Parameters(method = "params")
+    @TestCaseName("{method}_protectedVm{0}_os_{1}")
+    public void testDisableCrashKernel(boolean protectedVm, String os) throws Exception {
+        // Preconditions
+        assumeKernelSupported(os);
+        assumeVmTypeSupported(os, protectedVm);
+        ITestDevice device = getDevice();
+        final String configPath = "assets/vm_config.json";
+        MicrodroidBuilder microdroidBuilder =
+                MicrodroidBuilder.fromDevicePath(getPathForPackage(PACKAGE_NAME), configPath)
+                        .debugLevel(DEBUG_LEVEL_FULL)
+                        .memoryMib(minMemorySize())
+                        .cpuTopology("match_host")
+                        .protectedVm(protectedVm)
+                        .ramdump(false)
+                        .name("test_disable_crash_kernel");
+
+        // --os flag was introduced in SDK 36
+        if (getAndroidDevice().getApiLevel() >= 36) {
+            microdroidBuilder.os(SUPPORTED_OSES.get(os));
+        }
+
+        mMicrodroidDevice = microdroidBuilder.build(getAndroidDevice());
+        mMicrodroidDevice.waitForBootComplete(BOOT_COMPLETE_TIMEOUT);
+    }
+
     private void checkBacktraceGeneratedWithDebuggerd(
             boolean protectedVm, String os, String configPath) throws Exception {
         MicrodroidBuilder microdroidBuilder =
@@ -1487,7 +1452,10 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
 
         CommandRunner microdroid = new CommandRunner(mMicrodroidDevice);
         String result =
-                microdroid.run("start tombstoned && debuggerd -b $(pidof microdroid_launcher)");
+                microdroid.run(
+                        "start tombstoned && for i in $(seq 100); do if netstat -xl | grep -q"
+                            + " /dev/socket/tombstoned_crash; then break; fi; sleep 0.1; done &&"
+                            + " debuggerd -b $(pidof microdroid_launcher)");
 
         /*
          * Checks if the result contains expected lines from "debuggerd -b".
@@ -1569,11 +1537,49 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
 
         CommandRunner android = new CommandRunner(device);
         String dumpsysOutput = android.run("dumpsys", "android.system.virtualizationservice");
-        assertThat(dumpsysOutput).isNotEmpty();
+        assertThat(dumpsysOutput).contains("---- /proc/meminfo begin ----");
         checkSmapsRollupEntries(dumpsysOutput);
 
         if (disableRoot) {
             device.disableAdbRoot();
+        }
+    }
+
+    @Test
+    @Parameters(method = "params")
+    @TestCaseName("{method}_protectedVm_{0}_os_{1}")
+    public void testMicrodroidFailsOnShutdownHint(boolean protectedVm, String os) throws Exception {
+        // Preconditions
+        assumeKernelSupported(os);
+        assumeVmTypeSupported(os, protectedVm);
+
+        final String configPath = "assets/vm_config.json"; // path inside the APK
+        MicrodroidBuilder microdroidBuilder =
+                MicrodroidBuilder.fromDevicePath(getPathForPackage(PACKAGE_NAME), configPath)
+                        .debugLevel(DEBUG_LEVEL_FULL)
+                        .memoryMib(minMemorySize())
+                        .cpuTopology("match_host")
+                        .protectedVm(protectedVm)
+                        .name("test_microdroid_fail_boot_on_shutdown_hint");
+        if (getAndroidDevice().getApiLevel() >= 36) {
+            microdroidBuilder.os(SUPPORTED_OSES.get(os));
+        }
+        ITestDevice device = getDevice();
+        device.enableAdbRoot();
+        device.setProperty("sys.shutdown.requested", "1");
+        try {
+            testMicrodroidBootsWithBuilder(microdroidBuilder);
+            throw new IllegalStateException(
+                    "Boot successful when shutting down. This is unsupported");
+        } catch (Exception e) {
+            if (e.toString().contains("Boot successful when shutting down")) {
+                throw e;
+            }
+            // Do nothing, this is expected!
+        } finally {
+            device.disableAdbRoot();
+            // reboot device to avoid bad state if services shutdown on hint.
+            device.reboot();
         }
     }
 
@@ -1620,7 +1626,7 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
                         && device.doesFileExist("/sys/bus/platform/drivers/vfio-platform"));
     }
 
-    private void ensureUpdatableVmSupported() throws DeviceNotAvailableException {
+    private void ensureUpdatableVmSupported() throws Exception {
         if (PropertyUtil.getVsrApiLevel(getAndroidDevice()) >= 202504) {
             assertTrue(
                     "Missing Updatable VM support, have you declared Secretkeeper interface?",

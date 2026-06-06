@@ -43,7 +43,7 @@ java_defaults {
         "androidx.test.runner",
         "androidx.test.ext.junit",
         "authfs_test_apk_assets",
-        "cbor-java",
+        "encrypted_assets_test_apk_assets",
         "truth",
         "compatibility-common-util-devicesidelib",
         "measure_io_as_jar",
@@ -51,6 +51,7 @@ java_defaults {
     jni_libs: [
         "MicrodroidTestNativeLib",
         "MicrodroidIdleNativeLib",
+        "MicrodroidCgroupTenantNativeLib",
         "MicrodroidEmptyNativeLib",
         "MicrodroidExitNativeLib",
         "MicrodroidPrivateLinkingNativeLib",
@@ -63,9 +64,12 @@ java_defaults {
     ],
     // AVF java APIs were introduced in Android U.
     min_sdk_version: "34",
+    host_required: ["MicrodroidTestPreparer"],
+    host_common_data: [":MicrodroidTestPreparer"],
 }
 
 DATA = [
+    ":MicrodroidTestHelperAppAlternateTenant",
     ":MicrodroidTestHelperAppRelaxedRollbackProtection_V5",
     ":MicrodroidTestHelperAppRelaxedRollbackProtection_V6",
     ":MicrodroidTestHelperAppRelaxedRollbackProtection_V7_inc_rollback_version",
@@ -77,6 +81,17 @@ DATA = [
     ":test_microdroid_vendor_image",
     ":test_microdroid_vendor_image_unsigned",
 ]
+
+android_test_helper_app {
+    name: "MicrodroidTestHelperAppAlternateTenant",
+    defaults: ["MicrodroidTestAppsDefaults"],
+    manifest: "AndroidManifest_alternate_tenant.xml",
+    jni_libs: [
+        "MicrodroidTestNativeOnAlternatePortLib",
+        "MicrodroidTestNativeLibWithLibIcu",
+    ],
+    min_sdk_version: "33",
+}
 
 android_test_helper_app {
     name: "MicrodroidTestHelperAppRelaxedRollbackProtection_V5",
@@ -168,7 +183,10 @@ android_test {
     defaults: ["MicrodroidVersionsTestAppDefaults"],
     manifest: "AndroidManifest.xml",
     test_config_template: "AndroidTestTemplate.xml",
-    test_suites: ["cts"],
+    test_suites: [
+        "cts",
+        "dts",
+    ],
     auto_gen_config: true,
     test_options: {
         tradefed_options: [
@@ -190,7 +208,10 @@ android_test {
     defaults: ["MicrodroidVersionsTestAppDefaults"],
     manifest: "AndroidManifest.xml",
     test_config_template: "AndroidTestTemplate.xml",
-    test_suites: ["vts"],
+    test_suites: [
+        "vts",
+        "dts",
+    ],
     auto_gen_config: true,
     test_options: {
         tradefed_options: [
@@ -253,8 +274,10 @@ cc_defaults {
     stl: "libc++_static",
     header_libs: ["vm_payload_restricted_headers"],
     shared_libs: [
+        "libbinder",
         "libbinder_ndk",
         "libcap",
+        "libutils",
         "MicrodroidTestNativeLibSub",
         "libvm_payload#current",
     ],
@@ -265,6 +288,7 @@ cc_defaults {
         "libfsverity_digests_proto_cc",
         "liblog",
         "libprotobuf-cpp-lite-ndk",
+        "libselinux",
     ],
     // We've added support for updatable payloads in Android U.
     min_sdk_version: "UpsideDownCake",
@@ -278,6 +302,12 @@ cc_library_shared {
 cc_library_shared {
     name: "MicrodroidTestNativeLib",
     defaults: ["MicrodroidTestNativeLibDefaults"],
+}
+
+cc_library_shared {
+    name: "MicrodroidTestNativeOnAlternatePortLib",
+    defaults: ["MicrodroidTestNativeLibDefaults"],
+    cflags: ["-D__USE_ALTERNATE_PORT__"],
 }
 
 cc_library_shared {
@@ -321,6 +351,7 @@ cc_library_shared {
     srcs: ["src/native/exitbinary.cpp"],
     header_libs: ["vm_payload_headers"],
     stl: "libc++_static",
+    apex_available: ["com.android.virt"],
 }
 
 // A payload which tries to link against libselinux, one of private libraries
@@ -357,6 +388,7 @@ rust_ffi_shared {
         "libandroid_logger",
         "libanyhow",
         "libavflog",
+        "liblibc",
         "liblog_rust",
         "libvm_payload_rs",
     ],
@@ -372,9 +404,26 @@ rust_ffi_shared {
         "libanyhow",
         "liblog_rust",
         "libhwtrust",
-        "libjni",
+        "libjni_legacy",
     ],
     shared_libs: [
         "libcrypto",
+    ],
+}
+
+cc_library_shared {
+    name: "MicrodroidCgroupTenantNativeLib",
+    defaults: ["avf_build_flags_cc"],
+    srcs: ["src/native/cgroup_tenant.cpp"],
+    header_libs: ["vm_payload_headers"],
+    shared_libs: ["libvm_payload#current"],
+    static_libs: ["liblog"],
+}
+
+filegroup {
+    name: "testapk_ce_asset_configs",
+    srcs: [
+        "assets/vm_config_ce.json",
+        "assets/vm_config_ce_multi_tenant.json",
     ],
 }

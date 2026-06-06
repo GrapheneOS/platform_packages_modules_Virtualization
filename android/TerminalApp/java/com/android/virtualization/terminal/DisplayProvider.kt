@@ -26,8 +26,11 @@ import android.util.Log
 import android.view.SurfaceControl
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.view.WindowManagerPolicyConstants.APPLICATION_MEDIA_OVERLAY_SUBLAYER
+import com.android.virtualization.terminal.Constants.TAG
 import com.android.virtualization.terminal.DisplayProvider.CursorHandler
-import com.android.virtualization.terminal.MainActivity.Companion.TAG
+import com.android.virtualization.terminal.new2.core.VmController
+import com.android.virtualization.terminal.new2.ui.main.DisplayResolution
 import java.io.IOException
 import java.lang.Exception
 import java.lang.RuntimeException
@@ -41,12 +44,18 @@ internal class DisplayProvider(
     private val cursorView: SurfaceView,
     private val width: Int,
     private val height: Int,
+    initialResolution: DisplayResolution,
+    private val cid: Int,
 ) {
-    private val virtService: IVirtualizationServiceInternal by lazy {
-        val b = ServiceManager.waitForService("android.system.virtualizationservice")
-        IVirtualizationServiceInternal.Stub.asInterface(b)
-    }
     private var cursorHandler: CursorHandler? = null
+    private val displayService: ICrosvmAndroidDisplayService by lazy {
+        val b = ServiceManager.waitForService("android.system.virtualizationservice")
+        val virtService = IVirtualizationServiceInternal.Stub.asInterface(b)
+        val b2 = virtService.waitDisplayService(cid)
+        ICrosvmAndroidDisplayService.Stub.asInterface(b2)
+    }
+
+    private var currentResolution = initialResolution
 
     init {
         mainView.setSurfaceLifecycle(SurfaceView.SURFACE_LIFECYCLE_FOLLOWS_ATTACHMENT)
@@ -54,28 +63,17 @@ internal class DisplayProvider(
         cursorView.setSurfaceLifecycle(SurfaceView.SURFACE_LIFECYCLE_FOLLOWS_ATTACHMENT)
         cursorView.holder.addCallback(Callback(SurfaceKind.CURSOR))
         cursorView.holder.setFormat(PixelFormat.RGBA_8888)
-        // TODO: do we need this z-order?
-        cursorView.setZOrderMediaOverlay(true)
+        cursorView.setCompositionOrder(APPLICATION_MEDIA_OVERLAY_SUBLAYER)
     }
 
-    fun notifyDisplayIsGoingToInvisible() {
-        // When the display is going to be invisible (by putting in the background), save the frame
-        // of the main surface so that we can re-draw it next time the display becomes visible. This
-        // is to save the duration of time where nothing is drawn by VM.
-        try {
-            getDisplayService().saveFrameForSurface(false /* forCursor */)
-        } catch (e: RemoteException) {
-            throw RuntimeException("Failed to save frame for the main surface", e)
-        }
-    }
-
-    @Synchronized
-    private fun getDisplayService(): ICrosvmAndroidDisplayService {
-        try {
-            val b = virtService.waitDisplayService()
-            return ICrosvmAndroidDisplayService.Stub.asInterface(b)
-        } catch (e: Exception) {
-            throw RuntimeException("Error while getting display service", e)
+    fun setResolution(resolution: DisplayResolution) {
+        if (currentResolution != resolution) {
+            currentResolution = resolution
+            mainView.post {
+                if (mainView.holder.surface.isValid) {
+                    updateDisplayResolution(mainView.holder, resolution)
+                }
+            }
         }
     }
 
@@ -92,43 +90,75 @@ internal class DisplayProvider(
         override fun surfaceCreated(holder: SurfaceHolder) {
             if (surfaceKind == SurfaceKind.MAIN) {
                 holder.setFixedSize(width, height)
+                updateDisplayResolution(holder, currentResolution)
             }
             try {
-                getDisplayService().setSurface(holder.getSurface(), isForCursor())
+                displayService.setSurface(holder.surface, isForCursor())
             } catch (e: Exception) {
-                // TODO: don't consume this exception silently. For some unknown reason, setSurface
-                // call above throws IllegalArgumentException and that fails the surface
-                // configuration.
                 Log.e(TAG, "Failed to present surface $surfaceKind to VM", e)
             }
             try {
-                when (surfaceKind) {
-                    SurfaceKind.MAIN -> getDisplayService().drawSavedFrameForSurface(isForCursor())
-                    SurfaceKind.CURSOR -> {
-                        val stream = createNewCursorStream()
-                        getDisplayService().setCursorStream(stream)
-                    }
+                if (surfaceKind == SurfaceKind.CURSOR) {
+                    val stream = createNewCursorStream()
+                    displayService.setCursorStream(stream)
                 }
             } catch (e: Exception) {
                 // TODO: don't consume exceptions here too
                 Log.e(TAG, "Failed to configure surface $surfaceKind", e)
             }
+            if (surfaceKind == SurfaceKind.MAIN) {
+                syncCursorReparenting()
+                if (mainView is DisplaySurfaceView) {
+                    mainView.refreshDisplay()
+                }
+            }
         }
 
         override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-            // TODO: support resizeable display. We could actually change the display size that the
-            // VM sees, or keep the size and render it by fitting it in the new surface.
+            try {
+                if (surfaceKind == SurfaceKind.MAIN) {
+                    updateDisplayResolution(holder, currentResolution)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to resize display", e)
+            }
         }
 
         override fun surfaceDestroyed(holder: SurfaceHolder) {
             try {
-                getDisplayService().removeSurface(isForCursor())
+                displayService.removeSurface(isForCursor())
             } catch (e: DeadObjectException) {
                 Log.w(TAG, "The display service is already dead", e)
             } catch (e: RemoteException) {
                 throw RuntimeException("Error while destroying surface for $surfaceKind", e)
             }
         }
+    }
+
+    private fun syncCursorReparenting() {
+        val cursor = cursorView.surfaceControl
+        val main = mainView.surfaceControl
+        if (cursor.isValid && main.isValid) {
+            SurfaceControl.Transaction().reparent(cursor, main).apply()
+        }
+    }
+
+    private fun updateDisplayResolution(holder: SurfaceHolder, resolution: DisplayResolution) {
+        val width = mainView.width
+        val height = mainView.height
+        if (width == 0 || height == 0) {
+            return
+        }
+
+        val scale = resolution.scale
+
+        val scaledWidth = (width * scale).toInt()
+        val scaledHeight = (height * scale).toInt()
+
+        val dpi = (mainView.resources.configuration.densityDpi * scale).toInt()
+        val refreshRate = 60
+        VmController.resizeDisplay(scaledWidth, scaledHeight, dpi, refreshRate)
+        holder.setFixedSize(scaledWidth, scaledHeight)
     }
 
     private fun createNewCursorStream(): ParcelFileDescriptor? {

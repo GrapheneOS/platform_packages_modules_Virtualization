@@ -18,8 +18,9 @@ package com.android.virtualization.terminal
 import android.content.Context
 import android.content.SharedPreferences
 import com.android.internal.annotations.GuardedBy
-import com.android.virtualization.terminal.proto.ActivePort
 import java.util.HashSet
+
+data class ActivePort(val port: Int, val comm: String)
 
 /**
  * PortsStateManager is responsible for communicating with shared preferences and managing state of

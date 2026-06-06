@@ -6,7 +6,7 @@
 
 / {
     node_a: node_a {
-        phandle = <0x2E>;
+        phandle = <0x39>;
         val = <0x6>;
         dep = <&node_a_dep &common>;
         reg = <0x0 0xFF000 0x0 0x1>;
@@ -14,7 +14,7 @@
     };
 
     node_a_dep: node_a_dep {
-        phandle = <0x31>;
+        phandle = <0x3c>;
         val = <0xFF>;
         dep = <&node_aa_nested_dep>;
     };
@@ -23,13 +23,13 @@
         should_be_preserved = <0xFF>;
 
         node_aa_nested_dep: node_aa_nested_dep {
-            phandle = <0x33>;
+            phandle = <0x3e>;
             tag = <0x9>;
         };
     };
 
     common: common {
-        phandle = <0x32>;
+        phandle = <0x3d>;
         id = <0x9>;
     };
 
@@ -43,4 +43,14 @@
     /delete-node/ pviommu7;
     /delete-node/ pviommu8;
     /delete-node/ pviommu9;
+    /delete-node/ dev_pd0;
+    /delete-node/ dev_pd1;
+    /delete-node/ dev_pd2;
+    /delete-node/ dev_pd3;
+    /delete-node/ dev_pd4;
+    /delete-node/ dev_pd5;
+    /delete-node/ dev_pd6;
+    /delete-node/ dev_pd7;
+    /delete-node/ dev_pd8;
+    /delete-node/ dev_pd9;
 };

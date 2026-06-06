@@ -25,7 +25,7 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
-import com.android.virtualization.terminal.MainActivity.Companion.TAG
+import com.android.virtualization.terminal.Constants.TAG
 
 /** Forwards input events (touch, mouse, ...) from Android to VM */
 internal class InputForwarder(
@@ -34,6 +34,7 @@ internal class InputForwarder(
     touchReceiver: View,
     mouseReceiver: View,
     keyReceiver: DisplaySurfaceView,
+    private val onMouseLockRelease: () -> Unit,
 ) {
     private val virtualMachine: VirtualMachine = vm
     private var inputDeviceListener: InputManager.InputDeviceListener? = null
@@ -98,12 +99,16 @@ internal class InputForwarder(
                 return@setOnKeyListener false
             }
             if (event != null) {
+                if (event.isCtrlPressed && event.isAltPressed) {
+                    onMouseLockRelease()
+                }
                 virtualMachine.sendKeyEvent(
                     event.scanCode.toShort(),
                     event.action != MotionEvent.ACTION_UP,
                 )
+            } else {
+                false
             }
-            false
         }
     }
 
@@ -146,7 +151,13 @@ internal class InputForwarder(
         private fun hasPhysicalKeyboard(): Boolean {
             for (id in InputDevice.getDeviceIds()) {
                 val d = InputDevice.getDevice(id)
-                if (!d!!.isVirtual && d.isEnabled && d.isFullKeyboard) {
+
+                // Some Bluetooth keyboards might be initially detected as NON_ALPHABETIC
+                // before the first key press. Thus, we check SOURCE_KEYBOARD instead of
+                // isFullKeyboard.
+                val isKeyboard =
+                    (d!!.sources and InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD
+                if (!d.isVirtual && d.isEnabled && isKeyboard) {
                     return true
                 }
             }

@@ -14,14 +14,14 @@
 
 //! HAL for the virtio_drivers crate.
 
-use super::pci::PCI_INFO;
+use super::pci::PCI_INFO_TYPE;
 use crate::memory::{alloc_shared, dealloc_shared, phys_to_virt, virt_to_phys};
 use crate::util::RangeExt as _;
 use core::alloc::Layout;
 use core::mem::size_of;
-use core::ptr::{copy_nonoverlapping, NonNull};
+use core::ptr::{NonNull, copy_nonoverlapping};
 use log::trace;
-use virtio_drivers::{BufferDirection, Hal, PhysAddr, PAGE_SIZE};
+use virtio_drivers::{BufferDirection, Hal, PAGE_SIZE, PhysAddr};
 
 /// The alignment to use for the temporary buffers allocated by `HalImpl::share`. There doesn't seem
 /// to be any particular alignment required by VirtIO for these, so 16 bytes should be enough to
@@ -48,7 +48,7 @@ unsafe impl Hal for HalImpl {
             alloc_shared(layout).expect("Failed to allocate and share VirtIO DMA range with host");
         // SAFETY: vaddr points to a region allocated for the caller so is safe to access.
         unsafe { core::ptr::write_bytes(vaddr.as_ptr(), 0, layout.size()) };
-        let paddr = virt_to_phys(vaddr);
+        let paddr = virt_to_phys(vaddr) as PhysAddr;
         (paddr, vaddr)
     }
 
@@ -66,14 +66,23 @@ unsafe impl Hal for HalImpl {
     /// range. It can't alias any other allocations because we previously validated in
     /// `map_mmio_range` that the PCI MMIO range didn't overlap with any other memory ranges.
     unsafe fn mmio_phys_to_virt(paddr: PhysAddr, size: usize) -> NonNull<u8> {
-        let pci_info = PCI_INFO.get().expect("VirtIO HAL used before PCI_INFO was initialized");
+        let pci_info_type =
+            PCI_INFO_TYPE.get().expect("VirtIO HAL used before PCI_INFO was initialized");
+
+        // HypPciTransport doesn't use  mmio_phys_to_virt as it uses
+        // hypercalls to access mmio space.
+        // It's a bug if it gets called for PciInfoType::HypPciInfo
+        let pci_info = pci_info_type.mmio_pci_info().unwrap();
+
         let bar_range = {
-            let start = pci_info.bar_range.start.try_into().unwrap();
-            let end = pci_info.bar_range.end.try_into().unwrap();
+            let range = pci_info.bar_range.as_ref().unwrap();
+            let start = range.start.try_into().unwrap();
+            let end = range.end.try_into().unwrap();
 
             start..end
         };
-        let mmio_range = paddr..paddr.checked_add(size).expect("PCI MMIO region end overflowed");
+        let mmio_range =
+            paddr..paddr.checked_add(size as _).expect("PCI MMIO region end overflowed");
 
         // Check that the region is within the PCI MMIO range that we read from the device tree. If
         // not, the host is probably trying to do something malicious.
@@ -82,7 +91,7 @@ unsafe impl Hal for HalImpl {
             "PCI MMIO region was outside of expected BAR range.",
         );
 
-        phys_to_virt(paddr)
+        phys_to_virt(paddr as _)
     }
 
     unsafe fn share(buffer: NonNull<[u8]>, direction: BufferDirection) -> PhysAddr {
@@ -98,11 +107,11 @@ unsafe impl Hal for HalImpl {
             unsafe { copy_nonoverlapping(src, bounce.as_ptr(), size) };
         }
 
-        paddr
+        paddr as _
     }
 
     unsafe fn unshare(paddr: PhysAddr, buffer: NonNull<[u8]>, direction: BufferDirection) {
-        let bounce = phys_to_virt(paddr);
+        let bounce = phys_to_virt(paddr as _);
         let size = buffer.len();
         if direction != BufferDirection::DriverToDevice {
             let dest = buffer.cast::<u8>().as_ptr();

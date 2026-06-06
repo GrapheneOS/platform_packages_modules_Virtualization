@@ -3,5 +3,30 @@
     "port": 11,
     "accessor_name": "android.os.IAccessor/ICommService/security_vm_keymint",
     "internal_rpc_service_name": "android.trusty.commservice.ICommService/security_vm_keymint"
+  },
+  {
+    "port": 13,
+    "accessor_name": "android.os.IAccessor/IGatekeeper/security_vm_gatekeeper",
+    "internal_rpc_service_name": "android.hardware.gatekeeper.IGatekeeper/default"
+  },
+  {
+    "port": 16,
+    "accessor_name": "android.os.IAccessor/IProvisioning/security_vm_keymint",
+    "internal_rpc_service_name": "android.trusty.provisioning.IProvisioning/security_vm_keymint"
+  },
+  {
+    "port": 20,
+    "accessor_name": "android.os.IAccessor/ISecureClock/security_vm_keymint",
+    "internal_rpc_service_name": "android.hardware.security.secureclock.ISecureClock/default"
+  },
+  {
+    "port": 21,
+    "accessor_name": "android.os.IAccessor/IRemotelyProvisionedComponent/security_vm_keymint",
+    "internal_rpc_service_name": "android.hardware.security.keymint.IRemotelyProvisionedComponent/default"
+  },
+  {
+    "port": 22,
+    "accessor_name": "android.os.IAccessor/IKeyMintDevice/security_vm_keymint",
+    "internal_rpc_service_name": "android.hardware.security.keymint.IKeyMintDevice/default"
   }
 ]

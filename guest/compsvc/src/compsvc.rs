@@ -19,12 +19,12 @@
 //! actual compiler.
 
 use crate::artifact_signer::ArtifactSigner;
-use crate::compilation::odrefresh;
+use crate::compilation::{odrefresh, run_dex2oat};
 #[cfg(test)]
 use crate::compos_key::mock_wrapper as compos_key;
 #[cfg(not(test))]
 use crate::compos_key::wrapper as compos_key;
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use log::{error, info};
 use std::default::Default;
 use std::fs::read_dir;
@@ -33,11 +33,12 @@ use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 
 #[cfg(not(test))]
-use crate::wrappers::{system_properties, AuthFsFactory};
+use {crate::wrappers::AuthFsFactory, compos_wrappers::system_properties};
 
 #[cfg(test)]
-use crate::wrappers::{
-    mock_system_properties as system_properties, MockAuthFsFactory as AuthFsFactory,
+use {
+    crate::wrappers::MockAuthFsFactory as AuthFsFactory,
+    compos_wrappers_with_mocks::mock_system_properties as system_properties,
 };
 
 use authfs_aidl_interface::aidl::com::android::virt::fs::IAuthFsService::IAuthFsService;
@@ -52,7 +53,7 @@ use compos_aidl_interface::aidl::com::android::compos::{
     IVerifiedDex2OatTaskCallback::IVerifiedDex2OatTaskCallback,
 };
 use compos_common::binder::to_binder_result;
-use compos_common::odrefresh::{is_system_property_interesting, ODREFRESH_PATH};
+use compos_common::odrefresh::{ODREFRESH_PATH, is_system_property_interesting};
 
 trait ProvidesVmManagement {
     fn set_initialized(&self, initialized: bool);
@@ -233,16 +234,16 @@ impl IVerifiedDex2OatService for VerifiedDex2OatService {
         self.do_initialize_system_properties(names, values)
     }
 
-    #[allow(unused_variables)]
     fn verifiedDex2Oat(
         &self,
         args: &[Dex2OatArg],
         system_dir_fd: i32,
+        system_ext_dir_fd: i32,
         manifest_fd: i32,
         cb: &Strong<dyn IVerifiedDex2OatTaskCallback>,
     ) -> BinderResult<()> {
         self.do_check_initialized()?;
-        todo!("Finish implementing app compilation");
+        to_binder_result(run_dex2oat(args, system_dir_fd, system_ext_dir_fd, manifest_fd, cb))
     }
 
     fn getPublicKey(&self) -> BinderResult<Vec<u8>> {
@@ -257,13 +258,7 @@ impl IVerifiedDex2OatService for VerifiedDex2OatService {
 #[cfg(test)]
 mod test {
     use crate::compsvc::CompOsService;
-    use crate::wrappers::{
-        minijail::{
-            Command as mock_minijail_command, MockCommandFactory as mock_minijail_command_factory,
-            MockMinijail,
-        },
-        mock_command_line_helper, mock_system_properties, MockAuthFsFactory as AuthFsFactory,
-    };
+    use crate::wrappers::{MockAuthFsFactory, mock_command_line_helper};
     use authfs_aidl_interface::aidl::com::android::virt::fs::{
         AuthFsConfig::AuthFsConfig, IAuthFs::MockIAuthFs, IAuthFsService::MockIAuthFsService,
     };
@@ -272,6 +267,13 @@ mod test {
         CompilationMode::CompilationMode, ICompOsService, OdrefreshArgs::OdrefreshArgs,
     };
     use compos_common::odrefresh::ODREFRESH_PATH;
+    use compos_wrappers_with_mocks::{
+        minijail::{
+            Command as mock_minijail_command, MockCommandFactory as mock_minijail_command_factory,
+            MockMinijail,
+        },
+        mock_system_properties,
+    };
     use mockall::predicate::eq;
     use std::{
         collections::HashSet,
@@ -357,7 +359,7 @@ mod test {
                 })
                 .times(1)
                 .return_once(move |_| Ok(Strong::new(Box::new(authfs))));
-            let ctx = AuthFsFactory::new_authfs_service_context();
+            let ctx = MockAuthFsFactory::new_authfs_service_context();
             ctx.expect().return_once(move || Ok(Strong::new(Box::new(authfs_svc))));
             ctx
         };
@@ -427,12 +429,14 @@ mod test {
             odrefresh_path: PathBuf::from(ODREFRESH_PATH),
             initialized: RwLock::new(None),
         };
-        assert!(odrefresh_svc
-            .initializeSystemProperties(
-                &[expected_system_properties.to_string()],
-                &[expected_system_properties.to_string()]
-            )
-            .is_ok());
+        assert!(
+            odrefresh_svc
+                .initializeSystemProperties(
+                    &[expected_system_properties.to_string()],
+                    &[expected_system_properties.to_string()]
+                )
+                .is_ok()
+        );
         assert!(odrefresh_svc.odrefresh(&args).is_ok());
     }
 }
