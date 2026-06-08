@@ -23,14 +23,14 @@
     const message = arguments[0];
     const WEBSOCKET_CLOSED_PREFIX = "[ttyd] websocket connection closed with code: ";
     if (typeof message === 'string') {
-      if (message.startsWith(WEBSOCKET_CLOSED_PREFIX + "1000")) {
-        // 1000 is the code for "normal closure", which means the user closed the
-        // tab intentionally.
+      if (message.startsWith(WEBSOCKET_CLOSED_PREFIX)) {
+        // Treat any websocket closure as tab completion instead of checking specifically
+        // for code 1000 (normal closure). Exiting via the guest shell (e.g., typing 'exit')
+        // often causes the pty master and ttyd daemon to terminate immediately, resulting
+        // in abnormal websocket closure codes (such as 1006). If we restrict closure to
+        // code 1000, non-1000 exits open an infinite reconnect/error dialog and prevent
+        // the tab and window from closing reliably.
         TerminalApp.closeTab();
-      } else if (message.startsWith(WEBSOCKET_CLOSED_PREFIX)) {
-        // Any other code means the connection was closed unexpectedly. Show an
-        // error message to the user.
-        TerminalApp.showError();
       }
     }
   };

@@ -144,7 +144,7 @@ fun MainScreen(viewModel: MainViewModel) {
                 is MainUiState.Ready -> {
                     snackbarHostState.currentSnackbarData?.dismiss()
                 }
-                is MainUiState.Stopped -> activity.finish()
+                is MainUiState.Stopped -> activity.finishAndRemoveTask()
                 else -> {}
             }
         }

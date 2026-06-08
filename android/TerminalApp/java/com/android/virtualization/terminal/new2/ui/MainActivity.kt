@@ -36,7 +36,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.android.virtualization.terminal.new2.core.TerminalSessionRepository
 import com.android.virtualization.terminal.new2.ui.main.MainViewModel
 
 class MainActivity : ComponentActivity() {
@@ -85,6 +84,7 @@ class MainActivity : ComponentActivity() {
                 // Wrapped in LaunchedEffect(Unit) to ensure it's only processed once
                 // and not on every recomposition.
                 LaunchedEffect(Unit) { viewModel.handleIntent(intent) }
+                LaunchedEffect(viewModel) { viewModel.closeWindow.collect { finishAndRemoveTask() } }
                 MainScreen(viewModel)
             }
         }
@@ -111,15 +111,6 @@ class MainActivity : ComponentActivity() {
             null /* mimeTypes */,
             null, /* callback */
         )
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        val viewModel = androidx.lifecycle.ViewModelProvider(this)[MainViewModel::class.java]
-        Log.d("MainActivity", "onDestroy: windowId=${viewModel.windowId}, isFinishing=$isFinishing")
-        if (isFinishing) {
-            TerminalSessionRepository.removeSessionsForWindow(viewModel.windowId)
-        }
     }
 
     companion object {
