@@ -16,6 +16,7 @@
 package com.android.virtualization.terminal.new2.ui
 
 import android.app.Activity
+import android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
@@ -60,8 +61,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.virtualization.terminal.Application
@@ -95,6 +101,11 @@ fun MainScreen(viewModel: MainViewModel) {
     val activity = context as Activity
     val settingsViewModel: SettingsViewModel =
         viewModel(viewModelStoreOwner = activity as androidx.lifecycle.ViewModelStoreOwner)
+    val configuration = LocalConfiguration.current
+    val isLargeScreen = configuration.screenWidthDp >= 600 && configuration.screenHeightDp >= 600
+    val isFreeformWindow =
+        configuration.windowConfiguration.windowingMode == WINDOWING_MODE_FREEFORM
+    val showAsDialog = isLargeScreen || isFreeformWindow
 
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
     // Handle snackbar messages from MainViewModel, such as theme import errors via
@@ -151,12 +162,35 @@ fun MainScreen(viewModel: MainViewModel) {
                     }
             }
 
-            AnimatedVisibility(
-                visible = showSettings && !isFontAdjustMode,
-                enter = slideInHorizontally(initialOffsetX = { it }),
-                exit = slideOutHorizontally(targetOffsetX = { it }),
-            ) {
-                SettingsScreen(onBack = { viewModel.setShowSettings(false) })
+            if (showAsDialog) {
+                if (showSettings && !isFontAdjustMode) {
+                    Dialog(
+                        onDismissRequest = { viewModel.setShowSettings(false) },
+                        properties = DialogProperties(usePlatformDefaultWidth = false),
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.7f)
+                                    .fillMaxHeight(0.8f),
+                                shape = MaterialTheme.shapes.extraLarge,
+                            ) {
+                                SettingsScreen(onBack = { viewModel.setShowSettings(false) })
+                            }
+                        }
+                    }
+                }
+            } else {
+                AnimatedVisibility(
+                    visible = showSettings && !isFontAdjustMode,
+                    enter = slideInHorizontally(initialOffsetX = { it }),
+                    exit = slideOutHorizontally(targetOffsetX = { it }),
+                ) {
+                    SettingsScreen(onBack = { viewModel.setShowSettings(false) })
+                }
             }
 
             if (isFontAdjustMode) {
