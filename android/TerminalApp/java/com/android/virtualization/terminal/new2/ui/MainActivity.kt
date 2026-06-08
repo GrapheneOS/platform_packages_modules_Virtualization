@@ -129,6 +129,8 @@ class MainActivity : ComponentActivity() {
             "android.virtualization.terminal.action.OPEN_SETTINGS_PORT"
         const val ACTION_OPEN_SETTINGS_KEEP_AWAKE =
             "android.virtualization.terminal.action.OPEN_SETTINGS_KEEP_AWAKE"
+        const val ACTION_PROMPT_GLOBAL_PORT_FORWARDING =
+            "android.virtualization.terminal.action.PROMPT_GLOBAL_PORT_FORWARDING"
         const val EXTRA_CONFIG_PATH = "com.android.virtualization.terminal.EXTRA_CONFIG_PATH"
     }
 }

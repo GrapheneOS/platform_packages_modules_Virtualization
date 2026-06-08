@@ -139,8 +139,13 @@ internal class DebianService(
 
     private fun updateListeningPorts() {
         val activePorts: Set<Int> = portsStateManager.getActivePorts()
-        val enabledPorts: Set<Int> = portsStateManager.getEnabledPorts()
-        val ports = activePorts.filter { enabledPorts.contains(it) }.toIntArray()
+        val ports =
+            activePorts
+                .filter { port ->
+                    val comm = portsStateManager.getActivePortInfo(port)?.comm ?: ""
+                    portsStateManager.isPortAllowed(port, comm)
+                }
+                .toIntArray()
         ForwarderHost.updateListeningPorts(ports)
     }
 }

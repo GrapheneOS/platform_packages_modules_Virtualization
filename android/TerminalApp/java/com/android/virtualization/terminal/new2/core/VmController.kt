@@ -119,6 +119,18 @@ object VmController {
         _guestAgentController.value?.enablePortForwarding(port, enable)
     }
 
+    fun enableTransientAppPorts(comm: String, ports: IntArray?) {
+        _guestAgentController.value?.enableTransientAppPorts(comm, ports)
+    }
+
+    fun enablePersistedApp(comm: String): Int {
+        return _guestAgentController.value?.enablePersistedApp(comm) ?: 0
+    }
+
+    fun updateEnabledApp(comm: String, enabled: Boolean) {
+        _guestAgentController.value?.updateEnabledApp(comm, enabled)
+    }
+
     val graphicsAccelerationType: GraphicsManager.AccelerationType
         get() = GraphicsManager.getInstance(context).accelerationType
 
@@ -333,7 +345,9 @@ object VmController {
                         val bridge =
                             AndroidToVmBridge(
                                 vmCid = virtualMachine!!.cid,
-                                errorCallback = { message -> _vmState.value = VmState.Error(message) },
+                                errorCallback = { message ->
+                                    _vmState.value = VmState.Error(message)
+                                },
                             )
                         val bridgePort = bridge.start()
                         if (bridgePort == null) {

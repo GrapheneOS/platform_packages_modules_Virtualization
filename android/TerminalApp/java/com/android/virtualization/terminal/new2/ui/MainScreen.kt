@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -53,6 +54,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -64,19 +66,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.Surface
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -99,9 +93,15 @@ fun MainScreen(viewModel: MainViewModel) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val installState by Installer.installState.collectAsStateWithLifecycle()
     val showSettings by viewModel.showSettings.collectAsStateWithLifecycle()
+    val showGlobalForwardingDialog by
+        viewModel.showGlobalForwardingDialog.collectAsStateWithLifecycle()
     val isFontAdjustMode by viewModel.isFontAdjustMode.collectAsStateWithLifecycle()
     val isFullscreen by viewModel.isFullscreen.collectAsStateWithLifecycle()
     val hasMandatoryPermissions by viewModel.hasMandatoryPermissions.collectAsStateWithLifecycle()
+
+    if (showGlobalForwardingDialog) {
+        GlobalForwardingDialog(viewModel = viewModel)
+    }
 
     var lastValidState by remember { mutableStateOf<MainUiState>(MainUiState.Ready) }
     if (uiState !is MainUiState.Error) {
@@ -185,9 +185,7 @@ fun MainScreen(viewModel: MainViewModel) {
                             contentAlignment = Alignment.Center,
                         ) {
                             Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth(0.7f)
-                                    .fillMaxHeight(0.8f),
+                                modifier = Modifier.fillMaxWidth(0.7f).fillMaxHeight(0.8f),
                                 shape = MaterialTheme.shapes.extraLarge,
                             ) {
                                 SettingsScreen(onBack = { viewModel.setShowSettings(false) })
@@ -480,4 +478,23 @@ fun TerminalOverflowMenu(viewModel: MainViewModel) {
             )
         }
     }
+}
+
+@Composable
+fun GlobalForwardingDialog(viewModel: MainViewModel) {
+    AlertDialog(
+        onDismissRequest = { viewModel.setGlobalForwardingDialog(false) },
+        title = { Text(stringResource(R.string.dialog_global_forwarding_title)) },
+        text = { Text(stringResource(R.string.dialog_global_forwarding_message)) },
+        confirmButton = {
+            TextButton(onClick = { viewModel.enableGlobalAutoForwarding() }) {
+                Text(stringResource(android.R.string.ok))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { viewModel.setGlobalForwardingDialog(false) }) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        },
+    )
 }
