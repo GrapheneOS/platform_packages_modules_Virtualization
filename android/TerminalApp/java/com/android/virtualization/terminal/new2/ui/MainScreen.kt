@@ -335,16 +335,15 @@ private suspend fun handleError(
 }
 
 @Composable
-fun FontAdjustOverlay(
-    viewModel: MainViewModel,
-    settingsViewModel: SettingsViewModel
-) {
+fun FontAdjustOverlay(viewModel: MainViewModel, settingsViewModel: SettingsViewModel) {
     val fontSize by settingsViewModel.fontSize.collectAsStateWithLifecycle()
     // Back up the initial font size when the overlay is first displayed.
     val initialFontSize = remember { fontSize }
     var textValue by remember(fontSize) { mutableStateOf(fontSize.toString()) }
     val currentParsedSize = textValue.toIntOrNull()
-    val isError = currentParsedSize == null || currentParsedSize !in SettingsViewModel.MIN_FONT_SIZE..SettingsViewModel.MAX_FONT_SIZE
+    val isError =
+        currentParsedSize == null ||
+            currentParsedSize !in SettingsViewModel.MIN_FONT_SIZE..SettingsViewModel.MAX_FONT_SIZE
 
     AlertDialog(
         onDismissRequest = {
@@ -370,12 +369,11 @@ fun FontAdjustOverlay(
                             }
                         }
                     },
-                    enabled = currentParsedSize != null && currentParsedSize > SettingsViewModel.MIN_FONT_SIZE,
+                    enabled =
+                        currentParsedSize != null &&
+                            currentParsedSize > SettingsViewModel.MIN_FONT_SIZE,
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Remove,
-                        contentDescription = "Decrease",
-                    )
+                    Icon(imageVector = Icons.Default.Remove, contentDescription = "Decrease")
                 }
 
                 // Manual size text field
@@ -385,7 +383,11 @@ fun FontAdjustOverlay(
                         if (newValue.isEmpty() || newValue.all { it.isDigit() }) {
                             textValue = newValue
                             newValue.toIntOrNull()?.let {
-                                if (it in SettingsViewModel.MIN_FONT_SIZE..SettingsViewModel.MAX_FONT_SIZE) {
+                                if (
+                                    it in
+                                        SettingsViewModel.MIN_FONT_SIZE..SettingsViewModel
+                                                .MAX_FONT_SIZE
+                                ) {
                                     settingsViewModel.setFontSize(it)
                                 }
                             }
@@ -394,7 +396,8 @@ fun FontAdjustOverlay(
                     isError = isError,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.width(80.dp).padding(horizontal = 8.dp),
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center),
+                    textStyle =
+                        MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center),
                     singleLine = true,
                 )
 
@@ -409,12 +412,11 @@ fun FontAdjustOverlay(
                             }
                         }
                     },
-                    enabled = currentParsedSize != null && currentParsedSize < SettingsViewModel.MAX_FONT_SIZE,
+                    enabled =
+                        currentParsedSize != null &&
+                            currentParsedSize < SettingsViewModel.MAX_FONT_SIZE,
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Increase",
-                    )
+                    Icon(imageVector = Icons.Default.Add, contentDescription = "Increase")
                 }
             }
         },
@@ -422,7 +424,9 @@ fun FontAdjustOverlay(
             TextButton(
                 onClick = {
                     currentParsedSize?.let {
-                        if (it in SettingsViewModel.MIN_FONT_SIZE..SettingsViewModel.MAX_FONT_SIZE) {
+                        if (
+                            it in SettingsViewModel.MIN_FONT_SIZE..SettingsViewModel.MAX_FONT_SIZE
+                        ) {
                             settingsViewModel.setFontSize(it)
                         }
                     }

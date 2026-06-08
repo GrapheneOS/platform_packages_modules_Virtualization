@@ -20,6 +20,7 @@ android_library {
         "java/**/*.java",
         "java/**/*.kt",
     ],
+    resource_dirs: ["res"],
     manifest: "AndroidManifest.xml",
     asset_dirs: [
         "assets",
@@ -71,6 +72,7 @@ android_library {
 android_app {
     name: "VmTerminalApp",
     defaults: ["VmTerminalAppDefaults"],
+    resource_dirs: ["res"],
     static_libs: ["VmTerminalApp.impl"],
     jni_libs: [
         "libforwarder_host_jni",

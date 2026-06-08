@@ -177,7 +177,11 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
         if (Build.isDebuggable()) {
             customConfigPath = intent.getStringExtra(MainActivity.EXTRA_CONFIG_PATH)
         }
-        if (intent.action == MainActivity.ACTION_OPEN_SETTINGS_PORT) {
+        if (intent.action == MainActivity.ACTION_NEW_WINDOW) {
+            Log.d("MainViewModel", "Launched via NEW_WINDOW shortcut")
+        } else if (intent.action == MainActivity.ACTION_OPEN_SETTINGS) {
+            _showSettings.value = true
+        } else if (intent.action == MainActivity.ACTION_OPEN_SETTINGS_PORT) {
             _settingsRequest.value = SettingsDestination.PortControl
             _showSettings.value = true
         } else if (intent.action == MainActivity.ACTION_OPEN_SETTINGS_KEEP_AWAKE) {
