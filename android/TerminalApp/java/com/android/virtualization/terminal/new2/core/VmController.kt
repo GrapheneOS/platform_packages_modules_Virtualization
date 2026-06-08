@@ -210,7 +210,17 @@ object VmController {
                     val configPath =
                         if (customConfigPath != null) java.nio.file.Paths.get(customConfigPath)
                         else image.configPath
-                    val json = ConfigJson.from(context, configPath)
+                    // TODO(b/519937376): Investigate VM hang during split-screen when hugepages is
+                    // enabled.
+                    // Force disable hugepages to prevent VM hang during split screen.
+                    // 1. Symptom: Entering split-screen mode triggers 'khugepaged' thread inside
+                    // guest kernel
+                    //    to consume 100% CPU, freezing the VM and locking console access.
+                    // 2. Reason for overriding in code: To support backward compatibility with
+                    // already
+                    //    deployed guest images that might still have hugepages enabled in their
+                    // vm_config.json.
+                    val json = ConfigJson.from(context, configPath).disableHugepages()
                     val effectiveUseVirtioConsole =
                         json.use_virtio_console
                             ?: (consoleType == SettingsViewModel.CONSOLE_TYPE_VIRTIO_CONSOLE)

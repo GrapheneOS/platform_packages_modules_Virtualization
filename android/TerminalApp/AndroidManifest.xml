@@ -48,8 +48,8 @@
         android:name=".Application">
         <activity android:name=".new2.ui.MainActivity"
                   android:exported="true"
-                  android:launchMode="singleTask"
-                  android:documentLaunchMode="intoExisting"
+                  android:launchMode="standard"
+                  android:documentLaunchMode="always"
                   android:configChanges="keyboard|keyboardHidden|navigation|uiMode|fontScale|density"
                   android:windowSoftInputMode="adjustResize"
                   android:label="@string/app_name">

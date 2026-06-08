@@ -15,6 +15,7 @@
  */
 package com.android.virtualization.terminal.new2.core
 
+import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,51 +25,45 @@ import kotlinx.coroutines.flow.asStateFlow
  * currently selected session.
  */
 object TerminalSessionRepository {
-    private val _sessions = MutableStateFlow<List<TerminalSession>>(listOf(TerminalSession()))
+    private val _sessions = MutableStateFlow<List<TerminalSession>>(emptyList())
     val sessions: StateFlow<List<TerminalSession>> = _sessions.asStateFlow()
 
-    private val _selectedSessionId = MutableStateFlow(_sessions.value.first().id)
-    val selectedSessionId: StateFlow<String> = _selectedSessionId.asStateFlow()
-
-    /** Adds a new terminal session and selects it. */
-    fun addSession() {
-        val newSession = TerminalSession()
+    /** Adds a new terminal session for a window and returns its ID. */
+    fun addSession(windowId: String): String {
+        val newSession = TerminalSession(windowId = windowId)
+        Log.d("TerminalSessionRepo", "addSession: windowId=$windowId, sessionId=${newSession.id}")
         val currentList = _sessions.value.toMutableList()
         currentList.add(newSession)
         _sessions.value = currentList
-        _selectedSessionId.value = newSession.id
+        return newSession.id
     }
 
-    /** Removes a session by ID. If it was selected, selects another one. */
+    /** Removes a session by ID. */
     fun removeSession(id: String) {
+        Log.d("TerminalSessionRepo", "removeSession: id=$id")
         val currentList = _sessions.value.toMutableList()
         val index = currentList.indexOfFirst { it.id == id }
         if (index == -1) return
 
         currentList.removeAt(index)
         _sessions.value = currentList
-
-        if (currentList.isEmpty()) {
-            return
-        }
-
-        if (_selectedSessionId.value == id) {
-            val newIndex = if (index > 0) index - 1 else 0
-            _selectedSessionId.value = currentList[newIndex].id
-        }
     }
 
-    /** Selects a session by ID. */
-    fun selectSession(id: String) {
-        if (_sessions.value.any { it.id == id }) {
-            _selectedSessionId.value = id
-        }
+    /** Removes all sessions associated with a window. */
+    fun removeSessionsForWindow(windowId: String) {
+        Log.d("TerminalSessionRepo", "removeSessionsForWindow: windowId=$windowId")
+        val currentList = _sessions.value.toMutableList()
+        currentList.removeAll { it.windowId == windowId }
+        _sessions.value = currentList
     }
 
-    /** Resets the sessions to a single new session. */
-    fun reset() {
-        val newSession = TerminalSession()
-        _sessions.value = listOf(newSession)
-        _selectedSessionId.value = newSession.id
+    /** Resets the sessions to a single new session for a specific window. */
+    fun reset(windowId: String) {
+        Log.d("TerminalSessionRepo", "reset: windowId=$windowId")
+        val newSession = TerminalSession(windowId = windowId)
+        val currentList = _sessions.value.toMutableList()
+        currentList.removeAll { it.windowId == windowId }
+        currentList.add(newSession)
+        _sessions.value = currentList
     }
 }

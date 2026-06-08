@@ -17,4 +17,4 @@ package com.android.virtualization.terminal.new2.core
 
 import java.util.UUID
 
-data class TerminalSession(val id: String = UUID.randomUUID().toString())
+data class TerminalSession(val id: String = UUID.randomUUID().toString(), val windowId: String)
