@@ -121,7 +121,7 @@ public class MicrodroidCanaryTest extends BaseTargetPreparer {
         final String errorMessage =
                 "Failed to launch Microdroid "
                         + (protectedVm ? "pVM" : "VM")
-                        + ". Check device logcat."
+                        + ". Check device logcat or host log."
                         + " You can search by name of the VM: 'microdroid_canary_test'";
         try {
             microdroid =
