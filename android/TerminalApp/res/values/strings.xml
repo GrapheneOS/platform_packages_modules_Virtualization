@@ -369,20 +369,22 @@
     <!-- ================================================================= -->
 
     <!-- Settings menu title for theming options [CHAR LIMIT=none] -->
-    <string name="settings_theming_title">Theming</string>
+    <string name="settings_theming_title">Appearance</string>
+    <!-- Header title for color scheme [CHAR LIMIT=none] -->
+    <string name="settings_color_scheme_title">Color scheme</string>
     <!-- Label for dark mode theme selection [CHAR LIMIT=none] -->
-    <string name="settings_theming_dark_title">Dark Theme</string>
+    <string name="settings_theming_dark_title">Dark</string>
     <!-- Label for light mode theme selection [CHAR LIMIT=none] -->
-    <string name="settings_theming_light_title">Light Theme</string>
+    <string name="settings_theming_light_title">Light</string>
     <!-- Option to use the theme selected for dark mode [CHAR LIMIT=none] -->
     <string name="settings_theming_follow_dark">Use theme selected for Dark mode</string>
     <!-- Option to use the theme selected for light mode [CHAR LIMIT=none] -->
     <string name="settings_theming_follow_light">Use theme selected for Light mode</string>
 
     <!-- Button to download themes from terminalcolors.com [CHAR LIMIT=none] -->
-    <string name="settings_theming_btn_download">Download more themes</string>
+    <string name="settings_theming_btn_download">Download more color schemes</string>
     <!-- Hint shown below the download button to guide users to Alacritty themes [CHAR LIMIT=none] -->
-    <string name="settings_theming_download_hint">Please download themes in Alacritty format.</string>
+    <string name="settings_theming_download_hint">Please download color schemes in Alacritty format.</string>
 
     <!-- Content description for delete theme button [CHAR LIMIT=none] -->
 
@@ -406,6 +408,8 @@
     <!-- Label for the intent filter that imports terminal themes [CHAR LIMIT=none] -->
     <string name="settings_theming_intent_label">Import terminal theme</string>
 
+    <!-- Header title for font options [CHAR LIMIT=none] -->
+    <string name="settings_font_title">Font</string>
     <!-- Settings menu title for font size [CHAR LIMIT=none] -->
     <string name="settings_font_size_title">Font size</string>
     <!-- Label for font size slider/input [CHAR LIMIT=none] -->
