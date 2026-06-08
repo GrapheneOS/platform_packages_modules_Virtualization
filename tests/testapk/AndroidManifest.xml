@@ -27,7 +27,7 @@
         <package android:name="com.android.microdroid.test_enc_store_kek_on_ce" />
         <package android:name="com.android.microdroid.test_alternate_tenant" />
     </queries>
-    <application />
+    <application android:debuggable="true" />
     <instrumentation android:name="androidx.test.runner.AndroidJUnitRunner"
         android:targetPackage="com.android.microdroid.test"
         android:label="Microdroid Test" />

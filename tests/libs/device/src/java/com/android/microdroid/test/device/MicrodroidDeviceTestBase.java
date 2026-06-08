@@ -237,32 +237,57 @@ public abstract class MicrodroidDeviceTestBase {
                     "Deletion of all existing Vms requested, but VM directory does not exist"
                             + vmDir);
         }
-        VirtualMachineManager vmm = getVirtualMachineManager();
-        if (vmm == null) {
-            Log.w(TAG, "VirtualMachineManager is not available");
-            return;
-        }
+
+        // Files.newDirectoryStream doesn't pass the O_CLOEXEC flag to the open syscall. This means
+        // that the opened fd will be passed to the virtmgr, which will try to take ownership of it
+        // and will get an selinux denial.
+        // To avoid these denials we first collect the list of the VM names and only then call into
+        // virtmgr.
+        List<String> vmNames = new ArrayList<>();
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(vmDir)) {
             // Iterate over all the VM directories to find names of the VM
             for (Path entry : stream) {
                 if (Files.isDirectory(entry)) {
                     // subdirectoryName is the vm name!
                     String name = entry.getFileName().toString();
-                    VirtualMachine vm = vmm.get(name);
-                    if (vm != null) {
-                        try {
-                            vm.close();
-                        } catch (Exception ignored) {
-                        }
-                    }
-                    vmm.delete(name);
-                    Log.i(TAG, "Deletion an existing VM " + name);
+                    vmNames.add(name);
                 }
             }
-            vmm.testOnlyClearCache();
         } catch (Exception e) {
-            Log.e(TAG, "Deletion of existing VMs by the app failed " + e);
+            Log.e(TAG, "Failed to collect list of VM names");
         }
+
+        VirtualMachineManager vmm = getVirtualMachineManager();
+        if (vmm == null) {
+            Log.w(TAG, "VirtualMachineManager is not available");
+            return;
+        }
+
+        for (String name : vmNames) {
+            VirtualMachine vm;
+            try {
+                vm = vmm.get(name);
+            } catch (VirtualMachineException e) {
+                Log.w(TAG, "Failed to get VM " + name, e);
+                continue;
+            }
+            if (vm == null) {
+                Log.w(TAG, "VirtualMachineManager doesn't know about VM " + name);
+                continue;
+            }
+            try {
+                vm.close();
+            } catch (Exception e) {
+                Log.w(TAG, "Failed to close VM " + name, e);
+            }
+            try {
+                vmm.delete(name);
+                Log.i(TAG, "Deleted VM " + name);
+            } catch (Exception e) {
+                Log.w(TAG, "Failed to delete VM " + name, e);
+            }
+        }
+        vmm.testOnlyClearCache();
     }
 
     public void prepareTestSetup(boolean protectedVm, String os) {
