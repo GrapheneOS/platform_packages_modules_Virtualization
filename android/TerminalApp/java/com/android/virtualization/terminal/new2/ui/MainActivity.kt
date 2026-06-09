@@ -19,6 +19,7 @@ import android.app.Activity
 import android.content.Intent
 import android.media.MediaScannerConnection
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -35,6 +36,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.android.virtualization.terminal.new2.core.TerminalSessionRepository
 import com.android.virtualization.terminal.new2.ui.main.MainViewModel
 
 class MainActivity : ComponentActivity() {
@@ -111,11 +113,24 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    override fun onDestroy() {
+        super.onDestroy()
+        val viewModel = androidx.lifecycle.ViewModelProvider(this)[MainViewModel::class.java]
+        Log.d("MainActivity", "onDestroy: windowId=${viewModel.windowId}, isFinishing=$isFinishing")
+        if (isFinishing) {
+            TerminalSessionRepository.removeSessionsForWindow(viewModel.windowId)
+        }
+    }
+
     companion object {
+        const val ACTION_NEW_WINDOW = "android.virtualization.terminal.action.NEW_WINDOW"
+        const val ACTION_OPEN_SETTINGS = "android.virtualization.terminal.action.OPEN_SETTINGS"
         const val ACTION_OPEN_SETTINGS_PORT =
             "android.virtualization.terminal.action.OPEN_SETTINGS_PORT"
         const val ACTION_OPEN_SETTINGS_KEEP_AWAKE =
             "android.virtualization.terminal.action.OPEN_SETTINGS_KEEP_AWAKE"
+        const val ACTION_PROMPT_GLOBAL_PORT_FORWARDING =
+            "android.virtualization.terminal.action.PROMPT_GLOBAL_PORT_FORWARDING"
         const val EXTRA_CONFIG_PATH = "com.android.virtualization.terminal.EXTRA_CONFIG_PATH"
     }
 }

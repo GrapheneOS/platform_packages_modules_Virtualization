@@ -26,11 +26,16 @@ data class ActivePort(val port: Int, val comm: String)
  * PortsStateManager is responsible for communicating with shared preferences and managing state of
  * ports.
  */
-class PortsStateManager private constructor(private val sharedPref: SharedPreferences) {
+class PortsStateManager
+private constructor(
+    private val sharedPref: SharedPreferences,
+    private val appPref: SharedPreferences,
+) {
     private val lock = Any()
 
     @GuardedBy("lock") private val activePorts: MutableMap<Int, ActivePort> = hashMapOf()
 
+    // Retained for backward compatibility with previously saved legacy port numbers.
     @GuardedBy("lock")
     private val enabledPorts: MutableSet<Int> =
         sharedPref
@@ -41,6 +46,24 @@ class PortsStateManager private constructor(private val sharedPref: SharedPrefer
             .map { it.key.toIntOrNull() }
             .filterNotNull()
             .toMutableSet()
+
+    @GuardedBy("lock")
+    private val transientEnabledAppPorts: MutableMap<String, MutableSet<Int>> = hashMapOf()
+
+    @GuardedBy("lock")
+    private val enabledApps: MutableSet<String> =
+        appPref
+            .getAll()
+            .entries
+            .filterIsInstance<MutableMap.MutableEntry<String, Int>>()
+            .filter {
+                it.value and FLAG_ENABLED == FLAG_ENABLED && it.key != KEY_ALWAYS_ALLOW_APP_COUNT
+            }
+            .map { it.key }
+            .toMutableSet()
+
+    @GuardedBy("lock")
+    private var alwaysAllowAppCount: Int = appPref.getInt(KEY_ALWAYS_ALLOW_APP_COUNT, 0)
 
     @GuardedBy("lock") private val listeners: MutableSet<Listener> = hashSetOf()
 
@@ -59,6 +82,20 @@ class PortsStateManager private constructor(private val sharedPref: SharedPrefer
     fun getEnabledPorts(): Set<Int> {
         synchronized(lock) {
             return HashSet<Int>(enabledPorts)
+        }
+    }
+
+    fun getEnabledApps(): Set<String> {
+        synchronized(lock) {
+            return HashSet<String>(enabledApps)
+        }
+    }
+
+    fun isPortAllowed(port: Int, comm: String): Boolean {
+        synchronized(lock) {
+            return enabledPorts.contains(port) ||
+                enabledApps.contains(comm) ||
+                transientEnabledAppPorts[comm]?.contains(port) == true
         }
     }
 
@@ -81,6 +118,59 @@ class PortsStateManager private constructor(private val sharedPref: SharedPrefer
             } else {
                 enabledPorts.remove(port)
             }
+        }
+        notifyPortsStateUpdated(getActivePorts(), getActivePorts())
+    }
+
+    fun enableTransientAppPorts(comm: String, ports: IntArray?) {
+        if (comm.isEmpty() || ports == null) return
+        synchronized(lock) {
+            val set = transientEnabledAppPorts.getOrPut(comm) { hashSetOf() }
+            ports.forEach { set.add(it) }
+        }
+        notifyPortsStateUpdated(getActivePorts(), getActivePorts())
+    }
+
+    fun clearTransientAppPorts() {
+        synchronized(lock) { transientEnabledAppPorts.clear() }
+        notifyPortsStateUpdated(getActivePorts(), getActivePorts())
+    }
+
+    // TODO(b/520179474): Migrate SharedPreferences to DataStore to prevent UI thread jank during
+    // I/O.
+    fun enablePersistedApp(comm: String): Int {
+        if (comm.isEmpty()) return 0
+        var count = 0
+        synchronized(lock) {
+            alwaysAllowAppCount++
+            count = alwaysAllowAppCount
+
+            val editor = appPref.edit()
+            editor.putInt(comm, FLAG_ENABLED)
+            editor.putInt(KEY_ALWAYS_ALLOW_APP_COUNT, count)
+            editor.apply()
+
+            enabledApps.add(comm)
+        }
+        notifyPortsStateUpdated(getActivePorts(), getActivePorts())
+        return count
+    }
+
+    fun updateEnabledApp(comm: String, enabled: Boolean) {
+        if (comm.isEmpty()) return
+        synchronized(lock) {
+            val editor = appPref.edit()
+            editor.putInt(comm, if (enabled) FLAG_ENABLED else 0)
+            if (enabled) {
+                enabledApps.add(comm)
+            } else {
+                if (enabledApps.remove(comm)) {
+                    alwaysAllowAppCount = maxOf(0, alwaysAllowAppCount - 1)
+                    editor.putInt(KEY_ALWAYS_ALLOW_APP_COUNT, alwaysAllowAppCount)
+                }
+                transientEnabledAppPorts.remove(comm)
+            }
+            editor.apply()
         }
         notifyPortsStateUpdated(getActivePorts(), getActivePorts())
     }
@@ -118,6 +208,8 @@ class PortsStateManager private constructor(private val sharedPref: SharedPrefer
 
     companion object {
         private const val PREFS_NAME = ".PORTS"
+        private const val PREFS_APP_NAME = ".PORTS_BY_APP"
+        private const val KEY_ALWAYS_ALLOW_APP_COUNT = "always_allow_app_count"
         private const val FLAG_ENABLED = 1
 
         private var instance: PortsStateManager? = null
@@ -130,7 +222,12 @@ class PortsStateManager private constructor(private val sharedPref: SharedPrefer
                         context.getPackageName() + PREFS_NAME,
                         Context.MODE_PRIVATE,
                     )
-                instance = PortsStateManager(sharedPref)
+                val appPref =
+                    context.getSharedPreferences(
+                        context.getPackageName() + PREFS_APP_NAME,
+                        Context.MODE_PRIVATE,
+                    )
+                instance = PortsStateManager(sharedPref, appPref)
             }
             return instance!!
         }

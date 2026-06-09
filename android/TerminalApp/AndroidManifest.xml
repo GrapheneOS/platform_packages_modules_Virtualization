@@ -48,7 +48,7 @@
         android:name=".Application">
         <activity android:name=".new2.ui.MainActivity"
                   android:exported="true"
-                  android:launchMode="singleTask"
+                  android:launchMode="standard"
                   android:documentLaunchMode="intoExisting"
                   android:configChanges="keyboard|keyboardHidden|navigation|uiMode|fontScale|density"
                   android:windowSoftInputMode="adjustResize"
@@ -84,6 +84,9 @@
                 <data android:mimeType="application/toml" />
                 <data android:pathSuffix=".toml" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
         <property
             android:name="android.window.PROPERTY_ACTIVITY_EMBEDDING_SPLITS_ENABLED"
