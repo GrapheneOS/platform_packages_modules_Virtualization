@@ -20,6 +20,7 @@ mod device_assignment;
 mod maintenance;
 mod remote_provisioning;
 mod rkpvm;
+pub(crate) mod usb;
 
 use crate::aidl::{
     TEMPORARY_DIRECTORY, VirtualizationServiceInternal, is_remote_provisioning_hal_declared,

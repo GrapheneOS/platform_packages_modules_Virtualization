@@ -756,64 +756,35 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
 
     fn openUsbDevice(&self, vendor_product: &str) -> binder::Result<ParcelFileDescriptor> {
         check_manage_virtual_machine_usb()?;
-        let parts: Vec<&str> = vendor_product.splitn(2, ':').collect();
-        if parts.len() != 2 {
-            return Err(Status::new_exception_str(
-                ExceptionCode::ILLEGAL_ARGUMENT,
-                Some("Expected vendor:product hex string (e.g. 18d1:27a7)"),
-            ))
-            .with_log();
-        }
-        let vid = u16::from_str_radix(parts[0], 16).map_err(|_| {
-            Status::new_exception_str(ExceptionCode::ILLEGAL_ARGUMENT, Some("Invalid vendor ID"))
-        })?;
-        let pid = u16::from_str_radix(parts[1], 16).map_err(|_| {
-            Status::new_exception_str(ExceptionCode::ILLEGAL_ARGUMENT, Some("Invalid product ID"))
-        })?;
+        let (vid, pid) = crate::usb::parse_vid_pid(vendor_product)
+            .map_err(|e| Status::new_exception_str(ExceptionCode::ILLEGAL_ARGUMENT, Some(&e)))?;
 
-        // Scan sysfs to find the USB device path.
-        let sysfs = std::path::Path::new("/sys/bus/usb/devices");
-        let entries = std::fs::read_dir(sysfs).map_err(|e| {
-            Status::new_exception_str(
+        match crate::usb::find_usb_dev_path(vid, pid) {
+            Ok(Some(dev_path)) => {
+                let file = std::fs::OpenOptions::new()
+                    .read(true)
+                    .write(true)
+                    .open(&dev_path)
+                    .map_err(|e| {
+                        Status::new_exception_str(
+                            ExceptionCode::SERVICE_SPECIFIC,
+                            Some(&format!("Failed to open USB device {}: {e}", dev_path.display())),
+                        )
+                    })?;
+                info!("Opened USB device {} at {}", vendor_product, dev_path.display());
+                Ok(ParcelFileDescriptor::new(file))
+            }
+            Ok(None) => Err(Status::new_exception_str(
                 ExceptionCode::SERVICE_SPECIFIC,
-                Some(&format!("Failed to read sysfs: {e}")),
-            )
-        })?;
-        for entry in entries.flatten() {
-            let ep = entry.path();
-            let name = entry.file_name();
-            let ns = name.to_string_lossy();
-            if ns.contains(':') || ns.starts_with("usb") {
-                continue;
-            }
-            let Ok(rv) = std::fs::read_to_string(ep.join("idVendor")) else { continue };
-            let Ok(rp) = std::fs::read_to_string(ep.join("idProduct")) else { continue };
-            let Ok(v) = u16::from_str_radix(rv.trim(), 16) else { continue };
-            let Ok(p) = u16::from_str_radix(rp.trim(), 16) else { continue };
-            if v == vid && p == pid {
-                let Ok(bus_s) = std::fs::read_to_string(ep.join("busnum")) else { continue };
-                let Ok(dev_s) = std::fs::read_to_string(ep.join("devnum")) else { continue };
-                let Ok(bus) = bus_s.trim().parse::<u32>() else { continue };
-                let Ok(dev) = dev_s.trim().parse::<u32>() else { continue };
-                let dev_path = format!("/dev/bus/usb/{bus:03}/{dev:03}");
-                let file =
-                    std::fs::OpenOptions::new().read(true).write(true).open(&dev_path).map_err(
-                        |e| {
-                            Status::new_exception_str(
-                                ExceptionCode::SERVICE_SPECIFIC,
-                                Some(&format!("Failed to open USB device {dev_path}: {e}")),
-                            )
-                        },
-                    )?;
-                info!("Opened USB device {} at {}", vendor_product, dev_path);
-                return Ok(ParcelFileDescriptor::new(file));
-            }
+                Some(&format!("USB device {} not found", vendor_product)),
+            ))
+            .with_log(),
+            Err(e) => Err(Status::new_exception_str(
+                ExceptionCode::SERVICE_SPECIFIC,
+                Some(&format!("Failed to scan sysfs: {e}")),
+            ))
+            .with_log(),
         }
-        Err(Status::new_exception_str(
-            ExceptionCode::SERVICE_SPECIFIC,
-            Some(&format!("USB device {} not found", vendor_product)),
-        ))
-        .with_log()
     }
 
     fn deleteTapInterface(&self, tap_fd: &ParcelFileDescriptor) -> binder::Result<()> {
