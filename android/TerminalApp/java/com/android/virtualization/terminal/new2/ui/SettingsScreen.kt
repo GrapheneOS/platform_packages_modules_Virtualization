@@ -131,7 +131,7 @@ enum class KeepAwakeDuration(val minutes: Int, val stringRes: Int) {
     }
 }
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+@OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(onBack: () -> Unit, viewModel: MainViewModel = viewModel()) {
     val navigator = rememberListDetailPaneScaffoldNavigator<SettingsDestination>()
@@ -171,8 +171,52 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: MainViewModel = viewModel()) {
         }
     }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    val titleRes =
+                        if (isMobileMode && navigator.currentDestination?.contentKey != null) {
+                            navigator.currentDestination?.contentKey?.title ?: R.string.settings_title
+                        } else {
+                            R.string.settings_title
+                        }
+                    Text(stringResource(titleRes))
+                },
+                navigationIcon = {
+                    if (isMobileMode) {
+                        IconButton(
+                            onClick = {
+                                if (navigator.canNavigateBack()) {
+                                    scope.launch { navigator.navigateBack() }
+                                } else {
+                                    onBack()
+                                }
+                            }
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.settings_btn_back_desc),
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    if (!isMobileMode) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = stringResource(R.string.notif_action_close),
+                            )
+                        }
+                    }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+    ) { innerPadding ->
         NavigableListDetailPaneScaffold(
+            modifier = Modifier.padding(innerPadding),
             navigator = navigator,
             listPane = {
                 AnimatedPane {
@@ -185,9 +229,6 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: MainViewModel = viewModel()) {
                         },
                         selectedItem =
                             navigator.currentDestination?.contentKey as? SettingsDestination,
-                        isMobileMode = isMobileMode,
-                        onBack = onBack,
-                        snackbarHostState = snackbarHostState,
                     )
                 }
             },
@@ -199,8 +240,6 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: MainViewModel = viewModel()) {
                     if (destination != null) {
                         SettingsDetailPane(
                             destination = destination,
-                            isMobileMode = isMobileMode,
-                            onBack = { scope.launch { navigator.navigateBack() } },
                             onCloseSettings = onBack,
                             snackbarHostState = snackbarHostState,
                         )
@@ -211,92 +250,44 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: MainViewModel = viewModel()) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsListPane(
     destinations: List<SettingsDestination>,
     onItemClick: (SettingsDestination) -> Unit,
     selectedItem: SettingsDestination?,
-    isMobileMode: Boolean,
-    onBack: () -> Unit,
-    snackbarHostState: SnackbarHostState,
 ) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings_title)) },
-                navigationIcon = {
-                    if (isMobileMode) {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.settings_btn_back_desc),
-                            )
-                        }
-                    }
-                },
+    LazyColumn {
+        items(destinations) { item ->
+            val isSelected = selectedItem == item
+            ListItem(
+                headlineContent = { Text(stringResource(item.title)) },
+                leadingContent = { Icon(imageVector = item.icon, contentDescription = null) },
+                modifier = Modifier.clickable { onItemClick(item) },
+                colors =
+                    ListItemDefaults.colors(
+                        containerColor =
+                            if (isSelected) MaterialTheme.colorScheme.secondaryContainer
+                            else MaterialTheme.colorScheme.surface
+                    ),
             )
-        },
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-    ) { innerPadding ->
-        LazyColumn(modifier = Modifier.padding(innerPadding)) {
-            items(destinations) { item ->
-                val isSelected = selectedItem == item
-                ListItem(
-                    headlineContent = { Text(stringResource(item.title)) },
-                    leadingContent = { Icon(imageVector = item.icon, contentDescription = null) },
-                    modifier = Modifier.clickable { onItemClick(item) },
-                    colors =
-                        ListItemDefaults.colors(
-                            containerColor =
-                                if (isSelected) MaterialTheme.colorScheme.secondaryContainer
-                                else MaterialTheme.colorScheme.surface
-                        ),
-                )
-                HorizontalDivider()
-            }
+            HorizontalDivider()
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsDetailPane(
     destination: SettingsDestination,
-    isMobileMode: Boolean,
-    onBack: () -> Unit,
     onCloseSettings: () -> Unit,
     snackbarHostState: SnackbarHostState,
 ) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(destination.title)) },
-                navigationIcon = {
-                    if (isMobileMode) {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.settings_btn_back_desc),
-                            )
-                        }
-                    }
-                },
-                actions = {
-                    if (!isMobileMode) {
-                        IconButton(onClick = onCloseSettings) {
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription = stringResource(R.string.notif_action_close),
-                            )
-                        }
-                    }
-                },
-            )
-        },
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-    ) { innerPadding ->
-        Box(modifier = Modifier.padding(innerPadding)) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Text(
+            text = stringResource(destination.title),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp),
+        )
+        Box(modifier = Modifier.weight(1f)) {
             when (destination) {
                 SettingsDestination.PortControl -> PortControlPage()
                 SettingsDestination.Theming -> ThemingPage(snackbarHostState)
