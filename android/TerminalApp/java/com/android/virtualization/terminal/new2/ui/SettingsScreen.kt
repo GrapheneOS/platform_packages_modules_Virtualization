@@ -37,6 +37,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DisplaySettings
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Palette
@@ -184,6 +185,7 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: MainViewModel = viewModel()) {
                         },
                         selectedItem =
                             navigator.currentDestination?.contentKey as? SettingsDestination,
+                        isMobileMode = isMobileMode,
                         onBack = onBack,
                         snackbarHostState = snackbarHostState,
                     )
@@ -215,6 +217,7 @@ fun SettingsListPane(
     destinations: List<SettingsDestination>,
     onItemClick: (SettingsDestination) -> Unit,
     selectedItem: SettingsDestination?,
+    isMobileMode: Boolean,
     onBack: () -> Unit,
     snackbarHostState: SnackbarHostState,
 ) {
@@ -223,11 +226,13 @@ fun SettingsListPane(
             TopAppBar(
                 title = { Text(stringResource(R.string.settings_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.settings_btn_back_desc),
-                        )
+                    if (isMobileMode) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.settings_btn_back_desc),
+                            )
+                        }
                     }
                 },
             )
@@ -273,6 +278,16 @@ fun SettingsDetailPane(
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(R.string.settings_btn_back_desc),
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    if (!isMobileMode) {
+                        IconButton(onClick = onCloseSettings) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = stringResource(R.string.notif_action_close),
                             )
                         }
                     }
