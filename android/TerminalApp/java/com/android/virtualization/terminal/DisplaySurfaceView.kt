@@ -195,6 +195,9 @@ class DisplaySurfaceView(context: Context, attrs: AttributeSet?) : SurfaceView(c
 
     inner class InputConnection : BaseInputConnection(this, false) {
         override fun sendKeyEvent(event: KeyEvent): Boolean {
+            if (event.scanCode != 0) {
+                return super.sendKeyEvent(event)
+            }
             if (event.isShiftPressed || shouldSyntheticallyPressShift(event)) {
                 virtualMachine.sendKeyEvent(HARDWARE_KEYCODE_SHIFT, true)
             }
