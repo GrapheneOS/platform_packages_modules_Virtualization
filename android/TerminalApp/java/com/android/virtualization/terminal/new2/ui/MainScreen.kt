@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -54,7 +53,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -180,17 +178,7 @@ fun MainScreen(viewModel: MainViewModel) {
                         onDismissRequest = { viewModel.setShowSettings(false) },
                         properties = DialogProperties(usePlatformDefaultWidth = false),
                     ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(0.7f).fillMaxHeight(0.8f),
-                                shape = MaterialTheme.shapes.extraLarge,
-                            ) {
-                                SettingsScreen(onBack = { viewModel.setShowSettings(false) })
-                            }
-                        }
+                        SettingsScreen(onBack = { viewModel.setShowSettings(false) })
                     }
                 }
             } else {

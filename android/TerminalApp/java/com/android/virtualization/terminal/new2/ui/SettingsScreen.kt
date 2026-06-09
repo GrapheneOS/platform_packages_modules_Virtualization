@@ -26,10 +26,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
@@ -171,82 +173,173 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: MainViewModel = viewModel()) {
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    val titleRes =
-                        if (isMobileMode && navigator.currentDestination?.contentKey != null) {
-                            navigator.currentDestination?.contentKey?.title ?: R.string.settings_title
-                        } else {
-                            R.string.settings_title
-                        }
-                    Text(stringResource(titleRes))
-                },
-                navigationIcon = {
-                    if (isMobileMode) {
-                        IconButton(
-                            onClick = {
-                                if (navigator.canNavigateBack()) {
-                                    scope.launch { navigator.navigateBack() }
-                                } else {
-                                    onBack()
-                                }
-                            }
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.settings_btn_back_desc),
-                            )
-                        }
-                    }
-                },
-                actions = {
-                    if (!isMobileMode) {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription = stringResource(R.string.notif_action_close),
-                            )
-                        }
-                    }
-                },
-            )
+    SettingsContainer(isMobileMode = isMobileMode) {
+        Scaffold(
+            topBar = { SettingsTopBar(isMobileMode, navigator, onBack) },
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        ) { innerPadding ->
+            if (isMobileMode) {
+                SettingsMobileLayout(
+                    modifier = Modifier.padding(innerPadding),
+                    destinations = destinations,
+                    navigator = navigator,
+                    onBack = onBack,
+                    snackbarHostState = snackbarHostState,
+                )
+            } else {
+                SettingsLargeLayout(
+                    modifier = Modifier.padding(innerPadding),
+                    destinations = destinations,
+                    navigator = navigator,
+                    onBack = onBack,
+                    snackbarHostState = snackbarHostState,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> SettingsTopBar(
+    isMobileMode: Boolean,
+    navigator: ThreePaneScaffoldNavigator<T>,
+    onBack: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    TopAppBar(
+        title = {
+            val titleRes =
+                if (isMobileMode && navigator.currentDestination?.contentKey != null) {
+                    (navigator.currentDestination?.contentKey as? SettingsDestination)?.title
+                        ?: R.string.settings_title
+                } else {
+                    R.string.settings_title
+                }
+            Text(stringResource(titleRes))
         },
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-    ) { innerPadding ->
-        NavigableListDetailPaneScaffold(
-            modifier = Modifier.padding(innerPadding),
-            navigator = navigator,
-            listPane = {
-                AnimatedPane {
-                    SettingsListPane(
-                        destinations = destinations,
-                        onItemClick = { item ->
-                            scope.launch {
-                                navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, item)
-                            }
-                        },
-                        selectedItem =
-                            navigator.currentDestination?.contentKey as? SettingsDestination,
+        navigationIcon = {
+            if (isMobileMode) {
+                IconButton(
+                    onClick = {
+                        if (navigator.canNavigateBack()) {
+                            scope.launch { navigator.navigateBack() }
+                        } else {
+                            onBack()
+                        }
+                    }
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.settings_btn_back_desc),
                     )
                 }
-            },
-            detailPane = {
-                AnimatedPane {
-                    val destination =
-                        (navigator.currentDestination?.contentKey as? SettingsDestination)
-                            ?: if (!isMobileMode) destinations.firstOrNull() else null
-                    if (destination != null) {
-                        SettingsDetailPane(
-                            destination = destination,
-                            onCloseSettings = onBack,
-                            snackbarHostState = snackbarHostState,
-                        )
-                    }
+            }
+        },
+        actions = {
+            if (!isMobileMode) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = stringResource(R.string.notif_action_close),
+                    )
                 }
-            },
-        )
+            }
+        },
+    )
+}
+
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+@Composable
+private fun SettingsMobileLayout(
+    modifier: Modifier = Modifier,
+    destinations: List<SettingsDestination>,
+    navigator: ThreePaneScaffoldNavigator<Any>,
+    onBack: () -> Unit,
+    snackbarHostState: SnackbarHostState,
+) {
+    val scope = rememberCoroutineScope()
+    NavigableListDetailPaneScaffold(
+        modifier = modifier,
+        navigator = navigator,
+        listPane = {
+            AnimatedPane {
+                SettingsListPane(
+                    destinations = destinations,
+                    onItemClick = { item ->
+                        scope.launch {
+                            navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, item)
+                        }
+                    },
+                    selectedItem = navigator.currentDestination?.contentKey as? SettingsDestination,
+                )
+            }
+        },
+        detailPane = {
+            AnimatedPane {
+                val destination = navigator.currentDestination?.contentKey as? SettingsDestination
+                if (destination != null) {
+                    SettingsDetailPane(
+                        destination = destination,
+                        onCloseSettings = onBack,
+                        snackbarHostState = snackbarHostState,
+                    )
+                }
+            }
+        },
+    )
+}
+
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+@Composable
+private fun SettingsLargeLayout(
+    modifier: Modifier = Modifier,
+    destinations: List<SettingsDestination>,
+    navigator: ThreePaneScaffoldNavigator<Any>,
+    onBack: () -> Unit,
+    snackbarHostState: SnackbarHostState,
+) {
+    val scope = rememberCoroutineScope()
+    Row(modifier = modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Box(modifier = Modifier.width(200.dp).padding(start = 16.dp, top = 8.dp, bottom = 8.dp)) {
+            SettingsListPane(
+                destinations = destinations,
+                onItemClick = { item ->
+                    scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, item) }
+                },
+                selectedItem =
+                    (navigator.currentDestination?.contentKey as? SettingsDestination)
+                        ?: destinations.firstOrNull(),
+            )
+        }
+        Box(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+            val destination =
+                (navigator.currentDestination?.contentKey as? SettingsDestination)
+                    ?: destinations.firstOrNull()
+            if (destination != null) {
+                SettingsDetailPane(
+                    destination = destination,
+                    onCloseSettings = onBack,
+                    snackbarHostState = snackbarHostState,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsContainer(isMobileMode: Boolean, content: @Composable () -> Unit) {
+    if (isMobileMode) {
+        Surface(modifier = Modifier.fillMaxSize(), content = content)
+    } else {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(0.7f).fillMaxHeight(0.8f),
+                shape = MaterialTheme.shapes.extraLarge,
+                shadowElevation = 32.dp,
+                content = content,
+            )
+        }
     }
 }
 
