@@ -153,8 +153,18 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
     private val _errorEvent = MutableSharedFlow<MainUiState.ErrorHandler>(replay = 1)
     val errorEvent: SharedFlow<MainUiState.ErrorHandler> = _errorEvent.asSharedFlow()
 
+    // Replay 1 event to ensure closeWindow is delivered reliably even if
+    // LaunchedEffect subscribes after the event is emitted.
+    private val _closeWindow =
+        MutableSharedFlow<Unit>(
+            replay = 1,
+            onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
+        )
+    val closeWindow: SharedFlow<Unit> = _closeWindow.asSharedFlow()
+
     private var lastOomNotificationTime = 0L
     private val OOM_NOTIFICATION_THROTTLE_MS = 5000L
+    private var isClosing = false
 
     private fun emitErrorEvent(handler: MainUiState.ErrorHandler) {
         if (handler is MainUiState.ErrorHandler.OomError) {
@@ -301,6 +311,9 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
 
     fun closeTab(id: String) {
         TerminalSessionRepository.removeSession(id)
+        if (TerminalSessionRepository.sessions.value.none { it.windowId == windowId }) {
+            isClosing = true
+        }
     }
 
     fun selectTab(id: String) {
@@ -382,6 +395,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
     }
 
     fun restartVm() {
+        if (isClosing) return
         hasVmEverStarted = false
         TerminalSessionRepository.reset(windowId)
         if (VmController.vmState.value is VmState.Rebooting) {
@@ -393,7 +407,11 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
 
     override fun onCleared() {
         super.onCleared()
-        VmController.stop()
+        TerminalSessionRepository.removeSessionsForWindow(windowId)
+        // Stop the VM only when all sessions across all windows are cleared.
+        if (TerminalSessionRepository.sessions.value.isEmpty()) {
+            VmController.stop()
+        }
     }
 
     init {
@@ -406,10 +424,20 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
             TerminalSessionRepository.addSession(windowId)
         }
 
+        // Observe tabs to automatically close the activity when its last tab is removed.
+        // Use 'hasHadTabs' flag to ignore initial empty emission before addSession() completes.
         viewModelScope.launch {
+            var hasHadTabs = false
             tabs.collect { currentTabs ->
+                if (currentTabs.isNotEmpty()) {
+                    hasHadTabs = true
+                }
                 if (currentTabs.isEmpty()) {
                     _selectedTabId.value = null
+                    if (hasHadTabs) {
+                        isClosing = true
+                        _closeWindow.emit(Unit)
+                    }
                 } else if (
                     _selectedTabId.value == null ||
                         currentTabs.none { it.id == _selectedTabId.value }
