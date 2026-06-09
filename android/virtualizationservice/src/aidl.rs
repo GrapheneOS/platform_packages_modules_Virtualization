@@ -31,12 +31,13 @@ use android_vs_internal::aidl::android::system::virtualizationservice_internal;
 use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IAssignableDeviceGuard::{IAssignableDeviceGuard, BnAssignableDeviceGuard};
 use android_system_virtualizationservice::aidl::android::system::virtualizationservice::AssignableDeviceSelector::AssignableDeviceSelector;
 use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IVfioBindingGuard::IVfioBindingGuard;
+use crate::usb::UsbState;
 use anyhow::{anyhow, ensure, Context, Result};
 use avflog::LogResult;
 use binder::binder_impl::IBinderInternal;
 use binder::{
-    self, wait_for_interface, DeathRecipient, ExceptionCode, IBinder, Interface, IntoBinderResult,
-    ParcelFileDescriptor, Status, StatusCode, Strong,
+    self, wait_for_interface, DeathRecipient, ExceptionCode, IBinder, Interface,
+    IntoBinderResult, ParcelFileDescriptor, Status, StatusCode, Strong,
 };
 use der::Reader;
 use libc::{VMADDR_CID_HOST, VMADDR_CID_HYPERVISOR, VMADDR_CID_LOCAL};
@@ -206,6 +207,7 @@ pub struct VirtualizationServiceInternal {
     state: Arc<Mutex<GlobalState>>,
     display_service_set: Arc<Condvar>,
     shutdown_monitor: Arc<Mutex<ShutdownMonitor>>,
+    usb_state: Arc<Mutex<UsbState>>,
 }
 
 impl VirtualizationServiceInternal {
@@ -214,6 +216,7 @@ impl VirtualizationServiceInternal {
             state: Arc::new(Mutex::new(GlobalState::new())),
             display_service_set: Arc::new(Condvar::new()),
             shutdown_monitor: Arc::new(Mutex::new(ShutdownMonitor::new())),
+            usb_state: Arc::new(Mutex::new(UsbState::new())),
         };
 
         let service_clone = service.clone();
@@ -469,11 +472,12 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
     ) -> binder::Result<()> {
         check_manage_access()?;
         let state_weak = Arc::downgrade(&self.state);
+        let usb_state_weak = Arc::downgrade(&self.usb_state);
         let condvar = self.display_service_set.clone();
         self.state
             .lock()
             .unwrap()
-            .register_virtual_machine(cid as Cid, vm, state_weak, condvar)
+            .register_virtual_machine(cid as Cid, vm, state_weak, usb_state_weak, condvar)
             .or_binder_exception(ExceptionCode::ILLEGAL_STATE)
     }
 
@@ -483,7 +487,7 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
             .state
             .lock()
             .unwrap()
-            .unregister_virtual_machine(cid as Cid)
+            .unregister_virtual_machine(cid as Cid, &self.usb_state)
             .or_binder_exception(ExceptionCode::ILLEGAL_STATE);
         self.display_service_set.notify_all();
         res
@@ -756,8 +760,9 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
 
     fn openUsbDevice(&self, vendor_product: &str) -> binder::Result<ParcelFileDescriptor> {
         check_manage_virtual_machine_usb()?;
-        let (vid, pid) = crate::usb::parse_vid_pid(vendor_product)
-            .map_err(|e| Status::new_exception_str(ExceptionCode::ILLEGAL_ARGUMENT, Some(&e)))?;
+        let (vid, pid) = crate::usb::parse_vid_pid(vendor_product).map_err(|e| {
+            Status::new_exception_str(ExceptionCode::ILLEGAL_ARGUMENT, Some(&e.to_string()))
+        })?;
 
         match crate::usb::find_usb_dev_path(vid, pid) {
             Ok(Some(dev_path)) => {
@@ -785,6 +790,53 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
             ))
             .with_log(),
         }
+    }
+
+    fn registerUsbWatcher(
+        &self,
+        cid: i32,
+        vendor_product_specs: Option<&[Option<String>]>,
+    ) -> binder::Result<()> {
+        check_manage_virtual_machine_usb()?;
+        let cid = cid as Cid;
+        let parsed: Vec<(u16, u16)> = vendor_product_specs
+            .unwrap_or(&[])
+            .iter()
+            .filter_map(|s| s.as_deref())
+            .map(|s| crate::usb::parse_vid_pid(s).map_err(|e| anyhow::anyhow!(e)))
+            .collect::<Result<Vec<_>>>()
+            .map_err(|e| {
+                Status::new_exception_str(ExceptionCode::ILLEGAL_ARGUMENT, Some(&e.to_string()))
+            })?;
+
+        info!("registerUsbWatcher cid={cid} specs={parsed:04x?}");
+
+        {
+            let mut usb_state = self.usb_state.lock().unwrap();
+            if parsed.is_empty() {
+                usb_state.usb_watchers.remove(&cid);
+                usb_state.pending_attaches.retain(|(c, _, _), _| *c != cid);
+                usb_state.attached_devices.remove(&cid);
+            } else {
+                usb_state.usb_watchers.insert(cid, parsed.clone());
+            }
+        }
+
+        if parsed.is_empty() {
+            return Ok(());
+        }
+
+        // virtmgr only calls us after onGuestAgentRegistered fires, so the guest XHCI driver
+        // has already initialised its event ring. Sweep any already-plugged devices now;
+        // later plug events are handled by ensure_usb_hotplug_loop.
+        crate::usb::ensure_usb_hotplug_loop(self.state.clone(), self.usb_state.clone());
+        crate::usb::spawn_usb_initial_sweep(
+            self.state.clone(),
+            self.usb_state.clone(),
+            cid,
+            parsed,
+        );
+        Ok(())
     }
 
     fn deleteTapInterface(&self, tap_fd: &ParcelFileDescriptor) -> binder::Result<()> {
@@ -924,9 +976,9 @@ impl IAssignableDeviceGuard for AssignableDeviceGuard {
 /// The mutable state of the VirtualizationServiceInternal. There should only be one instance
 /// of this struct.
 #[derive(Default)]
-struct GlobalState {
+pub(crate) struct GlobalState {
     /// List of VMs currently running.
-    virtual_machines: HashMap<Cid, (Strong<dyn IVirtualMachine>, DeathRecipient)>,
+    pub(crate) virtual_machines: HashMap<Cid, (Strong<dyn IVirtualMachine>, DeathRecipient)>,
 
     /// State relating to secrets held by (optional) Secretkeeper instance on behalf of VMs.
     sk_state: Option<maintenance::State>,
@@ -1002,6 +1054,7 @@ impl GlobalState {
         cid: Cid,
         vm: &Strong<dyn IVirtualMachine>,
         state_weak: Weak<Mutex<GlobalState>>,
+        usb_state_weak: Weak<Mutex<UsbState>>,
         condvar: Arc<Condvar>,
     ) -> Result<()> {
         let vm_clone = vm.clone();
@@ -1022,6 +1075,12 @@ impl GlobalState {
 
             state.virtual_machines.remove(&cid);
             state.display_services.remove(&cid);
+            if let Some(usb_state) = usb_state_weak.upgrade() {
+                let mut usb_state = usb_state.lock().unwrap();
+                usb_state.usb_watchers.remove(&cid);
+                usb_state.pending_attaches.retain(|(c, _, _), _| *c != cid);
+                usb_state.attached_devices.remove(&cid);
+            }
             condvar.notify_all();
             info!("Virtual machine with CID {cid} unregistered due to death");
 
@@ -1040,8 +1099,17 @@ impl GlobalState {
         Ok(())
     }
 
-    fn unregister_virtual_machine(&mut self, cid: Cid) -> Result<()> {
-        self.display_services.remove(&cid);
+    fn unregister_virtual_machine(
+        &mut self,
+        cid: Cid,
+        usb_state: &Arc<Mutex<UsbState>>,
+    ) -> Result<()> {
+        {
+            let mut usb_state = usb_state.lock().unwrap();
+            usb_state.usb_watchers.remove(&cid);
+            usb_state.pending_attaches.retain(|(c, _, _), _| *c != cid);
+            usb_state.attached_devices.remove(&cid);
+        }
         if self.virtual_machines.remove(&cid).is_some() {
             info!("Virtual machine with CID {cid} unregistered");
             let temp_dir = format!("{TEMPORARY_DIRECTORY}/{cid}").into();

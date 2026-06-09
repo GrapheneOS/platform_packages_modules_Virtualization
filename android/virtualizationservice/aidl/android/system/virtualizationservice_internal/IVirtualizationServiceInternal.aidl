@@ -149,6 +149,18 @@ interface IVirtualizationServiceInternal {
     ParcelFileDescriptor openUsbDevice(String vendorProduct);
 
     /**
+     * Register a list of USB vendor:product specs for hot-plug auto-attach to the VM with the
+     * given {@code cid}. Any currently-plugged matches are attached immediately; later plug
+     * events are attached as they arrive. Pass an empty array (or call with null) to disable.
+     *
+     * Cleanup is automatic when the VM's DeathRecipient fires.
+     *
+     * @param cid the VM's CID.
+     * @param vendorProductSpecs vendor:product hex strings (e.g. ["18d1:27a7"]).
+     */
+    void registerUsbWatcher(in int cid, in @nullable String[] vendorProductSpecs);
+
+    /**
      * Account the caller for the corresponding Secretkeeper entry.
      * @param id Identifier for the secret held in Secretkeeper for the caller
      */

@@ -52,7 +52,7 @@ use std::fmt;
 use std::fs::File;
 use std::io::{Read, Seek};
 use std::mem;
-use std::os::unix::io::{AsFd, FromRawFd, IntoRawFd, OwnedFd};
+use std::os::unix::io::{AsFd, AsRawFd, FromRawFd, IntoRawFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::sync::{Arc, Condvar, LazyLock, Mutex};
@@ -184,6 +184,11 @@ impl VmState {
 
             // If this fails and returns an error, `self` will be left in the `Failed` state.
             let child = Arc::new(runner::run_vm(config.command)?);
+            // The USB watcher list is registered with virtualizationservice from
+            // registerGuestAgent (in virtualmachine/aidl.rs) once the guest agent reports in,
+            // because crosvm's XHCI emulation can't deliver port events until the guest
+            // kernel XHCI driver has initialised its event ring. Attaching earlier would
+            // burn through hub ports.
 
             // It is too late to add a system API to control the ballooning behavior, so we
             // automically enable it only when the payload is granted
@@ -478,6 +483,9 @@ pub struct VmInstance {
     shared_memory_handler: Mutex<SharedMemoryHandler>,
     /// States of host directories shared with the guest.
     pub shared_directories: Mutex<Vec<SharedDirectoryState>>,
+    /// VID:PID specs to register with virtualizationservice once the guest agent reports
+    /// in. Empty means no USB devices wanted by this VM.
+    pub usb_watch_specs: Vec<Option<String>>,
 }
 
 impl fmt::Display for VmInstance {
@@ -513,6 +521,7 @@ impl VmInstance {
             .ok()
             .flatten()
             .map_or_else(|| format!("{requester_uid}"), |u| u.name);
+        let usb_watch_specs = config.usb_watch_specs.clone();
         let instance = VmInstance {
             vm_state: Mutex::new(VmState::NotStarted { config: Box::new(config) }),
             vm_state_changed_condvar: Condvar::new(),
@@ -542,6 +551,7 @@ impl VmInstance {
             host_console_name: Mutex::new(None),
             shared_memory_handler: Mutex::new(SharedMemoryHandler::new()),
             shared_directories: Mutex::new(Vec::new()),
+            usb_watch_specs,
         };
         info!("{} created", &instance);
         Ok(instance)
@@ -1290,6 +1300,43 @@ impl VmInstance {
             })
             .collect())
     }
+
+    pub fn attach_usb_device_fd(&self, device_fd: &ParcelFileDescriptor) -> Result<()> {
+        let cloned = device_fd.as_ref().try_clone()?;
+        let dev_path = PathBuf::from(format!("/proc/self/fd/{}", cloned.as_raw_fd()));
+        info!("attach_usb_device_fd: dev_path={}", dev_path.display());
+        let result = vm_control::client::do_usb_attach(&self.crosvm_control_socket_path, &dev_path)
+            .map_err(|e| anyhow!("do_usb_attach error: {e:?}"))?;
+        match result {
+            vm_control::UsbControlResult::Ok { port } => {
+                info!("USB attached at port {port}");
+                Ok(())
+            }
+            other => bail!("do_usb_attach returned non-Ok variant: {other:?}"),
+        }
+    }
+
+    pub fn detach_usb_devices_by_vid_pid(&self, vendor_id: u16, product_id: u16) -> Result<()> {
+        let socket_path = &self.crosvm_control_socket_path;
+        let listing = vm_control::client::do_usb_list(socket_path)
+            .map_err(|e| anyhow!("do_usb_list error: {e:?}"))?;
+        let devices = match listing {
+            vm_control::UsbControlResult::Devices(devs) => devs,
+            other => bail!("do_usb_list returned non-Devices variant: {other:?}"),
+        };
+        for d in devices.iter().filter(|d| d.valid()) {
+            if d.vendor_id == vendor_id && d.product_id == product_id {
+                info!(
+                    "detach_usb_devices_by_vid_pid: detaching port={} {:04x}:{:04x}",
+                    d.port, d.vendor_id, d.product_id
+                );
+                if let Err(e) = vm_control::client::do_usb_detach(socket_path, d.port) {
+                    warn!("do_usb_detach(port={}) failed: {e:?}", d.port);
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 /// All information needed for running crosvm
@@ -1301,6 +1348,9 @@ pub struct CrosvmConfig {
     pub protected: bool,
     pub detect_hangup: bool,
     pub command: CrosvmCommand,
+    /// VID:PID specs to hand to virtualizationservice for USB hot-plug auto-attach
+    /// once crosvm is up. Empty means "no USB devices wanted".
+    pub usb_watch_specs: Vec<Option<String>>,
 }
 
 /// Shared path between host and guest VM.
