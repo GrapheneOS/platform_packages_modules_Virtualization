@@ -393,6 +393,7 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
     LaunchedEffect(tabId, storedImeVisibility, terminalUiState) {
         if (terminalUiState is TerminalUiState.Ready) {
             terminalView.post {
+                terminalView.requestFocus()
                 if (storedImeVisibility) {
                     terminalView.showSoftInput()
                 } else {
@@ -468,6 +469,7 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
                                             resetToggledKeys()
                                         }
                                     }
+                                    post { requestFocus() }
                                 }
                             }
                         )
