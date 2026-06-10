@@ -64,24 +64,42 @@ where
         .spawn()?;
     let stdout = cmd.stdout.take().context("Failed to get stdout of tcpstates")?;
     let mut lines = BufReader::new(stdout).lines();
+
+    // Example output from tcpstates-libbpf:
+    // SKADDR           PID    COMM             LADDR           LPORT ...
+    // ffff8881002b8000 1234   HTTP Client      127.0.0.1       8080  ...
     let header_line = lines.next_line().await?.ok_or(anyhow!("Failed to get header line"))?;
-    let header: Vec<_> = header_line.split_whitespace().collect();
-    let lport = header
+    // 1. Detect column starting offsets by calculating relative slice pointers.
+    let base_ptr = header_line.as_ptr() as usize;
+    let mut col_starts: Vec<usize> =
+        header_line.split_whitespace().map(|w| (w.as_ptr() as usize) - base_ptr).collect();
+    col_starts.push(header_line.len()); // Virtual end for the last column
+
+    // 2. Find fixed-width boundaries for the COMM column.
+    let (comm_start, comm_end) = col_starts
+        .windows(2)
+        .find_map(|w| {
+            let (start, end) = (w[0], w[1]);
+            let name = header_line[start..end].trim();
+            (name == "COMM" || name == "C-COMM").then_some((start, end))
+        })
+        .ok_or_else(|| anyhow!("Failed to find COMM column from header"))?;
+
+    // 3. Fields after COMM are parsed as whitespace-separated (not fixed-width) to robustly handle
+    //    long data overflow (e.g. IPv6 addresses) in LADDR.
+    let rest_cols: Vec<_> = header_line[comm_end..].split_whitespace().collect();
+    let lport = rest_cols
         .iter()
-        .position(|col| *col == "LPORT")
-        .ok_or(anyhow!("Failed to find LPORT from header"))?;
-    let rport = header
+        .position(|&col| col == "LPORT")
+        .ok_or_else(|| anyhow!("Failed to find LPORT from header"))?;
+    let rport = rest_cols
         .iter()
-        .position(|col| *col == "RPORT")
-        .ok_or(anyhow!("Failed to find RPORT from header"))?;
-    let comm = header
+        .position(|&col| col == "RPORT")
+        .ok_or_else(|| anyhow!("Failed to find RPORT from header"))?;
+    let newstate = rest_cols
         .iter()
-        .position(|col| *col == "COMM")
-        .ok_or(anyhow!("Failed to find COMM from header"))?;
-    let newstate = header
-        .iter()
-        .position(|col| *col == "NEWSTATE")
-        .ok_or(anyhow!("Failed to find NEWSTATE from header"))?;
+        .position(|&col| col == "NEWSTATE")
+        .ok_or_else(|| anyhow!("Failed to find NEWSTATE from header"))?;
 
     debug!("Collecting already opened ports");
     let mut listening_ports: HashMap<_, _> = linux::net::get_listening_tcp4_ports_from_localhost()?
@@ -94,20 +112,30 @@ where
 
     debug!("Starting monitoring ports");
     while let Some(line) = lines.next_line().await? {
-        let items: Vec<_> = line.split_whitespace().collect();
+        if line.len() < comm_end {
+            continue;
+        }
+        // Extract COMM as fixed-width, but split the rest by whitespace
+        // to prevent field misalignment caused by column overflow.
+        let comm_str = line[comm_start..comm_end].trim().to_string();
+        let items: Vec<_> = line[comm_end..].split_whitespace().collect();
+
         let state = TcpState {
             lport: items
                 .get(lport)
-                .ok_or(anyhow!("Failed to find LPORT"))?
+                .ok_or_else(|| anyhow!("Failed to find LPORT"))?
                 .parse()
                 .context("Invalid LPORT format")?,
             rport: items
                 .get(rport)
-                .ok_or(anyhow!("Failed to find RPORT"))?
+                .ok_or_else(|| anyhow!("Failed to find RPORT"))?
                 .parse()
                 .context("Invalid RPORT format")?,
-            comm: items.get(comm).ok_or(anyhow!("Failed to find COMM"))?.to_string(),
-            newstate: items.get(newstate).ok_or(anyhow!("Failed to find NEWSTATE"))?.to_string(),
+            comm: comm_str,
+            newstate: items
+                .get(newstate)
+                .ok_or_else(|| anyhow!("Failed to find NEWSTATE"))?
+                .to_string(),
         };
         if !is_forwardable_port(state.lport) {
             continue;
