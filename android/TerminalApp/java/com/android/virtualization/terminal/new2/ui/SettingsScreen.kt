@@ -21,15 +21,21 @@ import android.icu.number.Precision
 import android.icu.text.MeasureFormat
 import android.icu.util.MeasureUnit
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
@@ -37,6 +43,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DisplaySettings
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Palette
@@ -47,14 +54,19 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -66,10 +78,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
 import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
+import androidx.compose.material3.adaptive.navigation.ThreePaneScaffoldNavigator
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -82,6 +96,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
@@ -130,7 +145,7 @@ enum class KeepAwakeDuration(val minutes: Int, val stringRes: Int) {
     }
 }
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+@OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(onBack: () -> Unit, viewModel: MainViewModel = viewModel()) {
     val navigator = rememberListDetailPaneScaffoldNavigator<SettingsDestination>()
@@ -170,118 +185,239 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: MainViewModel = viewModel()) {
         }
     }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        NavigableListDetailPaneScaffold(
-            navigator = navigator,
-            listPane = {
-                AnimatedPane {
-                    SettingsListPane(
-                        destinations = destinations,
-                        onItemClick = { item ->
-                            scope.launch {
-                                navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, item)
-                            }
-                        },
-                        selectedItem =
-                            navigator.currentDestination?.contentKey as? SettingsDestination,
-                        onBack = onBack,
-                        snackbarHostState = snackbarHostState,
-                    )
-                }
-            },
-            detailPane = {
-                AnimatedPane {
-                    val destination =
-                        (navigator.currentDestination?.contentKey as? SettingsDestination)
-                            ?: if (!isMobileMode) destinations.firstOrNull() else null
-                    if (destination != null) {
-                        SettingsDetailPane(
-                            destination = destination,
-                            isMobileMode = isMobileMode,
-                            onBack = { scope.launch { navigator.navigateBack() } },
-                            onCloseSettings = onBack,
-                            snackbarHostState = snackbarHostState,
-                        )
-                    }
-                }
-            },
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun SettingsListPane(
-    destinations: List<SettingsDestination>,
-    onItemClick: (SettingsDestination) -> Unit,
-    selectedItem: SettingsDestination?,
-    onBack: () -> Unit,
-    snackbarHostState: SnackbarHostState,
-) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.settings_btn_back_desc),
-                        )
-                    }
-                },
-            )
-        },
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-    ) { innerPadding ->
-        LazyColumn(modifier = Modifier.padding(innerPadding)) {
-            items(destinations) { item ->
-                val isSelected = selectedItem == item
-                ListItem(
-                    headlineContent = { Text(stringResource(item.title)) },
-                    leadingContent = { Icon(imageVector = item.icon, contentDescription = null) },
-                    modifier = Modifier.clickable { onItemClick(item) },
-                    colors =
-                        ListItemDefaults.colors(
-                            containerColor =
-                                if (isSelected) MaterialTheme.colorScheme.secondaryContainer
-                                else MaterialTheme.colorScheme.surface
-                        ),
+    SettingsContainer(isMobileMode = isMobileMode) {
+        Scaffold(
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            topBar = { SettingsTopBar(isMobileMode, navigator, onBack) },
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        ) { innerPadding ->
+            if (isMobileMode) {
+                SettingsMobileLayout(
+                    modifier = Modifier.padding(innerPadding),
+                    destinations = destinations,
+                    navigator = navigator,
+                    onBack = onBack,
+                    snackbarHostState = snackbarHostState,
                 )
-                HorizontalDivider()
+            } else {
+                SettingsLargeLayout(
+                    modifier = Modifier.padding(innerPadding),
+                    destinations = destinations,
+                    navigator = navigator,
+                    onBack = onBack,
+                    snackbarHostState = snackbarHostState,
+                )
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> SettingsTopBar(
+    isMobileMode: Boolean,
+    navigator: ThreePaneScaffoldNavigator<T>,
+    onBack: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    TopAppBar(
+        colors =
+            TopAppBarDefaults.topAppBarColors(
+                containerColor = androidx.compose.ui.graphics.Color.Transparent
+            ),
+        title = {
+            val titleRes =
+                if (isMobileMode && navigator.currentDestination?.contentKey != null) {
+                    (navigator.currentDestination?.contentKey as? SettingsDestination)?.title
+                        ?: R.string.settings_title
+                } else {
+                    R.string.settings_title
+                }
+            Text(stringResource(titleRes))
+        },
+        navigationIcon = {
+            if (isMobileMode) {
+                IconButton(
+                    onClick = {
+                        if (navigator.canNavigateBack()) {
+                            scope.launch { navigator.navigateBack() }
+                        } else {
+                            onBack()
+                        }
+                    }
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.settings_btn_back_desc),
+                    )
+                }
+            }
+        },
+        actions = {
+            if (!isMobileMode) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = stringResource(R.string.notif_action_close),
+                    )
+                }
+            }
+        },
+    )
+}
+
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+@Composable
+private fun SettingsMobileLayout(
+    modifier: Modifier = Modifier,
+    destinations: List<SettingsDestination>,
+    navigator: ThreePaneScaffoldNavigator<SettingsDestination>,
+    onBack: () -> Unit,
+    snackbarHostState: SnackbarHostState,
+) {
+    val scope = rememberCoroutineScope()
+    NavigableListDetailPaneScaffold(
+        modifier = modifier,
+        navigator = navigator,
+        listPane = {
+            AnimatedPane {
+                SettingsListPane(
+                    destinations = destinations,
+                    onItemClick = { item ->
+                        scope.launch {
+                            navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, item)
+                        }
+                    },
+                    selectedItem = navigator.currentDestination?.contentKey as? SettingsDestination,
+                    isMobileMode = true,
+                )
+            }
+        },
+        detailPane = {
+            AnimatedPane {
+                val destination = navigator.currentDestination?.contentKey as? SettingsDestination
+                if (destination != null) {
+                    SettingsDetailPane(
+                        destination = destination,
+                        onCloseSettings = onBack,
+                        snackbarHostState = snackbarHostState,
+                        isMobileMode = true,
+                    )
+                }
+            }
+        },
+    )
+}
+
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+@Composable
+private fun SettingsLargeLayout(
+    modifier: Modifier = Modifier,
+    destinations: List<SettingsDestination>,
+    navigator: ThreePaneScaffoldNavigator<SettingsDestination>,
+    onBack: () -> Unit,
+    snackbarHostState: SnackbarHostState,
+) {
+    val scope = rememberCoroutineScope()
+    Row(modifier = modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Box(modifier = Modifier.width(200.dp).padding(start = 16.dp, top = 8.dp, bottom = 8.dp)) {
+            SettingsListPane(
+                destinations = destinations,
+                onItemClick = { item ->
+                    scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, item) }
+                },
+                selectedItem =
+                    (navigator.currentDestination?.contentKey as? SettingsDestination)
+                        ?: destinations.firstOrNull(),
+            )
+        }
+        Box(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+            val destination =
+                (navigator.currentDestination?.contentKey as? SettingsDestination)
+                    ?: destinations.firstOrNull()
+            if (destination != null) {
+                SettingsDetailPane(
+                    destination = destination,
+                    onCloseSettings = onBack,
+                    snackbarHostState = snackbarHostState,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsContainer(isMobileMode: Boolean, content: @Composable () -> Unit) {
+    val containerColor =
+        if (isSystemInDarkTheme()) Color.Black else MaterialTheme.colorScheme.surfaceVariant
+    if (isMobileMode) {
+        Surface(modifier = Modifier.fillMaxSize(), color = containerColor, content = content)
+    } else {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(0.7f).fillMaxHeight(0.8f),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = containerColor,
+                shadowElevation = 32.dp,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                content = content,
+            )
+        }
+    }
+}
+
+@Composable
+fun SettingsListPane(
+    destinations: List<SettingsDestination>,
+    onItemClick: (SettingsDestination) -> Unit,
+    selectedItem: SettingsDestination?,
+    modifier: Modifier = Modifier,
+    isMobileMode: Boolean = false,
+) {
+    val padding =
+        if (isMobileMode) PaddingValues(horizontal = 16.dp) else PaddingValues(end = 12.dp)
+    LazyColumn(modifier = modifier.padding(padding)) {
+        items(destinations) { item ->
+            val isSelected = selectedItem == item
+            val cardColor =
+                if (isSystemInDarkTheme()) MaterialTheme.colorScheme.surfaceVariant
+                else MaterialTheme.colorScheme.surface
+            NavigationDrawerItem(
+                label = { Text(stringResource(item.title)) },
+                icon = { Icon(imageVector = item.icon, contentDescription = null) },
+                selected = isSelected,
+                onClick = { onItemClick(item) },
+                colors =
+                    NavigationDrawerItemDefaults.colors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        unselectedContainerColor = cardColor,
+                    ),
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
+        }
+    }
+}
+
 @Composable
 fun SettingsDetailPane(
     destination: SettingsDestination,
-    isMobileMode: Boolean,
-    onBack: () -> Unit,
     onCloseSettings: () -> Unit,
     snackbarHostState: SnackbarHostState,
+    modifier: Modifier = Modifier,
+    isMobileMode: Boolean = false,
 ) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(destination.title)) },
-                navigationIcon = {
-                    if (isMobileMode) {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.settings_btn_back_desc),
-                            )
-                        }
-                    }
-                },
+    val padding = if (isMobileMode) PaddingValues(horizontal = 16.dp) else PaddingValues()
+    Column(modifier = modifier.fillMaxSize().padding(padding)) {
+        if (!isMobileMode) {
+            Text(
+                text = stringResource(destination.title),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp),
             )
-        },
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-    ) { innerPadding ->
-        Box(modifier = Modifier.padding(innerPadding)) {
+        }
+        Box(modifier = Modifier.weight(1f)) {
             when (destination) {
                 SettingsDestination.PortControl -> PortControlPage()
                 SettingsDestination.Theming -> ThemingPage(snackbarHostState)
@@ -447,9 +583,9 @@ fun AdvancedPage(
         )
     }
 
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
-        item {
-            ListItem(
+    SettingsCard {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            SettingsListItem(
                 headlineContent = {
                     Text(stringResource(R.string.settings_display_resolution_title))
                 },
@@ -459,11 +595,9 @@ fun AdvancedPage(
                 },
                 modifier = Modifier.clickable { showResolutionDialog = true },
             )
-            HorizontalDivider()
-        }
-        if (VmController.isGraphicsAccelerationSupported) {
-            item {
-                ListItem(
+            if (VmController.isGraphicsAccelerationSupported) {
+                HorizontalDivider()
+                SettingsListItem(
                     headlineContent = { Text(stringResource(R.string.settings_graphics_title)) },
                     supportingContent = { Text(typeToName[currentType] ?: "") },
                     leadingContent = {
@@ -475,11 +609,9 @@ fun AdvancedPage(
                             showSelectionDialog = true
                         },
                 )
-                HorizontalDivider()
             }
-        }
-        item {
-            ListItem(
+            HorizontalDivider()
+            SettingsListItem(
                 headlineContent = { Text(stringResource(R.string.settings_advanced_memory_title)) },
                 supportingContent = { Text(formatMemorySize(currentMemoryMb)) },
                 leadingContent = {
@@ -488,9 +620,7 @@ fun AdvancedPage(
                 modifier = Modifier.clickable { settingsViewModel.setShowMemoryDialog(true) },
             )
             HorizontalDivider()
-        }
-        item {
-            ListItem(
+            SettingsListItem(
                 headlineContent = { Text(stringResource(R.string.settings_keep_awake_title)) },
                 supportingContent = { Text(formatKeepAwakeTime(keepAwakeMinutes)) },
                 leadingContent = {
@@ -499,9 +629,7 @@ fun AdvancedPage(
                 modifier = Modifier.clickable { settingsViewModel.setShowKeepAwakeDialog(true) },
             )
             HorizontalDivider()
-        }
-        item {
-            ListItem(
+            SettingsListItem(
                 headlineContent = { Text(stringResource(R.string.settings_console_type_title)) },
                 supportingContent = { Text(formatConsoleType(consoleType)) },
                 leadingContent = {
@@ -509,7 +637,6 @@ fun AdvancedPage(
                 },
                 modifier = Modifier.clickable { settingsViewModel.setShowConsoleTypeDialog(true) },
             )
-            HorizontalDivider()
         }
     }
 }
@@ -799,6 +926,7 @@ fun PortControlPage(settingsViewModel: SettingsViewModel = viewModel()) {
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
         floatingActionButton = {
             FloatingActionButton(onClick = { showAddDialog = true }) {
                 Icon(
@@ -806,25 +934,26 @@ fun PortControlPage(settingsViewModel: SettingsViewModel = viewModel()) {
                     contentDescription = stringResource(R.string.settings_port_btn_add),
                 )
             }
-        }
+        },
     ) { innerPadding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             item {
-                ListItem(
-                    headlineContent = {
-                        Text(stringResource(R.string.settings_port_auto_forward_title))
-                    },
-                    supportingContent = {
-                        Text(stringResource(R.string.settings_port_auto_forward_summary))
-                    },
-                    trailingContent = {
-                        Switch(
-                            checked = autoForwardEnabled,
-                            onCheckedChange = { settingsViewModel.setAutoForwardAllPorts(it) },
-                        )
-                    },
-                )
-                HorizontalDivider()
+                SettingsCard {
+                    SettingsListItem(
+                        headlineContent = {
+                            Text(stringResource(R.string.settings_port_auto_forward_title))
+                        },
+                        supportingContent = {
+                            Text(stringResource(R.string.settings_port_auto_forward_summary))
+                        },
+                        trailingContent = {
+                            Switch(
+                                checked = autoForwardEnabled,
+                                onCheckedChange = { settingsViewModel.setAutoForwardAllPorts(it) },
+                            )
+                        },
+                    )
+                }
             }
 
             if (ports.isEmpty()) {
@@ -842,22 +971,32 @@ fun PortControlPage(settingsViewModel: SettingsViewModel = viewModel()) {
                         Text(
                             text = stringResource(R.string.settings_port_title_active_ports),
                             style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
                         )
-                    }
-                    items(activePorts) { port ->
-                        val appName = if (port.name.isEmpty()) "unknown" else port.name
-                        ListItem(
-                            headlineContent = { Text("$appName (${port.port})") },
-                            trailingContent = {
-                                Switch(
-                                    checked = port.isForwarded,
-                                    onCheckedChange = { isChecked ->
-                                        VmController.enablePortForwarding(port.port, isChecked)
-                                    },
-                                )
-                            },
-                        )
+                        SettingsCard {
+                            Column {
+                                activePorts.forEachIndexed { index, port ->
+                                    val appName = if (port.name.isEmpty()) "unknown" else port.name
+                                    SettingsListItem(
+                                        headlineContent = { Text("$appName (${port.port})") },
+                                        trailingContent = {
+                                            Switch(
+                                                checked = port.isForwarded,
+                                                onCheckedChange = { isChecked ->
+                                                    VmController.enablePortForwarding(
+                                                        port.port,
+                                                        isChecked,
+                                                    )
+                                                },
+                                            )
+                                        },
+                                    )
+                                    if (index < activePorts.size - 1) {
+                                        HorizontalDivider()
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -866,37 +1005,50 @@ fun PortControlPage(settingsViewModel: SettingsViewModel = viewModel()) {
                         Text(
                             text = stringResource(R.string.settings_port_title_saved_ports),
                             style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
                         )
-                    }
-                    items(savedPorts) { port ->
-                        val appName = if (port.name.isEmpty()) "unknown" else port.name
-                        val label =
-                            if (port.port == -1) "$appName (any port)"
-                            else "$appName (${port.port})"
-                        ListItem(
-                            headlineContent = { Text(label) },
-                            trailingContent = {
-                                IconButton(
-                                    onClick = {
-                                        if (port.port == -1) {
-                                            VmController.updateEnabledApp(port.name, false)
-                                        } else {
-                                            VmController.enablePortForwarding(port.port, false)
-                                        }
-                                    }
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_close),
-                                        contentDescription =
-                                            stringResource(
-                                                R.string.settings_port_btn_delete,
-                                                port.port,
-                                            ),
+                        SettingsCard {
+                            Column {
+                                savedPorts.forEachIndexed { index, port ->
+                                    val appName = if (port.name.isEmpty()) "unknown" else port.name
+                                    val label =
+                                        if (port.port == -1) "$appName (any port)"
+                                        else "$appName (${port.port})"
+                                    SettingsListItem(
+                                        headlineContent = { Text(label) },
+                                        trailingContent = {
+                                            IconButton(
+                                                onClick = {
+                                                    if (port.port == -1) {
+                                                        VmController.updateEnabledApp(
+                                                            port.name,
+                                                            false,
+                                                        )
+                                                    } else {
+                                                        VmController.enablePortForwarding(
+                                                            port.port,
+                                                            false,
+                                                        )
+                                                    }
+                                                }
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.ic_close),
+                                                    contentDescription =
+                                                        stringResource(
+                                                            R.string.settings_port_btn_delete,
+                                                            port.port,
+                                                        ),
+                                                )
+                                            }
+                                        },
                                     )
+                                    if (index < savedPorts.size - 1) {
+                                        HorizontalDivider()
+                                    }
                                 }
-                            },
-                        )
+                            }
+                        }
                     }
                 }
             }
@@ -1057,4 +1209,41 @@ private fun formatConsoleType(type: String): String {
             stringResource(R.string.settings_console_type_virtio)
         else -> stringResource(R.string.settings_console_type_ttyd)
     }
+}
+
+@Composable
+internal fun SettingsCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Card(
+        modifier = modifier.fillMaxWidth().padding(bottom = 16.dp),
+        shape = MaterialTheme.shapes.extraLarge,
+        colors =
+            CardDefaults.cardColors(
+                containerColor =
+                    if (isSystemInDarkTheme()) MaterialTheme.colorScheme.surfaceVariant
+                    else MaterialTheme.colorScheme.surface
+            ),
+        content = content,
+    )
+}
+
+@Composable
+internal fun SettingsListItem(
+    headlineContent: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    supportingContent: @Composable (() -> Unit)? = null,
+    leadingContent: @Composable (() -> Unit)? = null,
+    trailingContent: @Composable (() -> Unit)? = null,
+    colors: ListItemColors = ListItemDefaults.colors(containerColor = Color.Transparent),
+) {
+    ListItem(
+        headlineContent = headlineContent,
+        modifier = modifier,
+        supportingContent = supportingContent,
+        leadingContent = leadingContent,
+        trailingContent = trailingContent,
+        colors = colors,
+    )
 }

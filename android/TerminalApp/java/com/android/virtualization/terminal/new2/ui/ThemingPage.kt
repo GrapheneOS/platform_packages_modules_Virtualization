@@ -48,7 +48,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -130,57 +129,58 @@ fun ThemingPage(
             modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp),
         )
 
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.settings_theming_light_title)) },
-            supportingContent = {
-                val label =
-                    if (selectedLightTheme == ThemeViewModel.FOLLOW_DARK) {
-                        stringResource(R.string.settings_theming_follow_dark)
-                    } else {
-                        selectedLightTheme.name
-                    }
-                Text(label)
-            },
-            modifier = Modifier.clickable { showLightDialog = true },
-        )
-        HorizontalDivider()
+        SettingsCard {
+            Column {
+                SettingsListItem(
+                    headlineContent = {
+                        Text(stringResource(R.string.settings_theming_light_title))
+                    },
+                    supportingContent = {
+                        val label =
+                            if (selectedLightTheme == ThemeViewModel.FOLLOW_DARK) {
+                                stringResource(R.string.settings_theming_follow_dark)
+                            } else {
+                                selectedLightTheme.name
+                            }
+                        Text(label)
+                    },
+                    modifier = Modifier.clickable { showLightDialog = true },
+                )
+                HorizontalDivider()
 
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.settings_theming_dark_title)) },
-            supportingContent = {
-                val label =
-                    if (selectedDarkTheme == ThemeViewModel.FOLLOW_LIGHT) {
-                        stringResource(R.string.settings_theming_follow_light)
-                    } else {
-                        selectedDarkTheme.name
-                    }
-                Text(label)
-            },
-            modifier = Modifier.clickable { showDarkDialog = true },
-        )
-        HorizontalDivider()
+                SettingsListItem(
+                    headlineContent = {
+                        Text(stringResource(R.string.settings_theming_dark_title))
+                    },
+                    supportingContent = {
+                        val label =
+                            if (selectedDarkTheme == ThemeViewModel.FOLLOW_LIGHT) {
+                                stringResource(R.string.settings_theming_follow_light)
+                            } else {
+                                selectedDarkTheme.name
+                            }
+                        Text(label)
+                    },
+                    modifier = Modifier.clickable { showDarkDialog = true },
+                )
+                HorizontalDivider()
 
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            horizontalAlignment = Alignment.Start,
-        ) {
-            TextButton(
-                onClick = {
-                    val intent =
-                        Intent(Intent.ACTION_VIEW, Uri.parse("https://terminalcolors.com/"))
-                    context.startActivity(intent)
-                }
-            ) {
-                Text(stringResource(R.string.settings_theming_btn_download))
+                SettingsListItem(
+                    headlineContent = {
+                        Text(stringResource(R.string.settings_theming_btn_download))
+                    },
+                    supportingContent = {
+                        Text(stringResource(R.string.settings_theming_download_hint))
+                    },
+                    modifier =
+                        Modifier.clickable {
+                            val intent =
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://terminalcolors.com/"))
+                            activity?.startActivity(intent)
+                        },
+                )
             }
-            Text(
-                text = stringResource(R.string.settings_theming_download_hint),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 8.dp),
-            )
         }
-        HorizontalDivider()
 
         Text(
             text = stringResource(R.string.settings_font_title),
@@ -189,12 +189,13 @@ fun ThemingPage(
             modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp),
         )
 
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.settings_font_size_title)) },
-            supportingContent = { Text(fontSize.toString()) },
-            modifier = Modifier.clickable { mainViewModel?.startFontAdjustMode() },
-        )
-        HorizontalDivider()
+        SettingsCard {
+            SettingsListItem(
+                headlineContent = { Text(stringResource(R.string.settings_font_size_title)) },
+                supportingContent = { Text(fontSize.toString()) },
+                modifier = Modifier.clickable { mainViewModel?.startFontAdjustMode() },
+            )
+        }
     }
 }
 
