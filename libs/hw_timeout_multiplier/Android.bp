@@ -12,6 +12,7 @@ rust_library {
         "librustutils",
     ],
     apex_available: [
+        "//apex_available:platform",
         "com.android.compos",
         "com.android.virt",
     ],
