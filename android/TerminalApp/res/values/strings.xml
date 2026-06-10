@@ -459,10 +459,68 @@
     <string name="upgrade_btn_upgrade">Upgrade</string>
     <!-- Hint for mouse lock release -->
     <string name="mouse_lock_release_hint">Press Ctrl+Alt to release mouse lock</string>
-    <!-- Label for new window menu item [CHAR LIMIT=none] -->
+    <!-- Label for new window menu item [CHAR LIMIT=30] -->
     <string name="menu_new_window">New Window</string>
-    <!-- Shortcut label for New Window [CHAR LIMIT=30] -->
+
+    <!-- ================================================================= -->
+    <!-- Shortcut Customization Settings                                   -->
+    <!-- ================================================================= -->
+
+    <!-- Title for the keyboard shortcuts settings screen [CHAR LIMIT=60] -->
+    <string name="shortcut_settings_title">Keyboard shortcuts</string>
+    <!-- Label indicating that a shortcut is disabled [CHAR LIMIT=30] -->
+    <string name="shortcut_mode_disabled">Disabled</string>
+    <!-- Label indicating that the default shortcut is used [CHAR LIMIT=30] -->
+    <string name="shortcut_mode_default">Default shortcut</string>
+    <!-- Label indicating that a custom shortcut is used [CHAR LIMIT=30] -->
+    <string name="shortcut_mode_custom">Custom shortcut</string>
+
+    <!-- Name of the action to open a new terminal window [CHAR LIMIT=40] -->
+    <string name="shortcut_action_new_window">New window</string>
+    <!-- Name of the action to open a new terminal tab [CHAR LIMIT=40] -->
+    <string name="shortcut_action_new_tab">New tab</string>
+    <!-- Name of the action to close the current terminal tab [CHAR LIMIT=40] -->
+    <string name="shortcut_action_close_tab">Close tab</string>
+    <!-- Name of the action to switch to the next terminal tab [CHAR LIMIT=40] -->
+    <string name="shortcut_action_next_tab">Next tab</string>
+    <!-- Name of the action to switch to the previous terminal tab [CHAR LIMIT=40] -->
+    <string name="shortcut_action_prev_tab">Previous tab</string>
+    <!-- Name of the action to open the app settings [CHAR LIMIT=40] -->
+    <string name="shortcut_action_open_settings">Open settings</string>
+    <!-- Name of the action to toggle the virtual VM display [CHAR LIMIT=40] -->
+    <string name="shortcut_action_toggle_display">Toggle virtual display</string>
+    <!-- Name of the action to increase the terminal font size [CHAR LIMIT=40] -->
+    <string name="shortcut_action_font_zoom_in">Increase font size</string>
+    <!-- Name of the action to decrease the terminal font size [CHAR LIMIT=40] -->
+    <string name="shortcut_action_font_zoom_out">Decrease font size</string>
+    <!-- Name of the action to reset the terminal font size to default [CHAR LIMIT=40] -->
+    <string name="shortcut_action_font_zoom_reset">Reset font size</string>
+
+    <!-- Title of the dialog for setting a custom shortcut key combination [CHAR LIMIT=50] -->
+    <string name="shortcut_custom_dialog_title">Set custom shortcut</string>
+    <!-- Hint instruction shown in the custom shortcut key dialog [CHAR LIMIT=none] -->
+    <string name="shortcut_custom_dialog_hint">Press the key combination you want to assign</string>
+
+    <!-- Title of the dialog shown when a shortcut conflict is detected [CHAR LIMIT=50] -->
+    <string name="shortcut_collision_dialog_title">Shortcut conflict</string>
+    <!-- Message explaining the conflict and prompting to overwrite. %1$s is replaced with conflicting action names [CHAR LIMIT=none] -->
+    <string name="shortcut_collision_dialog_message">This shortcut is already assigned to %1$s. Would you like to overwrite it?</string>
+    <!-- Button text to overwrite an existing conflicting shortcut [CHAR LIMIT=20] -->
+    <string name="shortcut_collision_btn_overwrite">Overwrite</string>
+
+    <!-- Title of the dialog shown when assigning a reserved terminal key key combination [CHAR LIMIT=50] -->
+    <string name="shortcut_reserved_dialog_title">Reserved shortcut</string>
+    <!-- Warning message explaining the potential side effects of overriding a reserved key combination [CHAR LIMIT=none] -->
+    <string name="shortcut_reserved_dialog_message">This shortcut is commonly used by terminal applications. Assigning it may interfere with guest OS applications. Continue?</string>
+
+    <!-- Shortcut label for New Window App Shortcut [CHAR LIMIT=30] -->
     <string name="shortcut_new_window">New Window</string>
-    <!-- Shortcut label for Settings [CHAR LIMIT=30] -->
+    <!-- Shortcut label for Settings App Shortcut [CHAR LIMIT=30] -->
     <string name="shortcut_settings">Settings</string>
+    <!-- Tip explaining how to set custom shortcut in config dialog [CHAR LIMIT=none] -->
+    <string name="shortcut_config_dialog_tip">Tip: Tap the Custom option row below to assign your own key combination.</string>
+    <!-- Hint indicating tap to change custom shortcut [CHAR LIMIT=40] -->
+    <string name="shortcut_custom_key_change_hint">(Tap to change)</string>
+    <!-- Hint indicating tap to set new custom shortcut [CHAR LIMIT=40] -->
+    <string name="shortcut_custom_key_set_hint">Tap to set custom shortcut</string>
 </resources>

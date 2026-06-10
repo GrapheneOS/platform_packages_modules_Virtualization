@@ -38,6 +38,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DisplaySettings
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Power
@@ -109,6 +110,7 @@ enum class SettingsDestination(val title: Int, val icon: ImageVector) {
     PortControl(R.string.settings_port_title, Icons.Default.Security),
     Theming(R.string.settings_theming_title, Icons.Default.Palette),
     Advanced(R.string.settings_advanced_title, Icons.Default.Tune),
+    Shortcuts(R.string.shortcut_settings_title, Icons.Default.Keyboard),
     Recovery(R.string.settings_recovery_title, Icons.Default.Restore),
 }
 
@@ -286,6 +288,7 @@ fun SettingsDetailPane(
                 SettingsDestination.PortControl -> PortControlPage()
                 SettingsDestination.Theming -> ThemingPage(snackbarHostState)
                 SettingsDestination.Advanced -> AdvancedPage(onCloseSettings)
+                SettingsDestination.Shortcuts -> ShortcutSettingsPage()
                 SettingsDestination.Recovery -> RecoveryPage()
             }
         }
