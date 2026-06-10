@@ -340,7 +340,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         }
 
         // Verify logs for unexpected denials (extracted helper)
-        verifyNoUnexpectedSelinuxDenials(listener.getConsoleOutput(), listener.getLogOutput());
+        verifyNoSelinuxDenials(listener.getConsoleOutput(), listener.getLogOutput());
     }
 
     @Test
@@ -4141,7 +4141,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                 .contains("u:r:microdroid_app:s0");
     }
 
-    private void verifyNoUnexpectedSelinuxDenials(String consoleLog, String systemLog) {
+    private void verifyNoSelinuxDenials(String consoleLog, String systemLog) {
         assertWithMessage("Console output shouldn't be empty").that(consoleLog).isNotEmpty();
         assertWithMessage("Log output shouldn't be empty").that(systemLog).isNotEmpty();
 
@@ -4156,17 +4156,8 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
             }
         }
 
-        // Check that the only denials are the expected zram0 ones
-        // TODO(b/515048259): Address pre-existing zram0 guest denial during VM shutdown
-        List<String> unexpectedDenials = new ArrayList<>();
-        for (String denial : rawDenials) {
-            if (!denial.matches(".*avc:\\s+denied.*comm=\"init\".*name=\"zram0\".*")) {
-                unexpectedDenials.add(denial);
-            }
-        }
-
-        assertWithMessage("Unexpected SELinux denials during VM boot")
-                .that(unexpectedDenials)
+        assertWithMessage("Unexpected SELinux denials during VM lifecycle")
+                .that(rawDenials)
                 .isEmpty();
     }
 
