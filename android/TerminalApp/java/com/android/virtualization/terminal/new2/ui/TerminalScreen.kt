@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.isCaptionBarVisible
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -331,6 +332,7 @@ fun TerminalTabBar(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TerminalTab(
     tab: TerminalSession,
@@ -347,9 +349,8 @@ private fun TerminalTab(
     // highly compressed.
     var showCloseDialog by remember { mutableStateOf(false) }
     val title by tabViewModel.title.collectAsStateWithLifecycle()
+    val isDesktopWindowingMode = WindowInsets.isCaptionBarVisible
 
-    // TODO(b/497723620): In desktop windowing mode, automatically close the tab immediately
-    // without showing this confirmation dialog.
     if (showCloseDialog) {
         AlertDialog(
             onDismissRequest = { showCloseDialog = false },
@@ -429,7 +430,14 @@ private fun TerminalTab(
             // even on unselected tabs based on desktop windowing state or hover interactions.
             if (selected) {
                 IconButton(
-                    onClick = { showCloseDialog = true },
+                    onClick = {
+                        if (isDesktopWindowingMode) {
+                            tabViewModel.terminalClose()
+                            onTabClosed()
+                        } else {
+                            showCloseDialog = true
+                        }
+                    },
                     modifier = Modifier.size(20.dp).padding(start = 2.dp),
                 ) {
                     Icon(
