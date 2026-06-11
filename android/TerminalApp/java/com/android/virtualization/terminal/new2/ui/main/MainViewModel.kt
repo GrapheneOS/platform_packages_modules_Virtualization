@@ -365,7 +365,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
         if (lastTabId != null) {
             performCloseTab(lastTabId)
         }
-        VmController.stop()
+        VmController.stopInBackground()
     }
 
     private fun confirmExitVmWithoutDialog(id: String) {
@@ -374,7 +374,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
             if (lastTabId != null) {
                 performCloseTab(lastTabId)
             }
-            VmController.stop()
+            VmController.stopInBackground()
         } else {
             performCloseTab(id)
         }
@@ -490,7 +490,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
     }
 
     fun stopVm() {
-        VmController.stop()
+        VmController.stopInBackground()
     }
 
     fun restartVm() {
@@ -514,7 +514,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
         TerminalSessionRepository.updateTabCount(windowId, 0)
         // Stop the VM only when there are no active tabs (including Settings) across all windows.
         if (TerminalSessionRepository.totalTabCount() == 0) {
-            VmController.stop()
+            VmController.stopInBackground()
         }
     }
 
