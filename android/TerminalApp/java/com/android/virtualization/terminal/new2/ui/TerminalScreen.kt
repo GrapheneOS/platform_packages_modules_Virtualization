@@ -21,7 +21,6 @@ import androidx.activity.ComponentActivity
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -33,33 +32,27 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -104,13 +97,10 @@ val TAB_BAR_HEIGHT = 50.dp
 @VisibleForTesting internal val MAX_TAB_WIDTH = 150.dp
 
 /** The minimal compressed display width constraint enforced before avoiding scrolls. */
-@VisibleForTesting internal val MIN_TAB_WIDTH = 90.dp
+@VisibleForTesting internal val MIN_TAB_WIDTH = 52.dp
 
 /** The fixed interactive hit bounding box width for the persistent trailing Add Tab (+) action. */
 @VisibleForTesting internal val BTN_ADD_WIDTH = 48.dp
-
-/** The bounding box width for the trailing all-tabs dropdown (▼) action button. */
-@VisibleForTesting internal val BTN_DROPDOWN_WIDTH = 32.dp
 
 /**
  * Height constraint strictly enforced across all persistent multi-tabs and companion functional
@@ -140,8 +130,6 @@ fun TerminalTabBar(
     onAddTab: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var showBottomSheet by remember { mutableStateOf(false) }
-
     val themeViewModel: ThemeViewModel = viewModel()
     val currentTheme by themeViewModel.currentTheme.collectAsStateWithLifecycle()
 
@@ -184,7 +172,7 @@ fun TerminalTabBar(
 
             key(tabs.size) {
                 val selectedTabIndex = tabs.indexOfFirst { it.id == selectedTabId }.coerceAtLeast(0)
-                val dropDownButtonWidth = if (tabs.size >= 4) BTN_DROPDOWN_WIDTH else 0.dp
+                val dropDownButtonWidth = 0.dp
 
                 // TODO(b/522513316): Support compressing tabs further down to 52.dp and display
                 // a hover tooltip with exact full titles and live terminal previews when hover
@@ -368,107 +356,6 @@ fun TerminalTabBar(
                     )
                 }
             }
-
-            // TODO(b/497723621): Replace this keyboard arrow button with a permanent button
-            // displaying the total count of active tabs, and make it always visible regardless of
-            // tab count.
-            if (tabs.size >= 4) {
-                IconButton(
-                    onClick = { showBottomSheet = true },
-                    modifier = Modifier.systemGestureExclusion().padding(horizontal = 4.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.KeyboardArrowDown,
-                        contentDescription = "Show all tabs",
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            }
-        }
-    }
-
-    // 3. Bottom Sheet for vertical tab list
-    TerminalListBottomSheet(
-        showBottomSheet = showBottomSheet,
-        onDismissRequest = { showBottomSheet = false },
-        tabs = tabs,
-        selectedTabId = selectedTabId,
-        onTabSelected = onTabSelected,
-        onTabClosed = { closedTabId ->
-            onTabClosed(closedTabId)
-            if (tabs.size <= 1) {
-                showBottomSheet = false
-            }
-        },
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TerminalListBottomSheet(
-    showBottomSheet: Boolean,
-    onDismissRequest: () -> Unit,
-    tabs: List<TerminalSession>,
-    selectedTabId: String?,
-    onTabSelected: (String) -> Unit,
-    onTabClosed: (String) -> Unit,
-) {
-    if (!showBottomSheet) return
-
-    ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
-        sheetState = rememberModalBottomSheetState(),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp, start = 16.dp, end = 16.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.terminal_title_tab_list),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(bottom = 16.dp),
-            )
-            LazyColumn {
-                items(items = tabs, key = { it.id }) { tab ->
-                    val tabViewModel: TerminalViewModel = viewModel(key = tab.id)
-                    val title by tabViewModel.title.collectAsStateWithLifecycle()
-                    val isSelected = tab.id == selectedTabId
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier =
-                            Modifier.fillMaxWidth()
-                                .background(
-                                    if (isSelected) MaterialTheme.colorScheme.surfaceVariant
-                                    else Color.Transparent
-                                )
-                                .clickable {
-                                    onTabSelected(tab.id)
-                                    onDismissRequest()
-                                }
-                                .padding(vertical = 12.dp, horizontal = 8.dp),
-                    ) {
-                        Text(
-                            text = title,
-                            modifier = Modifier.weight(1f),
-                            style =
-                                if (isSelected) MaterialTheme.typography.bodyLarge
-                                else MaterialTheme.typography.bodyMedium,
-                        )
-                        IconButton(
-                            onClick = {
-                                tabViewModel.terminalClose()
-                                onTabClosed(tab.id)
-                            },
-                            modifier = Modifier.size(24.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Close tab",
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 }
@@ -484,6 +371,9 @@ private fun TerminalTab(
     onTabClosed: () -> Unit,
     tabViewModel: TerminalViewModel,
 ) {
+    // TODO(b/522513318): Implement lightweight Hover Tooltip displaying the full session title
+    // and an embedded live terminal view rendering preview thumbnail when highly highly
+    // highly compressed.
     var showCloseDialog by remember { mutableStateOf(false) }
     val title by tabViewModel.title.collectAsStateWithLifecycle()
 
