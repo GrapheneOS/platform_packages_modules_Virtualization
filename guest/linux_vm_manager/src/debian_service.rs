@@ -16,6 +16,7 @@ use anyhow::anyhow;
 use debian_aidl_interface::{
     aidl::com::android::virtualization::debian::aidl::{
         IDebianService::{BnDebianService, IDebianService},
+        ISftpServerCallback::ISftpServerCallback,
         IVmActivePortListener::ActivePort::ActivePort,
         IVmActivePortListener::IVmActivePortListener,
         IVmLogCallback::IVmLogCallback,
@@ -23,9 +24,58 @@ use debian_aidl_interface::{
     },
     binder::{BinderFeatures, Interface, Result as BinderResult, Status, Strong},
 };
-use log::{debug, error, warn};
+use log::{debug, error, info, warn};
 use std::future::Future;
+use std::io::{BufRead, BufReader};
 use tokio::runtime::Runtime;
+
+const VMADDR_PORT_ANY: u32 = u32::MAX;
+const VMADDR_CID_HOST: u32 = 2;
+const SFTP_SERVER_PRIMARY_PATH: &str = "/usr/lib/openssh/sftp-server";
+const SFTP_SERVER_FALLBACK_PATH: &str = "/usr/libexec/openssh/sftp-server";
+
+/// Compares two string slices in constant time.
+///
+/// "Constant-time" does not mean "fastest"; instead, it means the execution duration is
+/// independent of the actual character values. A standard short-circuiting comparison (`a == b`)
+/// exits early on the first mismatched byte, which could allow an attacker to measure the timing
+/// difference and guess the security token character-by-character (a timing side-channel attack).
+///
+/// This helper XORs all bytes in a fixed loop without early returns to ensure constant latency.
+fn constant_time_compare(a: &str, b: &str) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let a_bytes = a.as_bytes();
+    let b_bytes = b.as_bytes();
+    let mut result = 0;
+    for i in 0..a_bytes.len() {
+        result |= a_bytes[i] ^ b_bytes[i];
+    }
+    result == 0
+}
+
+fn verify_sftp_token<R: BufRead>(reader: &mut R, expected_token: &str) -> bool {
+    let mut incoming_token = String::new();
+    if let Err(e) = reader.read_line(&mut incoming_token) {
+        error!("Failed to read SFTP token: {e:?}");
+        return false;
+    }
+    let mut token_str = incoming_token.as_str();
+    if let Some(s) = token_str.strip_suffix('\n') {
+        token_str = s;
+    }
+    if let Some(s) = token_str.strip_suffix('\r') {
+        token_str = s;
+    }
+
+    if token_str.len() != expected_token.len() {
+        warn!("Rejected SFTP token: Length mismatch");
+        return false;
+    }
+
+    constant_time_compare(token_str, expected_token)
+}
 
 pub struct DebianService {
     rt: Runtime,
@@ -260,6 +310,152 @@ impl IDebianService for DebianService {
 
         Ok(())
     }
+
+    fn startSftpServer(
+        &self,
+        sftp_token: &str,
+        callback: &Strong<dyn ISftpServerCallback>,
+    ) -> BinderResult<()> {
+        use std::fs::File;
+        use std::os::fd::{FromRawFd, IntoRawFd};
+        use std::path::Path;
+        use std::process::{Command, Stdio};
+        use vsock::VsockListener;
+
+        debug!("startSftpServer called");
+
+        let setup = || -> Result<(&'static str, VsockListener, u32), String> {
+            let path = if Path::new(SFTP_SERVER_PRIMARY_PATH).exists() {
+                SFTP_SERVER_PRIMARY_PATH
+            } else if Path::new(SFTP_SERVER_FALLBACK_PATH).exists() {
+                SFTP_SERVER_FALLBACK_PATH
+            } else {
+                return Err("SFTP server binary not found in standard guest paths".to_string());
+            };
+
+            let listener =
+                VsockListener::bind_with_cid_port(vsock::VMADDR_CID_ANY, VMADDR_PORT_ANY)
+                    .map_err(|e| format!("Failed to bind vsock for SFTP: {e:?}"))?;
+
+            let port = listener
+                .local_addr()
+                .map_err(|e| format!("Failed to get SFTP local addr: {e:?}"))?
+                .port();
+
+            Ok((path, listener, port))
+        };
+
+        let (sftp_server_path, listener, port) = match setup() {
+            Ok(v) => v,
+            Err(e) => {
+                error!("{e}");
+                let _ = callback.onSftpServerFailed(&e);
+                return Err(Status::new_service_specific_error(-1, None));
+            }
+        };
+
+        info!("SFTP listening on port {port}");
+
+        // Notify host. If the notification fails, abort immediately to avoid leaving
+        // a vsock port open indefinitely for a connection that will never arrive
+        // (e.g., if the host client died).
+        if let Err(e) = callback.onSftpServerStarted(port as i32) {
+            error!("Failed to notify host: {e:?}");
+            return Err(Status::new_service_specific_error(-1, None));
+        }
+
+        let sftp_token = sftp_token.to_string();
+
+        // Spawn accept loop
+        std::thread::spawn(move || {
+            let socket = loop {
+                match listener.accept() {
+                    Ok((s, _addr)) => {
+                        debug!("Accepted SFTP connection");
+
+                        // Set a read timeout to prevent the thread from hanging indefinitely
+                        // if the client connects but does not send the token.
+                        if let Err(e) = s.set_read_timeout(Some(std::time::Duration::from_secs(5)))
+                        {
+                            error!("Failed to set read timeout on SFTP socket: {e:?}");
+                            continue; // Drops socket, waits for next connection
+                        }
+
+                        // Only accept connections from the host CID.
+                        match s.peer_addr() {
+                            Ok(addr) => {
+                                if addr.cid() != VMADDR_CID_HOST {
+                                    warn!(
+                                        "Rejected SFTP connection from unauthorized CID: {}",
+                                        addr.cid()
+                                    );
+                                    continue; // Drops socket, waits for next connection
+                                }
+                            }
+                            Err(e) => {
+                                error!("Failed to get peer address: {e:?}");
+                                continue;
+                            }
+                        }
+
+                        // Only allow clients that know the predetermined sftp token.
+                        let mut reader = BufReader::new(&s);
+                        if !verify_sftp_token(&mut reader, &sftp_token) {
+                            warn!("Rejected SFTP connection: Invalid authentication token");
+                            continue; // Drops socket, waits for next connection
+                        }
+
+                        debug!("SFTP connection authenticated successfully");
+                        break s; // Found our one valid connection, exit loop with the socket
+                    }
+                    Err(e) => {
+                        error!("Failed to accept SFTP connection: {e:?}");
+                    }
+                }
+            };
+
+            // Explicitly drop the listener now. This closes the vsock port immediately
+            // so no more connections can be initiated while sftp-server is running.
+            drop(listener);
+
+            // We only accept a single active SFTP session per VM to maintain strict
+            // privilege isolation and prevent token reuse. Execute the sftp-server
+            // attached directly to the socket.
+            //
+            // Reset the read timeout back to None before passing it to sftp-server.
+            if let Err(e) = socket.set_read_timeout(None) {
+                error!("Failed to clear read timeout on SFTP socket: {e:?}");
+                return;
+            }
+
+            let fd = socket.into_raw_fd();
+            // SAFETY: We take ownership of the FD returned by accept().
+            let file = unsafe { File::from_raw_fd(fd) };
+            let file_out = match file.try_clone() {
+                Ok(f) => f,
+                Err(e) => {
+                    error!("Failed to clone socket FD: {e:?}");
+                    return;
+                }
+            };
+
+            let stdio_in = Stdio::from(file);
+            let stdio_out = Stdio::from(file_out);
+
+            match Command::new(sftp_server_path).stdin(stdio_in).stdout(stdio_out).spawn() {
+                Ok(mut child) => {
+                    debug!("Spawned sftp-server");
+                    let _ = child.wait();
+                    debug!("sftp-server exited");
+                }
+                Err(e) => {
+                    error!("Failed to spawn sftp-server: {e:?}");
+                }
+            }
+        });
+
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -284,5 +480,43 @@ mod tests {
         let result = service.streamLogs("syslog");
         // This might fail if /var/log/syslog doesn't exist in the test environment.
         // But we want to ensure the logic flows correctly.
+    }
+
+    #[test]
+    fn test_constant_time_compare() {
+        assert!(constant_time_compare("exact_match", "exact_match"));
+        assert!(!constant_time_compare("match", "mismatch"));
+        assert!(!constant_time_compare("short", "longer_string"));
+        assert!(!constant_time_compare("longer_string", "short"));
+    }
+
+    #[test]
+    fn test_verify_sftp_token_success() {
+        let expected = "12345678-1234-1234-1234-123456789012";
+
+        // standard lf
+        let mut data = std::io::Cursor::new(format!("{expected}\n"));
+        assert!(verify_sftp_token(&mut data, expected));
+
+        // crlf
+        let mut data = std::io::Cursor::new(format!("{expected}\r\n"));
+        assert!(verify_sftp_token(&mut data, expected));
+    }
+
+    #[test]
+    fn test_verify_sftp_token_fails() {
+        let expected = "12345678-1234-1234-1234-123456789012";
+
+        // Wrong token
+        let mut data = std::io::Cursor::new("wrong-token-value-with-same-length-36\n");
+        assert!(!verify_sftp_token(&mut data, expected));
+
+        // Wrong length
+        let mut data = std::io::Cursor::new("short\n");
+        assert!(!verify_sftp_token(&mut data, expected));
+
+        // Empty read
+        let mut data = std::io::Cursor::new("\n");
+        assert!(!verify_sftp_token(&mut data, expected));
     }
 }

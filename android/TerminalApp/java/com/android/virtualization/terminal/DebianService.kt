@@ -22,6 +22,7 @@ import android.system.virtualizationcommon.IGuestAgent
 import android.util.Log
 import androidx.annotation.Keep
 import com.android.virtualization.debian.aidl.IDebianService
+import com.android.virtualization.debian.aidl.ISftpServerCallback
 import com.android.virtualization.debian.aidl.IVmActivePortListener
 import com.android.virtualization.debian.aidl.IVmLogCallback
 import com.android.virtualization.debian.aidl.IVmUrlCallback
@@ -90,6 +91,15 @@ internal class DebianService(
             service.startStreamingLogs(source, VmLogCallback(source))
         } catch (e: RemoteException) {
             Log.e(TAG, "Exception while starting log streaming for $source", e)
+        }
+    }
+
+    override fun startSftpServer(sftpToken: String, callback: ISftpServerCallback) {
+        Log.d(TAG, "calling startSftpServer")
+        try {
+            service.startSftpServer(sftpToken, callback)
+        } catch (e: RemoteException) {
+            Log.e(TAG, "Exception from startSftpServer()", e)
         }
     }
 

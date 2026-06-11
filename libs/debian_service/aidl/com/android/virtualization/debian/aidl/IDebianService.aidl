@@ -15,6 +15,7 @@
  */
 package com.android.virtualization.debian.aidl;
 
+import com.android.virtualization.debian.aidl.ISftpServerCallback;
 import com.android.virtualization.debian.aidl.IVmActivePortListener;
 import com.android.virtualization.debian.aidl.IVmLogCallback;
 import com.android.virtualization.debian.aidl.IVmUrlCallback;
@@ -46,4 +47,12 @@ interface IDebianService {
      * @param callback The callback to receive log lines.
      */
     oneway void startStreamingLogs(String source, IVmLogCallback callback);
+
+    /**
+     * Starts the SFTP server in the guest.
+     *
+     * @param sftpToken A unique one-time secret token to authenticate the client.
+     * @param callback The callback to report the result.
+     */
+    oneway void startSftpServer(String sftpToken, in ISftpServerCallback callback);
 }
