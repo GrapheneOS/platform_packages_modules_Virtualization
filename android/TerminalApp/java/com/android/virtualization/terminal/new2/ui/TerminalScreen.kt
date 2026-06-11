@@ -97,9 +97,6 @@ fun TerminalTabBar(
     tabs: List<TerminalSession>,
     selectedTabId: String?,
     onTabSelected: (String) -> Unit,
-    // TODO(b/497723624): When a tab is closed, automatically select the tab immediately to its
-    // left.
-    // If there is no tab to the left, select the tab immediately to its right.
     onTabClosed: (String) -> Unit,
     onAddTab: () -> Unit,
     modifier: Modifier = Modifier,
