@@ -91,32 +91,6 @@ import com.android.virtualization.terminal.new2.ui.main.TerminalViewModel
 import com.android.virtualization.terminal.new2.ui.main.ThemeViewModel
 import kotlinx.coroutines.yield
 
-val TAB_BAR_HEIGHT = 50.dp
-
-/** The maximum non-compressed display width constraint for each terminal tab. */
-@VisibleForTesting internal val MAX_TAB_WIDTH = 150.dp
-
-/** The minimal compressed display width constraint enforced before avoiding scrolls. */
-@VisibleForTesting internal val MIN_TAB_WIDTH = 52.dp
-
-/** The fixed interactive hit bounding box width for the persistent trailing Add Tab (+) action. */
-@VisibleForTesting internal val BTN_ADD_WIDTH = 48.dp
-
-/**
- * Height constraint strictly enforced across all persistent multi-tabs and companion functional
- * buttons to allocate an unclipped interactive title window drag hit margin.
- */
-private val TAB_HEIGHT = 34.dp
-
-/**
- * Standard boundary and corner rounding radius explicitly bounding inter-tab adjoining fillet
- * elements.
- */
-private val TAB_FILLET_RADIUS = 12.dp
-
-/** Vertical non-intrusive height constraint bounding inter-tab visual separators. */
-private val TAB_SEPARATOR_HEIGHT = 14.dp
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TerminalTabBar(
@@ -344,7 +318,7 @@ fun TerminalTabBar(
                 IconButton(
                     onClick = onAddTab,
                     modifier =
-                        Modifier.height(TAB_HEIGHT)
+                        Modifier.size(TOOLBAR_BTN_SIZE)
                             .background(MaterialTheme.colorScheme.surface, addButtonShape)
                             .clip(addButtonShape)
                             .systemGestureExclusion(),
@@ -352,7 +326,7 @@ fun TerminalTabBar(
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = stringResource(R.string.terminal_hint_btn_add_tab),
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(TOOLBAR_BTN_ICON_SIZE),
                     )
                 }
             }

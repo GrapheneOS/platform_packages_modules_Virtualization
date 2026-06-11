@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -110,40 +111,6 @@ import com.android.virtualization.terminal.new2.ui.main.MainUiState
 import com.android.virtualization.terminal.new2.ui.main.MainViewModel
 import com.android.virtualization.terminal.new2.ui.main.SettingsViewModel
 import kotlinx.coroutines.flow.collect
-
-/** Minimum guaranteed end padding for the desktop Freeform toolbar when insets are undersized. */
-private val FALLBACK_TOOLBAR_END_PADDING = 200.dp
-
-/** Start padding applied to the toolbar to clear left-side window management actions. */
-private val TOOLBAR_START_PADDING = 96.dp
-
-/**
- * Minimum fallback spatial allowance reserved for the trailing functional control multi-buttons.
- */
-private val CONTROLS_SAFE_WIDTH = 120.dp
-
-/** Corner rounding radius applied to the functional controls standalone container. */
-private val CONTROLS_CORNER_RADIUS = 20.dp
-
-/** Interactive touch bounding box dimensions for standard menu action icon buttons. */
-private val ICON_BTN_SIZE = 36.dp
-
-/** Width of the application settings overflow popup menu. */
-private val MENU_OVERFLOW_WIDTH = 200.dp
-
-/** Corner radius defining the rounded rectangular boundaries of the overflow popup card. */
-private val MENU_OVERFLOW_CORNER_RADIUS = 16.dp
-
-/** Shadow elevation drop height applied to the floating overflow menu container. */
-private val MENU_OVERFLOW_ELEVATION = 8.dp
-
-/**
- * Physical safe distance margin applied to the trailing edge of the functional controls container
- * (Display Settings, Overflow Menu). Prevents severe touch awkwardness on edge curved displays and
- * ensures robust non-clipped Material touch target metrics when adjacent to system back-gesture
- * boundary zones.
- */
-private val CONTROLS_EDGE_MARGIN = 12.dp
 
 @Composable
 fun MainScreen(viewModel: MainViewModel) {
@@ -353,36 +320,37 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel) {
                             )
                         }
                     }
-                    Surface(
-                        shape = RoundedCornerShape(CONTROLS_CORNER_RADIUS),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        // Ensure slightly elevated bottom padding so miniature standalone
+                        // multi-buttons float elegantly above the bottom terminal screen floor:
                         modifier =
-                            Modifier.align(Alignment.CenterEnd)
-                                .padding(end = CONTROLS_EDGE_MARGIN)
+                            Modifier.align(Alignment.BottomEnd)
+                                .padding(
+                                    end = CONTROLS_EDGE_MARGIN,
+                                    bottom = TOOLBAR_BTN_BOTTOM_MARGIN,
+                                )
                                 .systemGestureExclusion(),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            // Ensure standard Material Container Padding to keep interactive touch
-                            // targets physically safe from rightmost system edges.
-                            modifier =
-                                Modifier.padding(
-                                    start = 4.dp,
-                                    end = 12.dp,
-                                    top = 2.dp,
-                                    bottom = 2.dp,
-                                ),
+                        DisplayController(viewModel = viewModel)
+                        Spacer(modifier = Modifier.width(TOOLBAR_BTN_SPACING))
+                        // Separate standalone miniature visual background Surface specifically for
+                        // Output Overflow:
+                        Surface(
+                            shape = RoundedCornerShape(TOOLBAR_BTN_CORNER_RADIUS),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(TOOLBAR_BTN_SIZE),
                         ) {
-                            DisplayController(viewModel = viewModel)
                             Box {
                                 IconButton(
                                     onClick = { showOverflowMenu = !showOverflowMenu },
-                                    modifier = Modifier.size(ICON_BTN_SIZE).systemGestureExclusion(),
+                                    modifier = Modifier.fillMaxSize(),
                                 ) {
                                     Icon(
                                         Icons.Default.MoreVert,
                                         contentDescription = stringResource(R.string.more_options),
+                                        modifier = Modifier.size(TOOLBAR_BTN_ICON_SIZE),
                                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                     )
                                 }

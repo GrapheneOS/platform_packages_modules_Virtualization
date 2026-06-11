@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -350,7 +351,7 @@ fun DisplayController(viewModel: MainViewModel) {
 
     Surface(
         modifier =
-            Modifier.padding(end = 8.dp).pointerInput(Unit) {
+            Modifier.height(TOOLBAR_BTN_SIZE).padding(end = 8.dp).pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent()
@@ -368,8 +369,9 @@ fun DisplayController(viewModel: MainViewModel) {
                     }
                 }
             },
-        shape = RoundedCornerShape(24.dp),
-        color = if (isExpanded) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
+        shape = RoundedCornerShape(TOOLBAR_BTN_CORNER_RADIUS),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             AnimatedVisibility(visible = isExpanded) {
@@ -466,10 +468,12 @@ fun DisplayControllerButton(
     unpressedIcon: ImageVector,
     pressedContentDescription: String,
     unpressedContentDescription: String,
+    modifier: Modifier = Modifier.size(TOOLBAR_BTN_SIZE),
 ) {
     IconToggleButton(
         checked = checked,
         onCheckedChange = onCheckedChange,
+        modifier = modifier,
         colors =
             IconButtonDefaults.iconToggleButtonColors(
                 checkedContentColor = MaterialTheme.colorScheme.primary
@@ -479,7 +483,7 @@ fun DisplayControllerButton(
             imageVector = if (checked) pressedIcon else unpressedIcon,
             contentDescription =
                 if (checked) pressedContentDescription else unpressedContentDescription,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(TOOLBAR_BTN_ICON_SIZE),
         )
     }
 }
