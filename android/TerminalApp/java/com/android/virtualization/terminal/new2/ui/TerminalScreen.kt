@@ -89,6 +89,7 @@ import com.android.virtualization.terminal.TerminalView
 import com.android.virtualization.terminal.new2.core.ShortcutHandler
 import com.android.virtualization.terminal.new2.core.TerminalAddress
 import com.android.virtualization.terminal.new2.core.TerminalSession
+import com.android.virtualization.terminal.new2.core.TerminalTheme
 import com.android.virtualization.terminal.new2.core.TtydView
 import com.android.virtualization.terminal.new2.core.VmController
 import com.android.virtualization.terminal.new2.ui.main.MainViewModel
@@ -144,29 +145,13 @@ fun TerminalTabBar(
     val themeViewModel: ThemeViewModel = viewModel()
     val currentTheme by themeViewModel.currentTheme.collectAsStateWithLifecycle()
 
-    val isDark = isSystemInDarkTheme()
-    val defaultTerminalBg = if (isDark) Color.Black else Color.White
-    val defaultTerminalFg = if (isDark) Color.White else Color.Black
-
-    val targetActiveTabBg =
-        remember(currentTheme, isDark) {
-            currentTheme?.background?.let {
-                runCatching { Color(AndroidGraphicsColor.parseColor(it)) }.getOrNull()
-            } ?: defaultTerminalBg
-        }
-
-    val targetActiveTabFg =
-        remember(currentTheme, isDark) {
-            currentTheme?.foreground?.let {
-                runCatching { Color(AndroidGraphicsColor.parseColor(it)) }.getOrNull()
-            } ?: defaultTerminalFg
-        }
-
-    val activeTabBg by
-        animateColorAsState(targetValue = targetActiveTabBg, label = "activeTabBgAnimation")
-
-    val activeTabFg by
-        animateColorAsState(targetValue = targetActiveTabFg, label = "activeTabFgAnimation")
+    val themeColors =
+        rememberAnimatedTerminalThemeColors(
+            currentTheme = currentTheme,
+            isDarkTheme = isSystemInDarkTheme(),
+        )
+    val activeTabBg = themeColors.background
+    val activeTabFg = themeColors.foreground
 
     // Component B: Container wrapping Component A (tabs) and the Add Tab (+) button.
     // External modifier (weight(1f, fill=false)) is combined here.
@@ -600,6 +585,17 @@ private fun TerminalTab(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewModel: MainViewModel) {
+    val themeViewModel: ThemeViewModel = viewModel()
+    val currentTheme by themeViewModel.currentTheme.collectAsStateWithLifecycle()
+
+    val themeColors =
+        rememberAnimatedTerminalThemeColors(
+            currentTheme = currentTheme,
+            isDarkTheme = isSystemInDarkTheme(),
+        )
+    val activeBg = themeColors.background
+    val activeFg = themeColors.foreground
+
     val terminalViewModel: TerminalViewModel = viewModel(key = tabId)
     val terminalUiState by terminalViewModel.uiState.collectAsStateWithLifecycle()
     val useVirtioConsole by VmController.useVirtioConsole.collectAsStateWithLifecycle()
@@ -701,7 +697,7 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
         },
     ) { stablePadding ->
         Box(
-            modifier = Modifier.fillMaxSize().padding(bottom = stablePadding),
+            modifier = Modifier.fillMaxSize().background(activeBg).padding(bottom = stablePadding),
             contentAlignment = Alignment.Center,
         ) {
             when (terminalUiState) {
@@ -738,13 +734,19 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        CircularProgressIndicator()
+                        CircularProgressIndicator(color = activeFg)
                         Spacer(modifier = Modifier.height(16.dp))
-                        Text(text = stringResource(R.string.terminal_message_connecting))
+                        Text(
+                            text = stringResource(R.string.terminal_message_connecting),
+                            color = activeFg,
+                        )
                     }
                 }
                 is TerminalUiState.Disconnected -> {
-                    Text(text = stringResource(R.string.terminal_message_disconnected))
+                    Text(
+                        text = stringResource(R.string.terminal_message_disconnected),
+                        color = activeFg,
+                    )
                 }
                 else -> {
                     Column(
@@ -752,9 +754,12 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        CircularProgressIndicator()
+                        CircularProgressIndicator(color = activeFg)
                         Spacer(modifier = Modifier.height(16.dp))
-                        Text(text = stringResource(R.string.terminal_message_initializing))
+                        Text(
+                            text = stringResource(R.string.terminal_message_initializing),
+                            color = activeFg,
+                        )
                     }
                 }
             }
@@ -830,4 +835,45 @@ internal fun calculateDynamicTabWidth(
     val availablePureTabsWidth = availableTabsAreaWidth - totalFilletBoxesWidth
     val targetTabWidth = availablePureTabsWidth / tabsCount
     return targetTabWidth.coerceIn(minTabWidth, maxTabWidth)
+}
+
+/**
+ * Cohesive data container mapping fully resolved Composable Terminal foreground and background
+ * colors.
+ */
+internal data class TerminalThemeColors(val background: Color, val foreground: Color)
+
+/**
+ * Resolves, parses, and seamlessly animates unified active Terminal theme color attributes.
+ * Combines safe hex string graphics parsing, standard dark mode defaults (`Color.Black`,
+ * `Color.White`), and crossfade color animations into a single unified truth generator.
+ */
+@Composable
+internal fun rememberAnimatedTerminalThemeColors(
+    currentTheme: TerminalTheme?,
+    isDarkTheme: Boolean = isSystemInDarkTheme(),
+): TerminalThemeColors {
+    val defaultBg = if (isDarkTheme) Color.Black else Color.White
+    val defaultFg = if (isDarkTheme) Color.White else Color.Black
+
+    val targetBg =
+        remember(currentTheme, isDarkTheme) {
+            currentTheme?.background?.let {
+                runCatching { Color(AndroidGraphicsColor.parseColor(it)) }.getOrNull()
+            } ?: defaultBg
+        }
+
+    val targetFg =
+        remember(currentTheme, isDarkTheme) {
+            currentTheme?.foreground?.let {
+                runCatching { Color(AndroidGraphicsColor.parseColor(it)) }.getOrNull()
+            } ?: defaultFg
+        }
+
+    val animatedBg by animateColorAsState(targetValue = targetBg, label = "terminalBgAnimation")
+    val animatedFg by animateColorAsState(targetValue = targetFg, label = "terminalFgAnimation")
+
+    return remember(animatedBg, animatedFg) {
+        TerminalThemeColors(background = animatedBg, foreground = animatedFg)
+    }
 }
