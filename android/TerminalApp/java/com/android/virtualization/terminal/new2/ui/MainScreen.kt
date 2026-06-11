@@ -137,6 +137,14 @@ private val MENU_OVERFLOW_CORNER_RADIUS = 16.dp
 /** Shadow elevation drop height applied to the floating overflow menu container. */
 private val MENU_OVERFLOW_ELEVATION = 8.dp
 
+/**
+ * Physical safe distance margin applied to the trailing edge of the functional controls container
+ * (Display Settings, Overflow Menu). Prevents severe touch awkwardness on edge curved displays and
+ * ensures robust non-clipped Material touch target metrics when adjacent to system back-gesture
+ * boundary zones.
+ */
+private val CONTROLS_EDGE_MARGIN = 12.dp
+
 @Composable
 fun MainScreen(viewModel: MainViewModel) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -310,7 +318,10 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel) {
                 Modifier.fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surface)
                     .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top))
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    // Completely remove bottom padding (Zero Bottom Gap) to flawlessly connect
+                    // multi-tab bases and corner adjoining fillets directly to the terminal view
+                    // container:
+                    .padding(start = 0.dp, end = 0.dp, top = 4.dp, bottom = 0.dp)
             }
 
         Column {
@@ -323,10 +334,12 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel) {
                     val safeControlsPadding = max(captionEndPadding, CONTROLS_SAFE_WIDTH)
 
                     Box(
+                        // Strictly anchor to BottomStart so multi-tab layouts touch the actual
+                        // layout floor without micro vertical margins
                         modifier =
-                            Modifier.align(Alignment.CenterStart)
+                            Modifier.align(Alignment.BottomStart)
                                 .padding(end = safeControlsPadding),
-                        contentAlignment = Alignment.CenterStart,
+                        contentAlignment = Alignment.BottomStart,
                     ) {
                         if (!useVirtioConsole) {
                             TerminalTabBar(
@@ -344,7 +357,10 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel) {
                         shape = RoundedCornerShape(CONTROLS_CORNER_RADIUS),
                         color = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.align(Alignment.CenterEnd).systemGestureExclusion(),
+                        modifier =
+                            Modifier.align(Alignment.CenterEnd)
+                                .padding(end = CONTROLS_EDGE_MARGIN)
+                                .systemGestureExclusion(),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
