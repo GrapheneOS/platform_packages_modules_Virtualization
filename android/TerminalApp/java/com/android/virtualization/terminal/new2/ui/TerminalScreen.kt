@@ -16,7 +16,9 @@
 package com.android.virtualization.terminal.new2.ui
 
 import android.view.KeyEvent
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,7 +34,6 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -68,6 +69,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -75,8 +77,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.virtualization.terminal.R
 import com.android.virtualization.terminal.TerminalView
+import com.android.virtualization.terminal.new2.core.ShortcutHandler
 import com.android.virtualization.terminal.new2.core.TerminalAddress
 import com.android.virtualization.terminal.new2.core.TerminalSession
+import com.android.virtualization.terminal.new2.core.TtydView
 import com.android.virtualization.terminal.new2.core.VmController
 import com.android.virtualization.terminal.new2.ui.main.MainViewModel
 import com.android.virtualization.terminal.new2.ui.main.TerminalUiState
@@ -151,7 +155,7 @@ fun TerminalTabBar(
         // 2. Fixed control area (More button & Add button)
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 4.dp)
+            modifier = Modifier.padding(horizontal = 4.dp),
         ) {
             // Show dropdown button (▼) only when there are 4 or more tabs
             if (tabs.size >= 4) {
@@ -185,7 +189,7 @@ fun TerminalTabBar(
             if (tabs.size <= 1) {
                 showBottomSheet = false
             }
-        }
+        },
     )
 }
 
@@ -203,17 +207,15 @@ private fun TerminalListBottomSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        sheetState = rememberModalBottomSheetState()
+        sheetState = rememberModalBottomSheetState(),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 32.dp, start = 16.dp, end = 16.dp)
+            modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp, start = 16.dp, end = 16.dp)
         ) {
             Text(
                 text = stringResource(R.string.terminal_title_tab_list),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(bottom = 16.dp)
+                modifier = Modifier.padding(bottom = 16.dp),
             )
             LazyColumn {
                 items(items = tabs, key = { it.id }) { tab ->
@@ -223,34 +225,35 @@ private fun TerminalListBottomSheet(
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                if (isSelected) MaterialTheme.colorScheme.surfaceVariant
-                                else Color.Transparent
-                            )
-                            .clickable {
-                                onTabSelected(tab.id)
-                                onDismissRequest()
-                            }
-                            .padding(vertical = 12.dp, horizontal = 8.dp)
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .background(
+                                    if (isSelected) MaterialTheme.colorScheme.surfaceVariant
+                                    else Color.Transparent
+                                )
+                                .clickable {
+                                    onTabSelected(tab.id)
+                                    onDismissRequest()
+                                }
+                                .padding(vertical = 12.dp, horizontal = 8.dp),
                     ) {
                         Text(
                             text = title,
                             modifier = Modifier.weight(1f),
-                            style = if (isSelected) MaterialTheme.typography.bodyLarge
-                                    else MaterialTheme.typography.bodyMedium
+                            style =
+                                if (isSelected) MaterialTheme.typography.bodyLarge
+                                else MaterialTheme.typography.bodyMedium,
                         )
                         IconButton(
                             onClick = {
                                 tabViewModel.terminalClose()
                                 onTabClosed(tab.id)
                             },
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(24.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Close tab"
+                                contentDescription = "Close tab",
                             )
                         }
                     }
@@ -336,7 +339,7 @@ private fun TerminalTab(
                                     Brush.horizontalGradient(
                                         0.8f to Color.Black,
                                         1f to Color.Transparent,
-                                     ),
+                                    ),
                                 blendMode = BlendMode.DstIn,
                             )
                         },
@@ -363,13 +366,30 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
     val terminalViewModel: TerminalViewModel = viewModel(key = tabId)
     val terminalUiState by terminalViewModel.uiState.collectAsStateWithLifecycle()
     val useVirtioConsole by VmController.useVirtioConsole.collectAsStateWithLifecycle()
+    val localContext = LocalContext.current
     val terminalView: TerminalView =
-        remember(terminalAddress, tabId, useVirtioConsole) {
-            if (useVirtioConsole) {
-                terminalViewModel.getOrCreateConsoleView()
-            } else {
-                terminalViewModel.getOrCreateTtydView(tabId, terminalAddress)
+        remember(terminalAddress, tabId, useVirtioConsole, localContext) {
+            val view =
+                if (useVirtioConsole) {
+                    terminalViewModel.getOrCreateConsoleView()
+                } else {
+                    terminalViewModel.getOrCreateTtydView(tabId, terminalAddress)
+                }
+            if (view is TtydView) {
+                /**
+                 * Separation of Concerns: TtydView detects physical shortcut combinations
+                 * synchronously but lacks Activity access (due to detached WindowContext
+                 * embedding). This root UI screen layer bridges the raw key event to
+                 * ShortcutHandler.dispatch using the fully capable LocalContext ComponentActivity.
+                 */
+                view.onShortcutDetected = { event ->
+                    (localContext as? ComponentActivity)?.let { activity ->
+                        ShortcutHandler.dispatch(activity, event)
+                    }
+                }
             }
+
+            view
         }
 
     val storedImeVisibility by mainViewModel.isImeVisible.collectAsStateWithLifecycle()
