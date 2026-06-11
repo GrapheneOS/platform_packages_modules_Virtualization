@@ -108,6 +108,9 @@ class ThemeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun updateCurrentTheme(config: Configuration? = null) {
+        _selectedDarkTheme.value = ThemeRepository.getSelectedDarkTheme()
+        _selectedLightTheme.value = ThemeRepository.getSelectedLightTheme()
+
         val currentConfig = config ?: getApplication<Application>().resources.configuration
         val uiMode = currentConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
         val isSystemDark = uiMode == Configuration.UI_MODE_NIGHT_YES

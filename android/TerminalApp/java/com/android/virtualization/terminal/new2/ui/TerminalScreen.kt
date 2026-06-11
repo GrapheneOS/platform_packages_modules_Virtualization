@@ -15,11 +15,14 @@
  */
 package com.android.virtualization.terminal.new2.ui
 
+import android.graphics.Color as AndroidGraphicsColor
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -88,6 +91,7 @@ import com.android.virtualization.terminal.new2.core.VmController
 import com.android.virtualization.terminal.new2.ui.main.MainViewModel
 import com.android.virtualization.terminal.new2.ui.main.TerminalUiState
 import com.android.virtualization.terminal.new2.ui.main.TerminalViewModel
+import com.android.virtualization.terminal.new2.ui.main.ThemeViewModel
 
 val TAB_BAR_HEIGHT = 50.dp
 
@@ -132,6 +136,33 @@ fun TerminalTabBar(
     modifier: Modifier = Modifier,
 ) {
     var showBottomSheet by remember { mutableStateOf(false) }
+
+    val themeViewModel: ThemeViewModel = viewModel()
+    val currentTheme by themeViewModel.currentTheme.collectAsStateWithLifecycle()
+
+    val isDark = isSystemInDarkTheme()
+    val defaultTerminalBg = if (isDark) Color.Black else Color.White
+    val defaultTerminalFg = if (isDark) Color.White else Color.Black
+
+    val targetActiveTabBg =
+        remember(currentTheme, isDark) {
+            currentTheme?.background?.let {
+                runCatching { Color(AndroidGraphicsColor.parseColor(it)) }.getOrNull()
+            } ?: defaultTerminalBg
+        }
+
+    val targetActiveTabFg =
+        remember(currentTheme, isDark) {
+            currentTheme?.foreground?.let {
+                runCatching { Color(AndroidGraphicsColor.parseColor(it)) }.getOrNull()
+            } ?: defaultTerminalFg
+        }
+
+    val activeTabBg by
+        animateColorAsState(targetValue = targetActiveTabBg, label = "activeTabBgAnimation")
+
+    val activeTabFg by
+        animateColorAsState(targetValue = targetActiveTabFg, label = "activeTabFgAnimation")
 
     // Component B: Container wrapping Component A (tabs) and the Add Tab (+) button.
     // External modifier (weight(1f, fill=false)) is combined here.
@@ -190,7 +221,7 @@ fun TerminalTabBar(
                                 contentAlignment = Alignment.BottomStart,
                             ) {
                                 if (isSelected) {
-                                    ActiveTabLeftFillet()
+                                    ActiveTabLeftFillet(activeBg = activeTabBg)
                                 }
                             }
                         }
@@ -198,6 +229,8 @@ fun TerminalTabBar(
                         TerminalTab(
                             tab = tab,
                             selected = isSelected,
+                            activeBg = activeTabBg,
+                            activeFg = activeTabFg,
                             onTabSelected = { onTabSelected(tab.id) },
                             onTabClosed = { onTabClosed(tab.id) },
                             tabViewModel = tabViewModel,
@@ -216,8 +249,8 @@ fun TerminalTabBar(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 when {
-                                    isCurrentActive -> ActiveTabRightFillet()
-                                    isNextActive -> ActiveTabLeftFillet()
+                                    isCurrentActive -> ActiveTabRightFillet(activeBg = activeTabBg)
+                                    isNextActive -> ActiveTabLeftFillet(activeBg = activeTabBg)
                                     else -> {
                                         Box(
                                             modifier =
@@ -237,7 +270,7 @@ fun TerminalTabBar(
                 // Structural Decoupling: Fully isolate the Add Tab button strictly outside
                 // the scrolling container so it remains permanently docked to the right edge.
                 if (selectedTabIndex == tabs.lastIndex && tabs.isNotEmpty()) {
-                    ActiveTabRightFillet()
+                    ActiveTabRightFillet(activeBg = activeTabBg)
                 } else {
                     Spacer(modifier = Modifier.width(TAB_FILLET_RADIUS))
                 }
@@ -378,6 +411,8 @@ private fun TerminalListBottomSheet(
 private fun TerminalTab(
     tab: TerminalSession,
     selected: Boolean,
+    activeBg: Color,
+    activeFg: Color,
     onTabSelected: () -> Unit,
     onTabClosed: () -> Unit,
     tabViewModel: TerminalViewModel,
@@ -431,8 +466,7 @@ private fun TerminalTab(
                 .width(TAB_WIDTH)
                 .height(TAB_HEIGHT)
                 .background(
-                    if (selected) MaterialTheme.colorScheme.surfaceVariant
-                    else MaterialTheme.colorScheme.surface,
+                    if (selected) activeBg else MaterialTheme.colorScheme.surface,
                     shape = tabShape,
                 )
                 .clip(tabShape),
@@ -443,6 +477,7 @@ private fun TerminalTab(
         ) {
             Text(
                 text = title,
+                color = if (selected) activeFg else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier =
@@ -472,6 +507,7 @@ private fun TerminalTab(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = stringResource(R.string.terminal_hint_btn_close_tab),
+                        tint = activeFg.copy(alpha = 0.8f),
                     )
                 }
             }
@@ -645,7 +681,7 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
 }
 
 @Composable
-private fun ActiveTabLeftFillet() {
+private fun ActiveTabLeftFillet(activeBg: Color) {
     Box(
         modifier = Modifier.width(TAB_FILLET_RADIUS).height(TAB_HEIGHT),
         contentAlignment = Alignment.BottomStart,
@@ -653,7 +689,7 @@ private fun ActiveTabLeftFillet() {
         Box(
             modifier =
                 Modifier.size(TAB_FILLET_RADIUS)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .background(activeBg)
                     .background(
                         MaterialTheme.colorScheme.surface,
                         RoundedCornerShape(bottomEnd = TAB_FILLET_RADIUS),
@@ -663,7 +699,7 @@ private fun ActiveTabLeftFillet() {
 }
 
 @Composable
-private fun ActiveTabRightFillet() {
+private fun ActiveTabRightFillet(activeBg: Color) {
     Box(
         modifier = Modifier.width(TAB_FILLET_RADIUS).height(TAB_HEIGHT),
         contentAlignment = Alignment.BottomEnd,
@@ -671,7 +707,7 @@ private fun ActiveTabRightFillet() {
         Box(
             modifier =
                 Modifier.size(TAB_FILLET_RADIUS)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .background(activeBg)
                     .background(
                         MaterialTheme.colorScheme.surface,
                         RoundedCornerShape(bottomStart = TAB_FILLET_RADIUS),
