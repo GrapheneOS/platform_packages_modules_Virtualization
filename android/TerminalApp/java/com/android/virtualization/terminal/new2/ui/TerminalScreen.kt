@@ -22,6 +22,8 @@ import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -350,6 +352,9 @@ private fun TerminalTab(
     var showCloseDialog by remember { mutableStateOf(false) }
     val title by tabViewModel.title.collectAsStateWithLifecycle()
     val isDesktopWindowingMode = WindowInsets.isCaptionBarVisible
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val showCloseButton = selected || isHovered || isDesktopWindowingMode
 
     if (showCloseDialog) {
         AlertDialog(
@@ -390,6 +395,7 @@ private fun TerminalTab(
     Tab(
         selected = selected,
         onClick = onTabSelected,
+        interactionSource = interactionSource,
         modifier =
             Modifier.systemGestureExclusion()
                 .width(tabWidth)
@@ -425,10 +431,10 @@ private fun TerminalTab(
                             )
                         },
             )
-            // Show close button only on the selected tab
-            // TODO(b/497723623): Dynamically determine whether to show the active Close (X) button
-            // even on unselected tabs based on desktop windowing state or hover interactions.
-            if (selected) {
+            // Show close button dynamically based on selection, hover interaction, or desktop
+            // window mode.
+            // A persistent Spacer prevents horizontal text title micro-jitters transitions.
+            if (showCloseButton) {
                 IconButton(
                     onClick = {
                         if (isDesktopWindowingMode) {
@@ -443,9 +449,13 @@ private fun TerminalTab(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = stringResource(R.string.terminal_hint_btn_close_tab),
-                        tint = activeFg.copy(alpha = 0.8f),
+                        tint =
+                            if (selected) activeFg.copy(alpha = 0.8f)
+                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                     )
                 }
+            } else {
+                Spacer(modifier = Modifier.size(20.dp).padding(start = 2.dp))
             }
         }
     }
