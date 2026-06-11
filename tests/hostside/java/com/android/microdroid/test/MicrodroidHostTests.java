@@ -64,6 +64,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TestName;
@@ -1294,6 +1295,7 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
     }
 
     @Test
+    @Ignore("b/512346881: TPU mailboxes lack reset support")
     @Parameters(method = "params")
     @TestCaseName("{method}_protectedVm_{0}_os_{1}")
     @CddTest(requirements = {"3.1/C-0-1"})
