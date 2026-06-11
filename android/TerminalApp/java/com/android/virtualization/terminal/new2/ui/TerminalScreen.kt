@@ -19,6 +19,7 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,7 +28,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,6 +38,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -50,9 +52,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -66,8 +66,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -103,6 +103,21 @@ private val BTN_ADD_WIDTH = 48.dp
 /** The bounding box width for the trailing all-tabs dropdown (▼) action button. */
 private val BTN_DROPDOWN_WIDTH = 32.dp
 
+/**
+ * Height constraint strictly enforced across all persistent multi-tabs and companion functional
+ * buttons to allocate an unclipped interactive title window drag hit margin.
+ */
+private val TAB_HEIGHT = 34.dp
+
+/**
+ * Standard boundary and corner rounding radius explicitly bounding inter-tab adjoining fillet
+ * elements.
+ */
+private val TAB_FILLET_RADIUS = 12.dp
+
+/** Vertical non-intrusive height constraint bounding inter-tab visual separators. */
+private val TAB_SEPARATOR_HEIGHT = 14.dp
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TerminalTabBar(
@@ -124,7 +139,7 @@ fun TerminalTabBar(
         val maxAvailableWidth = maxWidth
 
         Row(
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Bottom,
             modifier =
                 Modifier.wrapContentWidth(Alignment.Start)
                     .height(TAB_BAR_HEIGHT)
@@ -157,45 +172,100 @@ fun TerminalTabBar(
                         Modifier.weight(1f)
                     }
 
-                SecondaryScrollableTabRow(
-                    selectedTabIndex = selectedTabIndex,
-                    modifier = tabRowModifier,
-                    edgePadding = 0.dp,
-                    containerColor = Color.Transparent,
-                    indicator = {
-                        if (selectedTabId != null) {
-                            TabRowDefaults.SecondaryIndicator(
-                                Modifier.tabIndicatorOffset(selectedTabIndex)
-                            )
-                        }
-                    },
-                    divider = {},
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    modifier =
+                        Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
                 ) {
                     tabs.forEachIndexed { index, tab ->
                         val tabViewModel: TerminalViewModel = viewModel(key = tab.id)
                         val isSelected = tab.id == selectedTabId
-                        val isNextSelected =
-                            if (index < tabs.lastIndex) {
-                                tabs[index + 1].id == selectedTabId
-                            } else {
-                                false
+
+                        // Guarantee a permanent 12.dp leading anchor box for the very first tab
+                        // so that if Tab 0 is active, its left fillet cleanly touches the far left
+                        // edge.
+                        if (index == 0) {
+                            Box(
+                                modifier = Modifier.width(TAB_FILLET_RADIUS).height(TAB_HEIGHT),
+                                contentAlignment = Alignment.BottomStart,
+                            ) {
+                                if (isSelected) {
+                                    ActiveTabLeftFillet()
+                                }
                             }
+                        }
+
                         TerminalTab(
                             tab = tab,
                             selected = isSelected,
-                            showSeparator = !isSelected && !isNextSelected,
                             onTabSelected = { onTabSelected(tab.id) },
                             onTabClosed = { onTabClosed(tab.id) },
                             tabViewModel = tabViewModel,
                         )
+
+                        // Jitter-free Inter-Tab Placeholder Strategy:
+                        // Strictly maintain a permanent 12.dp bounding box between all tabs.
+                        // This mathematically ensures zero horizontal coordinate shifting or text
+                        // layout jittering whenever tab active/inactive selections transition.
+                        if (index < tabs.lastIndex) {
+                            val isCurrentActive = isSelected
+                            val isNextActive = tabs[index + 1].id == selectedTabId
+
+                            Box(
+                                modifier = Modifier.width(TAB_FILLET_RADIUS).height(TAB_HEIGHT),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                when {
+                                    isCurrentActive -> ActiveTabRightFillet()
+                                    isNextActive -> ActiveTabLeftFillet()
+                                    else -> {
+                                        Box(
+                                            modifier =
+                                                Modifier.height(TAB_SEPARATOR_HEIGHT)
+                                                    .width(1.dp)
+                                                    .background(
+                                                        MaterialTheme.colorScheme.outlineVariant
+                                                    )
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
-                IconButton(onClick = onAddTab, modifier = Modifier.systemGestureExclusion()) {
+                // Structural Decoupling: Fully isolate the Add Tab button strictly outside
+                // the scrolling container so it remains permanently docked to the right edge.
+                if (selectedTabIndex == tabs.lastIndex && tabs.isNotEmpty()) {
+                    ActiveTabRightFillet()
+                } else {
+                    Spacer(modifier = Modifier.width(TAB_FILLET_RADIUS))
+                }
+
+                val addButtonShape =
+                    if (selectedTabIndex == tabs.lastIndex && tabs.isNotEmpty()) {
+                        RoundedCornerShape(
+                            topStart = 8.dp,
+                            topEnd = 8.dp,
+                            bottomStart = 12.dp,
+                            bottomEnd = 0.dp,
+                        )
+                    } else {
+                        RoundedCornerShape(8.dp)
+                    }
+
+                IconButton(
+                    onClick = onAddTab,
+                    modifier =
+                        Modifier.height(TAB_HEIGHT)
+                            .background(MaterialTheme.colorScheme.surface, addButtonShape)
+                            .clip(addButtonShape)
+                            .systemGestureExclusion(),
+                ) {
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = stringResource(R.string.terminal_hint_btn_add_tab),
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
@@ -308,14 +378,12 @@ private fun TerminalListBottomSheet(
 private fun TerminalTab(
     tab: TerminalSession,
     selected: Boolean,
-    showSeparator: Boolean,
     onTabSelected: () -> Unit,
     onTabClosed: () -> Unit,
     tabViewModel: TerminalViewModel,
 ) {
     var showCloseDialog by remember { mutableStateOf(false) }
     val title by tabViewModel.title.collectAsStateWithLifecycle()
-    val separatorColor = MaterialTheme.colorScheme.outlineVariant
 
     // TODO(b/497723620): In desktop windowing mode, automatically close the tab immediately
     // without showing this confirmation dialog.
@@ -343,37 +411,43 @@ private fun TerminalTab(
         )
     }
 
+    val tabShape =
+        if (selected) {
+            RoundedCornerShape(
+                topStart = 12.dp,
+                topEnd = 12.dp,
+                bottomStart = 0.dp,
+                bottomEnd = 0.dp,
+            )
+        } else {
+            RoundedCornerShape(8.dp)
+        }
+
     Tab(
         selected = selected,
         onClick = onTabSelected,
         modifier =
-            Modifier.systemGestureExclusion().width(TAB_WIDTH).drawWithContent {
-                drawContent()
-                if (showSeparator) {
-                    drawLine(
-                        color = separatorColor,
-                        start = Offset(x = size.width, y = 12.dp.toPx()),
-                        end = Offset(x = size.width, y = size.height - 12.dp.toPx()),
-                        strokeWidth = 1.dp.toPx(),
-                    )
-                }
-            },
+            Modifier.systemGestureExclusion()
+                .width(TAB_WIDTH)
+                .height(TAB_HEIGHT)
+                .background(
+                    if (selected) MaterialTheme.colorScheme.surfaceVariant
+                    else MaterialTheme.colorScheme.surface,
+                    shape = tabShape,
+                )
+                .clip(tabShape),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier =
-                Modifier.fillMaxHeight()
-                    .background(
-                        if (selected) MaterialTheme.colorScheme.surfaceVariant
-                        else Color.Transparent
-                    )
-                    .padding(horizontal = 8.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 2.dp),
         ) {
             Text(
                 text = title,
                 maxLines = 1,
+                style = MaterialTheme.typography.bodyMedium,
                 modifier =
                     Modifier.weight(1f)
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
                         .graphicsLayer { alpha = 0.99f }
                         .drawWithContent {
                             drawContent()
@@ -393,7 +467,7 @@ private fun TerminalTab(
             if (selected) {
                 IconButton(
                     onClick = { showCloseDialog = true },
-                    modifier = Modifier.size(24.dp).padding(start = 4.dp),
+                    modifier = Modifier.size(20.dp).padding(start = 2.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
@@ -567,5 +641,41 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ActiveTabLeftFillet() {
+    Box(
+        modifier = Modifier.width(TAB_FILLET_RADIUS).height(TAB_HEIGHT),
+        contentAlignment = Alignment.BottomStart,
+    ) {
+        Box(
+            modifier =
+                Modifier.size(TAB_FILLET_RADIUS)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .background(
+                        MaterialTheme.colorScheme.surface,
+                        RoundedCornerShape(bottomEnd = TAB_FILLET_RADIUS),
+                    )
+        )
+    }
+}
+
+@Composable
+private fun ActiveTabRightFillet() {
+    Box(
+        modifier = Modifier.width(TAB_FILLET_RADIUS).height(TAB_HEIGHT),
+        contentAlignment = Alignment.BottomEnd,
+    ) {
+        Box(
+            modifier =
+                Modifier.size(TAB_FILLET_RADIUS)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .background(
+                        MaterialTheme.colorScheme.surface,
+                        RoundedCornerShape(bottomStart = TAB_FILLET_RADIUS),
+                    )
+        )
     }
 }
