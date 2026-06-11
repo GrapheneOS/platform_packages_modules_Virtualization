@@ -95,6 +95,7 @@ import com.android.virtualization.terminal.new2.ui.main.MainViewModel
 import com.android.virtualization.terminal.new2.ui.main.TerminalUiState
 import com.android.virtualization.terminal.new2.ui.main.TerminalViewModel
 import com.android.virtualization.terminal.new2.ui.main.ThemeViewModel
+import kotlinx.coroutines.yield
 
 val TAB_BAR_HEIGHT = 50.dp
 
@@ -172,6 +173,19 @@ fun TerminalTabBar(
     BoxWithConstraints(modifier = modifier) {
         val maxAvailableWidth = maxWidth
 
+        val scrollState = rememberScrollState()
+        var previousTabsSize by remember { mutableStateOf(tabs.size) }
+
+        LaunchedEffect(tabs.size) {
+            if (tabs.size > previousTabsSize) {
+                // Yield to allow the layout engine to measure new multi-tab children widths and
+                // update maxValue
+                yield()
+                scrollState.animateScrollTo(scrollState.maxValue)
+            }
+            previousTabsSize = tabs.size
+        }
+
         Row(
             verticalAlignment = Alignment.Bottom,
             modifier =
@@ -215,7 +229,6 @@ fun TerminalTabBar(
                         Modifier.weight(1f, fill = false)
                     }
 
-                val scrollState = rememberScrollState()
                 val showLeftFade by remember { derivedStateOf { scrollState.value > 0 } }
                 val showRightFade by remember {
                     derivedStateOf { scrollState.value < scrollState.maxValue }
