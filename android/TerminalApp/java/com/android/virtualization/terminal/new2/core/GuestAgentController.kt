@@ -71,10 +71,9 @@ class GuestAgentController(
             Log.w(TAG, "Ignoring AIDL setup. soong generated CIDATA is required")
             return
         }
-        val old = debianService
-        if (old != null) {
+        if (debianService != null) {
             Log.w(TAG, "GuestAgentController is started again. It might had been crashed.")
-            cleanupLocked()
+            stop()
         }
         debianService =
             DebianService(context, scope, cid, guestAgent, service).also {
@@ -86,23 +85,16 @@ class GuestAgentController(
         clipboardController = ClipboardController(context, service)
         portsStateManager.registerListener(portsListener)
         updatePortsState()
-
-        old?.let { withContext(Dispatchers.IO) { it.stop() } }
     }
 
-    suspend fun stop() {
+    fun stop() {
         clearTransientAppPorts()
-        val service = cleanupLocked()
-        service?.let { withContext(Dispatchers.IO) { it.stop() } }
-    }
-
-    private fun cleanupLocked(): DebianServiceBase? {
         portsStateManager.unregisterListener(portsListener)
         clipboardController?.onDestroy()
         clipboardController = null
         val service = debianService
         debianService = null
-        return service
+        service?.let { it.stop() }
     }
 
     fun clearTransientAppPorts() {

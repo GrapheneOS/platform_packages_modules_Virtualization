@@ -198,9 +198,7 @@ object VmController {
         repositoryScope.launch {
             val vm = virtualMachine ?: return@launch
             try {
-                // vm.getDisplays performs a synchronous Binder IPC. Offload to IO to not block our
-                // control thread.
-                val displays = withContext(Dispatchers.IO) { vm.getDisplays() }
+                val displays = vm.getDisplays()
                 if (displays.isNotEmpty()) {
                     val oldDisplay = displays[0]
                     if (
@@ -217,14 +215,10 @@ object VmController {
                 config.horizontalDpi = dpi
                 config.verticalDpi = dpi
                 config.refreshRate = refreshRate
-                // vm.addDisplay and removeDisplay perform synchronous Binder IPCs. Offload to IO to
-                // not block our control thread.
-                withContext(Dispatchers.IO) {
-                    vm.addDisplay(config)
-                    if (displays.isNotEmpty()) {
-                        val oldDisplay = displays[0]
-                        vm.removeDisplay(oldDisplay.id)
-                    }
+                vm.addDisplay(config)
+                if (displays.isNotEmpty()) {
+                    val oldDisplay = displays[0]
+                    vm.removeDisplay(oldDisplay.id)
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to resize display", e)
@@ -586,7 +580,7 @@ object VmController {
         }
     }
 
-    internal suspend fun handleVmStopped(vm: VirtualMachine, targetState: VmState) {
+    internal fun handleVmStopped(vm: VirtualMachine, targetState: VmState) {
         if (vm == virtualMachine) {
             discoveryTimeoutJob?.cancel()
             _guestAgentController.value?.stop()
@@ -595,13 +589,11 @@ object VmController {
         }
     }
 
-    internal suspend fun handleVmError(
-        vm: VirtualMachine?,
-        message: String,
-        exception: Exception? = null,
-    ) {
+    internal fun handleVmError(vm: VirtualMachine?, message: String, exception: Exception? = null) {
         if (vm == virtualMachine) {
             _vmState.value = exception?.let { VmState.Error(message, it) } ?: VmState.Error(message)
+            // This eventually calls `ForwarderHost.shutdown`, which is a blocking jni call. We're
+            // keeping it on the control thread until we see hangs/errors.
             _guestAgentController.value?.stop()
         }
     }
@@ -710,21 +702,19 @@ private class VmCallback(private val context: Context, private val vmName: Strin
             Log.d(TAG, "Guest agent registered on port $port. Imply AIDL connection")
 
             val result =
-                withContext(Dispatchers.IO) {
-                    runCatching {
-                            val guestAgentBinder = vm.connectToVsockServer(port.toLong())
-                            val guestAgent = IGuestAgent.Stub.asInterface(guestAgentBinder)
-                            val binder = guestAgent.getAgentExtension(IDebianService.DESCRIPTOR)
-                            if (binder == null) {
-                                throw RuntimeException("getAgentExtension() shouldn't return null")
-                            }
-                            val debianService = IDebianService.Stub.asInterface(binder)
-                            Triple(guestAgent, debianService, vm.cid)
+                runCatching {
+                        // `connectToVsockServer` may block, but we're keeping it on the control
+                        // thread until we see hangs/errors.
+                        val guestAgentBinder = vm.connectToVsockServer(port.toLong())
+                        val guestAgent = IGuestAgent.Stub.asInterface(guestAgentBinder)
+                        val binder = guestAgent.getAgentExtension(IDebianService.DESCRIPTOR)
+                        if (binder == null) {
+                            throw RuntimeException("getAgentExtension() shouldn't return null")
                         }
-                        .onFailure { e -> Log.w(TAG, "Failed to setup guest agent connection", e) }
-                }
-
-            if (VmController.isStoppingOrStopped(vm)) return@launch
+                        val debianService = IDebianService.Stub.asInterface(binder)
+                        Triple(guestAgent, debianService, vm.cid)
+                    }
+                    .onFailure { e -> Log.w(TAG, "Failed to setup guest agent connection", e) }
 
             val exception = result.exceptionOrNull()
             if (exception != null) {
