@@ -18,6 +18,7 @@ package com.android.virtualization.terminal.new2.ui
 import android.graphics.Color as AndroidGraphicsColor
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
+import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -62,6 +63,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -77,6 +79,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -95,17 +98,17 @@ import com.android.virtualization.terminal.new2.ui.main.ThemeViewModel
 
 val TAB_BAR_HEIGHT = 50.dp
 
-/**
- * The absolute non-compressed display width constraint for each terminal tab. Controlled
- * dynamically by secondary scroll rows when multi-tab limits exceed parent bounds.
- */
-private val TAB_WIDTH = 150.dp
+/** The maximum non-compressed display width constraint for each terminal tab. */
+@VisibleForTesting internal val MAX_TAB_WIDTH = 150.dp
+
+/** The minimal compressed display width constraint enforced before avoiding scrolls. */
+@VisibleForTesting internal val MIN_TAB_WIDTH = 90.dp
 
 /** The fixed interactive hit bounding box width for the persistent trailing Add Tab (+) action. */
-private val BTN_ADD_WIDTH = 48.dp
+@VisibleForTesting internal val BTN_ADD_WIDTH = 48.dp
 
 /** The bounding box width for the trailing all-tabs dropdown (▼) action button. */
-private val BTN_DROPDOWN_WIDTH = 32.dp
+@VisibleForTesting internal val BTN_DROPDOWN_WIDTH = 32.dp
 
 /**
  * Height constraint strictly enforced across all persistent multi-tabs and companion functional
@@ -182,37 +185,96 @@ fun TerminalTabBar(
 
             key(tabs.size) {
                 val selectedTabIndex = tabs.indexOfFirst { it.id == selectedTabId }.coerceAtLeast(0)
-                val exactTabsWidth = TAB_WIDTH * tabs.size
-                val addButtonWidth = BTN_ADD_WIDTH
                 val dropDownButtonWidth = if (tabs.size >= 4) BTN_DROPDOWN_WIDTH else 0.dp
-                val totalNeededWidth = exactTabsWidth + addButtonWidth + dropDownButtonWidth
 
-                // TODO(b/497723622): Add soft horizontal fading gradients (fading edges) to the
-                // left and right sides of this scrollable tab row area so that scrolling tabs do
-                // not
-                // appear abruptly clipped.
-                // Component A: Horizontal scrollable tab row.
-                // If total needed width fits inside available constraints, strictly pin the exact
-                // width
-                // so that the (+) button stays perfectly attached without any gaps.
-                // Otherwise, fill remaining parent space and trigger smooth horizontal scrolling.
+                // TODO(b/522513316): Support compressing tabs further down to 52.dp and display
+                // a hover tooltip with exact full titles and live terminal previews when hover
+                // is active.
+                val tabWidth =
+                    calculateDynamicTabWidth(
+                        tabsCount = tabs.size,
+                        maxAvailableWidth = maxAvailableWidth,
+                        addButtonWidth = BTN_ADD_WIDTH,
+                        dropDownButtonWidth = dropDownButtonWidth,
+                        filletRadius = TAB_FILLET_RADIUS,
+                        maxTabWidth = MAX_TAB_WIDTH,
+                        minTabWidth = MIN_TAB_WIDTH,
+                    )
+
+                val exactTabsWidth = tabWidth * tabs.size
+                val totalFilletBoxesWidth = TAB_FILLET_RADIUS * (tabs.size + 1)
+                val totalNeededTabsAreaWidth = exactTabsWidth + totalFilletBoxesWidth
+
                 val tabRowModifier =
-                    if (totalNeededWidth <= maxAvailableWidth) {
-                        Modifier.width(exactTabsWidth)
+                    if (
+                        totalNeededTabsAreaWidth <=
+                            (maxAvailableWidth - BTN_ADD_WIDTH - dropDownButtonWidth)
+                    ) {
+                        Modifier.width(totalNeededTabsAreaWidth)
                     } else {
-                        Modifier.weight(1f)
+                        Modifier.weight(1f, fill = false)
                     }
 
+                val scrollState = rememberScrollState()
+                val showLeftFade by remember { derivedStateOf { scrollState.value > 0 } }
+                val showRightFade by remember {
+                    derivedStateOf { scrollState.value < scrollState.maxValue }
+                }
+
+                // The Pure Native Scroll Wrapper: Apply multi-stop DstIn fading gradients directly
+                // onto this
+                // container. Since both the active multi-tabs AND the Trailing Right Fillet live
+                // inside this
+                // horizontal scrolling Row, they move in perfect 1:1 structural unison and dissolve
+                // simultaneously!
                 Row(
                     verticalAlignment = Alignment.Bottom,
                     modifier =
-                        Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
+                        tabRowModifier
+                            .graphicsLayer { alpha = 0.99f }
+                            .drawWithContent {
+                                drawContent()
+
+                                val fadeWidth = 32.dp.toPx()
+                                val totalWidth = size.width
+
+                                if (totalWidth > fadeWidth * 2) {
+                                    // Left fading edge (Instant smooth mask)
+                                    if (showLeftFade) {
+                                        drawRect(
+                                            brush =
+                                                Brush.horizontalGradient(
+                                                    0.0f to Color.Transparent,
+                                                    1.0f to Color.Black,
+                                                    startX = 0f,
+                                                    endX = fadeWidth,
+                                                ),
+                                            blendMode = BlendMode.DstIn,
+                                        )
+                                    }
+
+                                    // Right fading edge (Instant smooth mask)
+                                    if (showRightFade) {
+                                        drawRect(
+                                            brush =
+                                                Brush.horizontalGradient(
+                                                    0.0f to Color.Black,
+                                                    1.0f to Color.Transparent,
+                                                    startX = totalWidth - fadeWidth,
+                                                    endX = totalWidth,
+                                                ),
+                                            blendMode = BlendMode.DstIn,
+                                        )
+                                    }
+                                }
+                            }
+                            .horizontalScroll(scrollState),
                 ) {
                     tabs.forEachIndexed { index, tab ->
                         val tabViewModel: TerminalViewModel = viewModel(key = tab.id)
                         val isSelected = tab.id == selectedTabId
 
-                        // Guarantee a permanent 12.dp leading anchor box for the very first tab
+                        // Guarantee a permanent leading anchor box for the very first tab
                         // so that if Tab 0 is active, its left fillet cleanly touches the far left
                         // edge.
                         if (index == 0) {
@@ -226,9 +288,11 @@ fun TerminalTabBar(
                             }
                         }
 
+                        // 2) Main Tab Composable (tabWidth)
                         TerminalTab(
                             tab = tab,
                             selected = isSelected,
+                            tabWidth = tabWidth,
                             activeBg = activeTabBg,
                             activeFg = activeTabFg,
                             onTabSelected = { onTabSelected(tab.id) },
@@ -236,10 +300,7 @@ fun TerminalTabBar(
                             tabViewModel = tabViewModel,
                         )
 
-                        // Jitter-free Inter-Tab Placeholder Strategy:
-                        // Strictly maintain a permanent 12.dp bounding box between all tabs.
-                        // This mathematically ensures zero horizontal coordinate shifting or text
-                        // layout jittering whenever tab active/inactive selections transition.
+                        // 3) Inter-Tab Box (12.dp)
                         if (index < tabs.lastIndex) {
                             val isCurrentActive = isSelected
                             val isNextActive = tabs[index + 1].id == selectedTabId
@@ -265,14 +326,21 @@ fun TerminalTabBar(
                             }
                         }
                     }
-                }
 
-                // Structural Decoupling: Fully isolate the Add Tab button strictly outside
-                // the scrolling container so it remains permanently docked to the right edge.
-                if (selectedTabIndex == tabs.lastIndex && tabs.isNotEmpty()) {
-                    ActiveTabRightFillet(activeBg = activeTabBg)
-                } else {
-                    Spacer(modifier = Modifier.width(TAB_FILLET_RADIUS))
+                    // 4) Trailing Right Anchor Box (TAB_FILLET_RADIUS): Native part of the
+                    // scrolling Row!
+                    // If the absolute last tab is currently active, render its trailing Right
+                    // Fillet here.
+                    // Otherwise, remain a pure spacing boundary so scrolling tabs do not touch the
+                    // Add button.
+                    Box(
+                        modifier = Modifier.width(TAB_FILLET_RADIUS).height(TAB_HEIGHT),
+                        contentAlignment = Alignment.BottomStart,
+                    ) {
+                        if (selectedTabIndex == tabs.lastIndex && tabs.isNotEmpty()) {
+                            ActiveTabRightFillet(activeBg = activeTabBg)
+                        }
+                    }
                 }
 
                 val addButtonShape =
@@ -411,6 +479,7 @@ private fun TerminalListBottomSheet(
 private fun TerminalTab(
     tab: TerminalSession,
     selected: Boolean,
+    tabWidth: Dp,
     activeBg: Color,
     activeFg: Color,
     onTabSelected: () -> Unit,
@@ -463,7 +532,7 @@ private fun TerminalTab(
         onClick = onTabSelected,
         modifier =
             Modifier.systemGestureExclusion()
-                .width(TAB_WIDTH)
+                .width(tabWidth)
                 .height(TAB_HEIGHT)
                 .background(
                     if (selected) activeBg else MaterialTheme.colorScheme.surface,
@@ -714,4 +783,38 @@ private fun ActiveTabRightFillet(activeBg: Color) {
                     )
         )
     }
+}
+
+/**
+ * Calculates the exact compressed display width for individual interactive terminal tabs.
+ *
+ * Mathematical Layout Derivation:
+ * 1. Subtract persistent companion action buttons (Add Tab, All-Tabs Dropdown) from the overall
+ *    available screen constraint.
+ * 2. Accommodate adjoining inter-tab fillets (`TAB_FILLET_RADIUS` boundary). For `N` instantiated
+ *    tabs, the layout unconditionally reserves exactly `N + 1` bounding fillet boxes:
+ *     - 1 Leading Anchor Fillet Box on the absolute left edge.
+ *     - (N - 1) Inter-Tab Adjoining Fillet Boxes.
+ *     - 1 Trailing Anchor Fillet Box preceding the Add Tab button.
+ * 3. The remaining pure space (`availablePureTabsWidth`) is evenly partitioned across the `N`
+ *    active tabs.
+ * 4. The final partitioned dimension is strictly bounded within the authorized layout parameters
+ *    (`minTabWidth` to `maxTabWidth`).
+ */
+@VisibleForTesting
+internal fun calculateDynamicTabWidth(
+    tabsCount: Int,
+    maxAvailableWidth: Dp,
+    addButtonWidth: Dp,
+    dropDownButtonWidth: Dp,
+    filletRadius: Dp,
+    maxTabWidth: Dp,
+    minTabWidth: Dp,
+): Dp {
+    if (tabsCount == 0) return maxTabWidth
+    val availableTabsAreaWidth = maxAvailableWidth - addButtonWidth - dropDownButtonWidth
+    val totalFilletBoxesWidth = filletRadius * (tabsCount + 1)
+    val availablePureTabsWidth = availableTabsAreaWidth - totalFilletBoxesWidth
+    val targetTabWidth = availablePureTabsWidth / tabsCount
+    return targetTabWidth.coerceIn(minTabWidth, maxTabWidth)
 }
