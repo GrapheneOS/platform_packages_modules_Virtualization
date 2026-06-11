@@ -56,6 +56,14 @@ internal val TAB_BAR_HEIGHT = 50.dp
 /** The minimal compressed display width constraint enforced before avoiding scrolls. */
 @VisibleForTesting internal val MIN_TAB_WIDTH = 52.dp
 
+/**
+ * Width threshold governing non-selected tab closing action visibility. When dynamic tab allocation
+ * compresses total dimensional width below this allowance, the trailing close icon button is
+ * completely suppressed on non-active companion tabs to preserve highly legible title text
+ * rendering real-estate.
+ */
+internal val COMPRESSED_TAB_WIDTH_THRESHOLD = 100.dp
+
 /** Height constraint strictly enforced across all persistent multi-tabs and companion buttons. */
 internal val TAB_HEIGHT = 34.dp
 

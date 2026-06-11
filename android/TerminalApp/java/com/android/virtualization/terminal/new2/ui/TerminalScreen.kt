@@ -23,7 +23,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -353,8 +352,8 @@ private fun TerminalTab(
     val title by tabViewModel.title.collectAsStateWithLifecycle()
     val isDesktopWindowingMode = WindowInsets.isCaptionBarVisible
     val interactionSource = remember { MutableInteractionSource() }
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    val showCloseButton = selected || isHovered || isDesktopWindowingMode
+    val isHighlyCompressed = tabWidth <= COMPRESSED_TAB_WIDTH_THRESHOLD
+    val showCloseButton = if (isHighlyCompressed) selected else true
 
     if (showCloseDialog) {
         AlertDialog(
