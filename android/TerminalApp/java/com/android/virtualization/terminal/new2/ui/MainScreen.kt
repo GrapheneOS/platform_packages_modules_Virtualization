@@ -19,6 +19,7 @@ import android.app.Activity
 import android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM
 import android.provider.Settings
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -27,12 +28,30 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isCaptionBarVisible
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemGestures
+import androidx.compose.foundation.layout.tappableElement
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -53,6 +72,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -64,14 +84,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.virtualization.terminal.Application
@@ -85,6 +110,32 @@ import com.android.virtualization.terminal.new2.ui.main.MainUiState
 import com.android.virtualization.terminal.new2.ui.main.MainViewModel
 import com.android.virtualization.terminal.new2.ui.main.SettingsViewModel
 import kotlinx.coroutines.flow.collect
+
+/** Minimum guaranteed end padding for the desktop Freeform toolbar when insets are undersized. */
+private val FALLBACK_TOOLBAR_END_PADDING = 200.dp
+
+/** Start padding applied to the toolbar to clear left-side window management actions. */
+private val TOOLBAR_START_PADDING = 96.dp
+
+/**
+ * Minimum fallback spatial allowance reserved for the trailing functional control multi-buttons.
+ */
+private val CONTROLS_SAFE_WIDTH = 120.dp
+
+/** Corner rounding radius applied to the functional controls standalone container. */
+private val CONTROLS_CORNER_RADIUS = 20.dp
+
+/** Interactive touch bounding box dimensions for standard menu action icon buttons. */
+private val ICON_BTN_SIZE = 36.dp
+
+/** Width of the application settings overflow popup menu. */
+private val MENU_OVERFLOW_WIDTH = 200.dp
+
+/** Corner radius defining the rounded rectangular boundaries of the overflow popup card. */
+private val MENU_OVERFLOW_CORNER_RADIUS = 16.dp
+
+/** Shadow elevation drop height applied to the floating overflow menu container. */
+private val MENU_OVERFLOW_ELEVATION = 8.dp
 
 @Composable
 fun MainScreen(viewModel: MainViewModel) {
@@ -149,7 +200,21 @@ fun MainScreen(viewModel: MainViewModel) {
     }
 
     Scaffold(snackbarHost = { SnackbarHost(hostState = snackbarHostState) }) { innerPadding ->
-        val padding = if (isFullscreen) PaddingValues(0.dp) else innerPadding
+        val currentUiState = lastValidState
+        val isRunning = currentUiState is MainUiState.Running
+        val layoutDirection = LocalLayoutDirection.current
+        val padding =
+            when {
+                isFullscreen -> PaddingValues(0.dp)
+                isRunning ->
+                    PaddingValues(
+                        start = innerPadding.calculateStartPadding(layoutDirection),
+                        end = innerPadding.calculateEndPadding(layoutDirection),
+                        bottom = innerPadding.calculateBottomPadding(),
+                        top = 0.dp,
+                    )
+                else -> innerPadding
+            }
 
         Box(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.padding(padding).fillMaxSize()) {
@@ -205,6 +270,7 @@ fun BootingScreen() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel) {
     val tabs by viewModel.tabs.collectAsStateWithLifecycle()
@@ -213,15 +279,55 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel) {
     val isFullscreen by viewModel.isFullscreen.collectAsStateWithLifecycle()
     val useVirtioConsole by VmController.useVirtioConsole.collectAsStateWithLifecycle()
 
+    var showOverflowMenu by remember { mutableStateOf(false) }
+
     BoxWithConstraints {
         val isCompact = maxWidth < 600.dp
+        val captionBarInsets = WindowInsets.captionBar
+        val isCaptionBarVisible = WindowInsets.isCaptionBarVisible
+        val layoutDirection = LocalLayoutDirection.current
+        val toolbarModifier =
+            if (isCaptionBarVisible) {
+                // Programmatically calculate the absolute End insets required to keep toolbar
+                // controls strictly out of WindowManager Freeform caption resize boundaries and
+                // non-excludable mandatory system touch targets.
+                val systemInsetsEnd =
+                    WindowInsets.captionBar
+                        .union(WindowInsets.systemGestures)
+                        .union(WindowInsets.tappableElement)
+                        .asPaddingValues()
+                        .calculateEndPadding(layoutDirection)
+
+                // Enforce a stable minimum safe bounds fallback to ensure consistent control
+                // visibility in edge cases where window insets are uninitialized or undersized.
+                val dynamicEndPadding = max(systemInsetsEnd, FALLBACK_TOOLBAR_END_PADDING)
+
+                Modifier.fillMaxWidth()
+                    .windowInsetsTopHeight(captionBarInsets)
+                    .padding(start = TOOLBAR_START_PADDING, end = dynamicEndPadding)
+                    .background(MaterialTheme.colorScheme.surface)
+            } else {
+                Modifier.fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top))
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            }
+
         Column {
             if (!isFullscreen) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface),
-                ) {
-                    Box(modifier = Modifier.weight(1f)) {
+                Box(modifier = toolbarModifier) {
+                    val captionEndPadding =
+                        WindowInsets.captionBar
+                            .asPaddingValues()
+                            .calculateEndPadding(LocalLayoutDirection.current)
+                    val safeControlsPadding = max(captionEndPadding, CONTROLS_SAFE_WIDTH)
+
+                    Box(
+                        modifier =
+                            Modifier.align(Alignment.CenterStart)
+                                .padding(end = safeControlsPadding),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
                         if (!useVirtioConsole) {
                             TerminalTabBar(
                                 tabs = tabs,
@@ -234,36 +340,56 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel) {
                             )
                         }
                     }
-                    DisplayController(viewModel = viewModel)
-                    if (isCompact) {
-                        TerminalOverflowMenu(viewModel = viewModel)
-                    } else {
-                        IconButton(onClick = { viewModel.createNewWindow() }) {
-                            Icon(
-                                Icons.Default.OpenInNew,
-                                contentDescription = stringResource(R.string.action_new_window),
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                viewModel.setShowSettings(true)
-                                viewModel.setIsImeVisible(false)
-                            }
+                    Surface(
+                        shape = RoundedCornerShape(CONTROLS_CORNER_RADIUS),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.align(Alignment.CenterEnd).systemGestureExclusion(),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            // Ensure standard Material Container Padding to keep interactive touch
+                            // targets physically safe from rightmost system edges.
+                            modifier =
+                                Modifier.padding(
+                                    start = 4.dp,
+                                    end = 12.dp,
+                                    top = 2.dp,
+                                    bottom = 2.dp,
+                                ),
                         ) {
-                            Icon(
-                                Icons.Default.Settings,
-                                contentDescription = stringResource(R.string.action_settings),
-                            )
+                            DisplayController(viewModel = viewModel)
+                            Box {
+                                IconButton(
+                                    onClick = { showOverflowMenu = !showOverflowMenu },
+                                    modifier = Modifier.size(ICON_BTN_SIZE).systemGestureExclusion(),
+                                ) {
+                                    Icon(
+                                        Icons.Default.MoreVert,
+                                        contentDescription = stringResource(R.string.more_options),
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    )
+                                }
+                                TerminalOverflowMenu(
+                                    expanded = showOverflowMenu,
+                                    onDismissRequest = { showOverflowMenu = false },
+                                    onNewWindow = {
+                                        showOverflowMenu = false
+                                        viewModel.createNewWindow()
+                                    },
+                                    onSettings = {
+                                        showOverflowMenu = false
+                                        viewModel.setShowSettings(true)
+                                        viewModel.setIsImeVisible(false)
+                                    },
+                                )
+                            }
                         }
                     }
                 }
             }
             if (displayState == DisplayState.Normal) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    // Wrap with key(isFullscreen) to force recreation of DisplayScreen (and its
-                    // internal SurfaceView and DisplayProvider) when toggling fullscreen.
-                    // This ensures that the VM display is correctly updated to the new
-                    // layout dimensions.
                     key(isFullscreen) { DisplayScreen(viewModel = viewModel) }
                 }
             } else {
@@ -439,36 +565,6 @@ fun FontAdjustOverlay(viewModel: MainViewModel, settingsViewModel: SettingsViewM
 }
 
 @Composable
-fun TerminalOverflowMenu(viewModel: MainViewModel) {
-    var expanded by remember { mutableStateOf(false) }
-
-    Box {
-        IconButton(onClick = { expanded = true }) {
-            Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_options))
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.menu_new_window)) },
-                onClick = {
-                    expanded = false
-                    viewModel.createNewWindow()
-                },
-                leadingIcon = { Icon(Icons.Default.OpenInNew, contentDescription = null) },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.settings_title)) },
-                onClick = {
-                    expanded = false
-                    viewModel.setShowSettings(true)
-                    viewModel.setIsImeVisible(false)
-                },
-                leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
-            )
-        }
-    }
-}
-
-@Composable
 fun GlobalForwardingDialog(viewModel: MainViewModel) {
     AlertDialog(
         onDismissRequest = { viewModel.setGlobalForwardingDialog(false) },
@@ -485,4 +581,55 @@ fun GlobalForwardingDialog(viewModel: MainViewModel) {
             }
         },
     )
+}
+
+@Composable
+private fun OverflowMenuItem(@StringRes textResId: Int, icon: ImageVector, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = {
+            Text(
+                stringResource(textResId),
+                style =
+                    MaterialTheme.typography.bodyLarge.copy(
+                        color = MaterialTheme.colorScheme.onSurface
+                    ),
+            )
+        },
+        leadingIcon = {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+        },
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun TerminalOverflowMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    onNewWindow: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        modifier =
+            Modifier.width(MENU_OVERFLOW_WIDTH)
+                .clip(RoundedCornerShape(MENU_OVERFLOW_CORNER_RADIUS))
+                .systemGestureExclusion(),
+        properties = PopupProperties(clippingEnabled = false, focusable = true),
+        shape = RoundedCornerShape(MENU_OVERFLOW_CORNER_RADIUS),
+        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        tonalElevation = MENU_OVERFLOW_ELEVATION,
+    ) {
+        OverflowMenuItem(
+            textResId = R.string.menu_new_window,
+            icon = Icons.Default.OpenInNew,
+            onClick = onNewWindow,
+        )
+        OverflowMenuItem(
+            textResId = R.string.settings_title,
+            icon = Icons.Default.Settings,
+            onClick = onSettings,
+        )
+    }
 }
