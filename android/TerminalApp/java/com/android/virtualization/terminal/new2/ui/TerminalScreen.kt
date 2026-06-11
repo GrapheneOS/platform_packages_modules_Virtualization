@@ -21,6 +21,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -34,8 +35,10 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -88,37 +91,75 @@ import com.android.virtualization.terminal.new2.ui.main.TerminalViewModel
 
 val TAB_BAR_HEIGHT = 50.dp
 
+/**
+ * The absolute non-compressed display width constraint for each terminal tab. Controlled
+ * dynamically by secondary scroll rows when multi-tab limits exceed parent bounds.
+ */
+private val TAB_WIDTH = 150.dp
+
+/** The fixed interactive hit bounding box width for the persistent trailing Add Tab (+) action. */
+private val BTN_ADD_WIDTH = 48.dp
+
+/** The bounding box width for the trailing all-tabs dropdown (▼) action button. */
+private val BTN_DROPDOWN_WIDTH = 32.dp
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TerminalTabBar(
     tabs: List<TerminalSession>,
     selectedTabId: String?,
     onTabSelected: (String) -> Unit,
+    // TODO(b/497723624): When a tab is closed, automatically select the tab immediately to its
+    // left.
+    // If there is no tab to the left, select the tab immediately to its right.
     onTabClosed: (String) -> Unit,
     onAddTab: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var showBottomSheet by remember { mutableStateOf(false) }
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            Modifier.fillMaxWidth()
-                .height(TAB_BAR_HEIGHT)
-                .background(MaterialTheme.colorScheme.surface),
-    ) {
-        // TODO(b/497723620): Prevent IndexOutOfBoundsException when tabs are empty due to
-        // state mismatch between tabs and selectedTabId.
-        if (tabs.isEmpty()) {
-            return@Row
-        }
+    // Component B: Container wrapping Component A (tabs) and the Add Tab (+) button.
+    // External modifier (weight(1f, fill=false)) is combined here.
+    BoxWithConstraints(modifier = modifier) {
+        val maxAvailableWidth = maxWidth
 
-        // 1. Scrollable horizontal tab area
-        Box(modifier = Modifier.weight(1f)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+                Modifier.wrapContentWidth(Alignment.Start)
+                    .height(TAB_BAR_HEIGHT)
+                    .background(MaterialTheme.colorScheme.surface),
+        ) {
+            if (tabs.isEmpty()) {
+                return@Row
+            }
+
             key(tabs.size) {
                 val selectedTabIndex = tabs.indexOfFirst { it.id == selectedTabId }.coerceAtLeast(0)
+                val exactTabsWidth = TAB_WIDTH * tabs.size
+                val addButtonWidth = BTN_ADD_WIDTH
+                val dropDownButtonWidth = if (tabs.size >= 4) BTN_DROPDOWN_WIDTH else 0.dp
+                val totalNeededWidth = exactTabsWidth + addButtonWidth + dropDownButtonWidth
+
+                // TODO(b/497723622): Add soft horizontal fading gradients (fading edges) to the
+                // left and right sides of this scrollable tab row area so that scrolling tabs do
+                // not
+                // appear abruptly clipped.
+                // Component A: Horizontal scrollable tab row.
+                // If total needed width fits inside available constraints, strictly pin the exact
+                // width
+                // so that the (+) button stays perfectly attached without any gaps.
+                // Otherwise, fill remaining parent space and trigger smooth horizontal scrolling.
+                val tabRowModifier =
+                    if (totalNeededWidth <= maxAvailableWidth) {
+                        Modifier.width(exactTabsWidth)
+                    } else {
+                        Modifier.weight(1f)
+                    }
+
                 SecondaryScrollableTabRow(
                     selectedTabIndex = selectedTabIndex,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = tabRowModifier,
                     edgePadding = 0.dp,
                     containerColor = Color.Transparent,
                     indicator = {
@@ -149,30 +190,30 @@ fun TerminalTabBar(
                         )
                     }
                 }
-            }
-        }
 
-        // 2. Fixed control area (More button & Add button)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        ) {
-            // Show dropdown button (▼) only when there are 4 or more tabs
+                IconButton(onClick = onAddTab, modifier = Modifier.systemGestureExclusion()) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = stringResource(R.string.terminal_hint_btn_add_tab),
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+
+            // TODO(b/497723621): Replace this keyboard arrow button with a permanent button
+            // displaying the total count of active tabs, and make it always visible regardless of
+            // tab count.
             if (tabs.size >= 4) {
-                IconButton(onClick = { showBottomSheet = true }) {
+                IconButton(
+                    onClick = { showBottomSheet = true },
+                    modifier = Modifier.systemGestureExclusion().padding(horizontal = 4.dp),
+                ) {
                     Icon(
                         imageVector = Icons.Default.KeyboardArrowDown,
                         contentDescription = "Show all tabs",
                         modifier = Modifier.size(24.dp),
                     )
                 }
-            }
-            IconButton(onClick = onAddTab) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = stringResource(R.string.terminal_hint_btn_add_tab),
-                    modifier = Modifier.size(24.dp),
-                )
             }
         }
     }
@@ -276,6 +317,8 @@ private fun TerminalTab(
     val title by tabViewModel.title.collectAsStateWithLifecycle()
     val separatorColor = MaterialTheme.colorScheme.outlineVariant
 
+    // TODO(b/497723620): In desktop windowing mode, automatically close the tab immediately
+    // without showing this confirmation dialog.
     if (showCloseDialog) {
         AlertDialog(
             onDismissRequest = { showCloseDialog = false },
@@ -304,7 +347,7 @@ private fun TerminalTab(
         selected = selected,
         onClick = onTabSelected,
         modifier =
-            Modifier.width(150.dp).drawWithContent {
+            Modifier.systemGestureExclusion().width(TAB_WIDTH).drawWithContent {
                 drawContent()
                 if (showSeparator) {
                     drawLine(
@@ -345,6 +388,8 @@ private fun TerminalTab(
                         },
             )
             // Show close button only on the selected tab
+            // TODO(b/497723623): Dynamically determine whether to show the active Close (X) button
+            // even on unselected tabs based on desktop windowing state or hover interactions.
             if (selected) {
                 IconButton(
                     onClick = { showCloseDialog = true },
