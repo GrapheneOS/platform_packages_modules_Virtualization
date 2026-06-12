@@ -83,3 +83,10 @@ flag {
   description: "Flag for backup and restore support in terminal"
   bug: "524394572"
 }
+
+flag {
+  name: "guest_file_sharing"
+  namespace: "virtualization"
+  description: "Flag for sharing guest VM files with Android host"
+  bug: "524272454"
+}
