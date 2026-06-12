@@ -542,4 +542,15 @@
     <string name="terminal_dlg_btn_stop_vm">Close</string>
     <!-- Checkbox label to suppress terminal exit confirmation dialog in the future [CHAR LIMIT=none] -->
     <string name="terminal_dlg_chkbox_dont_ask_again">Don\'t ask again</string>
+
+    <!-- ================================================================= -->
+    <!-- Guest File Sharing / Documents Provider                           -->
+    <!-- ================================================================= -->
+
+    <!-- Title of the guest documents root shown in the Files app sidebar [CHAR LIMIT=30] -->
+    <string name="guest_documents_root_title">Linux VM</string>
+    <!-- Summary of the guest documents root [CHAR LIMIT=none] -->
+    <string name="guest_documents_root_summary">Files</string>
+    <!-- Message shown in the Files app when guest files are not accessible (e.g. VM is not running) [CHAR LIMIT=none] -->
+    <string name="guest_documents_unavailable">Files are currently unavailable</string>
 </resources>
