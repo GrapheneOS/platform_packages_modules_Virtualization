@@ -75,7 +75,10 @@ class PortNotificationHelper(
     }
 
     fun handlePortForwardMultiple(ports: IntArray?, enable: Boolean) {
-        ports?.forEach { port -> VmController.enablePortForwarding(port, enable) }
+        ports?.forEach { port ->
+            VmController.enablePortForwarding(port, enable)
+            nm.cancel(port)
+        }
         nm.cancel(COMBINED_PORT_NOTIFICATION_ID)
     }
 

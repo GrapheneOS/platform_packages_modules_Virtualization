@@ -19,7 +19,7 @@ import android.app.Activity
 import android.content.Intent
 import android.media.MediaScannerConnection
 import android.os.Bundle
-import android.util.Log
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -36,6 +36,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.android.virtualization.terminal.new2.core.ShortcutHandler
 import com.android.virtualization.terminal.new2.ui.main.MainViewModel
 
 class MainActivity : ComponentActivity() {
@@ -84,10 +85,23 @@ class MainActivity : ComponentActivity() {
                 // Wrapped in LaunchedEffect(Unit) to ensure it's only processed once
                 // and not on every recomposition.
                 LaunchedEffect(Unit) { viewModel.handleIntent(intent) }
-                LaunchedEffect(viewModel) { viewModel.closeWindow.collect { finishAndRemoveTask() } }
+                LaunchedEffect(viewModel) {
+                    viewModel.closeWindow.collect { finishAndRemoveTask() }
+                }
                 MainScreen(viewModel)
             }
         }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        android.util.Log.d(
+            "TerminalKeyDebug",
+            "MainActivity.dispatchKeyEvent: keyCode=${event.keyCode}, action=${event.action}, ctrl=${event.isCtrlPressed}, shift=${event.isShiftPressed}",
+        )
+        if (ShortcutHandler.dispatch(this, event)) {
+            return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -32,12 +32,15 @@ import java.nio.file.StandardOpenOption
 import java.time.LocalDateTime
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Forwards VM's console output to a file on the Android side, and VM's log output to Android logd.
@@ -196,12 +199,25 @@ internal object Logger {
         }
     }
 
-    fun waitForLoggingToFinish() {
+    // Suspend cooperatively for up to 200ms waiting for remaining console logs to flush.
+    // This yields the event loop rather than blocking OS threads during VM shutdown callbacks.
+    suspend fun waitForLoggingToFinish() {
         try {
-            consoleLoggingTask?.get(200, TimeUnit.MILLISECONDS)
+            consoleLoggingTask?.let { withTimeoutOrNull(200) { it.await() } }
         } catch (e: Exception) {
             Log.w(TAG, "Timed out waiting for console logging to finish", e)
         }
+    }
+
+    private suspend fun <T> CompletableFuture<T>.await(): T = suspendCancellableCoroutine { cont ->
+        whenComplete { result, exception ->
+            if (exception == null) {
+                cont.resume(result)
+            } else {
+                cont.resumeWithException(exception)
+            }
+        }
+        cont.invokeOnCancellation { cancel(true) }
     }
 
     @Throws(IOException::class)

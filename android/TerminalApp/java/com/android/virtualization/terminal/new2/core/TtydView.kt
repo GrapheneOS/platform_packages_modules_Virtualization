@@ -36,6 +36,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.ComponentActivity
 import com.android.virtualization.terminal.CertificateUtils
 import com.android.virtualization.terminal.Constants
 import com.android.virtualization.terminal.TerminalView
@@ -48,6 +49,7 @@ import kotlin.math.roundToInt
 class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
     TerminalView(context, attrs) {
 
+    var onShortcutDetected: ((KeyEvent) -> Unit)? = null
     var onTerminalReady: (() -> Unit)? = null
     var onTerminalDisconnected: (() -> Unit)? = null
     var onSessionDiscard: (() -> Unit)? = null
@@ -117,6 +119,65 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
                 @android.webkit.JavascriptInterface
                 fun showError() {
                     this@TtydView.showError!!.invoke()
+                }
+
+                /**
+                 * Architectural Design Decision:
+                 * 1. Why match shortcuts here instead of delegating to the UI screen layer?
+                 *     - xterm.js intercepts all key events to pipe them into the guest OS linux
+                 *       socket.
+                 *     - To prevent shortcut keys from leaking into the guest OS (or preventing
+                 *       essential linux keys like Ctrl+C/D/Z from being accidentally blocked), we
+                 *       must decide synchronously right here whether to trigger e.preventDefault()
+                 *       in the JS DOM renderer.
+                 * 2. Why use onShortcutDetected callback instead of executing
+                 *    ShortcutHandler.dispatch directly?
+                 *     - This TtydView is instantiated using a detached WindowContext (not a
+                 *       ComponentActivity) to correctly compute display metrics. Thus, calling
+                 *       context.getActivity() returns null, and accessing Activity ViewModels from
+                 *       this JSBridge thread throws an IllegalStateException.
+                 *     - Delegating the actual action dispatch to the upper Compose layer
+                 *       (TerminalScreen) ensures perfect thread safety and clean separation of
+                 *       concerns.
+                 */
+                @android.webkit.JavascriptInterface
+                fun onInterceptKey(
+                    keyCode: Int,
+                    key: String,
+                    ctrl: Boolean,
+                    shift: Boolean,
+                    alt: Boolean,
+                ): Boolean {
+                    val manager = ShortcutManager.getInstance(context)
+                    val combo = KeyCombination.fromJavascriptKey(keyCode, key, ctrl, shift, alt)
+
+                    var matchedAction: ShortcutAction? = null
+                    ShortcutScope.values().forEach { scope ->
+                        if (matchedAction == null) {
+                            matchedAction =
+                                manager.entries.value
+                                    .filter { it.action.scope == scope }
+                                    .firstOrNull { it.activeKey == combo }
+                                    ?.action
+                        }
+                    }
+
+                    if (matchedAction != null) {
+                        val event =
+                            KeyEvent(
+                                0,
+                                0,
+                                KeyEvent.ACTION_DOWN,
+                                combo.keyCode,
+                                0,
+                                (if (ctrl) KeyEvent.META_CTRL_MASK else 0) or
+                                    (if (shift) KeyEvent.META_SHIFT_MASK else 0) or
+                                    (if (alt) KeyEvent.META_ALT_MASK else 0),
+                            )
+                        post { onShortcutDetected?.invoke(event) }
+                        return true
+                    }
+                    return false
                 }
             },
             "TerminalApp",
@@ -405,6 +466,15 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
         }
     }
 
+    private fun Context.getActivity(): ComponentActivity? {
+        var ctx = this
+        while (ctx is android.content.ContextWrapper) {
+            if (ctx is ComponentActivity) return ctx
+            ctx = ctx.baseContext
+        }
+        return null
+    }
+
     companion object {
         private const val DEFAULT_FONT_SIZE = 13
 
@@ -414,6 +484,20 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
                 if (window.terminalAppKeyHandlerAttached) {
                     return;
                 }
+                window.addEventListener('keydown', function(e) {
+                    var isFunctionKey = e.keyCode >= 112 && e.keyCode <= 123;
+                    if (e.ctrlKey || e.altKey || isFunctionKey) {
+                        var code = e.keyCode;
+                        var key = e.key;
+                        var ctrl = e.ctrlKey;
+                        var shift = e.shiftKey;
+                        var alt = e.altKey;
+                        if (window.TerminalApp.onInterceptKey(code, key, ctrl, shift, alt)) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                        }
+                    }
+                }, true);
                 window.addEventListener('keyup', function(e) {
                     window.TerminalApp.onKeyProcessed();
                 }, true);

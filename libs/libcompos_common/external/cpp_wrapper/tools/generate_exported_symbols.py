@@ -19,44 +19,37 @@ import subprocess
 import sys
 
 
-def run_header_abi_dumper(header_file, include_dirs=None):
+def run_header_abi_dumper(header, include_paths=None):
     root_dir = os.environ.get("ANDROID_BUILD_TOP")
     if not root_dir:
         raise RuntimeError(
             "ANDROID_BUILD_TOP is not set. Please run lunch from the AOSP root."
         )
 
-    dumper_path = os.path.join(
-        root_dir, "prebuilts/clang-tools/linux-x86/bin/header-abi-dumper"
-    )
-    if not os.path.exists(dumper_path):
-        print(
-            f"ERROR: Cannot find header-abi-dumper at {dumper_path}. This"
-            " script is only runnable on a linux-x86 host.",
-            file=sys.stderr,
-        )
-        sys.exit(1)
+    if include_paths is None:
+        include_paths = []
 
+    dumper_path = "prebuilts/clang-tools/linux-x86/bin/header-abi-dumper"
     cmd = [
-        dumper_path,
+        os.path.join(root_dir, dumper_path),
         "-o",
         "/dev/stdout",
         "-dump-function-declarations",
-        header_file,
+        header,
         "--",
         "-isystem",
         os.path.join(root_dir, "bionic/libc/include"),
     ]
-    for include_dir in include_dirs:
+    for include_dir in include_paths:
         cmd.extend(["-I", include_dir])
     cmd.extend(["-x", "c++-header"])
-    result = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    result = subprocess.run(cmd, capture_output=True, text=True, check=True)
     if result.returncode != 0:
         raise RuntimeError(f"header-abi-dumper failed {result.stderr}")
     return json.loads(result.stdout)
 
 
-def parse_sdump_data(data, output_path):
+def parse_sdump_data(json_data, output_path):
     # Build type map
     type_map = {}
     type_lists = [
@@ -72,34 +65,23 @@ def parse_sdump_data(data, output_path):
     ]
 
     for list_name in type_lists:
-        for item in data.get(list_name, []):
+        for item in json_data.get(list_name, []):
             if "linker_set_key" in item and "name" in item:
                 type_map[item["linker_set_key"]] = item["name"]
 
     # Parse functions
-    functions = data.get("functions", [])
+    functions = json_data.get("functions", [])
     output_lines = []
 
     for func in functions:
         name = func.get("function_name")
         ret_type_key = func.get("return_type")
-        if ret_type_key not in type_map:
-            raise RuntimeError(
-                f"Failed to resolve return type for function '{name}'. Type ID"
-                f" '{ret_type_key}' was not found in the ABI dumper type map."
-            )
-        ret_type = type_map[ret_type_key]
+        ret_type = type_map.get(ret_type_key, ret_type_key)
 
         args = []
         for param in func.get("parameters", []):
             arg_type_key = param.get("referenced_type")
-            if arg_type_key not in type_map:
-                raise RuntimeError(
-                    "Failed to resolve argument type for parameter in function"
-                    f" '{name}'. Type ID '{arg_type_key}' was not found in the"
-                    " ABI dumper type map."
-                )
-            arg_type = type_map[arg_type_key]
+            arg_type = type_map.get(arg_type_key, arg_type_key)
             args.append(arg_type)
 
         args_str = ",".join(args)
@@ -113,14 +95,15 @@ def parse_sdump_data(data, output_path):
 
 if __name__ == "__main__":
     if len(sys.argv) < 3:
-        print(
-            "Usage: python3 generate_exported_symbols.py input.h output.symbols"
-            " [include_dir1 ... include_dirN]"
+        usage = (
+            "Usage: python3 generate_exported_symbols.py input.h "
+            "output.symbols [include_dir1 ... include_dirN]"
         )
+        print(usage)
         sys.exit(1)
 
-    header_file_arg = sys.argv[1]
-    output_file_arg = sys.argv[2]
-    include_dirs_arg = sys.argv[3:]
-    result_data = run_header_abi_dumper(header_file_arg, include_dirs_arg)
-    parse_sdump_data(result_data, output_file_arg)
+    input_header = sys.argv[1]
+    output_symbols = sys.argv[2]
+    extra_includes = sys.argv[3:]
+    data = run_header_abi_dumper(input_header, extra_includes)
+    parse_sdump_data(data, output_symbols)

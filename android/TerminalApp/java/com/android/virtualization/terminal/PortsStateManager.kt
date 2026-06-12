@@ -117,6 +117,12 @@ private constructor(
                 enabledPorts.add(port)
             } else {
                 enabledPorts.remove(port)
+                transientEnabledAppPorts.values.forEach { it.remove(port) }
+                activePorts[port]?.comm?.let { comm ->
+                    if (enabledApps.contains(comm)) {
+                        updateEnabledAppLocked(comm, false)
+                    }
+                }
             }
         }
         notifyPortsStateUpdated(getActivePorts(), getActivePorts())
@@ -158,21 +164,23 @@ private constructor(
 
     fun updateEnabledApp(comm: String, enabled: Boolean) {
         if (comm.isEmpty()) return
-        synchronized(lock) {
-            val editor = appPref.edit()
-            editor.putInt(comm, if (enabled) FLAG_ENABLED else 0)
-            if (enabled) {
-                enabledApps.add(comm)
-            } else {
-                if (enabledApps.remove(comm)) {
-                    alwaysAllowAppCount = maxOf(0, alwaysAllowAppCount - 1)
-                    editor.putInt(KEY_ALWAYS_ALLOW_APP_COUNT, alwaysAllowAppCount)
-                }
-                transientEnabledAppPorts.remove(comm)
-            }
-            editor.apply()
-        }
+        synchronized(lock) { updateEnabledAppLocked(comm, enabled) }
         notifyPortsStateUpdated(getActivePorts(), getActivePorts())
+    }
+
+    private fun updateEnabledAppLocked(comm: String, enabled: Boolean) {
+        val editor = appPref.edit()
+        editor.putInt(comm, if (enabled) FLAG_ENABLED else 0)
+        if (enabled) {
+            enabledApps.add(comm)
+        } else {
+            if (enabledApps.remove(comm)) {
+                alwaysAllowAppCount = maxOf(0, alwaysAllowAppCount - 1)
+                editor.putInt(KEY_ALWAYS_ALLOW_APP_COUNT, alwaysAllowAppCount)
+            }
+            transientEnabledAppPorts.remove(comm)
+        }
+        editor.apply()
     }
 
     fun clearEnabledPorts() {
