@@ -310,6 +310,24 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
     }
 
     fun closeTab(id: String) {
+        if (_selectedTabId.value == id) {
+            val currentTabs = tabs.value
+            val closedIndex = currentTabs.indexOfFirst { it.id == id }
+            if (closedIndex != -1) {
+                // Fulfill TODO(b/497723624): Automatically select the tab immediately to its left,
+                // or the right adjacent tab if no left session exists.
+                val newSelectedTab =
+                    if (closedIndex > 0) {
+                        currentTabs[closedIndex - 1]
+                    } else if (currentTabs.size > 1) {
+                        currentTabs[1]
+                    } else {
+                        null
+                    }
+                _selectedTabId.value = newSelectedTab?.id
+            }
+        }
+
         TerminalSessionRepository.removeSession(id)
         if (TerminalSessionRepository.sessions.value.none { it.windowId == windowId }) {
             isClosing = true

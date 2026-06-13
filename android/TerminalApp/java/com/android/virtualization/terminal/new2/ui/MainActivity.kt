@@ -19,7 +19,9 @@ import android.app.Activity
 import android.content.Intent
 import android.media.MediaScannerConnection
 import android.os.Bundle
+import android.util.Log
 import android.view.KeyEvent
+import android.view.WindowInsetsController
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -60,6 +62,7 @@ class MainActivity : ComponentActivity() {
                     val window = (view.context as Activity).window
                     WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars =
                         !darkTheme
+                    window.insetsController?.setCaptionBarAppearance(isLight = !darkTheme)
                 }
             }
 
@@ -138,4 +141,17 @@ class MainActivity : ComponentActivity() {
             "android.virtualization.terminal.action.PROMPT_GLOBAL_PORT_FORWARDING"
         const val EXTRA_CONFIG_PATH = "com.android.virtualization.terminal.EXTRA_CONFIG_PATH"
     }
+}
+
+/**
+ * Configures the system caption bar visual appearance for freeform multi-window mode. Ensures
+ * window navigation controls (minimize, maximize, close) render with appropriate dark or light
+ * contrasts against the background title bar layer.
+ */
+private fun WindowInsetsController.setCaptionBarAppearance(isLight: Boolean) {
+    val transparentBackground = WindowInsetsController.APPEARANCE_TRANSPARENT_CAPTION_BAR_BACKGROUND
+    val lightCaptionBars = WindowInsetsController.APPEARANCE_LIGHT_CAPTION_BARS
+    val appearance = transparentBackground or (if (isLight) lightCaptionBars else 0)
+    val mask = transparentBackground or lightCaptionBars
+    setSystemBarsAppearance(appearance, mask)
 }

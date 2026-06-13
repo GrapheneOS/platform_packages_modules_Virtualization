@@ -221,7 +221,11 @@ object ThemeRepository {
         else
             findThemeByName(name)
                 ?: _themePresets.value.firstOrNull()
-                ?: TerminalTheme(name = defaultDarkName)
+                ?: TerminalTheme(
+                    name = defaultDarkName,
+                    background = "#1d1f21",
+                    foreground = "#c5c8c6",
+                )
     }
 
     fun getSelectedLightTheme(): TerminalTheme {
@@ -231,7 +235,11 @@ object ThemeRepository {
         else
             findThemeByName(name)
                 ?: _themePresets.value.lastOrNull()
-                ?: TerminalTheme(name = defaultLightName)
+                ?: TerminalTheme(
+                    name = defaultLightName,
+                    background = "#ffffff",
+                    foreground = "#000000",
+                )
     }
 
     fun setSelectedDarkTheme(theme: TerminalTheme) {

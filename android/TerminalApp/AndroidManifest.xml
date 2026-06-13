@@ -91,6 +91,9 @@
         <property
             android:name="android.window.PROPERTY_ACTIVITY_EMBEDDING_SPLITS_ENABLED"
             android:value="true" />
+        <property
+            android:name="android.window.PROPERTY_SUPPORTS_MULTI_INSTANCE_SYSTEM_UI"
+            android:value="true" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="com.android.virtualization.terminal.fileprovider"

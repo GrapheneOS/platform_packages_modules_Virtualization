@@ -86,6 +86,9 @@ object VmController {
     private val vmDispatcher = vmExecutor.asCoroutineDispatcher()
     // Internal visibility allows VmCallback listener to queue callback events onto this dispatcher.
     internal val repositoryScope = CoroutineScope(SupervisorJob() + vmDispatcher)
+    // TODO(b/522513314): Rewrite persistent singleton states (_vmState, virtualMachine)
+    // into multi-instance aware session maps keyed by Window Task ID to prevent state pollution
+    // and image storage file lock deadlocks across multi-window executions.
     private val _vmState = LoggingMutableStateFlow<VmState>(MutableStateFlow(VmState.Ready), TAG)
     val vmState: StateFlow<VmState> = _vmState.asStateFlow()
 
