@@ -249,6 +249,22 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
         evaluateJavascript("if (window.term) { term.options.theme = $themeJs; }", null)
     }
 
+    fun setFontFamily(fontFamily: String) {
+        val escaped = fontFamily.replace("'", "\\'")
+        evaluateJavascript(
+            "if (window.TerminalApp_loadFonts) { window.TerminalApp_loadFonts('$escaped'); }",
+            null,
+        )
+    }
+
+    fun injectLocalFont(fontName: String, base64Data: String, format: String) {
+        val escaped = fontName.replace("'", "\\'")
+        evaluateJavascript(
+            "if (window.TerminalApp_injectLocalFont) { window.TerminalApp_injectLocalFont('$escaped', '$base64Data', '$format'); }",
+            null,
+        )
+    }
+
     fun setPreferredFontSize(preferredSize: Int, isManualZoom: Boolean) {
         val coerced =
             preferredSize.coerceIn(SettingsViewModel.MIN_FONT_SIZE, SettingsViewModel.MAX_FONT_SIZE)
@@ -422,6 +438,7 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
             super.onPageFinished(view, url)
             mapTouchToMouseEvent()
             applyTerminalDisconnectCallback()
+            injectFontLoader()
             view.evaluateJavascript(JS_GLOBAL_KEY_HANDLER, null)
 
             // This connects almost immediately.

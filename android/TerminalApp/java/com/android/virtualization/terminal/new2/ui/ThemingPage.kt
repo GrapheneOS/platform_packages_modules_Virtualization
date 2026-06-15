@@ -19,6 +19,8 @@ import android.app.Activity
 import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,6 +63,7 @@ import com.android.virtualization.terminal.new2.core.TerminalTheme
 import com.android.virtualization.terminal.new2.ui.main.MainViewModel
 import com.android.virtualization.terminal.new2.ui.main.SettingsViewModel
 import com.android.virtualization.terminal.new2.ui.main.ThemeViewModel
+import kotlinx.coroutines.launch
 
 @Composable
 fun ThemingPage(
@@ -72,6 +75,8 @@ fun ThemingPage(
     val selectedDarkTheme by themeViewModel.selectedDarkTheme.collectAsStateWithLifecycle()
     val selectedLightTheme by themeViewModel.selectedLightTheme.collectAsStateWithLifecycle()
     val fontSize by settingsViewModel.fontSize.collectAsStateWithLifecycle()
+    val fontFamily by settingsViewModel.fontFamily.collectAsStateWithLifecycle()
+    val importedFonts by settingsViewModel.importedFonts.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
     val activity =
@@ -90,9 +95,23 @@ fun ThemingPage(
 
     var showDarkDialog by remember { mutableStateOf(false) }
     var showLightDialog by remember { mutableStateOf(false) }
+    var showFontDialog by remember { mutableStateOf(false) }
+
+    val fontPickerLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocument(),
+            onResult = { uri -> uri?.let { settingsViewModel.importFont(it) } },
+        )
 
     LaunchedEffect(Unit) {
-        themeViewModel.errorEvent.collect { message -> snackbarHostState.showSnackbar(message) }
+        launch {
+            themeViewModel.errorEvent.collect { message -> snackbarHostState.showSnackbar(message) }
+        }
+        launch {
+            settingsViewModel.errorEvent.collect { message ->
+                snackbarHostState.showSnackbar(message)
+            }
+        }
     }
 
     if (showDarkDialog) {
@@ -118,6 +137,30 @@ fun ThemingPage(
             onDeleteTheme = { themeViewModel.deleteImportedTheme(it) },
             followOption = ThemeViewModel.FOLLOW_DARK,
             followLabel = stringResource(R.string.settings_theming_follow_dark),
+        )
+    }
+
+    if (showFontDialog) {
+        FontSelectionDialog(
+            title = stringResource(R.string.settings_font_family_dialog_title),
+            selectedFont = fontFamily,
+            importedFonts = importedFonts,
+            onFontSelected = { settingsViewModel.setFontFamily(it) },
+            onFontDeleted = { settingsViewModel.deleteFont(it) },
+            onDismissRequest = { showFontDialog = false },
+            onImportFontClick = {
+                fontPickerLauncher.launch(
+                    arrayOf(
+                        "application/x-font-ttf",
+                        "application/x-font-opentype",
+                        "font/ttf",
+                        "font/otf",
+                        "font/woff",
+                        "font/woff2",
+                        "application/octet-stream", // fallback for SAF matching
+                    )
+                )
+            },
         )
     }
 
@@ -162,6 +205,19 @@ fun ThemingPage(
                         Text(label)
                     },
                     modifier = Modifier.clickable { showDarkDialog = true },
+                )
+                HorizontalDivider()
+
+                SettingsListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_font_family_title)) },
+                    supportingContent = {
+                        Text(
+                            if (fontFamily == SettingsViewModel.DEFAULT_FONT_FAMILY)
+                                stringResource(R.string.settings_font_family_default)
+                            else fontFamily
+                        )
+                    },
+                    modifier = Modifier.clickable { showFontDialog = true },
                 )
                 HorizontalDivider()
 
@@ -325,3 +381,77 @@ fun DeleteThemeDialog(theme: TerminalTheme, onDismissRequest: () -> Unit, onConf
 }
 
 // FontSizeDialog was removed and moved to MainScreen for overlay preview.
+
+@Composable
+fun FontSelectionDialog(
+    title: String,
+    selectedFont: String,
+    importedFonts: List<String>,
+    onFontSelected: (String) -> Unit,
+    onFontDeleted: (String) -> Unit,
+    onDismissRequest: () -> Unit,
+    onImportFontClick: () -> Unit,
+) {
+    val predefinedFonts = remember { listOf("monospace") }
+    val allFonts =
+        remember(importedFonts) {
+            predefinedFonts + importedFonts.filter { !predefinedFonts.contains(it) }
+        }
+
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        title = { Text(title) },
+        text = {
+            LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
+                items(allFonts) { font ->
+                    ListItem(
+                        headlineContent = {
+                            Text(
+                                if (font == SettingsViewModel.DEFAULT_FONT_FAMILY)
+                                    stringResource(R.string.settings_font_family_default)
+                                else font
+                            )
+                        },
+                        leadingContent = {
+                            RadioButton(selected = selectedFont == font, onClick = null)
+                        },
+                        trailingContent =
+                            if (font != "monospace") {
+                                {
+                                    IconButton(onClick = { onFontDeleted(font) }) {
+                                        Icon(
+                                            imageVector = Icons.Default.Delete,
+                                            contentDescription = "Delete custom font",
+                                        )
+                                    }
+                                }
+                            } else null,
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier =
+                            Modifier.clickable {
+                                onFontSelected(font)
+                                onDismissRequest()
+                            },
+                    )
+                }
+                item {
+                    HorizontalDivider()
+                    ListItem(
+                        headlineContent = {
+                            Text(stringResource(R.string.settings_font_family_import))
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier =
+                            Modifier.clickable {
+                                onImportFontClick()
+                                onDismissRequest()
+                            },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismissRequest) { Text(stringResource(android.R.string.ok)) }
+        },
+    )
+}

@@ -104,9 +104,7 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
                     onFontSizeChanged = { preferredSize ->
                         sharedSettingsViewModel.setFontSize(preferredSize, isManual = true)
                     }
-                    onFontSizeResetRequested = {
-                        sharedSettingsViewModel.resetFontSize()
-                    }
+                    onFontSizeResetRequested = { sharedSettingsViewModel.resetFontSize() }
                     load(terminalAddress)
                 }
 
@@ -132,6 +130,22 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
                     .collect { (fontSize, isManualZoom, state) ->
                         if (state == TerminalUiState.Ready) {
                             ttydView?.setPreferredFontSize(fontSize, isManualZoom)
+                        }
+                    }
+            }
+
+            viewModelScope.launch {
+                combine(sharedSettingsViewModel.fontFamily, uiState) { fontFamily, state ->
+                        Pair(fontFamily, state)
+                    }
+                    .collect { (fontFamily, state) ->
+                        if (state == TerminalUiState.Ready) {
+                            val localFont = sharedSettingsViewModel.getLocalFontBase64(fontFamily)
+                            if (localFont != null) {
+                                val (base64, format) = localFont
+                                ttydView?.injectLocalFont(fontFamily, base64, format)
+                            }
+                            ttydView?.setFontFamily(fontFamily)
                         }
                     }
             }
