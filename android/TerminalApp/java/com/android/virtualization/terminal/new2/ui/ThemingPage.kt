@@ -209,19 +209,6 @@ fun ThemingPage(
                 HorizontalDivider()
 
                 SettingsListItem(
-                    headlineContent = { Text(stringResource(R.string.settings_font_family_title)) },
-                    supportingContent = {
-                        Text(
-                            if (fontFamily == SettingsViewModel.DEFAULT_FONT_FAMILY)
-                                stringResource(R.string.settings_font_family_default)
-                            else fontFamily
-                        )
-                    },
-                    modifier = Modifier.clickable { showFontDialog = true },
-                )
-                HorizontalDivider()
-
-                SettingsListItem(
                     headlineContent = {
                         Text(stringResource(R.string.settings_theming_btn_download))
                     },
@@ -246,11 +233,25 @@ fun ThemingPage(
         )
 
         SettingsCard {
-            SettingsListItem(
-                headlineContent = { Text(stringResource(R.string.settings_font_size_title)) },
-                supportingContent = { Text(fontSize.toString()) },
-                modifier = Modifier.clickable { mainViewModel?.startFontAdjustMode() },
-            )
+            Column {
+                SettingsListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_font_family_title)) },
+                    supportingContent = {
+                        Text(
+                            if (fontFamily == SettingsViewModel.DEFAULT_FONT_FAMILY)
+                                stringResource(R.string.settings_font_family_default)
+                            else fontFamily
+                        )
+                    },
+                    modifier = Modifier.clickable { showFontDialog = true },
+                )
+                HorizontalDivider()
+                SettingsListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_font_size_title)) },
+                    supportingContent = { Text(fontSize.toString()) },
+                    modifier = Modifier.clickable { mainViewModel?.startFontAdjustMode() },
+                )
+            }
         }
     }
 }
