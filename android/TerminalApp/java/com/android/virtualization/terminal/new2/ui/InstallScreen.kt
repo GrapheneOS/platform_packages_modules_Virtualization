@@ -21,20 +21,27 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -85,35 +92,46 @@ fun InstallScreen(snackbarHostState: SnackbarHostState, viewModel: InstallViewMo
         )
     }
 
-    Column(
-        modifier =
-            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.Center,
     ) {
-        InstallScreenHeader(
-            totalSizeBytes = totalImageSizeBytes,
-            showDescription = !viewModel.autoInstall && !state.isStarted(),
-            isUpgrade = isUpgrade,
-        )
-
-        if (!state.isStarted() && !viewModel.autoInstall) {
-            InstallScreenButtons(
-                wifiOnly = wifiOnly,
-                isUpgrade = isUpgrade,
-                onWifiOnlyChange = { viewModel.setWifiOnly(it) },
-                onInstall = { if (isUpgrade) viewModel.upgradeVm() else viewModel.installVm() },
-            )
-        } else if (state.isStarted()) {
-            InstallScreenProgress(
-                state = state,
-                wifiOnly = wifiOnly,
-                autoInstall = viewModel.autoInstall,
-                onWifiOnlyChange = { viewModel.setWifiOnly(it) },
+        Column(
+            modifier =
+                Modifier.widthIn(max = 480.dp)
+                    .fillMaxWidth()
+                    .heightIn(min = maxHeight)
+                    .verticalScroll(rememberScrollState())
+                    .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            InstallScreenHeader(
                 totalSizeBytes = totalImageSizeBytes,
-                onCancel = { showCancelDialog = true },
+                showDescription = !viewModel.autoInstall && !state.isStarted(),
+                isUpgrade = isUpgrade,
             )
+
+            Spacer(modifier = Modifier.height(32.dp))
+
+            if (!state.isStarted() && !viewModel.autoInstall) {
+                InstallScreenButtons(
+                    wifiOnly = wifiOnly,
+                    isUpgrade = isUpgrade,
+                    onWifiOnlyChange = { viewModel.setWifiOnly(it) },
+                    onInstall = { if (isUpgrade) viewModel.upgradeVm() else viewModel.installVm() },
+                )
+            } else if (state.isStarted()) {
+                InstallScreenProgress(
+                    state = state,
+                    wifiOnly = wifiOnly,
+                    autoInstall = viewModel.autoInstall,
+                    onWifiOnlyChange = { viewModel.setWifiOnly(it) },
+                    totalSizeBytes = totalImageSizeBytes,
+                    onCancel = { showCancelDialog = true },
+                )
+            }
         }
-        Spacer(modifier = Modifier.weight(1f))
     }
 }
 
@@ -126,7 +144,6 @@ private fun InstallScreenHeader(
     val context = LocalContext.current
     val formattedSize = Formatter.formatFileSize(context, totalSizeBytes)
 
-    Spacer(modifier = Modifier.height(48.dp))
     Surface(
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.primaryContainer,
@@ -135,17 +152,12 @@ private fun InstallScreenHeader(
         Image(
             painter = painterResource(R.drawable.ic_launcher_foreground),
             contentDescription = null,
-            modifier = Modifier.padding(16.dp).size(96.dp),
+            modifier = Modifier.padding(16.dp).size(80.dp),
         )
     }
-    Spacer(modifier = Modifier.height(16.dp))
-    Text(
-        text = stringResource(R.string.app_name),
-        style = MaterialTheme.typography.headlineLarge,
-        color = MaterialTheme.colorScheme.primary,
-    )
-    Spacer(modifier = Modifier.height(32.dp))
+
     if (showDescription) {
+        Spacer(modifier = Modifier.height(24.dp))
         val desc =
             if (isUpgrade) {
                 stringResource(R.string.upgrade_desc, "/mnt/backup")
@@ -158,7 +170,6 @@ private fun InstallScreenHeader(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Spacer(modifier = Modifier.height(32.dp))
     }
 }
 
@@ -169,12 +180,24 @@ private fun InstallScreenButtons(
     onWifiOnlyChange: (Boolean) -> Unit,
     onInstall: () -> Unit,
 ) {
-    WifiOnlySwitch(wifiOnly = wifiOnly, onCheckedChange = onWifiOnlyChange)
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        WifiOnlySwitch(
+            wifiOnly = wifiOnly,
+            onCheckedChange = onWifiOnlyChange,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+        )
+    }
 
-    Spacer(modifier = Modifier.height(16.dp))
+    Spacer(modifier = Modifier.height(32.dp))
+
     Button(
         onClick = onInstall,
-        modifier = Modifier.fillMaxWidth().height(56.dp),
+        modifier = Modifier.wrapContentWidth().height(48.dp),
+        contentPadding = PaddingValues(horizontal = 32.dp),
         colors =
             ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
@@ -218,7 +241,6 @@ private fun InstallScreenProgress(
     }
 
     if (autoInstall) {
-        // No need to localization for userdebug only UX
         message = "Auto installing from /sdcard/linux"
     }
 
@@ -227,43 +249,67 @@ private fun InstallScreenProgress(
         val progress = if (totalSizeBytes > 0) currentBytes.toFloat() / totalSizeBytes else 0f
         val formattedCurrent = Formatter.formatFileSize(context, currentBytes)
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = "$formattedCurrent / $formattedSize",
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.align(Alignment.TopEnd),
-                    )
-                }
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier.fillMaxWidth().height(4.dp),
-                    color = progressColor,
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            LinearWavyProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth(),
+                color = progressColor,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "$formattedCurrent / $formattedSize",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            if (message != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = message!!,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
                 )
+            }
+        }
 
-                if (message != null) {
-                    Text(
-                        text = message!!,
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-
-                if (!autoInstall) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    WifiOnlySwitch(wifiOnly = wifiOnly, onCheckedChange = onWifiOnlyChange)
-                }
+        if (!autoInstall) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Card(
+                colors =
+                    CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    ),
+                shape = MaterialTheme.shapes.large,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                WifiOnlySwitch(
+                    wifiOnly = wifiOnly,
+                    onCheckedChange = onWifiOnlyChange,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                )
             }
         }
     }
 
     if (!autoInstall) {
-        Spacer(modifier = Modifier.height(16.dp))
-        TextButton(onClick = onCancel) {
+        Spacer(modifier = Modifier.height(32.dp))
+        Button(
+            onClick = onCancel,
+            modifier = Modifier.wrapContentWidth().height(48.dp),
+            contentPadding = PaddingValues(horizontal = 32.dp),
+            colors =
+                ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+        ) {
             Text(
                 text = stringResource(R.string.installer_btn_cancel),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelLarge,
             )
         }
     }
