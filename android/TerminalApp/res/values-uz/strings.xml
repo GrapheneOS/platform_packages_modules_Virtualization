@@ -18,6 +18,10 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="app_name" msgid="5597111707986572208">"Terminal"</string>
     <string name="action_settings" msgid="5729342767795123227">"Sozlamalar"</string>
+    <string name="more_options" msgid="5942878249887673034">"Yana"</string>
+    <string name="action_new_window" msgid="3841978986190779743">"Yangi oyna"</string>
+    <string name="font_decrease" msgid="6406239424408858375">"Pasaytirish"</string>
+    <string name="font_increase" msgid="3229735533537314957">"Oshirish"</string>
     <string name="permission_dlg_title_required" msgid="7330907054330473886">"Ruxsat zarur"</string>
     <string name="permission_dlg_message_required" msgid="7912498378440483592">"Terminal xatosiz ishlashi uchun quyidagi ruxsatlar zarur: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
     <string name="permission_snkbar_message_missing" msgid="4744825588569702643">"Quyidagi ruxsatlar mavjud emas. Sozlamalarda ularga ruxsat bering: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
@@ -126,11 +130,17 @@
     <string name="settings_port_auto_forward_title" msgid="6137595987731540055">"Barcha portlarni avtomatik uzatish"</string>
     <string name="settings_port_auto_forward_summary" msgid="5612315113900737152">"Virtual mashinadan (VM) kelgan barcha port soʻrovlarini avtomatik uzatish. Buni yoqish xavfsizlikka tahdid solishi mumkin."</string>
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"Doim hammasiga ruxsat berish"</string>
+    <string name="notif_port_action_allow_once" msgid="486699044304627534">"Bir marta ruxsat"</string>
+    <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"Doim ruxsat berish"</string>
     <string name="notif_port_title_request_multiple" msgid="3748896092335182629">"Bir nechta portni uzatish soʻrovlari"</string>
     <string name="notif_port_content_request_multiple" msgid="1685834819880557131">"<xliff:g id="PORTS">%s</xliff:g> ta portga ruxsat berilsinmi?"</string>
     <string name="notif_port_action_accept_all" msgid="4938923729699903779">"Hammasini qabul qilish"</string>
     <string name="notif_port_action_deny_all" msgid="857054398025246579">"Barchasini rad etish"</string>
     <string name="toast_auto_forward_enabled" msgid="8333686042426069651">"Barcha portlarni avtomatik uzatish yoqildi. Bu parametrni Sozlamalar orqali faolsizlantirish mumkin."</string>
+    <string name="dialog_global_forwarding_title" msgid="2020750779587358390">"Barcha ilovalarga ruxsat berilsinmi?"</string>
+    <string name="dialog_global_forwarding_message" msgid="5311463255054752477">"Barcha ilovalar uchun port uzatishga ruxsat berilsinmi?"</string>
+    <string name="notif_app_port_title" msgid="7188537874284314415">"Portni uzatish talabi"</string>
+    <string name="notif_app_port_content" msgid="8662318866459716275">"<xliff:g id="APP_NAME">%1$s</xliff:g> ilovasi portlarni ochishga urinmoqda: <xliff:g id="PORTS">%2$s</xliff:g>. Uzatishga ruxsat berilsinmi?"</string>
     <string name="settings_recovery_title" msgid="6586840079226383285">"Tiklash"</string>
     <string name="settings_recovery_title_reset" msgid="1444631721892180834">"Dastlabki versiyaga qaytarish"</string>
     <string name="settings_recovery_dlg_title_reset" msgid="4134032634578348207">"Terminalni asliga qaytarish"</string>
@@ -149,13 +159,14 @@
     <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"Tatbiq etish uchun terminal qayta ishga tushirilishi zarur."</string>
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"Qayta ishga tushirish"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"Keyinroq"</string>
-    <string name="settings_theming_title" msgid="3492991542904668500">"Mavzular"</string>
-    <string name="settings_theming_dark_title" msgid="2838813019095650400">"Tungi mavzu"</string>
-    <string name="settings_theming_light_title" msgid="802420526965083485">"Kunduzgi mavzu"</string>
+    <string name="settings_theming_title" msgid="2242712905711972020">"Qiyofa"</string>
+    <string name="settings_color_scheme_title" msgid="560655145914883024">"Ranglar majmuasi"</string>
+    <string name="settings_theming_dark_title" msgid="8197492958796819071">"Tungi"</string>
+    <string name="settings_theming_light_title" msgid="7555080555097001973">"Kunduzgi"</string>
     <string name="settings_theming_follow_dark" msgid="1950894914514922618">"Tungi rejim uchun tanlangan mavzudan foydalanish"</string>
     <string name="settings_theming_follow_light" msgid="9058867046037385530">"Kunduzgi rejim uchun tanlangan mavzudan foydalanish"</string>
-    <string name="settings_theming_btn_download" msgid="5198342078664934474">"Boshqa mavzularni yuklab olish"</string>
-    <string name="settings_theming_download_hint" msgid="2384995866294706745">"Mavzularni Alacritty formatida yuklab oling."</string>
+    <string name="settings_theming_btn_download" msgid="1050707570734079250">"Boshqa ranglar majmuasini yuklab olish"</string>
+    <string name="settings_theming_download_hint" msgid="2857884886104111979">"Ranglar majmualarini Alacritty formatida yuklab oling."</string>
     <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"Mavzuni oʻchirish: <xliff:g id="THEME_NAME">%s</xliff:g>"</string>
     <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"Mavzu oʻchirib tashlansinmi?"</string>
     <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"“<xliff:g id="THEME_NAME">%s</xliff:g>” mavzusi oʻchirib tashlansinmi?"</string>
@@ -165,8 +176,17 @@
     <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"Standart tungi (andoza)"</string>
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"Standart kunduzgi (andoza)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"Terminal mavzusini import qilish"</string>
+    <string name="settings_font_title" msgid="4579744964004232627">"Shrift"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"Shrift oʻlchami"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"Oʻlchami"</string>
+    <!-- no translation found for settings_font_family_title (1649756910991514281) -->
+    <skip />
+    <!-- no translation found for settings_font_family_default (1119292588010069454) -->
+    <skip />
+    <!-- no translation found for settings_font_family_import (3883634207406886713) -->
+    <skip />
+    <!-- no translation found for settings_font_family_dialog_title (8255760172423681075) -->
+    <skip />
     <string name="error_title" msgid="405150657301906598">"Qayta tiklanmaydigan xato"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"Xatolik xabari"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"Sozlamalar"</string>
@@ -174,4 +194,31 @@
     <string name="upgrade_desc" msgid="5082726326034764623">"Siz ishlatayotgan Linux terminali eskirdi. Davom etish uchun yangilang.\nMaʼlumotlar bu yerga zaxiralanadi: <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"Yangilash"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"Sichqoncha qulfini ochish uchun Ctrl+Alt tugmalarini bosing"</string>
+    <string name="menu_new_window" msgid="245070829920623378">"Yangi oyna"</string>
+    <string name="shortcut_settings_title" msgid="7159209148509549586">"Tezkor tugmalar"</string>
+    <string name="shortcut_mode_disabled" msgid="5136711534387461769">"Yoqilmagan"</string>
+    <string name="shortcut_mode_default" msgid="7048398405030829663">"Birlamchi tugmalar birikmasi"</string>
+    <string name="shortcut_mode_custom" msgid="1081288879685668250">"Maxsus tugmalar birikmasi"</string>
+    <string name="shortcut_action_new_window" msgid="4925502560871351358">"Yangi oyna"</string>
+    <string name="shortcut_action_new_tab" msgid="6306696954514373786">"Yangi varaq"</string>
+    <string name="shortcut_action_close_tab" msgid="7069948348711565202">"Varaqni yopish"</string>
+    <string name="shortcut_action_next_tab" msgid="8360964304539674534">"Keyingi varaq"</string>
+    <string name="shortcut_action_prev_tab" msgid="8220349979538414966">"Avvalgi varaq"</string>
+    <string name="shortcut_action_open_settings" msgid="5057955269853667362">"Sozlamalarni ochish"</string>
+    <string name="shortcut_action_toggle_display" msgid="7477899073562220906">"Virtual displeyni almashtirish"</string>
+    <string name="shortcut_action_font_zoom_in" msgid="8459476726993752634">"Shriftni kattalashtirish"</string>
+    <string name="shortcut_action_font_zoom_out" msgid="8372384275688658740">"Shriftni kichraytirish"</string>
+    <string name="shortcut_action_font_zoom_reset" msgid="7809033519245479398">"Shrift oʻlchamini tiklash"</string>
+    <string name="shortcut_custom_dialog_title" msgid="2349428615776385797">"Maxsus tugmalar birikmasini sozlash"</string>
+    <string name="shortcut_custom_dialog_hint" msgid="6769389438732303195">"Tayinlanadigan tugmalar birikmasini bosing"</string>
+    <string name="shortcut_collision_dialog_title" msgid="5305552668319603026">"Tugmalar birikmasiga oid ziddiyat"</string>
+    <string name="shortcut_collision_dialog_message" msgid="4941801009295801368">"Bu tugmalar avvalroq %1$s uchun tayinlangan. Ustidan yozasizmi?"</string>
+    <string name="shortcut_collision_btn_overwrite" msgid="3526713731029511284">"Ustidan yozish"</string>
+    <string name="shortcut_reserved_dialog_title" msgid="6914009279430254026">"Band qilingan tugmalar birikmasi"</string>
+    <string name="shortcut_reserved_dialog_message" msgid="5637880121524532355">"Bu tugmalar birikmasi odatda terminal ilovalarida ishlatiladi. Tayinlash mehmon OS ilovalariga xalaqit berishi mumkin. Davom etasizmi?"</string>
+    <string name="shortcut_new_window" msgid="7708874620847849250">"Yangi oyna"</string>
+    <string name="shortcut_settings" msgid="909191672863862206">"Sozlamalar"</string>
+    <string name="shortcut_config_dialog_tip" msgid="8158880489173028084">"Maslahat: Shaxsiy tugmalar birikmasini tayinlash uchun quyidagi Maxsus variant qatorini bosing."</string>
+    <string name="shortcut_custom_key_change_hint" msgid="6820306376664297893">"(Oʻzgartirish uchun bosing)"</string>
+    <string name="shortcut_custom_key_set_hint" msgid="1140765410761447822">"Maxsus tugmalar birikmasini sozlash uchun bosing"</string>
 </resources>
