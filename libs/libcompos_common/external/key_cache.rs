@@ -35,12 +35,14 @@ use compos_bindgen::{
 };
 
 use compos_common::compos_client::{CompOsType, VmCpuTopology, VmParameters};
-use compos_common::{DEX2OAT_KEY_CACHE_PATH, get_vm_config_path};
+use compos_common::get_vm_config_path;
 use compos_manifest_proto::compos_key_cache::{CompOSKeyDetails, ComposKeyCache};
 #[cfg(not(test))]
 use compos_wrappers::paths::root_rebase;
 #[cfg(test)]
 use compos_wrappers_with_mocks::mock_paths::root_rebase;
+#[cfg(not(test))]
+use libc;
 use protobuf::Message;
 use rustutils::android::system_properties;
 use serde::Deserialize;
@@ -65,7 +67,7 @@ struct KeyCacheConfig {
 const CONFIGS: &[KeyCacheConfig] = &[
     // ACOMPOS_KEY_CACHE_TYPE_VERIFIED_DEX2OAT
     KeyCacheConfig {
-        cache_path: DEX2OAT_KEY_CACHE_PATH,
+        cache_path: "/data/misc/apexdata/com.android.compos/compos_key_cache",
         done_prop: "odsign.compos-app-public-key.done",
         tmp_key_path: "/data/misc/odsign/compos_dex2oat_key.tmp",
         compos_verify_type: "dex2oat",
@@ -601,7 +603,11 @@ mod tests {
         ) -> ACompOs_KeyCache_Status {
             // SAFETY: Caller ensures sig is valid for sig_len bytes.
             let signature = unsafe { std::slice::from_raw_parts(sig, sig_len) };
-            if signature == [1u8; 64] { KEY_CACHE_STATUS_SUCCESS } else { KEY_CACHE_STATUS_FAILURE }
+            if signature == [1u8; 64] {
+                KEY_CACHE_STATUS_SUCCESS
+            } else {
+                KEY_CACHE_STATUS_FAILURE
+            }
         }
 
         // SAFETY: Callback is valid and user_data is null.

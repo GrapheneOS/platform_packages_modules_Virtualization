@@ -22,7 +22,6 @@ rust_library {
     crate_name: "compos_wrappers",
     defaults: ["libcompos_wrappers_defaults"],
     apex_available: [
-        "//apex_available:platform",
         "com.android.compos",
     ],
 }

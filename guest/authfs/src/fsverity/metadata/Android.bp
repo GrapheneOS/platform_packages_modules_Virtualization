@@ -9,7 +9,6 @@ rust_bindgen {
     crate_name: "authfs_fsverity_metadata_bindgen",
     source_stem: "metadata_bindings",
     apex_available: [
-        "//apex_available:platform",
         "com.android.compos",
         "com.android.virt",
     ],
@@ -28,7 +27,6 @@ rust_library {
     ],
     edition: "2021",
     apex_available: [
-        "//apex_available:platform",
         "com.android.compos",
         "com.android.virt",
     ],

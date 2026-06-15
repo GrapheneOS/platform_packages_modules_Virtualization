@@ -53,7 +53,7 @@ cc_test {
     name: "key_cache_api_test",
     srcs: ["key_cache_api_test.cc"],
     static_libs: [
-        "libcom_android_compos_key_cache_test_lib",
+        "libcom_android_compos_ffi_c_test_lib",
         "libgtest",
         "libcompos_manifest_proto_cc",
     ],

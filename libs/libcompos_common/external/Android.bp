@@ -60,6 +60,9 @@ rust_ffi_static {
         "//packages/modules/Virtualization:__subpackages__",
         "//system/security/ondevice-signing:__subpackages__",
     ],
+    apex_available: [
+        "com.android.compos",
+    ],
 }
 
 cc_library {
@@ -106,7 +109,6 @@ cc_library_headers {
     name: "libcom_android_compos_ffi_c_headers",
     export_include_dirs: ["include"],
     apex_available: [
-        "//apex_available:platform",
         "com.android.compos",
     ],
 }
@@ -123,7 +125,6 @@ rust_bindgen {
         "--with-derive-eq",
     ],
     apex_available: [
-        "//apex_available:platform",
         "com.android.compos",
     ],
 }
@@ -177,60 +178,4 @@ cc_test {
     ],
     test_config: "AndroidTest.xml",
     test_suites: ["general-tests"],
-}
-
-rust_ffi_static {
-    name: "libcom_android_compos_key_cache_rust",
-    crate_name: "com_android_compos_key_cache_rust",
-    defaults: ["libcomposd_c_common_defaults"],
-    apex_available: [
-        "//apex_available:platform",
-        "com.android.compos",
-    ],
-}
-
-rust_ffi_static {
-    name: "libcom_android_compos_key_cache_rust_test",
-    crate_name: "com_android_compos_key_cache_rust",
-    defaults: ["libcomposd_c_common_defaults"],
-    cfgs: ["compos_key_cache_test"],
-    rustlibs: [
-        "libcompos_wrappers_with_mocks",
-    ],
-}
-
-cc_library {
-    name: "libcom_android_compos_key_cache",
-    visibility: [
-        "//packages/modules/Virtualization:__subpackages__",
-        "//system/security/ondevice-signing:__subpackages__",
-    ],
-    whole_static_libs: [
-        "libcom_android_compos_key_cache_rust",
-    ],
-    shared_libs: [
-        "libbinder_ndk",
-        "libcrypto",
-        "libfsverity",
-        "liblog",
-    ],
-    export_include_dirs: ["include"],
-    apex_available: [
-        "//apex_available:platform",
-        "com.android.compos",
-    ],
-}
-
-cc_library_static {
-    name: "libcom_android_compos_key_cache_test_lib",
-    whole_static_libs: [
-        "libcom_android_compos_key_cache_rust_test",
-    ],
-    shared_libs: [
-        "libbinder_ndk",
-        "libcrypto",
-        "libfsverity",
-        "liblog",
-    ],
-    export_include_dirs: ["include"],
 }
