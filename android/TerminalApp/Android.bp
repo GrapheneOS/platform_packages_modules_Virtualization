@@ -76,7 +76,10 @@ android_app {
     static_libs: ["VmTerminalApp.impl"],
     jni_libs: [
         "libforwarder_host_jni",
-    ],
+    ] + select(release_flag("RELEASE_AVF_ENABLE_WAYLAND_BRIDGE"), {
+        true: ["libwayland_android_bridge"],
+        default: [],
+    }),
     use_embedded_native_libs: true,
     platform_apis: true,
     privileged: true,
@@ -144,5 +147,30 @@ android_test {
     privileged: true,
     data: [
         "TerminalAppTests-precondition-checker.sh",
+    ],
+}
+
+cc_prebuilt_library_shared {
+    name: "libwayland_android_bridge",
+    arch: {
+        arm64: {
+            srcs: ["prebuilts/arm64/libwayland_android_bridge.so"],
+        },
+        x86_64: {
+            srcs: ["prebuilts/x86_64/libwayland_android_bridge.so"],
+        },
+    },
+    shared_libs: [
+        "libandroid",
+        "libc",
+        "libdl",
+        "liblog",
+    ],
+    strip: {
+        none: true,
+    },
+    apex_available: [
+        "com.android.virt",
+        "//apex_available:platform",
     ],
 }
