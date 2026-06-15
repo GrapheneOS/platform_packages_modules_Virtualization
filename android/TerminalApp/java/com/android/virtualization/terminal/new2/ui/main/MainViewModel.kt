@@ -195,7 +195,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
         } else if (intent.action == MainActivity.ACTION_OPEN_SETTINGS) {
             _showSettings.value = true
         } else if (intent.action == MainActivity.ACTION_OPEN_SETTINGS_PORT) {
-            _settingsRequest.value = SettingsDestination.PortControl
+            _settingsRequest.value = SettingsDestination.Security
             _showSettings.value = true
         } else if (intent.action == MainActivity.ACTION_OPEN_SETTINGS_KEEP_AWAKE) {
             _settingsRequest.value = SettingsDestination.Advanced
@@ -233,7 +233,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
                 )
         sharedPref.edit().putBoolean(SettingsViewModel.KEY_AUTO_FORWARD_ALL_PORTS, true).apply()
         _showGlobalForwardingDialog.value = false
-        openSettings(SettingsDestination.PortControl)
+        openSettings(SettingsDestination.Security)
     }
 
     fun openSettings(destination: SettingsDestination) {

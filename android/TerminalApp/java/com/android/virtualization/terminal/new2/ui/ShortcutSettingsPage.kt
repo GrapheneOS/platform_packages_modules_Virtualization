@@ -29,6 +29,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -150,38 +151,46 @@ fun ShortcutSettingsPage(shortcutViewModel: ShortcutViewModel = viewModel()) {
         )
     }
 
-    Scaffold { innerPadding ->
+    Scaffold(containerColor = Color.Transparent) { innerPadding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            items(entries) { entry ->
-                ShortcutEntryItem(
-                    entry = entry,
-                    onToggleEnabled = { enabled ->
-                        if (enabled) {
-                            val combo =
-                                if (entry.mode == ShortcutMode.CUSTOM) entry.customKey
-                                else entry.action.defaultKey
-                            if (combo != null) {
-                                val collisions =
-                                    shortcutViewModel.checkCollision(
-                                        combo,
-                                        excludeAction = entry.action,
-                                    )
-                                if (collisions.isNotEmpty()) {
-                                    activeCollision = entry.action to combo
-                                    return@ShortcutEntryItem
-                                }
+            item {
+                SettingsCard {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        entries.forEachIndexed { index, entry ->
+                            ShortcutEntryItem(
+                                entry = entry,
+                                onToggleEnabled = { enabled ->
+                                    if (enabled) {
+                                        val combo =
+                                            if (entry.mode == ShortcutMode.CUSTOM) entry.customKey
+                                            else entry.action.defaultKey
+                                        if (combo != null) {
+                                            val collisions =
+                                                shortcutViewModel.checkCollision(
+                                                    combo,
+                                                    excludeAction = entry.action,
+                                                )
+                                            if (collisions.isNotEmpty()) {
+                                                activeCollision = entry.action to combo
+                                                return@ShortcutEntryItem
+                                            }
+                                        }
+                                        val newMode =
+                                            if (entry.customKey != null) ShortcutMode.CUSTOM
+                                            else ShortcutMode.DEFAULT
+                                        shortcutViewModel.updateMode(entry.action, newMode)
+                                    } else {
+                                        shortcutViewModel.updateMode(entry.action, ShortcutMode.DISABLED)
+                                    }
+                                },
+                                onOpenSettings = { configDialogEntry = entry },
+                            )
+                            if (index < entries.lastIndex) {
+                                HorizontalDivider()
                             }
-                            val newMode =
-                                if (entry.customKey != null) ShortcutMode.CUSTOM
-                                else ShortcutMode.DEFAULT
-                            shortcutViewModel.updateMode(entry.action, newMode)
-                        } else {
-                            shortcutViewModel.updateMode(entry.action, ShortcutMode.DISABLED)
                         }
-                    },
-                    onOpenSettings = { configDialogEntry = entry },
-                )
-                HorizontalDivider()
+                    }
+                }
             }
         }
     }
