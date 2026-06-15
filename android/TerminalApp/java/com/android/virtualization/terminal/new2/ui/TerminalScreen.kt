@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -128,16 +129,6 @@ fun TerminalTabBar(
         val scrollState = rememberScrollState()
         var previousTabsSize by remember { mutableStateOf(tabs.size) }
 
-        LaunchedEffect(tabs.size) {
-            if (tabs.size > previousTabsSize) {
-                // Yield to allow the layout engine to measure new multi-tab children widths and
-                // update maxValue
-                yield()
-                scrollState.animateScrollTo(scrollState.maxValue)
-            }
-            previousTabsSize = tabs.size
-        }
-
         Row(
             verticalAlignment = Alignment.Bottom,
             modifier =
@@ -177,6 +168,46 @@ fun TerminalTabBar(
                     totalNeededTabsAreaWidth >
                         (maxAvailableWidth - btnAddWidth - dropDownButtonWidth)
 
+                val viewportWidth = maxAvailableWidth - btnAddWidth - dropDownButtonWidth
+                val localDensity = LocalDensity.current
+
+                LaunchedEffect(selectedTabId, tabs.size) {
+                    if (!isScrollNeeded || tabs.size <= 1) return@LaunchedEffect
+                    yield() // Allow layout engine to complete measuring multi-tab widths
+
+                    if (tabs.size > previousTabsSize) {
+                        scrollState.animateScrollTo(scrollState.maxValue)
+                        previousTabsSize = tabs.size
+                        return@LaunchedEffect
+                    }
+                    previousTabsSize = tabs.size
+
+                    val index = tabs.indexOfFirst { it.id == selectedTabId }.coerceAtLeast(0)
+                    when (index) {
+                        0 -> scrollState.animateScrollTo(0)
+                        tabs.lastIndex -> scrollState.animateScrollTo(scrollState.maxValue)
+                        else -> {
+                            val fadePx = with(localDensity) { TAB_SCROLL_FADE_WIDTH.roundToPx() }
+                            val needVisibleStartX = (tabWidth * index) + (TAB_FILLET_RADIUS * index)
+                            val needVisibleEndX =
+                                needVisibleStartX + TAB_FILLET_RADIUS + tabWidth + TAB_FILLET_RADIUS
+
+                            val startPx = with(localDensity) { needVisibleStartX.roundToPx() }
+                            val endPx = with(localDensity) { needVisibleEndX.roundToPx() }
+                            val viewportPx = with(localDensity) { viewportWidth.roundToPx() }
+
+                            val currentScroll = scrollState.value
+                            if (startPx < currentScroll + fadePx) {
+                                scrollState.animateScrollTo((startPx - fadePx).coerceAtLeast(0))
+                            } else if (endPx > currentScroll + viewportPx - fadePx) {
+                                scrollState.animateScrollTo(
+                                    (endPx - viewportPx + fadePx).coerceAtMost(scrollState.maxValue)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 val tabRowModifier =
                     if (!isScrollNeeded) {
                         Modifier.width(totalNeededTabsAreaWidth)
@@ -210,7 +241,7 @@ fun TerminalTabBar(
                             .drawWithContent {
                                 drawContent()
 
-                                val fadeWidth = 32.dp.toPx()
+                                val fadeWidth = TAB_SCROLL_FADE_WIDTH.toPx()
                                 val totalWidth = size.width
 
                                 if (totalWidth > fadeWidth * 2) {

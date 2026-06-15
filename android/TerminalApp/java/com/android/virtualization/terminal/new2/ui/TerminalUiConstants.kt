@@ -78,6 +78,9 @@ internal val TAB_FILLET_RADIUS = 12.dp
 /** Vertical non-intrusive height constraint bounding inter-tab visual separators. */
 internal val TAB_SEPARATOR_HEIGHT = 14.dp
 
+/** Horizontal width bounding the scrollable track's left and right DstIn edge fading masks. */
+internal val TAB_SCROLL_FADE_WIDTH = 32.dp
+
 // --- 3. Standalone Toolbar Button Constraints ---
 
 /** Bounding structural dimensions (width and height) for standalone toolbar buttons. */
