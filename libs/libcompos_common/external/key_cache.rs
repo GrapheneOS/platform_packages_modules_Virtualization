@@ -53,15 +53,16 @@ use std::io::Read;
 const COMPOS_VERIFY_PATH: &str = "/apex/com.android.compos/bin/compos_verify";
 const COMPOS_APP_DIR: &str = "/apex/com.android.compos/app";
 const APEX_INFO_PATH: &str = "/apex/apex-info-list.xml";
-const COMPOS_CURRENT_INSTANCE_ID_PATH: &str =
-    "/data/misc/apexdata/com.android.compos/current/instance_id";
-const COMPOS_CURRENT_INSTANCE_IMG_PATH: &str =
-    "/data/misc/apexdata/com.android.compos/current/instance.img";
+
+const DEX2OAT_INSTANCE_NAME: &str = "dex2oat";
+const COMPOS_DATA_ROOT: &str = "/data/misc/apexdata/com.android.compos";
+
 struct KeyCacheConfig {
     cache_path: &'static str,
     done_prop: &'static str,
     tmp_key_path: &'static str,
     compos_verify_type: &'static str,
+    instance_name: &'static str,
 }
 
 const CONFIGS: &[KeyCacheConfig] = &[
@@ -71,6 +72,7 @@ const CONFIGS: &[KeyCacheConfig] = &[
         done_prop: "odsign.compos-app-public-key.done",
         tmp_key_path: "/data/misc/odsign/compos_dex2oat_key.tmp",
         compos_verify_type: "dex2oat",
+        instance_name: DEX2OAT_INSTANCE_NAME,
     },
 ];
 
@@ -96,6 +98,7 @@ fn calculate_environment_hash(
     if cache_type != KEY_CACHE_TYPE_VERIFIED_DEX2OAT {
         return Err(KEY_CACHE_STATUS_FAILURE);
     }
+    let config = get_config(cache_type)?;
 
     let mut hasher = bssl_crypto::digest::Sha256::new();
 
@@ -106,11 +109,12 @@ fn calculate_environment_hash(
 
     // Hash the instance_id and instance_img to ensure the key is regenerated if the instance is
     // reset.
-    let instance_id_path = root_rebase(COMPOS_CURRENT_INSTANCE_ID_PATH);
+    let instance_dir_str = format!("{}/{}", COMPOS_DATA_ROOT, config.instance_name);
+    let instance_id_path = root_rebase(&format!("{}/instance_id", instance_dir_str));
     if let Ok(instance_id) = std::fs::read(&instance_id_path) {
         hasher.update(&instance_id);
     }
-    let instance_img_path = root_rebase(COMPOS_CURRENT_INSTANCE_IMG_PATH);
+    let instance_img_path = root_rebase(&format!("{}/instance.img", instance_dir_str));
     if let Ok(instance_img) = std::fs::read(&instance_img_path) {
         hasher.update(&instance_img);
     }
@@ -445,6 +449,8 @@ fn retrieve_public_key_from_pvm(
     let fd = tmp_key_file.as_raw_fd();
     let mut cmd = std::process::Command::new(COMPOS_VERIFY_PATH);
     cmd.args([
+        "--instance",
+        config.instance_name,
         "retrieve-public-key",
         "--compos-type",
         config.compos_verify_type,
