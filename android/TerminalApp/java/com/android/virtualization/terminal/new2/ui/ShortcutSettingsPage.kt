@@ -16,10 +16,10 @@
 package com.android.virtualization.terminal.new2.ui
 
 import android.view.KeyEvent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
@@ -29,9 +29,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -180,7 +180,10 @@ fun ShortcutSettingsPage(shortcutViewModel: ShortcutViewModel = viewModel()) {
                                             else ShortcutMode.DEFAULT
                                         shortcutViewModel.updateMode(entry.action, newMode)
                                     } else {
-                                        shortcutViewModel.updateMode(entry.action, ShortcutMode.DISABLED)
+                                        shortcutViewModel.updateMode(
+                                            entry.action,
+                                            ShortcutMode.DISABLED,
+                                        )
                                     }
                                 },
                                 onOpenSettings = { configDialogEntry = entry },
@@ -251,6 +254,8 @@ fun ShortcutConfigDialog(
     onModeSelected: (ShortcutMode) -> Unit,
     onOpenCustomSniffer: () -> Unit,
 ) {
+    var selectedMode by remember { mutableStateOf(entry.mode) }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(entry.action.resId)) },
@@ -268,14 +273,14 @@ fun ShortcutConfigDialog(
                     Modifier.fillMaxWidth()
                         .height(56.dp)
                         .selectable(
-                            selected = (entry.mode == ShortcutMode.DEFAULT),
-                            onClick = { onModeSelected(ShortcutMode.DEFAULT) },
+                            selected = (selectedMode == ShortcutMode.DEFAULT),
+                            onClick = { selectedMode = ShortcutMode.DEFAULT },
                             role = Role.RadioButton,
                         )
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    RadioButton(selected = (entry.mode == ShortcutMode.DEFAULT), onClick = null)
+                    RadioButton(selected = (selectedMode == ShortcutMode.DEFAULT), onClick = null)
                     Spacer(Modifier.width(16.dp))
                     Column {
                         Text(
@@ -295,14 +300,17 @@ fun ShortcutConfigDialog(
                     Modifier.fillMaxWidth()
                         .height(56.dp)
                         .selectable(
-                            selected = (entry.mode == ShortcutMode.CUSTOM),
-                            onClick = onOpenCustomSniffer,
+                            selected = (selectedMode == ShortcutMode.CUSTOM),
+                            onClick = {
+                                selectedMode = ShortcutMode.CUSTOM
+                                onOpenCustomSniffer()
+                            },
                             role = Role.RadioButton,
                         )
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    RadioButton(selected = (entry.mode == ShortcutMode.CUSTOM), onClick = null)
+                    RadioButton(selected = (selectedMode == ShortcutMode.CUSTOM), onClick = null)
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -321,12 +329,18 @@ fun ShortcutConfigDialog(
                         imageVector = Icons.Default.ArrowForward,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable(onClick = onOpenCustomSniffer),
                     )
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.ok)) }
+            TextButton(onClick = { onModeSelected(selectedMode) }) {
+                Text(stringResource(android.R.string.ok))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
         },
     )
 }
