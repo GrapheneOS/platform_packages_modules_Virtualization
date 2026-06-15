@@ -53,15 +53,13 @@ public class TrustyVmBenchmarks {
     public void memoryStats() throws Exception {
         TrustyVmLauncherConfig config = TrustyVmLauncherConfig.SECURITY_VM;
         File kernelFile = new File(config.kernelPath);
-        String fileName = kernelFile.getName();
-        int dotIndex = fileName.lastIndexOf('.');
-        String vmName = fileName.substring(0, dotIndex);
         assertWithMessage(config.kernelPath + " file does not exist")
                 .that(kernelFile.exists())
                 .isTrue();
-        assume().withMessage(vmName + " kernel is empty")
+        assume().withMessage(config.vmName + " kernel is empty")
                 .that(kernelFile.length())
                 .isGreaterThan(0L);
+
         List<Double> rssValues = new ArrayList<>();
         List<Double> dirtyValues = new ArrayList<>();
         List<Double> dirtyGuestVmValues = new ArrayList<>();
@@ -69,14 +67,17 @@ public class TrustyVmBenchmarks {
         List<Double> dirtyVmmValues = new ArrayList<>();
 
         for (int iter = 0; iter < ITERATIONS; iter++) {
-            boolean booted = TrustyJni.bootVm(config.kernelPath, vmName);
-            assertWithMessage(vmName + " failed to boot").that(booted).isTrue();
-            Log.d(TAG, vmName + " started successfully");
+            boolean booted =
+                    TrustyJni.bootVm(config.kernelPath, config.rpcServiceConfigPath, config.vmName);
+            assertWithMessage(config.vmName + " failed to boot").that(booted).isTrue();
+            Log.d(TAG, config.vmName + " started successfully");
 
             double[] stats;
-            stats = getMemoryStats(vmName);
+            stats = getMemoryStats(config.vmName);
 
-            assertWithMessage(vmName + " failed to shutdown").that(TrustyJni.shutdownVm()).isTrue();
+            assertWithMessage(config.vmName + " failed to shutdown")
+                    .that(TrustyJni.shutdownVm())
+                    .isTrue();
 
             rssValues.add(stats[0]);
             dirtyValues.add(stats[1]);
