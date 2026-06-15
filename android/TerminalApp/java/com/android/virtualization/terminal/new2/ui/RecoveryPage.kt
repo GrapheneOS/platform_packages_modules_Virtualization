@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -50,7 +52,7 @@ fun RecoveryPage(viewModel: SettingsViewModel = viewModel()) {
     val scope = rememberCoroutineScope()
 
     SettingsCard {
-        Column {
+        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             SettingsListItem(
                 headlineContent = { Text(stringResource(R.string.settings_recovery_title_reset)) },
                 modifier = Modifier.fillMaxWidth().clickable { showResetConfirmationDialog = true },

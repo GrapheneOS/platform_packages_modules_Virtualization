@@ -23,6 +23,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,6 +53,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -73,10 +75,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Popup
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.virtualization.terminal.R
@@ -124,16 +129,6 @@ fun TerminalTabBar(
         val scrollState = rememberScrollState()
         var previousTabsSize by remember { mutableStateOf(tabs.size) }
 
-        LaunchedEffect(tabs.size) {
-            if (tabs.size > previousTabsSize) {
-                // Yield to allow the layout engine to measure new multi-tab children widths and
-                // update maxValue
-                yield()
-                scrollState.animateScrollTo(scrollState.maxValue)
-            }
-            previousTabsSize = tabs.size
-        }
-
         Row(
             verticalAlignment = Alignment.Bottom,
             modifier =
@@ -173,6 +168,46 @@ fun TerminalTabBar(
                     totalNeededTabsAreaWidth >
                         (maxAvailableWidth - btnAddWidth - dropDownButtonWidth)
 
+                val viewportWidth = maxAvailableWidth - btnAddWidth - dropDownButtonWidth
+                val localDensity = LocalDensity.current
+
+                LaunchedEffect(selectedTabId, tabs.size) {
+                    if (!isScrollNeeded || tabs.size <= 1) return@LaunchedEffect
+                    yield() // Allow layout engine to complete measuring multi-tab widths
+
+                    if (tabs.size > previousTabsSize) {
+                        scrollState.animateScrollTo(scrollState.maxValue)
+                        previousTabsSize = tabs.size
+                        return@LaunchedEffect
+                    }
+                    previousTabsSize = tabs.size
+
+                    val index = tabs.indexOfFirst { it.id == selectedTabId }.coerceAtLeast(0)
+                    when (index) {
+                        0 -> scrollState.animateScrollTo(0)
+                        tabs.lastIndex -> scrollState.animateScrollTo(scrollState.maxValue)
+                        else -> {
+                            val fadePx = with(localDensity) { TAB_SCROLL_FADE_WIDTH.roundToPx() }
+                            val needVisibleStartX = (tabWidth * index) + (TAB_FILLET_RADIUS * index)
+                            val needVisibleEndX =
+                                needVisibleStartX + TAB_FILLET_RADIUS + tabWidth + TAB_FILLET_RADIUS
+
+                            val startPx = with(localDensity) { needVisibleStartX.roundToPx() }
+                            val endPx = with(localDensity) { needVisibleEndX.roundToPx() }
+                            val viewportPx = with(localDensity) { viewportWidth.roundToPx() }
+
+                            val currentScroll = scrollState.value
+                            if (startPx < currentScroll + fadePx) {
+                                scrollState.animateScrollTo((startPx - fadePx).coerceAtLeast(0))
+                            } else if (endPx > currentScroll + viewportPx - fadePx) {
+                                scrollState.animateScrollTo(
+                                    (endPx - viewportPx + fadePx).coerceAtMost(scrollState.maxValue)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 val tabRowModifier =
                     if (!isScrollNeeded) {
                         Modifier.width(totalNeededTabsAreaWidth)
@@ -206,7 +241,7 @@ fun TerminalTabBar(
                             .drawWithContent {
                                 drawContent()
 
-                                val fadeWidth = 32.dp.toPx()
+                                val fadeWidth = TAB_SCROLL_FADE_WIDTH.toPx()
                                 val totalWidth = size.width
 
                                 if (totalWidth > fadeWidth * 2) {
@@ -373,9 +408,8 @@ private fun TerminalTab(
     onTabClosed: () -> Unit,
     tabViewModel: TerminalViewModel,
 ) {
-    // TODO(b/522513318): Implement lightweight Hover Tooltip displaying the full session title
-    // and an embedded live terminal view rendering preview thumbnail when highly highly
-    // highly compressed.
+    // TODO(b/522513318): Implement an embedded live terminal view rendering preview thumbnail
+    // when tabs are highly highly compressed.
     var showCloseDialog by remember { mutableStateOf(false) }
     var hasTextOverflow by remember { mutableStateOf(false) }
     val title by tabViewModel.title.collectAsStateWithLifecycle()
@@ -388,6 +422,8 @@ private fun TerminalTab(
     val textStyle =
         if (isDesktopWindowingMode) MaterialTheme.typography.bodyMedium
         else MaterialTheme.typography.titleSmall
+
+    val isHovered by interactionSource.collectIsHoveredAsState()
 
     if (showCloseDialog) {
         AlertDialog(
@@ -439,6 +475,22 @@ private fun TerminalTab(
                 )
                 .clip(tabShape),
     ) {
+        if (isHovered) {
+            Popup(alignment = Alignment.BottomStart, offset = IntOffset(0, 4)) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    shadowElevation = 8.dp,
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
+        }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 2.dp),

@@ -279,6 +279,7 @@
     <!-- ================================================================= -->
 
     <!-- Settings menu title for port forwarding [CHAR LIMIT=none] -->
+    <string name="settings_security_title">Security</string>
     <string name="settings_port_title">Port control</string>
     <!-- Title for active ports setting in port forwarding [CHAR LIMIT=none] -->
     <string name="settings_port_title_active_ports">Listening ports</string>

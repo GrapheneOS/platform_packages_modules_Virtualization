@@ -38,9 +38,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
@@ -122,10 +124,10 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 enum class SettingsDestination(val title: Int, val icon: ImageVector) {
-    PortControl(R.string.settings_port_title, Icons.Default.Security),
     Theming(R.string.settings_theming_title, Icons.Default.Palette),
-    Advanced(R.string.settings_advanced_title, Icons.Default.Tune),
     Shortcuts(R.string.shortcut_settings_title, Icons.Default.Keyboard),
+    Security(R.string.settings_security_title, Icons.Default.Security),
+    Advanced(R.string.settings_advanced_title, Icons.Default.Tune),
     Recovery(R.string.settings_recovery_title, Icons.Default.Restore),
 }
 
@@ -421,7 +423,7 @@ fun SettingsDetailPane(
         }
         Box(modifier = Modifier.weight(1f)) {
             when (destination) {
-                SettingsDestination.PortControl -> PortControlPage()
+                SettingsDestination.Security -> PortControlPage()
                 SettingsDestination.Theming -> ThemingPage(snackbarHostState)
                 SettingsDestination.Advanced -> AdvancedPage(onCloseSettings)
                 SettingsDestination.Shortcuts -> ShortcutSettingsPage()
@@ -587,7 +589,7 @@ fun AdvancedPage(
     }
 
     SettingsCard {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             SettingsListItem(
                 headlineContent = {
                     Text(stringResource(R.string.settings_display_resolution_title))
@@ -940,6 +942,14 @@ fun PortControlPage(settingsViewModel: SettingsViewModel = viewModel()) {
         },
     ) { innerPadding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            item {
+                Text(
+                    text = stringResource(R.string.settings_port_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp),
+                )
+            }
             item {
                 SettingsCard {
                     SettingsListItem(
