@@ -86,6 +86,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -260,6 +261,11 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel) {
         val isCompact = maxWidth < 600.dp
         val captionBarInsets = WindowInsets.captionBar
         val isCaptionBarVisible = WindowInsets.isCaptionBarVisible
+        val toolbarBtnSize =
+            if (isCaptionBarVisible) DESKTOP_TOOLBAR_BTN_SIZE else MOBILE_TOOLBAR_BTN_SIZE
+        val toolbarCornerRadius =
+            if (isCaptionBarVisible) DESKTOP_TOOLBAR_BTN_CORNER_RADIUS
+            else MOBILE_TOOLBAR_BTN_CORNER_RADIUS
         val layoutDirection = LocalLayoutDirection.current
         val toolbarModifier =
             if (isCaptionBarVisible) {
@@ -323,12 +329,14 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         // Ensure slightly elevated bottom padding so miniature standalone
-                        // multi-buttons float elegantly above the bottom terminal screen floor:
+                        // multi-buttons float elegantly above the bottom terminal screen floor
+                        // in desktop mode. In mobile mode, connect buttons to the base floor.
                         modifier =
                             Modifier.align(Alignment.BottomEnd)
                                 .padding(
                                     end = CONTROLS_EDGE_MARGIN,
-                                    bottom = TOOLBAR_BTN_BOTTOM_MARGIN,
+                                    bottom =
+                                        if (isCaptionBarVisible) TOOLBAR_BTN_BOTTOM_MARGIN else 0.dp,
                                 )
                                 .systemGestureExclusion(),
                     ) {
@@ -337,10 +345,16 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel) {
                         // Separate standalone miniature visual background Surface specifically for
                         // Output Overflow:
                         Surface(
-                            shape = RoundedCornerShape(TOOLBAR_BTN_CORNER_RADIUS),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(TOOLBAR_BTN_SIZE),
+                            shape = RoundedCornerShape(toolbarCornerRadius),
+                            color =
+                                if (isCaptionBarVisible)
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                else Color.Transparent,
+                            contentColor =
+                                if (isCaptionBarVisible)
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(toolbarBtnSize),
                         ) {
                             Box {
                                 IconButton(
@@ -351,7 +365,10 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel) {
                                         Icons.Default.MoreVert,
                                         contentDescription = stringResource(R.string.more_options),
                                         modifier = Modifier.size(TOOLBAR_BTN_ICON_SIZE),
-                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        tint =
+                                            if (isCaptionBarVisible)
+                                                MaterialTheme.colorScheme.onSecondaryContainer
+                                            else MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
                                 TerminalOverflowMenu(

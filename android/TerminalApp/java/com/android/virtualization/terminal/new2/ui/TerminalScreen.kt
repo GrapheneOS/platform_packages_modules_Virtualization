@@ -93,7 +93,7 @@ import com.android.virtualization.terminal.new2.ui.main.TerminalViewModel
 import com.android.virtualization.terminal.new2.ui.main.ThemeViewModel
 import kotlinx.coroutines.yield
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TerminalTabBar(
     tabs: List<TerminalSession>,
@@ -113,6 +113,8 @@ fun TerminalTabBar(
         )
     val activeTabBg = themeColors.background
     val activeTabFg = themeColors.foreground
+    val isDesktopWindowingMode = WindowInsets.isCaptionBarVisible
+    val tabHeight = if (isDesktopWindowingMode) DESKTOP_TAB_HEIGHT else MOBILE_TAB_HEIGHT
 
     // Component B: Container wrapping Component A (tabs) and the Add Tab (+) button.
     // External modifier (weight(1f, fill=false)) is combined here.
@@ -146,6 +148,8 @@ fun TerminalTabBar(
             key(tabs.size) {
                 val selectedTabIndex = tabs.indexOfFirst { it.id == selectedTabId }.coerceAtLeast(0)
                 val dropDownButtonWidth = 0.dp
+                val btnAddWidth =
+                    if (isDesktopWindowingMode) DESKTOP_BTN_ADD_WIDTH else MOBILE_BTN_ADD_WIDTH
 
                 // TODO(b/522513316): Support compressing tabs further down to 52.dp and display
                 // a hover tooltip with exact full titles and live terminal previews when hover
@@ -154,7 +158,7 @@ fun TerminalTabBar(
                     calculateDynamicTabWidth(
                         tabsCount = tabs.size,
                         maxAvailableWidth = maxAvailableWidth,
-                        addButtonWidth = BTN_ADD_WIDTH,
+                        addButtonWidth = btnAddWidth,
                         dropDownButtonWidth = dropDownButtonWidth,
                         filletRadius = TAB_FILLET_RADIUS,
                         maxTabWidth = MAX_TAB_WIDTH,
@@ -165,19 +169,27 @@ fun TerminalTabBar(
                 val totalFilletBoxesWidth = TAB_FILLET_RADIUS * (tabs.size + 1)
                 val totalNeededTabsAreaWidth = exactTabsWidth + totalFilletBoxesWidth
 
+                val isScrollNeeded =
+                    totalNeededTabsAreaWidth >
+                        (maxAvailableWidth - btnAddWidth - dropDownButtonWidth)
+
                 val tabRowModifier =
-                    if (
-                        totalNeededTabsAreaWidth <=
-                            (maxAvailableWidth - BTN_ADD_WIDTH - dropDownButtonWidth)
-                    ) {
+                    if (!isScrollNeeded) {
                         Modifier.width(totalNeededTabsAreaWidth)
                     } else {
                         Modifier.weight(1f, fill = false)
                     }
 
-                val showLeftFade by remember { derivedStateOf { scrollState.value > 0 } }
+                val showLeftFade by remember {
+                    derivedStateOf { isScrollNeeded && tabs.size > 1 && scrollState.value > 0 }
+                }
                 val showRightFade by remember {
-                    derivedStateOf { scrollState.value < scrollState.maxValue }
+                    derivedStateOf {
+                        isScrollNeeded &&
+                            tabs.size > 1 &&
+                            scrollState.maxValue > 0 &&
+                            scrollState.value < scrollState.maxValue
+                    }
                 }
 
                 // The Pure Native Scroll Wrapper: Apply multi-stop DstIn fading gradients directly
@@ -227,7 +239,11 @@ fun TerminalTabBar(
                                     }
                                 }
                             }
-                            .horizontalScroll(scrollState),
+                            .then(
+                                if (isScrollNeeded && tabs.size > 1)
+                                    Modifier.horizontalScroll(scrollState)
+                                else Modifier
+                            ),
                 ) {
                     tabs.forEachIndexed { index, tab ->
                         val tabViewModel: TerminalViewModel = viewModel(key = tab.id)
@@ -238,11 +254,11 @@ fun TerminalTabBar(
                         // edge.
                         if (index == 0) {
                             Box(
-                                modifier = Modifier.width(TAB_FILLET_RADIUS).height(TAB_HEIGHT),
+                                modifier = Modifier.width(TAB_FILLET_RADIUS).height(tabHeight),
                                 contentAlignment = Alignment.BottomStart,
                             ) {
                                 if (isSelected) {
-                                    ActiveTabLeftFillet(activeBg = activeTabBg)
+                                    ActiveTabLeftFillet(activeBg = activeTabBg, height = tabHeight)
                                 }
                             }
                         }
@@ -252,6 +268,8 @@ fun TerminalTabBar(
                             tab = tab,
                             selected = isSelected,
                             tabWidth = tabWidth,
+                            tabHeight = tabHeight,
+                            isMultiTab = tabs.size > 1,
                             activeBg = activeTabBg,
                             activeFg = activeTabFg,
                             onTabSelected = { onTabSelected(tab.id) },
@@ -265,12 +283,20 @@ fun TerminalTabBar(
                             val isNextActive = tabs[index + 1].id == selectedTabId
 
                             Box(
-                                modifier = Modifier.width(TAB_FILLET_RADIUS).height(TAB_HEIGHT),
+                                modifier = Modifier.width(TAB_FILLET_RADIUS).height(tabHeight),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 when {
-                                    isCurrentActive -> ActiveTabRightFillet(activeBg = activeTabBg)
-                                    isNextActive -> ActiveTabLeftFillet(activeBg = activeTabBg)
+                                    isCurrentActive ->
+                                        ActiveTabRightFillet(
+                                            activeBg = activeTabBg,
+                                            height = tabHeight,
+                                        )
+                                    isNextActive ->
+                                        ActiveTabLeftFillet(
+                                            activeBg = activeTabBg,
+                                            height = tabHeight,
+                                        )
                                     else -> {
                                         Box(
                                             modifier =
@@ -293,11 +319,11 @@ fun TerminalTabBar(
                     // Otherwise, remain a pure spacing boundary so scrolling tabs do not touch the
                     // Add button.
                     Box(
-                        modifier = Modifier.width(TAB_FILLET_RADIUS).height(TAB_HEIGHT),
+                        modifier = Modifier.width(TAB_FILLET_RADIUS).height(tabHeight),
                         contentAlignment = Alignment.BottomStart,
                     ) {
                         if (selectedTabIndex == tabs.lastIndex && tabs.isNotEmpty()) {
-                            ActiveTabRightFillet(activeBg = activeTabBg)
+                            ActiveTabRightFillet(activeBg = activeTabBg, height = tabHeight)
                         }
                     }
                 }
@@ -317,7 +343,7 @@ fun TerminalTabBar(
                 IconButton(
                     onClick = onAddTab,
                     modifier =
-                        Modifier.size(TOOLBAR_BTN_SIZE)
+                        Modifier.size(tabHeight)
                             .background(MaterialTheme.colorScheme.surface, addButtonShape)
                             .clip(addButtonShape)
                             .systemGestureExclusion(),
@@ -339,6 +365,8 @@ private fun TerminalTab(
     tab: TerminalSession,
     selected: Boolean,
     tabWidth: Dp,
+    tabHeight: Dp,
+    isMultiTab: Boolean,
     activeBg: Color,
     activeFg: Color,
     onTabSelected: () -> Unit,
@@ -349,11 +377,17 @@ private fun TerminalTab(
     // and an embedded live terminal view rendering preview thumbnail when highly highly
     // highly compressed.
     var showCloseDialog by remember { mutableStateOf(false) }
+    var hasTextOverflow by remember { mutableStateOf(false) }
     val title by tabViewModel.title.collectAsStateWithLifecycle()
     val isDesktopWindowingMode = WindowInsets.isCaptionBarVisible
     val interactionSource = remember { MutableInteractionSource() }
     val isHighlyCompressed = tabWidth <= COMPRESSED_TAB_WIDTH_THRESHOLD
     val showCloseButton = if (isHighlyCompressed) selected else true
+
+    val closeButtonSize = if (isDesktopWindowingMode) 20.dp else 28.dp
+    val textStyle =
+        if (isDesktopWindowingMode) MaterialTheme.typography.bodyMedium
+        else MaterialTheme.typography.titleSmall
 
     if (showCloseDialog) {
         AlertDialog(
@@ -398,7 +432,7 @@ private fun TerminalTab(
         modifier =
             Modifier.systemGestureExclusion()
                 .width(tabWidth)
-                .height(TAB_HEIGHT)
+                .height(tabHeight)
                 .background(
                     if (selected) activeBg else MaterialTheme.colorScheme.surface,
                     shape = tabShape,
@@ -413,21 +447,24 @@ private fun TerminalTab(
                 text = title,
                 color = if (selected) activeFg else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
-                style = MaterialTheme.typography.bodyMedium,
+                style = textStyle,
+                onTextLayout = { hasTextOverflow = it.hasVisualOverflow },
                 modifier =
                     Modifier.weight(1f)
                         .padding(horizontal = 4.dp, vertical = 2.dp)
                         .graphicsLayer { alpha = 0.99f }
                         .drawWithContent {
                             drawContent()
-                            drawRect(
-                                brush =
-                                    Brush.horizontalGradient(
-                                        0.8f to Color.Black,
-                                        1f to Color.Transparent,
-                                    ),
-                                blendMode = BlendMode.DstIn,
-                            )
+                            if (hasTextOverflow && isMultiTab) {
+                                drawRect(
+                                    brush =
+                                        Brush.horizontalGradient(
+                                            0.8f to Color.Black,
+                                            1f to Color.Transparent,
+                                        ),
+                                    blendMode = BlendMode.DstIn,
+                                )
+                            }
                         },
             )
             // Show close button dynamically based on selection, hover interaction, or desktop
@@ -443,7 +480,7 @@ private fun TerminalTab(
                             showCloseDialog = true
                         }
                     },
-                    modifier = Modifier.size(20.dp).padding(start = 2.dp),
+                    modifier = Modifier.size(closeButtonSize).padding(start = 2.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
@@ -454,7 +491,7 @@ private fun TerminalTab(
                     )
                 }
             } else {
-                Spacer(modifier = Modifier.size(20.dp).padding(start = 2.dp))
+                Spacer(modifier = Modifier.size(closeButtonSize).padding(start = 2.dp))
             }
         }
     }
@@ -646,9 +683,9 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
 }
 
 @Composable
-private fun ActiveTabLeftFillet(activeBg: Color) {
+private fun ActiveTabLeftFillet(activeBg: Color, height: Dp) {
     Box(
-        modifier = Modifier.width(TAB_FILLET_RADIUS).height(TAB_HEIGHT),
+        modifier = Modifier.width(TAB_FILLET_RADIUS).height(height),
         contentAlignment = Alignment.BottomStart,
     ) {
         Box(
@@ -664,9 +701,9 @@ private fun ActiveTabLeftFillet(activeBg: Color) {
 }
 
 @Composable
-private fun ActiveTabRightFillet(activeBg: Color) {
+private fun ActiveTabRightFillet(activeBg: Color, height: Dp) {
     Box(
-        modifier = Modifier.width(TAB_FILLET_RADIUS).height(TAB_HEIGHT),
+        modifier = Modifier.width(TAB_FILLET_RADIUS).height(height),
         contentAlignment = Alignment.BottomEnd,
     ) {
         Box(
