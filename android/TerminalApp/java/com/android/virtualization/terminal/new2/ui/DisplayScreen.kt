@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.isCaptionBarVisible
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -319,8 +320,13 @@ fun FullscreenToggleButton(viewModel: MainViewModel, modifier: Modifier = Modifi
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DisplayController(viewModel: MainViewModel) {
+    val isDesktop = WindowInsets.isCaptionBarVisible
+    val btnSize = if (isDesktop) DESKTOP_TOOLBAR_BTN_SIZE else MOBILE_TOOLBAR_BTN_SIZE
+    val cornerRadius =
+        if (isDesktop) DESKTOP_TOOLBAR_BTN_CORNER_RADIUS else MOBILE_TOOLBAR_BTN_CORNER_RADIUS
     val displayState by viewModel.displayState.collectAsStateWithLifecycle()
     val isFullscreen by viewModel.isFullscreen.collectAsStateWithLifecycle()
 
@@ -351,7 +357,7 @@ fun DisplayController(viewModel: MainViewModel) {
 
     Surface(
         modifier =
-            Modifier.height(TOOLBAR_BTN_SIZE).padding(end = 8.dp).pointerInput(Unit) {
+            Modifier.height(btnSize).padding(end = 8.dp).pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent()
@@ -369,9 +375,13 @@ fun DisplayController(viewModel: MainViewModel) {
                     }
                 }
             },
-        shape = RoundedCornerShape(TOOLBAR_BTN_CORNER_RADIUS),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        shape = RoundedCornerShape(cornerRadius),
+        color =
+            if (isDesktop || isExpanded) MaterialTheme.colorScheme.secondaryContainer
+            else Color.Transparent,
+        contentColor =
+            if (isDesktop || isExpanded) MaterialTheme.colorScheme.onSecondaryContainer
+            else MaterialTheme.colorScheme.onSurface,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             AnimatedVisibility(visible = isExpanded) {
@@ -460,6 +470,7 @@ fun DisplayController(viewModel: MainViewModel) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DisplayControllerButton(
     checked: Boolean,
@@ -468,12 +479,14 @@ fun DisplayControllerButton(
     unpressedIcon: ImageVector,
     pressedContentDescription: String,
     unpressedContentDescription: String,
-    modifier: Modifier = Modifier.size(TOOLBAR_BTN_SIZE),
+    modifier: Modifier = Modifier,
 ) {
+    val isDesktop = WindowInsets.isCaptionBarVisible
+    val btnSize = if (isDesktop) DESKTOP_TOOLBAR_BTN_SIZE else MOBILE_TOOLBAR_BTN_SIZE
     IconToggleButton(
         checked = checked,
         onCheckedChange = onCheckedChange,
-        modifier = modifier,
+        modifier = modifier.size(btnSize),
         colors =
             IconButtonDefaults.iconToggleButtonColors(
                 checkedContentColor = MaterialTheme.colorScheme.primary

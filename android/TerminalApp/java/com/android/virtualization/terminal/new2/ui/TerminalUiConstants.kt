@@ -64,8 +64,13 @@ internal val TAB_BAR_HEIGHT = 50.dp
  */
 internal val COMPRESSED_TAB_WIDTH_THRESHOLD = 100.dp
 
-/** Height constraint strictly enforced across all persistent multi-tabs and companion buttons. */
-internal val TAB_HEIGHT = 34.dp
+/**
+ * Height constraints for multi-tabs. In desktop mode, a shorter tab height is used to maintain an
+ * open top space, allowing users to easily drag and move the window. In mobile mode, standard touch
+ * target dimensions are used.
+ */
+internal val DESKTOP_TAB_HEIGHT = 34.dp
+internal val MOBILE_TAB_HEIGHT = 48.dp
 
 /** Standard boundary and corner rounding radius explicitly bounding inter-tab adjoining fillets. */
 internal val TAB_FILLET_RADIUS = 12.dp
@@ -75,11 +80,13 @@ internal val TAB_SEPARATOR_HEIGHT = 14.dp
 
 // --- 3. Standalone Toolbar Button Constraints ---
 
-/** Bounding structural dimensions (width and height) for functional standalone toolbar buttons. */
-internal val TOOLBAR_BTN_SIZE = TAB_HEIGHT
+/** Bounding structural dimensions (width and height) for standalone toolbar buttons. */
+internal val DESKTOP_TOOLBAR_BTN_SIZE = DESKTOP_TAB_HEIGHT
+internal val MOBILE_TOOLBAR_BTN_SIZE = MOBILE_TAB_HEIGHT
 
 /** Corner rounding radius allocating highly circular boundaries for standalone toolbar controls. */
-internal val TOOLBAR_BTN_CORNER_RADIUS = 17.dp
+internal val DESKTOP_TOOLBAR_BTN_CORNER_RADIUS = 17.dp
+internal val MOBILE_TOOLBAR_BTN_CORNER_RADIUS = 24.dp
 
 /** Internal graphical icon rendering constraints within toolbar control wrappers. */
 internal val TOOLBAR_BTN_ICON_SIZE = 20.dp
@@ -91,7 +98,8 @@ internal val TOOLBAR_BTN_SPACING = 6.dp
 internal val TOOLBAR_BTN_BOTTOM_MARGIN = 8.dp
 
 /** The absolute hit bounding box width for the persistent trailing Add Tab (+) action. */
-@VisibleForTesting internal val BTN_ADD_WIDTH = TOOLBAR_BTN_SIZE
+@VisibleForTesting internal val DESKTOP_BTN_ADD_WIDTH = DESKTOP_TOOLBAR_BTN_SIZE
+@VisibleForTesting internal val MOBILE_BTN_ADD_WIDTH = MOBILE_TOOLBAR_BTN_SIZE
 
 // --- 4. Output Overflow Menu Popup Card ---
 
