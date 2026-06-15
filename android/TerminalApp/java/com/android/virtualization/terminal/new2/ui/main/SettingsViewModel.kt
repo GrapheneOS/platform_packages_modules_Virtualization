@@ -19,16 +19,27 @@ import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.util.Base64
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.virtualization.terminal.new2.core.Installer
 import com.android.virtualization.terminal.new2.core.VmController
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class DisplayResolution(val scale: Float) {
     FULL(1.0f),
@@ -69,6 +80,16 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         MutableStateFlow(sharedPref.getBoolean(KEY_AUTO_FORWARD_ALL_PORTS, false))
     val autoForwardAllPorts: StateFlow<Boolean> = _autoForwardAllPorts.asStateFlow()
 
+    private val _fontFamily =
+        MutableStateFlow(sharedPref.getString(KEY_FONT_FAMILY, DEFAULT_FONT_FAMILY)!!)
+    val fontFamily: StateFlow<String> = _fontFamily.asStateFlow()
+
+    private val _importedFonts = MutableStateFlow<List<String>>(emptyList())
+    val importedFonts: StateFlow<List<String>> = _importedFonts.asStateFlow()
+
+    private val _errorEvent = MutableSharedFlow<String>()
+    val errorEvent: SharedFlow<String> = _errorEvent.asSharedFlow()
+
     private val sharedPrefListener =
         SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             when (key) {
@@ -96,11 +117,27 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     _autoForwardAllPorts.value =
                         sharedPref.getBoolean(KEY_AUTO_FORWARD_ALL_PORTS, false)
                 }
+                KEY_FONT_FAMILY -> {
+                    _fontFamily.value = sharedPref.getString(KEY_FONT_FAMILY, DEFAULT_FONT_FAMILY)!!
+                }
             }
         }
 
     init {
         sharedPref.registerOnSharedPreferenceChangeListener(sharedPrefListener)
+        loadImportedFonts()
+    }
+
+    private fun loadImportedFonts() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val fontsDir = File(getApplication<Application>().filesDir, "fonts")
+            if (fontsDir.exists()) {
+                val fonts =
+                    fontsDir.listFiles()?.map { it.name.substringBeforeLast(".") }?.sorted()
+                        ?: emptyList()
+                _importedFonts.value = fonts
+            }
+        }
     }
 
     val maxMemoryMb: Int = calculateMaxMemoryMb(application)
@@ -217,6 +254,134 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         return Installer.hasBackup()
     }
 
+    fun setFontFamily(font: String) {
+        if (font != _fontFamily.value) {
+            sharedPref.edit().putString(KEY_FONT_FAMILY, font).apply()
+            _fontFamily.value = font
+        }
+    }
+
+    fun importFont(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val contentResolver = getApplication<Application>().contentResolver
+                var fileName = "custom_font.ttf"
+                var fileSize: Long = 0
+                contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                    if (!cursor.moveToFirst()) {
+                        Log.w("SettingsViewModel", "Empty cursor for Uri: $uri")
+                        _errorEvent.emit("Failed to import font: Empty file metadata")
+                        return@launch
+                    }
+                    val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (nameIndex == -1 || sizeIndex == -1) {
+                        Log.w("SettingsViewModel", "Required columns missing for Uri: $uri")
+                        _errorEvent.emit("Failed to import font: Missing file metadata")
+                        return@launch
+                    }
+                    fileName = cursor.getString(nameIndex)
+                    fileSize = cursor.getLong(sizeIndex)
+                }
+                    ?: run {
+                        Log.w("SettingsViewModel", "Failed to query Uri: $uri (cursor is null)")
+                        _errorEvent.emit("Failed to import font: Invalid file Uri")
+                        return@launch
+                    }
+
+                if (fileSize > MAX_FONT_FILE_SIZE_BYTES) {
+                    Log.w("SettingsViewModel", "Font file too large: $fileSize bytes")
+                    _errorEvent.emit("Font file size exceeds 15MB limit")
+                    return@launch
+                }
+
+                val fontsDir = File(getApplication<Application>().filesDir, "fonts")
+                if (!fontsDir.exists()) {
+                    fontsDir.mkdirs()
+                }
+                val destFile = File(fontsDir, fileName)
+
+                contentResolver.openInputStream(uri)?.use { input ->
+                    destFile.outputStream().use { output -> input.copyTo(output) }
+                }
+
+                val fontFamilyName = fileName.substringBeforeLast(".")
+                setFontFamily(fontFamilyName)
+                loadImportedFonts()
+                Log.d(
+                    "SettingsViewModel",
+                    "Successfully imported font: $fontFamilyName to ${destFile.absolutePath}",
+                )
+            } catch (e: Exception) {
+                Log.e("SettingsViewModel", "Failed to import font", e)
+            }
+        }
+    }
+
+    fun deleteFont(fontFamilyName: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val fontsDir = File(getApplication<Application>().filesDir, "fonts")
+                if (fontsDir.exists()) {
+                    val file =
+                        fontsDir.listFiles()?.firstOrNull {
+                            it.name
+                                .substringBeforeLast(".")
+                                .equals(fontFamilyName, ignoreCase = true)
+                        }
+                    if (file != null && file.exists()) {
+                        file.delete()
+                        Log.d("SettingsViewModel", "Deleted font file: ${file.absolutePath}")
+                    }
+                }
+                if (_fontFamily.value.equals(fontFamilyName, ignoreCase = true)) {
+                    setFontFamily(DEFAULT_FONT_FAMILY)
+                }
+                loadImportedFonts()
+            } catch (e: Exception) {
+                Log.e("SettingsViewModel", "Failed to delete font", e)
+            }
+        }
+    }
+
+    // TODO: Consider serving font files dynamically (e.g. via WebViewAssetLoader)
+    // instead of converting them to Base64 strings and injecting them via Javascript.
+    suspend fun getLocalFontBase64(fontFamilyName: String): Pair<String, String>? =
+        withContext(Dispatchers.IO) {
+            val fontsDir = File(getApplication<Application>().filesDir, "fonts")
+            if (!fontsDir.exists()) return@withContext null
+
+            val file =
+                fontsDir.listFiles()?.firstOrNull {
+                    it.name.substringBeforeLast(".").equals(fontFamilyName, ignoreCase = true)
+                } ?: return@withContext null
+
+            val extension = file.extension.lowercase()
+            val format =
+                when (extension) {
+                    "ttf" -> "truetype"
+                    "otf" -> "opentype"
+                    "woff" -> "woff"
+                    "woff2" -> "woff2"
+                    else -> {
+                        Log.w(
+                            "SettingsViewModel",
+                            "Unknown font extension: $extension, falling back to truetype",
+                        )
+                        "truetype"
+                    }
+                }
+
+            try {
+                val bytes = file.readBytes()
+                val base64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                Pair(base64, format)
+            } catch (e: Exception) {
+                Log.e("SettingsViewModel", "Failed to read local font file", e)
+                null
+            }
+        }
+
     companion object {
         internal const val PREFS_NAME = "terminal_settings"
         internal const val KEY_MEMORY_MIB = "memory_mib"
@@ -226,6 +391,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         internal const val KEY_FONT_SIZE = "font_size"
         internal const val KEY_IS_MANUAL_ZOOM = "is_manual_zoom"
         internal const val KEY_AUTO_FORWARD_ALL_PORTS = "auto_forward_all_ports"
+        internal const val KEY_FONT_FAMILY = "font_family"
         const val DEFAULT_MEMORY_MIB = 1024
         const val MIN_MEMORY_MIB = 200
         const val DEFAULT_CONSOLE_TYPE = "ttyd"
@@ -233,5 +399,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         const val DEFAULT_FONT_SIZE = 13
         const val MIN_FONT_SIZE = 5
         const val MAX_FONT_SIZE = 50
+        const val DEFAULT_FONT_FAMILY = "monospace"
+        const val MAX_FONT_FILE_SIZE_BYTES = 15 * 1024 * 1024
     }
 }

@@ -50,6 +50,7 @@ open class TerminalView constructor(context: Context, attrs: AttributeSet?) :
         readAssetAsString(context, "js/websocket_interceptor.js")
     private val touchToMouseHandler: String =
         readAssetAsString(context, "js/touch_to_mouse_handler.js")
+    private val fontLoader: String = readAssetAsString(context, "js/font_loader.js")
     private val a11yManager =
         context.getSystemService<AccessibilityManager>(AccessibilityManager::class.java)
 
@@ -98,6 +99,10 @@ open class TerminalView constructor(context: Context, attrs: AttributeSet?) :
 
     fun injectWebSocketInterceptor() {
         this.evaluateJavascript(websocketInterceptor, null)
+    }
+
+    fun injectFontLoader() {
+        this.evaluateJavascript(fontLoader, null)
     }
 
     override fun onAccessibilityStateChanged(enabled: Boolean) {

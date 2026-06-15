@@ -435,6 +435,15 @@
     <!-- Label for font size slider/input [CHAR LIMIT=none] -->
     <string name="settings_font_size_label">Size</string>
 
+    <!-- Settings menu title for font family [CHAR LIMIT=none] -->
+    <string name="settings_font_family_title">Font family</string>
+    <!-- Label for default font family [CHAR LIMIT=none] -->
+    <string name="settings_font_family_default">System default</string>
+    <!-- Label for importing custom font [CHAR LIMIT=none] -->
+    <string name="settings_font_family_import">Import custom font...</string>
+    <!-- Dialog title for font family selection [CHAR LIMIT=none] -->
+    <string name="settings_font_family_dialog_title">Select Font Family</string>
+
     <!-- ================================================================= -->
     <!-- Error Screen                                                      -->
     <!-- ================================================================= -->
