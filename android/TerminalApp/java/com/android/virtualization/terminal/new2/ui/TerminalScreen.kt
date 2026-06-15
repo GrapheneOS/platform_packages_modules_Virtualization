@@ -305,6 +305,7 @@ fun TerminalTabBar(
                             tabWidth = tabWidth,
                             tabHeight = tabHeight,
                             isMultiTab = tabs.size > 1,
+                            isLastTab = tabs.size == 1,
                             activeBg = activeTabBg,
                             activeFg = activeTabFg,
                             onTabSelected = { onTabSelected(tab.id) },
@@ -402,6 +403,7 @@ private fun TerminalTab(
     tabWidth: Dp,
     tabHeight: Dp,
     isMultiTab: Boolean,
+    isLastTab: Boolean,
     activeBg: Color,
     activeFg: Color,
     onTabSelected: () -> Unit,
@@ -525,7 +527,9 @@ private fun TerminalTab(
             if (showCloseButton) {
                 IconButton(
                     onClick = {
-                        if (isDesktopWindowingMode) {
+                        if (isLastTab) {
+                            onTabClosed()
+                        } else if (isDesktopWindowingMode) {
                             tabViewModel.terminalClose()
                             onTabClosed()
                         } else {

@@ -162,6 +162,22 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
         )
     val closeWindow: SharedFlow<Unit> = _closeWindow.asSharedFlow()
 
+    private val PREF_KEY_ASK_BEFORE_EXIT = "ask_before_exit_terminal"
+    private val sharedPrefs by lazy {
+        getApplication<Application>()
+            .getSharedPreferences("terminal_prefs", android.content.Context.MODE_PRIVATE)
+    }
+
+    private val _showExitVmDialog = MutableStateFlow(false)
+    val showExitVmDialog: StateFlow<Boolean> = _showExitVmDialog.asStateFlow()
+
+    private val _suppressExitVmDialog = MutableStateFlow(false)
+    val suppressExitVmDialog: StateFlow<Boolean> = _suppressExitVmDialog.asStateFlow()
+
+    fun setSuppressExitVmDialog(value: Boolean) {
+        _suppressExitVmDialog.value = value
+    }
+
     private var lastOomNotificationTime = 0L
     private val OOM_NOTIFICATION_THROTTLE_MS = 5000L
     private var isClosing = false
@@ -310,6 +326,45 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
     }
 
     fun closeTab(id: String) {
+        val ask = sharedPrefs.getBoolean(PREF_KEY_ASK_BEFORE_EXIT, true)
+        if (tabs.value.size == 1 && tabs.value.any { it.id == id } && ask) {
+            _suppressExitVmDialog.value = false
+            _showExitVmDialog.value = true
+        } else {
+            confirmExitVmWithoutDialog(id)
+        }
+    }
+
+    fun confirmExitVm() {
+        _showExitVmDialog.value = false
+        if (_suppressExitVmDialog.value) {
+            sharedPrefs.edit().putBoolean(PREF_KEY_ASK_BEFORE_EXIT, false).apply()
+        }
+        val lastTabId = tabs.value.firstOrNull()?.id
+        if (lastTabId != null) {
+            performCloseTab(lastTabId)
+        }
+        VmController.stop()
+    }
+
+    private fun confirmExitVmWithoutDialog(id: String) {
+        val isLast = tabs.value.size == 1 && tabs.value.any { it.id == id }
+        if (isLast) {
+            val lastTabId = tabs.value.firstOrNull()?.id
+            if (lastTabId != null) {
+                performCloseTab(lastTabId)
+            }
+            VmController.stop()
+        } else {
+            performCloseTab(id)
+        }
+    }
+
+    fun cancelExitVm() {
+        _showExitVmDialog.value = false
+    }
+
+    private fun performCloseTab(id: String) {
         if (_selectedTabId.value == id) {
             val currentTabs = tabs.value
             val closedIndex = currentTabs.indexOfFirst { it.id == id }
