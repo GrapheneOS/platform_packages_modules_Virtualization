@@ -106,6 +106,7 @@ initialize_paths() {
   DEBIAN_BASE_DIR="${WORKDIR}/debian_cloud_image"
   CLOUD_INIT_DIR="${DEBIAN_BASE_DIR}/cidata"
   CHROOT_TTYD_DIR="${DEBIAN_BASE_DIR}/chroot_ttyd"
+  CHROOT_SOMMELIER_DIR="${DEBIAN_BASE_DIR}/chroot_sommelier"
   RAW_DISK_IMG="${DEBIAN_BASE_DIR}/disk.raw"
   ROOT_PART_FILE="${WORKDIR}/root_part"
 }
@@ -178,6 +179,50 @@ compile_ttyd() {
   popd > /dev/null
 }
 
+# Compile sommelier-rs using host-side cargo (with cross-compilation if needed)
+compile_sommelier() {
+  local install_path="${CHROOT_SOMMELIER_DIR}/usr/local/bin/sommelier"
+  if [[ "$MAY_SKIP_BUILD" == 1 && -f "${install_path}" ]]; then
+    log_info "Skipping sommelier build: ${install_path} already exists."
+    return
+  fi
+
+  log_step "Compiling sommelier-rs..."
+  local clone_dir="${WORKDIR}/sommelier-rs"
+  git clone --depth 1 --branch v0.1.0 https://github.com/google/sommelier-rs "${clone_dir}"
+
+  pushd "${clone_dir}" > /dev/null
+  # Apply patch
+  patch -p1 < "${SCRIPT_DIR}/sommelier.patch"
+
+  # Configure build environment based on target arch
+  local cargo_args=("--release" "-p" "sommelier")
+  local build_env=()
+
+  if [[ "$TARGET_ARCH" == "aarch64" ]]; then
+    local target="aarch64-unknown-linux-gnu"
+    cargo_args+=("--target" "$target")
+    build_env+=(
+      "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc"
+      "PKG_CONFIG_ALLOW_CROSS=1"
+      "PKG_CONFIG_PATH=/usr/lib/aarch64-linux-gnu/pkgconfig"
+    )
+    local output_bin="target/${target}/release/sommelier"
+  else
+    local output_bin="target/release/sommelier"
+  fi
+
+  # Run cargo build
+  env "${build_env[@]}" cargo build "${cargo_args[@]}"
+
+  mkdir -p "${CHROOT_SOMMELIER_DIR}/usr/local/bin"
+  cp "${output_bin}" "${install_path}"
+  chmod 755 "${install_path}"
+
+  popd > /dev/null
+  rm -rf "${clone_dir}"
+}
+
 # Extract and customize the root filesystem image using chroot
 customize_rootfs() {
   if [[ "$MAY_SKIP_BUILD" == 1 && -f "${ROOT_PART_FILE}" ]]; then
@@ -195,6 +240,7 @@ customize_rootfs() {
   "${SCRIPT_DIR}/chroot_rootfs.sh" \
     -b "${SCRIPT_DIR}:/mnt/build" \
     -b "${CHROOT_TTYD_DIR}:/mnt/ttyd" \
+    -b "${CHROOT_SOMMELIER_DIR}:/mnt/sommelier" \
     -b "/mnt/apt-cache:/var/cache/apt/archives" \
     -c "/mnt/build/build_rootfs_in_chroot.sh" \
     "${ROOT_PART_FILE}"
@@ -249,6 +295,7 @@ main() {
   {
     fetch_debian_image
     compile_ttyd
+    compile_sommelier
     customize_rootfs
     generate_final_package
   } 2>&1 | ts -s
