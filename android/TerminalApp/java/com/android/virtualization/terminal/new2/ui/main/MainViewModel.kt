@@ -341,11 +341,14 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
         context.startActivity(intent)
     }
 
+    private fun isLastGlobalTab(id: String): Boolean {
+        val totalCount = TerminalSessionRepository.totalTabCount()
+        return totalCount == 1 && _tabs.value.any { it.id == id }
+    }
+
     fun closeTab(id: String) {
         val ask = sharedPrefs.getBoolean(PREF_KEY_ASK_BEFORE_EXIT, true)
-        val terminalTabs = _tabs.value.filterIsInstance<TerminalTabInfo>()
-        val isLast = terminalTabs.size == 1 && terminalTabs.any { it.id == id }
-        if (isLast && ask) {
+        if (isLastGlobalTab(id) && ask) {
             _suppressExitVmDialog.value = false
             _showExitVmDialog.value = true
         } else {
@@ -358,8 +361,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
         if (_suppressExitVmDialog.value) {
             sharedPrefs.edit().putBoolean(PREF_KEY_ASK_BEFORE_EXIT, false).apply()
         }
-        val terminalTabs = _tabs.value.filterIsInstance<TerminalTabInfo>()
-        val lastTabId = terminalTabs.firstOrNull()?.id
+        val lastTabId = _tabs.value.firstOrNull()?.id
         if (lastTabId != null) {
             performCloseTab(lastTabId)
         }
@@ -367,10 +369,8 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
     }
 
     private fun confirmExitVmWithoutDialog(id: String) {
-        val terminalTabs = _tabs.value.filterIsInstance<TerminalTabInfo>()
-        val isLast = terminalTabs.size == 1 && terminalTabs.any { it.id == id }
-        if (isLast) {
-            val lastTabId = terminalTabs.firstOrNull()?.id
+        if (isLastGlobalTab(id)) {
+            val lastTabId = _tabs.value.firstOrNull()?.id
             if (lastTabId != null) {
                 performCloseTab(lastTabId)
             }
@@ -406,9 +406,10 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
             _showSettings.value = false
         } else {
             TerminalSessionRepository.removeSession(id)
-            if (TerminalSessionRepository.sessions.value.none { it.windowId == windowId }) {
-                isClosing = true
-            }
+        }
+
+        if (_tabs.value.isEmpty()) {
+            isClosing = true
         }
     }
 
@@ -506,8 +507,9 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
     override fun onCleared() {
         super.onCleared()
         TerminalSessionRepository.removeSessionsForWindow(windowId)
-        // Stop the VM only when all sessions across all windows are cleared.
-        if (TerminalSessionRepository.sessions.value.isEmpty()) {
+        TerminalSessionRepository.updateTabCount(windowId, 0)
+        // Stop the VM only when there are no active tabs (including Settings) across all windows.
+        if (TerminalSessionRepository.totalTabCount() == 0) {
             VmController.stop()
         }
     }
@@ -518,6 +520,13 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
         val initialSessions =
             TerminalSessionRepository.sessions.value.filter { it.windowId == windowId }
         _tabs.value = initialSessions.map { TerminalTabInfo(it.id) }
+
+        viewModelScope.launch {
+            tabs.collect { currentTabs ->
+                TerminalSessionRepository.updateTabCount(windowId, currentTabs.size)
+            }
+        }
+
         Log.d(
             "MainViewModel",
             "init: windowId=$windowId, initialSessions size=${initialSessions.size}",
@@ -532,15 +541,15 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
             _selectedTabId.value = initialSessions.first().id
         }
 
-        // Observe tabs to automatically close the activity when its last terminal tab is removed.
+        // Observe tabs to automatically close the activity when its last tab (including Settings)
+        // is removed.
         viewModelScope.launch {
             var hasHadTabs = false
             tabs.collect { currentTabs ->
-                val terminalTabs = currentTabs.filterIsInstance<TerminalTabInfo>()
-                if (terminalTabs.isNotEmpty()) {
+                if (currentTabs.isNotEmpty()) {
                     hasHadTabs = true
                 }
-                if (terminalTabs.isEmpty()) {
+                if (currentTabs.isEmpty()) {
                     _selectedTabId.value = null
                     if (hasHadTabs) {
                         isClosing = true
@@ -550,7 +559,8 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
                     _selectedTabId.value == null ||
                         currentTabs.none { it.id == _selectedTabId.value }
                 ) {
-                    _selectedTabId.value = terminalTabs.first().id
+                    val terminalTabs = currentTabs.filterIsInstance<TerminalTabInfo>()
+                    _selectedTabId.value = terminalTabs.firstOrNull()?.id ?: currentTabs.first().id
                 }
             }
         }
