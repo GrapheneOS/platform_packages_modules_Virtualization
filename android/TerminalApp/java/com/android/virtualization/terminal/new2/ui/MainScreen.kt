@@ -19,11 +19,13 @@ import android.app.Activity
 import android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM
 import android.provider.Settings
 import android.util.Log
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -40,6 +42,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.isCaptionBarVisible
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -61,6 +64,10 @@ import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -86,6 +93,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -125,6 +133,23 @@ fun MainScreen(viewModel: MainViewModel) {
 
     if (showGlobalForwardingDialog) {
         GlobalForwardingDialog(viewModel = viewModel)
+    }
+
+    val showExitVmDialog by viewModel.showExitVmDialog.collectAsStateWithLifecycle()
+    val tabs by viewModel.tabs.collectAsStateWithLifecycle()
+
+    val suppressExitVmDialog by viewModel.suppressExitVmDialog.collectAsStateWithLifecycle()
+    if (showExitVmDialog) {
+        ExitVmConfirmationDialog(
+            onConfirm = { viewModel.confirmExitVm() },
+            onDismiss = { viewModel.cancelExitVm() },
+            suppressDialog = suppressExitVmDialog,
+            onSuppressDialogChange = { viewModel.setSuppressExitVmDialog(it) },
+        )
+    }
+
+    BackHandler(enabled = tabs.size == 1 && !showSettings && !showGlobalForwardingDialog) {
+        viewModel.closeTab(tabs.first().id)
     }
 
     var lastValidState by remember { mutableStateOf<MainUiState>(MainUiState.Ready) }
@@ -260,6 +285,11 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel) {
         val isCompact = maxWidth < 600.dp
         val captionBarInsets = WindowInsets.captionBar
         val isCaptionBarVisible = WindowInsets.isCaptionBarVisible
+        val toolbarBtnSize =
+            if (isCaptionBarVisible) DESKTOP_TOOLBAR_BTN_SIZE else MOBILE_TOOLBAR_BTN_SIZE
+        val toolbarCornerRadius =
+            if (isCaptionBarVisible) DESKTOP_TOOLBAR_BTN_CORNER_RADIUS
+            else MOBILE_TOOLBAR_BTN_CORNER_RADIUS
         val layoutDirection = LocalLayoutDirection.current
         val toolbarModifier =
             if (isCaptionBarVisible) {
@@ -323,12 +353,14 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         // Ensure slightly elevated bottom padding so miniature standalone
-                        // multi-buttons float elegantly above the bottom terminal screen floor:
+                        // multi-buttons float elegantly above the bottom terminal screen floor
+                        // in desktop mode. In mobile mode, connect buttons to the base floor.
                         modifier =
                             Modifier.align(Alignment.BottomEnd)
                                 .padding(
                                     end = CONTROLS_EDGE_MARGIN,
-                                    bottom = TOOLBAR_BTN_BOTTOM_MARGIN,
+                                    bottom =
+                                        if (isCaptionBarVisible) TOOLBAR_BTN_BOTTOM_MARGIN else 0.dp,
                                 )
                                 .systemGestureExclusion(),
                     ) {
@@ -337,10 +369,16 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel) {
                         // Separate standalone miniature visual background Surface specifically for
                         // Output Overflow:
                         Surface(
-                            shape = RoundedCornerShape(TOOLBAR_BTN_CORNER_RADIUS),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(TOOLBAR_BTN_SIZE),
+                            shape = RoundedCornerShape(toolbarCornerRadius),
+                            color =
+                                if (isCaptionBarVisible)
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                else Color.Transparent,
+                            contentColor =
+                                if (isCaptionBarVisible)
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(toolbarBtnSize),
                         ) {
                             Box {
                                 IconButton(
@@ -351,7 +389,10 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel) {
                                         Icons.Default.MoreVert,
                                         contentDescription = stringResource(R.string.more_options),
                                         modifier = Modifier.size(TOOLBAR_BTN_ICON_SIZE),
-                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        tint =
+                                            if (isCaptionBarVisible)
+                                                MaterialTheme.colorScheme.onSecondaryContainer
+                                            else MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
                                 TerminalOverflowMenu(
@@ -616,4 +657,58 @@ private fun TerminalOverflowMenu(
             onClick = onSettings,
         )
     }
+}
+
+@Composable
+private fun ExitVmConfirmationDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    suppressDialog: Boolean,
+    onSuppressDialogChange: (Boolean) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.terminal_dlg_title_exit_vm)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.terminal_dlg_message_exit_vm))
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onSuppressDialogChange(!suppressDialog) }
+                            .padding(vertical = 8.dp),
+                ) {
+                    Checkbox(
+                        checked = suppressDialog,
+                        onCheckedChange = onSuppressDialogChange,
+                        colors =
+                            CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.error),
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = stringResource(R.string.terminal_dlg_chkbox_dont_ask_again),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+            ) {
+                Text(stringResource(R.string.terminal_dlg_btn_stop_vm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+        },
+    )
 }

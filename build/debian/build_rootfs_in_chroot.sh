@@ -130,11 +130,20 @@ install_ttyd() {
   fi
 }
 
+# Install sommelier from the bind-mounted directory
+install_sommelier() {
+  if [ -d "/mnt/sommelier" ]; then
+    echo "--- Installing sommelier binary ---"
+    cp --preserve=mode -vpR /mnt/sommelier/* /
+  fi
+}
+
 ### --- Main Execution --- ###
 
 remove_default_kernels
 install_packages
 install_ttyd
+install_sommelier
 apply_custom_configs
 
 echo "Rootfs customization completed successfully."

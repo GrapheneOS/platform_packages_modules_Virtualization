@@ -279,6 +279,7 @@
     <!-- ================================================================= -->
 
     <!-- Settings menu title for port forwarding [CHAR LIMIT=none] -->
+    <string name="settings_security_title">Security</string>
     <string name="settings_port_title">Port control</string>
     <!-- Title for active ports setting in port forwarding [CHAR LIMIT=none] -->
     <string name="settings_port_title_active_ports">Listening ports</string>
@@ -532,4 +533,13 @@
     <string name="shortcut_custom_key_change_hint">(Tap to change)</string>
     <!-- Hint indicating tap to set new custom shortcut [CHAR LIMIT=40] -->
     <string name="shortcut_custom_key_set_hint">Tap to set custom shortcut</string>
+
+    <!-- Title of the confirmation dialog shown when attempting to exit/close the absolute last active terminal session [CHAR LIMIT=50] -->
+    <string name="terminal_dlg_title_exit_vm">Close terminal?</string>
+    <!-- Message describing that closing the terminal will discard active background processes [CHAR LIMIT=none] -->
+    <string name="terminal_dlg_message_exit_vm">Closing the terminal will stop all running Linux background processes.</string>
+    <!-- Button execution text to stop the virtual machine and processes [CHAR LIMIT=20] -->
+    <string name="terminal_dlg_btn_stop_vm">Close</string>
+    <!-- Checkbox label to suppress terminal exit confirmation dialog in the future [CHAR LIMIT=none] -->
+    <string name="terminal_dlg_chkbox_dont_ask_again">Don\'t ask again</string>
 </resources>

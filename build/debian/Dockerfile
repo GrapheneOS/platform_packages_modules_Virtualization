@@ -26,6 +26,8 @@ RUN apt-get update && \
     libjson-c-dev \
     libtool \
     libwebsockets-dev \
+    libgbm-dev \
+    libdrm-dev \
     make \
     protobuf-compiler \
     python3 \
@@ -49,6 +51,25 @@ RUN apt-get update && \
     qemu-system-arm \
     # x86_64 specific packages
     qemu-system
+
+# Configure multi-arch sources to use ports.ubuntu.com for arm64
+RUN sed -i 's/^deb /deb [arch=amd64] /' /etc/apt/sources.list && \
+    cp /etc/apt/sources.list /etc/apt/sources.list.d/arm64.list && \
+    sed -i 's/\[arch=amd64\]/[arch=arm64]/' /etc/apt/sources.list.d/arm64.list && \
+    sed -i 's|http://archive.ubuntu.com/ubuntu/|http://ports.ubuntu.com/ubuntu-ports/|' /etc/apt/sources.list.d/arm64.list && \
+    sed -i 's|http://security.ubuntu.com/ubuntu/|http://ports.ubuntu.com/ubuntu-ports/|' /etc/apt/sources.list.d/arm64.list
+
+# Enable multi-arch for arm64 packages (needed for cross-compilation linking)
+RUN dpkg --add-architecture arm64 && \
+    apt-get update && \
+    apt-get install -y --no-install-recommends \
+    libgbm-dev:arm64 \
+    libdrm-dev:arm64
+
+# Install Rust
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
+ENV PATH="/root/.cargo/bin:${PATH}"
+RUN rustup target add aarch64-unknown-linux-gnu
 
 RUN apt-get clean && \
     rm -rf /var/lib/apt/lists/*

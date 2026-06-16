@@ -209,19 +209,6 @@ fun ThemingPage(
                 HorizontalDivider()
 
                 SettingsListItem(
-                    headlineContent = { Text(stringResource(R.string.settings_font_family_title)) },
-                    supportingContent = {
-                        Text(
-                            if (fontFamily == SettingsViewModel.DEFAULT_FONT_FAMILY)
-                                stringResource(R.string.settings_font_family_default)
-                            else fontFamily
-                        )
-                    },
-                    modifier = Modifier.clickable { showFontDialog = true },
-                )
-                HorizontalDivider()
-
-                SettingsListItem(
                     headlineContent = {
                         Text(stringResource(R.string.settings_theming_btn_download))
                     },
@@ -246,11 +233,25 @@ fun ThemingPage(
         )
 
         SettingsCard {
-            SettingsListItem(
-                headlineContent = { Text(stringResource(R.string.settings_font_size_title)) },
-                supportingContent = { Text(fontSize.toString()) },
-                modifier = Modifier.clickable { mainViewModel?.startFontAdjustMode() },
-            )
+            Column {
+                SettingsListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_font_family_title)) },
+                    supportingContent = {
+                        Text(
+                            if (fontFamily == SettingsViewModel.DEFAULT_FONT_FAMILY)
+                                stringResource(R.string.settings_font_family_default)
+                            else fontFamily
+                        )
+                    },
+                    modifier = Modifier.clickable { showFontDialog = true },
+                )
+                HorizontalDivider()
+                SettingsListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_font_size_title)) },
+                    supportingContent = { Text(fontSize.toString()) },
+                    modifier = Modifier.clickable { mainViewModel?.startFontAdjustMode() },
+                )
+            }
         }
     }
 }
@@ -266,6 +267,7 @@ fun ThemeSelectionDialog(
     followOption: TerminalTheme,
     followLabel: String,
 ) {
+    var tempTheme by remember { mutableStateOf(selectedTheme) }
     var themeToDelete by remember { mutableStateOf<TerminalTheme?>(null) }
 
     if (themeToDelete != null) {
@@ -273,6 +275,9 @@ fun ThemeSelectionDialog(
             theme = themeToDelete!!,
             onDismissRequest = { themeToDelete = null },
             onConfirm = {
+                if (tempTheme == themeToDelete) {
+                    tempTheme = followOption
+                }
                 onDeleteTheme(themeToDelete!!)
                 themeToDelete = null
             },
@@ -288,14 +293,10 @@ fun ThemeSelectionDialog(
                     ListItem(
                         headlineContent = { Text(followLabel) },
                         leadingContent = {
-                            RadioButton(selected = selectedTheme == followOption, onClick = null)
+                            RadioButton(selected = tempTheme == followOption, onClick = null)
                         },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier =
-                            Modifier.clickable {
-                                onThemeSelected(followOption)
-                                onDismissRequest()
-                            },
+                        modifier = Modifier.clickable { tempTheme = followOption },
                     )
                     HorizontalDivider()
                 }
@@ -322,7 +323,7 @@ fun ThemeSelectionDialog(
                         },
                         leadingContent = {
                             RadioButton(
-                                selected = selectedTheme == theme,
+                                selected = tempTheme == theme,
                                 onClick = null,
                                 enabled = !isInvalid,
                             )
@@ -349,18 +350,23 @@ fun ThemeSelectionDialog(
                                     else Color.Unspecified,
                             ),
                         modifier =
-                            if (isInvalid) Modifier
-                            else
-                                Modifier.clickable {
-                                    onThemeSelected(theme)
-                                    onDismissRequest()
-                                },
+                            if (isInvalid) Modifier else Modifier.clickable { tempTheme = theme },
                     )
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismissRequest) { Text(stringResource(android.R.string.ok)) }
+            TextButton(
+                onClick = {
+                    onThemeSelected(tempTheme)
+                    onDismissRequest()
+                }
+            ) {
+                Text(stringResource(android.R.string.ok))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismissRequest) { Text(stringResource(android.R.string.cancel)) }
         },
     )
 }
@@ -392,6 +398,7 @@ fun FontSelectionDialog(
     onDismissRequest: () -> Unit,
     onImportFontClick: () -> Unit,
 ) {
+    var tempFont by remember { mutableStateOf(selectedFont) }
     val predefinedFonts = remember { listOf("monospace") }
     val allFonts =
         remember(importedFonts) {
@@ -413,12 +420,19 @@ fun FontSelectionDialog(
                             )
                         },
                         leadingContent = {
-                            RadioButton(selected = selectedFont == font, onClick = null)
+                            RadioButton(selected = tempFont == font, onClick = null)
                         },
                         trailingContent =
                             if (font != "monospace") {
                                 {
-                                    IconButton(onClick = { onFontDeleted(font) }) {
+                                    IconButton(
+                                        onClick = {
+                                            if (tempFont == font) {
+                                                tempFont = SettingsViewModel.DEFAULT_FONT_FAMILY
+                                            }
+                                            onFontDeleted(font)
+                                        }
+                                    ) {
                                         Icon(
                                             imageVector = Icons.Default.Delete,
                                             contentDescription = "Delete custom font",
@@ -427,11 +441,7 @@ fun FontSelectionDialog(
                                 }
                             } else null,
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier =
-                            Modifier.clickable {
-                                onFontSelected(font)
-                                onDismissRequest()
-                            },
+                        modifier = Modifier.clickable { tempFont = font },
                     )
                 }
                 item {
@@ -451,7 +461,17 @@ fun FontSelectionDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismissRequest) { Text(stringResource(android.R.string.ok)) }
+            TextButton(
+                onClick = {
+                    onFontSelected(tempFont)
+                    onDismissRequest()
+                }
+            ) {
+                Text(stringResource(android.R.string.ok))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismissRequest) { Text(stringResource(android.R.string.cancel)) }
         },
     )
 }
