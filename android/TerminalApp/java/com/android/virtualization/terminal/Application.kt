@@ -24,6 +24,7 @@ import android.content.Intent
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelFileDescriptor
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -59,7 +60,7 @@ public class Application : AndroidApplication() {
         try {
             initThread?.join(1000)
         } catch (e: InterruptedException) {
-            Log.w("VmTerminalApp", "Interrupted during JNI thread join", e)
+            Log.w(TAG, "Interrupted during JNI thread join", e)
         }
         initThread = null
     }
@@ -91,9 +92,8 @@ public class Application : AndroidApplication() {
     private fun initWaylandBridge() {
         try {
             System.loadLibrary("wayland_android_bridge")
-            waylandBridgeAvailable = true
         } catch (e: UnsatisfiedLinkError) {
-            Log.w("VmTerminalApp", "Failed to load wayland_android_bridge", e)
+            Log.w(TAG, "Failed to load wayland_android_bridge", e)
             waylandBridgeAvailable = false
             return
         }
@@ -105,14 +105,81 @@ public class Application : AndroidApplication() {
             Thread(
                 null,
                 {
-                    if (waylandBridgeAvailable) {
-                        nativeEntry()
+                    val xkbDestDir = java.io.File(filesDir, "xkb")
+                    val successMarker = java.io.File(xkbDestDir, ".success_version_$XKB_VERSION")
+                    if (!successMarker.exists()) {
+                        Log.i(TAG, "XKB assets missing or version mismatch. Re-copying...")
+                        xkbDestDir.deleteRecursively()
+                        if (copyAssetFolder(this, "xkb", xkbDestDir)) {
+                            try {
+                                successMarker.createNewFile()
+                            } catch (e: Exception) {
+                                Log.e(TAG, "Failed to create XKB success marker", e)
+                            }
+                        } else {
+                            Log.e(TAG, "Failed to copy XKB assets recursively.")
+                        }
+                    }
+                    if (successMarker.exists()) {
+                        try {
+                            // TODO(b/502724009): Configure XKB_CONFIG_ROOT and XDG_RUNTIME_DIR in
+                            // JNI.
+                            waylandBridgeAvailable = true
+                            nativeEntry()
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Failed to start native JNI bridge", e)
+                        }
+                    } else {
+                        Log.e(TAG, "Aborting native JNI bridge start: XKB asset copier failed.")
                     }
                 },
                 "WaylandBridgeInit",
                 4 * 1024 * 1024L,
             )
         initThread?.start()
+    }
+
+    private fun copyAssetFolder(
+        context: Context,
+        srcFolder: String,
+        destFolder: java.io.File,
+    ): Boolean {
+        val assets =
+            try {
+                context.assets.list(srcFolder)
+            } catch (e: java.io.IOException) {
+                null
+            }
+        if (assets == null || assets.isEmpty()) {
+            return copyAssetFile(context, srcFolder, destFolder)
+        } else {
+            if (!destFolder.exists()) {
+                if (!destFolder.mkdirs()) {
+                    return false
+                }
+            }
+            var success = true
+            for (asset in assets) {
+                if (
+                    !copyAssetFolder(context, "$srcFolder/$asset", java.io.File(destFolder, asset))
+                ) {
+                    success = false
+                }
+            }
+            return success
+        }
+    }
+
+    private fun copyAssetFile(context: Context, srcFile: String, destFile: java.io.File): Boolean {
+        try {
+            context.assets.open(srcFile).use { input ->
+                destFile.outputStream().use { output -> input.copyTo(output) }
+            }
+            return true
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to copy asset file: $srcFile to ${destFile.absolutePath}", e)
+            return false
+        }
     }
 
     private external fun nativeEntry()
@@ -144,12 +211,12 @@ public class Application : AndroidApplication() {
                 waylandSurfaceCreated(activityId, surface)
             } else {
                 Log.w(
-                    "VmTerminalApp",
+                    TAG,
                     "waylandBridgeNotAvailable when surface created for activityId $activityId",
                 )
             }
         } else {
-            Log.w("VmTerminalApp", "onWaylandSurfaceCreated: activityId $activityId not registered")
+            Log.w(TAG, "onWaylandSurfaceCreated: activityId $activityId not registered")
         }
     }
 
@@ -172,6 +239,8 @@ public class Application : AndroidApplication() {
     }
 
     companion object {
+        private const val TAG = "VmTerminalApp"
+        private const val XKB_VERSION = 1
         const val CHANNEL_LONG_RUNNING_ID = "long_running"
         const val CHANNEL_SYSTEM_EVENTS_ID = "system_events"
 
@@ -227,20 +296,14 @@ public class Application : AndroidApplication() {
             }
             val socketFile = File(context.filesDir, "wayland-0")
             if (!socketFile.exists()) {
-                Log.e("VmTerminalApp", "Wayland socket file not found: ${socketFile.absolutePath}")
+                Log.e(TAG, "Wayland socket file not found: ${socketFile.absolutePath}")
                 return null
             }
-            Log.i(
-                "VmTerminalApp",
-                "Opening Wayland socket file with O_PATH: ${socketFile.absolutePath}",
-            )
+            Log.i(TAG, "Opening Wayland socket file with O_PATH: ${socketFile.absolutePath}")
 
             val fd = openSocketFileOPath(socketFile.absolutePath)
             if (fd < 0) {
-                Log.e(
-                    "VmTerminalApp",
-                    "Failed to open socket file with O_PATH: ${socketFile.absolutePath}",
-                )
+                Log.e(TAG, "Failed to open socket file with O_PATH: ${socketFile.absolutePath}")
                 return null
             }
             return ParcelFileDescriptor.adoptFd(fd)

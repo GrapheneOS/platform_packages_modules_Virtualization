@@ -28,6 +28,9 @@ android_library {
         "arm64": ["assets-arm64"],
         "x86_64": ["assets-x86_64"],
         default: [],
+    }) + select(release_flag("RELEASE_AVF_ENABLE_WAYLAND_BRIDGE"), {
+        true: ["assets-wayland"],
+        default: [],
     }),
     static_libs: [
         // TODO(b/330257000): will be removed when binder RPC is used
