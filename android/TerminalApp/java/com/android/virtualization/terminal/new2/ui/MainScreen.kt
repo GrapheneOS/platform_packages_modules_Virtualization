@@ -16,9 +16,13 @@
 package com.android.virtualization.terminal.new2.ui
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM
+import android.content.Context
+import android.graphics.drawable.ColorDrawable
 import android.provider.Settings
 import android.util.Log
+import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
@@ -26,6 +30,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -94,10 +99,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -106,6 +115,7 @@ import androidx.compose.ui.unit.max
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.PopupProperties
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.virtualization.terminal.Application
@@ -118,6 +128,7 @@ import com.android.virtualization.terminal.new2.ui.main.DisplayState
 import com.android.virtualization.terminal.new2.ui.main.MainUiState
 import com.android.virtualization.terminal.new2.ui.main.MainViewModel
 import com.android.virtualization.terminal.new2.ui.main.SettingsViewModel
+import com.android.virtualization.terminal.new2.ui.main.ThemeViewModel
 import kotlinx.coroutines.flow.collect
 
 @Composable
@@ -279,6 +290,10 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel) {
     val isFullscreen by viewModel.isFullscreen.collectAsStateWithLifecycle()
     val useVirtioConsole by VmController.useVirtioConsole.collectAsStateWithLifecycle()
 
+    val adjustedToolbarBg = rememberAdjustedToolbarBg()
+
+    DynamicSystemCaptionBarThemeEffect(adjustedToolbarBg)
+
     var showOverflowMenu by remember { mutableStateOf(false) }
 
     BoxWithConstraints {
@@ -309,11 +324,11 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel) {
 
                 Modifier.fillMaxWidth()
                     .windowInsetsTopHeight(captionBarInsets)
+                    .background(adjustedToolbarBg)
                     .padding(start = TOOLBAR_START_PADDING, end = dynamicEndPadding)
-                    .background(MaterialTheme.colorScheme.surface)
             } else {
                 Modifier.fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
+                    .background(adjustedToolbarBg)
                     .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top))
                     // Completely remove bottom padding (Zero Bottom Gap) to flawlessly connect
                     // multi-tab bases and corner adjoining fillets directly to the terminal view
@@ -347,6 +362,7 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel) {
                                 onTabSelected = { viewModel.selectTab(it) },
                                 onTabClosed = { viewModel.closeTab(it) },
                                 onAddTab = { viewModel.addTab() },
+                                tabBarBg = adjustedToolbarBg,
                             )
                         }
                     }
@@ -711,4 +727,99 @@ private fun ExitVmConfirmationDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
         },
     )
+}
+
+private fun Color.blend(overlay: Color, amount: Float): Color {
+    return Color(
+        red = this.red + (overlay.red - this.red) * amount,
+        green = this.green + (overlay.green - this.green) * amount,
+        blue = this.blue + (overlay.blue - this.blue) * amount,
+        alpha = this.alpha,
+    )
+}
+
+@Composable
+private fun rememberAdjustedToolbarBg(): Color {
+    val themeViewModel: ThemeViewModel = viewModel()
+    val currentTheme by themeViewModel.currentTheme.collectAsStateWithLifecycle()
+    val themeColors =
+        rememberAnimatedTerminalThemeColors(
+            currentTheme = currentTheme,
+            isDarkTheme = isSystemInDarkTheme(),
+        )
+    val activeTabBg = themeColors.background
+    val windowInfo = LocalWindowInfo.current
+    val isWindowFocused = windowInfo.isWindowFocused
+
+    val systemSurface = MaterialTheme.colorScheme.surface
+    return remember(activeTabBg, systemSurface, isWindowFocused) {
+        val activeLuminance = activeTabBg.luminance()
+        val surfaceLuminance = systemSurface.luminance()
+        val contrastDiff = kotlin.math.abs(activeLuminance - surfaceLuminance)
+
+        // The contrast detection threshold (based on luminance difference) between the active tab
+        // background and the system surface color.
+        // If the luminance difference is smaller than this threshold, we apply artificial color
+        // blending to secure distinct contrast.
+        // Adjusted to 0.12f (20% lower than the original 0.15f) for a better balance of usability
+        // and readability.
+        val contrastThreshold = 0.12f
+
+        // The blending ratio based on the window focus state.
+        // When the window is focused (active), a higher blend ratio (0.16f) is applied to ensure
+        // clear contrast.
+        // When unfocused, a subtler blend ratio (0.064f) is applied to reduce visual distraction.
+        // Adjusted by reducing both focus (0.2f -> 0.16f) and unfocus (0.08f -> 0.064f) ratios by
+        // 20%.
+        val blendAmount = if (isWindowFocused) 0.16f else 0.064f
+
+        if (contrastDiff < contrastThreshold) {
+            if (activeLuminance > 0.5f) {
+                systemSurface.blend(Color.Black, blendAmount)
+            } else {
+                systemSurface.blend(Color.White, blendAmount)
+            }
+        } else {
+            if (!isWindowFocused) {
+                // Even if the contrast is already sufficient, we apply an additional 4% blending
+                // (reduced by 20% from the original 5%) to subtly represent the deactivated state
+                // when the window loses focus.
+                systemSurface.blend(
+                    if (surfaceLuminance > 0.5f) Color.Black else Color.White,
+                    0.04f,
+                )
+            } else {
+                systemSurface
+            }
+        }
+    }
+}
+
+@Composable
+private fun DynamicSystemCaptionBarThemeEffect(
+    adjustedToolbarBg: Color,
+    view: View = LocalView.current,
+    context: Context = LocalContext.current,
+) {
+    val windowInfo = LocalWindowInfo.current
+    val isWindowFocused = windowInfo.isWindowFocused
+    LaunchedEffect(adjustedToolbarBg, view, isWindowFocused) {
+        if (!view.isInEditMode) {
+            val activity = context as? Activity
+            activity?.let { act ->
+                val taskDesc =
+                    ActivityManager.TaskDescription.Builder()
+                        .setBackgroundColor(adjustedToolbarBg.toArgb())
+                        .build()
+                act.setTaskDescription(taskDesc)
+            }
+            val window = activity?.window
+            window?.let {
+                it.setBackgroundDrawable(ColorDrawable(adjustedToolbarBg.toArgb()))
+                val isLight = adjustedToolbarBg.luminance() > 0.5f
+                WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = isLight
+                it.insetsController?.setCaptionBarAppearance(isLight = isLight)
+            }
+        }
+    }
 }

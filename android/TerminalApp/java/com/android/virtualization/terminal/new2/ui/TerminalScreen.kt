@@ -106,6 +106,7 @@ fun TerminalTabBar(
     onTabSelected: (String) -> Unit,
     onTabClosed: (String) -> Unit,
     onAddTab: () -> Unit,
+    tabBarBg: Color,
     modifier: Modifier = Modifier,
 ) {
     val themeViewModel: ThemeViewModel = viewModel()
@@ -134,7 +135,7 @@ fun TerminalTabBar(
             modifier =
                 Modifier.wrapContentWidth(Alignment.Start)
                     .height(TAB_BAR_HEIGHT)
-                    .background(MaterialTheme.colorScheme.surface),
+                    .background(tabBarBg),
         ) {
             if (tabs.isEmpty()) {
                 return@Row
@@ -293,7 +294,11 @@ fun TerminalTabBar(
                                 contentAlignment = Alignment.BottomStart,
                             ) {
                                 if (isSelected) {
-                                    ActiveTabLeftFillet(activeBg = activeTabBg, height = tabHeight)
+                                    ActiveTabLeftFillet(
+                                        activeBg = activeTabBg,
+                                        tabBarBg = tabBarBg,
+                                        height = tabHeight,
+                                    )
                                 }
                             }
                         }
@@ -308,6 +313,7 @@ fun TerminalTabBar(
                             isLastTab = tabs.size == 1,
                             activeBg = activeTabBg,
                             activeFg = activeTabFg,
+                            tabBarBg = tabBarBg,
                             onTabSelected = { onTabSelected(tab.id) },
                             onTabClosed = { onTabClosed(tab.id) },
                             tabViewModel = tabViewModel,
@@ -326,11 +332,13 @@ fun TerminalTabBar(
                                     isCurrentActive ->
                                         ActiveTabRightFillet(
                                             activeBg = activeTabBg,
+                                            tabBarBg = tabBarBg,
                                             height = tabHeight,
                                         )
                                     isNextActive ->
                                         ActiveTabLeftFillet(
                                             activeBg = activeTabBg,
+                                            tabBarBg = tabBarBg,
                                             height = tabHeight,
                                         )
                                     else -> {
@@ -359,7 +367,11 @@ fun TerminalTabBar(
                         contentAlignment = Alignment.BottomStart,
                     ) {
                         if (selectedTabIndex == tabs.lastIndex && tabs.isNotEmpty()) {
-                            ActiveTabRightFillet(activeBg = activeTabBg, height = tabHeight)
+                            ActiveTabRightFillet(
+                                activeBg = activeTabBg,
+                                tabBarBg = tabBarBg,
+                                height = tabHeight,
+                            )
                         }
                     }
                 }
@@ -380,7 +392,7 @@ fun TerminalTabBar(
                     onClick = onAddTab,
                     modifier =
                         Modifier.size(tabHeight)
-                            .background(MaterialTheme.colorScheme.surface, addButtonShape)
+                            .background(tabBarBg, addButtonShape)
                             .clip(addButtonShape)
                             .systemGestureExclusion(),
                 ) {
@@ -406,6 +418,7 @@ private fun TerminalTab(
     isLastTab: Boolean,
     activeBg: Color,
     activeFg: Color,
+    tabBarBg: Color,
     onTabSelected: () -> Unit,
     onTabClosed: () -> Unit,
     tabViewModel: TerminalViewModel,
@@ -471,10 +484,7 @@ private fun TerminalTab(
             Modifier.systemGestureExclusion()
                 .width(tabWidth)
                 .height(tabHeight)
-                .background(
-                    if (selected) activeBg else MaterialTheme.colorScheme.surface,
-                    shape = tabShape,
-                )
+                .background(if (selected) activeBg else tabBarBg, shape = tabShape)
                 .clip(tabShape),
     ) {
         if (isHovered) {
@@ -739,7 +749,7 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
 }
 
 @Composable
-private fun ActiveTabLeftFillet(activeBg: Color, height: Dp) {
+private fun ActiveTabLeftFillet(activeBg: Color, tabBarBg: Color, height: Dp) {
     Box(
         modifier = Modifier.width(TAB_FILLET_RADIUS).height(height),
         contentAlignment = Alignment.BottomStart,
@@ -748,16 +758,13 @@ private fun ActiveTabLeftFillet(activeBg: Color, height: Dp) {
             modifier =
                 Modifier.size(TAB_FILLET_RADIUS)
                     .background(activeBg)
-                    .background(
-                        MaterialTheme.colorScheme.surface,
-                        RoundedCornerShape(bottomEnd = TAB_FILLET_RADIUS),
-                    )
+                    .background(tabBarBg, RoundedCornerShape(bottomEnd = TAB_FILLET_RADIUS))
         )
     }
 }
 
 @Composable
-private fun ActiveTabRightFillet(activeBg: Color, height: Dp) {
+private fun ActiveTabRightFillet(activeBg: Color, tabBarBg: Color, height: Dp) {
     Box(
         modifier = Modifier.width(TAB_FILLET_RADIUS).height(height),
         contentAlignment = Alignment.BottomEnd,
@@ -766,10 +773,7 @@ private fun ActiveTabRightFillet(activeBg: Color, height: Dp) {
             modifier =
                 Modifier.size(TAB_FILLET_RADIUS)
                     .background(activeBg)
-                    .background(
-                        MaterialTheme.colorScheme.surface,
-                        RoundedCornerShape(bottomStart = TAB_FILLET_RADIUS),
-                    )
+                    .background(tabBarBg, RoundedCornerShape(bottomStart = TAB_FILLET_RADIUS))
         )
     }
 }
