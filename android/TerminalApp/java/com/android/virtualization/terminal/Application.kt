@@ -24,7 +24,6 @@ import android.content.Intent
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
-import android.os.ParcelFileDescriptor
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -100,11 +99,19 @@ public class Application : AndroidApplication() {
         }
 
         appObject = this
-        initThread = Thread {
-            if (waylandBridgeAvailable) {
-                nativeEntry()
-            }
-        }
+        // Use a larger stack size (4MB) to prevent StackOverflowError during Vulkan/Wayland
+        // rendering operations in the JNI bridge.
+        initThread =
+            Thread(
+                null,
+                {
+                    if (waylandBridgeAvailable) {
+                        nativeEntry()
+                    }
+                },
+                "WaylandBridgeInit",
+                4 * 1024 * 1024L,
+            )
         initThread?.start()
     }
 
@@ -135,6 +142,11 @@ public class Application : AndroidApplication() {
             allWaylandWindows[activityId] = WaylandWindow(activityId, window.activity, true)
             if (waylandBridgeAvailable) {
                 waylandSurfaceCreated(activityId, surface)
+            } else {
+                Log.w(
+                    "VmTerminalApp",
+                    "waylandBridgeNotAvailable when surface created for activityId $activityId",
+                )
             }
         } else {
             Log.w("VmTerminalApp", "onWaylandSurfaceCreated: activityId $activityId not registered")
