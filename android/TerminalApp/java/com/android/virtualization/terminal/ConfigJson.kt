@@ -136,7 +136,7 @@ internal data class ConfigJson(
         }
 
         if (gpu != null) {
-            builder.setGpuConfig(gpu.toConfig())
+            builder.setGpuConfig(gpu.toConfig(context))
         }
 
         if (hugepages) {
@@ -295,7 +295,7 @@ internal data class ConfigJson(
         private val renderer_use_vulkan: Boolean?,
         private val context_types: Array<String>?,
     ) {
-        fun toConfig(): VirtualMachineCustomImageConfig.GpuConfig {
+        fun toConfig(context: Context): VirtualMachineCustomImageConfig.GpuConfig {
             val builder = VirtualMachineCustomImageConfig.GpuConfig.Builder()
             builder.setBackend(backend)
             builder.setPciAddress(pci_address)
@@ -306,6 +306,12 @@ internal data class ConfigJson(
             renderer_use_surfaceless?.let { builder.setRendererUseSurfaceless(it) }
             renderer_use_vulkan?.let { builder.setRendererUseVulkan(it) }
             builder.setContextTypes(context_types)
+
+            val pfd = Application.getWaylandSocketFileOPathFd(context)
+            if (pfd != null) {
+                builder.setWaylandSocketFd(pfd)
+            }
+
             return builder.build()
         }
     }

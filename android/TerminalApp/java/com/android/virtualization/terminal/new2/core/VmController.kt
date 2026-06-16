@@ -32,6 +32,7 @@ import android.util.Log
 import com.android.system.virtualmachine.flags.Flags
 import com.android.virtualization.debian.aidl.IDebianService
 import com.android.virtualization.terminal.AndroidToVmBridge
+import com.android.virtualization.terminal.Application
 import com.android.virtualization.terminal.CertificateUtils
 import com.android.virtualization.terminal.ConfigJson
 import com.android.virtualization.terminal.Constants
@@ -393,7 +394,7 @@ object VmController {
     private fun setGpuConfig(context: Context, builder: VirtualMachineCustomImageConfig.Builder) {
         if (GraphicsManager.getInstance(context).isGfxstreamEnabled()) {
             builder.addParam("gfxstream_enabled")
-            builder.setGpuConfig(
+            val gpuConfigBuilder =
                 VirtualMachineCustomImageConfig.GpuConfig.Builder()
                     .setBackend("gfxstream")
                     .setRendererUseEgl(false)
@@ -406,8 +407,14 @@ object VmController {
                     .setRendererFeatures(
                         "VulkanDisableCoherentMemoryAndEmulate:enabled;VulkanAllocateHostVisibleAsUdmabuf:enabled;ExternalBlob:enabled"
                     )
-                    .build()
-            )
+
+            val pfd = Application.getWaylandSocketFileOPathFd(context)
+            Log.i(TAG, "setGpuConfig: waylandSocketFd set to $pfd")
+            if (pfd != null) {
+                gpuConfigBuilder.setWaylandSocketFd(pfd)
+            }
+
+            builder.setGpuConfig(gpuConfigBuilder.build())
         }
     }
 

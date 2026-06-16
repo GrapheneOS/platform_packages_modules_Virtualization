@@ -24,12 +24,14 @@ import android.content.Intent
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelFileDescriptor
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.widget.Toast
 import com.android.virtualization.terminal.new2.core.Installer
 import com.android.virtualization.terminal.new2.core.VmController
+import java.io.File
 import java.util.concurrent.ConcurrentSkipListMap
 import java.util.concurrent.atomic.AtomicLong
 
@@ -99,10 +101,10 @@ public class Application : AndroidApplication() {
 
         appObject = this
         initThread = Thread {
-                if (waylandBridgeAvailable) {
-                    nativeEntry()
-                }
+            if (waylandBridgeAvailable) {
+                nativeEntry()
             }
+        }
         initThread?.start()
     }
 
@@ -202,6 +204,34 @@ public class Application : AndroidApplication() {
         @JvmStatic
         fun unregisterWaylandActivity(id: Long) {
             allWaylandWindows.remove(id)
+        }
+
+        @JvmStatic private external fun openSocketFileOPath(path: String): Int
+
+        @JvmStatic
+        fun getWaylandSocketFileOPathFd(context: Context): ParcelFileDescriptor? {
+            if (!waylandBridgeAvailable) {
+                return null
+            }
+            val socketFile = File(context.filesDir, "wayland-0")
+            if (!socketFile.exists()) {
+                Log.e("VmTerminalApp", "Wayland socket file not found: ${socketFile.absolutePath}")
+                return null
+            }
+            Log.i(
+                "VmTerminalApp",
+                "Opening Wayland socket file with O_PATH: ${socketFile.absolutePath}",
+            )
+
+            val fd = openSocketFileOPath(socketFile.absolutePath)
+            if (fd < 0) {
+                Log.e(
+                    "VmTerminalApp",
+                    "Failed to open socket file with O_PATH: ${socketFile.absolutePath}",
+                )
+                return null
+            }
+            return ParcelFileDescriptor.adoptFd(fd)
         }
 
         @JvmStatic
