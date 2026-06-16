@@ -439,7 +439,7 @@ fun AdvancedPage(
             onDismissRequest = { showSelectionDialog = false },
             title = { Text(stringResource(R.string.settings_graphics_title)) },
             text = {
-                Column(Modifier.selectableGroup()) {
+                Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
                     GraphicsManager.AccelerationType.values().forEach { type ->
                         Row(
                             Modifier.fillMaxWidth()
@@ -739,7 +739,7 @@ fun KeepAwakeDialog(currentMinutes: Int, onDismissRequest: () -> Unit, onConfirm
         onDismissRequest = onDismissRequest,
         title = { Text(stringResource(R.string.settings_keep_awake_title)) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     text = stringResource(R.string.settings_keep_awake_battery_warning),
                     style = MaterialTheme.typography.bodyMedium,
@@ -822,7 +822,7 @@ fun DisplayResolutionDialog(
         onDismissRequest = onDismissRequest,
         title = { Text(stringResource(R.string.settings_display_resolution_title)) },
         text = {
-            Column(Modifier.selectableGroup()) {
+            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
                 DisplayResolution.entries.forEach { option ->
                     Row(
                         Modifier.fillMaxWidth()
@@ -1136,7 +1136,7 @@ fun ConsoleTypeDialog(
             onDismissRequest = onDismissRequest,
             title = { Text(stringResource(R.string.settings_console_type_title)) },
             text = {
-                Column(Modifier.selectableGroup()) {
+                Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
                     options.forEach { option ->
                         Row(
                             Modifier.fillMaxWidth()
