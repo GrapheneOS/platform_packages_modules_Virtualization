@@ -513,8 +513,8 @@
 
     <!-- Title of the dialog shown when a shortcut conflict is detected [CHAR LIMIT=50] -->
     <string name="shortcut_collision_dialog_title">Shortcut conflict</string>
-    <!-- Message explaining the conflict and prompting to overwrite. %1$s is replaced with conflicting action names [CHAR LIMIT=none] -->
-    <string name="shortcut_collision_dialog_message">This shortcut is already assigned to %1$s. Would you like to overwrite it?</string>
+    <!-- Message explaining the new shortcut conflicts and prompting to overwrite. [CHAR LIMIT=none] -->
+    <string name="shortcut_collision_dialog_message">This shortcut is already assigned to <xliff:g id="conflicting_shortcut_action" example="New window">%1$s</xliff:g>. Would you like to overwrite it?</string>
     <!-- Button text to overwrite an existing conflicting shortcut [CHAR LIMIT=20] -->
     <string name="shortcut_collision_btn_overwrite">Overwrite</string>
 
