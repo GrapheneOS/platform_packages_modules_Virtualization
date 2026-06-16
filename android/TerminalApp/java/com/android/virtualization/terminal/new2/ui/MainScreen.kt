@@ -30,7 +30,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -112,8 +111,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.PopupProperties
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -127,7 +124,9 @@ import com.android.virtualization.terminal.new2.core.VmController
 import com.android.virtualization.terminal.new2.ui.main.DisplayState
 import com.android.virtualization.terminal.new2.ui.main.MainUiState
 import com.android.virtualization.terminal.new2.ui.main.MainViewModel
+import com.android.virtualization.terminal.new2.ui.main.SettingsTabInfo
 import com.android.virtualization.terminal.new2.ui.main.SettingsViewModel
+import com.android.virtualization.terminal.new2.ui.main.TerminalTabInfo
 import com.android.virtualization.terminal.new2.ui.main.ThemeViewModel
 import kotlinx.coroutines.flow.collect
 
@@ -148,6 +147,7 @@ fun MainScreen(viewModel: MainViewModel) {
 
     val showExitVmDialog by viewModel.showExitVmDialog.collectAsStateWithLifecycle()
     val tabs by viewModel.tabs.collectAsStateWithLifecycle()
+    val terminalTabs = remember(tabs) { tabs.filterIsInstance<TerminalTabInfo>() }
 
     val suppressExitVmDialog by viewModel.suppressExitVmDialog.collectAsStateWithLifecycle()
     if (showExitVmDialog) {
@@ -159,8 +159,8 @@ fun MainScreen(viewModel: MainViewModel) {
         )
     }
 
-    BackHandler(enabled = tabs.size == 1 && !showSettings && !showGlobalForwardingDialog) {
-        viewModel.closeTab(tabs.first().id)
+    BackHandler(enabled = terminalTabs.size == 1 && !showSettings && !showGlobalForwardingDialog) {
+        viewModel.closeTab(terminalTabs.first().id)
     }
 
     var lastValidState by remember { mutableStateOf<MainUiState>(MainUiState.Ready) }
@@ -177,7 +177,6 @@ fun MainScreen(viewModel: MainViewModel) {
     val isLargeScreen = configuration.screenWidthDp >= 600 && configuration.screenHeightDp >= 600
     val isFreeformWindow =
         configuration.windowConfiguration.windowingMode == WINDOWING_MODE_FREEFORM
-    val showAsDialog = isLargeScreen || isFreeformWindow
 
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
     // Handle snackbar messages from MainViewModel, such as theme import errors via
@@ -242,22 +241,13 @@ fun MainScreen(viewModel: MainViewModel) {
                             // Activity will finish
                         }
                         is MainUiState.Booting -> BootingScreen()
-                        is MainUiState.Running -> RunningScreen(state, viewModel)
+                        is MainUiState.Running -> RunningScreen(state, viewModel, isFreeformWindow)
                         is MainUiState.Stopping -> BootingScreen() // TODO: show the shutdown screen
                         else -> {}
                     }
             }
 
-            if (showAsDialog) {
-                if (showSettings && !isFontAdjustMode) {
-                    Dialog(
-                        onDismissRequest = { viewModel.setShowSettings(false) },
-                        properties = DialogProperties(usePlatformDefaultWidth = false),
-                    ) {
-                        SettingsScreen(onBack = { viewModel.setShowSettings(false) })
-                    }
-                }
-            } else {
+            if (!isFreeformWindow) {
                 AnimatedVisibility(
                     visible = showSettings && !isFontAdjustMode,
                     enter = slideInHorizontally(initialOffsetX = { it }),
@@ -283,12 +273,14 @@ fun BootingScreen() {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel) {
+fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel, isFreeformWindow: Boolean) {
     val tabs by viewModel.tabs.collectAsStateWithLifecycle()
     val selectedTabId by viewModel.selectedTabId.collectAsStateWithLifecycle()
     val displayState by viewModel.displayState.collectAsStateWithLifecycle()
     val isFullscreen by viewModel.isFullscreen.collectAsStateWithLifecycle()
     val useVirtioConsole by VmController.useVirtioConsole.collectAsStateWithLifecycle()
+
+    LaunchedEffect(isFreeformWindow) { viewModel.setIsFreeformWindow(isFreeformWindow) }
 
     val adjustedToolbarBg = rememberAdjustedToolbarBg()
 
@@ -359,8 +351,8 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel) {
                                 selectedTabId =
                                     if (displayState == DisplayState.Normal) null
                                     else selectedTabId,
-                                onTabSelected = { viewModel.selectTab(it) },
-                                onTabClosed = { viewModel.closeTab(it) },
+                                onTabSelected = { tabId -> viewModel.selectTab(tabId) },
+                                onTabClosed = { tabId -> viewModel.closeTab(tabId) },
                                 onAddTab = { viewModel.addTab() },
                                 tabBarBg = adjustedToolbarBg,
                             )
@@ -420,7 +412,7 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel) {
                                     },
                                     onSettings = {
                                         showOverflowMenu = false
-                                        viewModel.setShowSettings(true)
+                                        viewModel.openSettings(SettingsDestination.Theming)
                                         viewModel.setIsImeVisible(false)
                                     },
                                 )
@@ -434,7 +426,11 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel) {
                     key(isFullscreen) { DisplayScreen(viewModel = viewModel) }
                 }
             } else {
-                selectedTabId?.let { TerminalScreen(state.terminalAddress, it, viewModel) }
+                if (selectedTabId == SettingsTabInfo.ID) {
+                    SettingsScreen(onBack = { viewModel.setShowSettings(false) })
+                } else {
+                    selectedTabId?.let { TerminalScreen(state.terminalAddress, it, viewModel) }
+                }
             }
         }
     }
@@ -742,11 +738,7 @@ private fun Color.blend(overlay: Color, amount: Float): Color {
 private fun rememberAdjustedToolbarBg(): Color {
     val themeViewModel: ThemeViewModel = viewModel()
     val currentTheme by themeViewModel.currentTheme.collectAsStateWithLifecycle()
-    val themeColors =
-        rememberAnimatedTerminalThemeColors(
-            currentTheme = currentTheme,
-            isDarkTheme = isSystemInDarkTheme(),
-        )
+    val themeColors = rememberAnimatedTerminalThemeColors(currentTheme = currentTheme)
     val activeTabBg = themeColors.background
     val windowInfo = LocalWindowInfo.current
     val isWindowFocused = windowInfo.isWindowFocused

@@ -21,9 +21,7 @@ import android.icu.number.Precision
 import android.icu.text.MeasureFormat
 import android.icu.util.MeasureUnit
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,7 +33,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -45,7 +42,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DisplaySettings
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Memory
@@ -58,7 +54,6 @@ import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -69,7 +64,6 @@ import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -189,10 +183,14 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: MainViewModel = viewModel()) {
         }
     }
 
-    SettingsContainer(isMobileMode = isMobileMode) {
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Scaffold(
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
-            topBar = { SettingsTopBar(isMobileMode, navigator, onBack) },
+            topBar = {
+                if (isMobileMode) {
+                    SettingsTopBar(isMobileMode, navigator, onBack)
+                }
+            },
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         ) { innerPadding ->
             if (isMobileMode) {
@@ -257,16 +255,6 @@ private fun <T> SettingsTopBar(
                 }
             }
         },
-        actions = {
-            if (!isMobileMode) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        Icons.Default.Close,
-                        contentDescription = stringResource(R.string.notif_action_close),
-                    )
-                }
-            }
-        },
     )
 }
 
@@ -324,7 +312,12 @@ private fun SettingsLargeLayout(
 ) {
     val scope = rememberCoroutineScope()
     Row(modifier = modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Box(modifier = Modifier.width(200.dp).padding(start = 16.dp, top = 8.dp, bottom = 8.dp)) {
+        Box(
+            modifier =
+                Modifier.weight(0.3f)
+                    .fillMaxHeight()
+                    .padding(start = 16.dp, top = 0.dp, bottom = 16.dp)
+        ) {
             SettingsListPane(
                 destinations = destinations,
                 onItemClick = { item ->
@@ -335,7 +328,12 @@ private fun SettingsLargeLayout(
                         ?: destinations.firstOrNull(),
             )
         }
-        Box(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+        Box(
+            modifier =
+                Modifier.weight(0.7f)
+                    .fillMaxHeight()
+                    .padding(end = 16.dp, top = 0.dp, bottom = 16.dp)
+        ) {
             val destination =
                 (navigator.currentDestination?.contentKey as? SettingsDestination)
                     ?: destinations.firstOrNull()
@@ -351,26 +349,6 @@ private fun SettingsLargeLayout(
 }
 
 @Composable
-private fun SettingsContainer(isMobileMode: Boolean, content: @Composable () -> Unit) {
-    val containerColor =
-        if (isSystemInDarkTheme()) Color.Black else MaterialTheme.colorScheme.surfaceVariant
-    if (isMobileMode) {
-        Surface(modifier = Modifier.fillMaxSize(), color = containerColor, content = content)
-    } else {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(0.7f).fillMaxHeight(0.8f),
-                shape = MaterialTheme.shapes.extraLarge,
-                color = containerColor,
-                shadowElevation = 32.dp,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                content = content,
-            )
-        }
-    }
-}
-
-@Composable
 fun SettingsListPane(
     destinations: List<SettingsDestination>,
     onItemClick: (SettingsDestination) -> Unit,
@@ -380,26 +358,21 @@ fun SettingsListPane(
 ) {
     val padding =
         if (isMobileMode) PaddingValues(horizontal = 16.dp) else PaddingValues(end = 12.dp)
-    LazyColumn(modifier = modifier.padding(padding)) {
-        items(destinations) { item ->
-            val isSelected = selectedItem == item
-            val cardColor =
-                if (isSystemInDarkTheme()) MaterialTheme.colorScheme.surfaceVariant
-                else MaterialTheme.colorScheme.surface
-            NavigationDrawerItem(
-                label = { Text(stringResource(item.title)) },
-                icon = { Icon(imageVector = item.icon, contentDescription = null) },
-                selected = isSelected,
-                onClick = { onItemClick(item) },
-                colors =
-                    NavigationDrawerItemDefaults.colors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        unselectedContainerColor = cardColor,
-                    ),
-                modifier = Modifier.padding(vertical = 4.dp),
-            )
+    Column(modifier = modifier.fillMaxSize()) {
+        if (!isMobileMode) {
+            SettingsPaneTitle(title = stringResource(R.string.settings_title))
+        }
+        LazyColumn(modifier = Modifier.weight(1f).padding(padding)) {
+            items(destinations) { item ->
+                val isSelected = selectedItem == item
+                NavigationDrawerItem(
+                    label = { Text(stringResource(item.title)) },
+                    icon = { Icon(imageVector = item.icon, contentDescription = null) },
+                    selected = isSelected,
+                    onClick = { onItemClick(item) },
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
+            }
         }
     }
 }
@@ -415,11 +388,7 @@ fun SettingsDetailPane(
     val padding = if (isMobileMode) PaddingValues(horizontal = 16.dp) else PaddingValues()
     Column(modifier = modifier.fillMaxSize().padding(padding)) {
         if (!isMobileMode) {
-            Text(
-                text = stringResource(destination.title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp),
-            )
+            SettingsPaneTitle(title = stringResource(destination.title))
         }
         Box(modifier = Modifier.weight(1f)) {
             when (destination) {
@@ -930,24 +899,14 @@ fun PortControlPage(settingsViewModel: SettingsViewModel = viewModel()) {
         )
     }
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        floatingActionButton = {
-            FloatingActionButton(onClick = { showAddDialog = true }) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_add),
-                    contentDescription = stringResource(R.string.settings_port_btn_add),
-                )
-            }
-        },
-    ) { innerPadding ->
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(modifier = Modifier.fillMaxSize()) {
             item {
                 Text(
                     text = stringResource(R.string.settings_port_title),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp),
+                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
                 )
             }
             item {
@@ -1065,6 +1024,16 @@ fun PortControlPage(settingsViewModel: SettingsViewModel = viewModel()) {
                     }
                 }
             }
+        }
+
+        FloatingActionButton(
+            onClick = { showAddDialog = true },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_add),
+                contentDescription = stringResource(R.string.settings_port_btn_add),
+            )
         }
     }
 }
@@ -1232,12 +1201,6 @@ internal fun SettingsCard(
     Card(
         modifier = modifier.fillMaxWidth().padding(bottom = 16.dp),
         shape = MaterialTheme.shapes.extraLarge,
-        colors =
-            CardDefaults.cardColors(
-                containerColor =
-                    if (isSystemInDarkTheme()) MaterialTheme.colorScheme.surfaceVariant
-                    else MaterialTheme.colorScheme.surface
-            ),
         content = content,
     )
 }
@@ -1258,5 +1221,14 @@ internal fun SettingsListItem(
         leadingContent = leadingContent,
         trailingContent = trailingContent,
         colors = colors,
+    )
+}
+
+@Composable
+fun SettingsPaneTitle(title: String, modifier: Modifier = Modifier) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleLarge,
+        modifier = modifier.padding(start = 16.dp, top = 0.dp, bottom = 8.dp),
     )
 }

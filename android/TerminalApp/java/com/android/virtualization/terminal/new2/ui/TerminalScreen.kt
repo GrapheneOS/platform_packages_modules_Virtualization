@@ -88,11 +88,13 @@ import com.android.virtualization.terminal.R
 import com.android.virtualization.terminal.TerminalView
 import com.android.virtualization.terminal.new2.core.ShortcutHandler
 import com.android.virtualization.terminal.new2.core.TerminalAddress
-import com.android.virtualization.terminal.new2.core.TerminalSession
 import com.android.virtualization.terminal.new2.core.TerminalTheme
 import com.android.virtualization.terminal.new2.core.TtydView
 import com.android.virtualization.terminal.new2.core.VmController
 import com.android.virtualization.terminal.new2.ui.main.MainViewModel
+import com.android.virtualization.terminal.new2.ui.main.SettingsTabInfo
+import com.android.virtualization.terminal.new2.ui.main.TabInfo
+import com.android.virtualization.terminal.new2.ui.main.TerminalTabInfo
 import com.android.virtualization.terminal.new2.ui.main.TerminalUiState
 import com.android.virtualization.terminal.new2.ui.main.TerminalViewModel
 import com.android.virtualization.terminal.new2.ui.main.ThemeViewModel
@@ -101,7 +103,7 @@ import kotlinx.coroutines.yield
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TerminalTabBar(
-    tabs: List<TerminalSession>,
+    tabs: List<TabInfo>,
     selectedTabId: String?,
     onTabSelected: (String) -> Unit,
     onTabClosed: (String) -> Unit,
@@ -112,13 +114,19 @@ fun TerminalTabBar(
     val themeViewModel: ThemeViewModel = viewModel()
     val currentTheme by themeViewModel.currentTheme.collectAsStateWithLifecycle()
 
-    val themeColors =
-        rememberAnimatedTerminalThemeColors(
-            currentTheme = currentTheme,
-            isDarkTheme = isSystemInDarkTheme(),
-        )
+    val themeColors = rememberAnimatedTerminalThemeColors(currentTheme = currentTheme)
     val activeTabBg = themeColors.background
     val activeTabFg = themeColors.foreground
+
+    val selectedTab = tabs.find { it.id == selectedTabId }
+    val isSettingsSelected = selectedTab is SettingsTabInfo
+
+    val settingsTabBg = MaterialTheme.colorScheme.background
+    val settingsTabFg = MaterialTheme.colorScheme.onBackground
+
+    val currentActiveBg = if (isSettingsSelected) settingsTabBg else activeTabBg
+    val currentActiveFg = if (isSettingsSelected) settingsTabFg else activeTabFg
+
     val isDesktopWindowingMode = WindowInsets.isCaptionBarVisible
     val tabHeight = if (isDesktopWindowingMode) DESKTOP_TAB_HEIGHT else MOBILE_TAB_HEIGHT
 
@@ -282,7 +290,8 @@ fun TerminalTabBar(
                             ),
                 ) {
                     tabs.forEachIndexed { index, tab ->
-                        val tabViewModel: TerminalViewModel = viewModel(key = tab.id)
+                        val tabViewModel: TerminalViewModel? =
+                            if (tab is TerminalTabInfo) viewModel(key = tab.id) else null
                         val isSelected = tab.id == selectedTabId
 
                         // Guarantee a permanent leading anchor box for the very first tab
@@ -295,7 +304,7 @@ fun TerminalTabBar(
                             ) {
                                 if (isSelected) {
                                     ActiveTabLeftFillet(
-                                        activeBg = activeTabBg,
+                                        activeBg = currentActiveBg,
                                         tabBarBg = tabBarBg,
                                         height = tabHeight,
                                     )
@@ -311,8 +320,8 @@ fun TerminalTabBar(
                             tabHeight = tabHeight,
                             isMultiTab = tabs.size > 1,
                             isLastTab = tabs.size == 1,
-                            activeBg = activeTabBg,
-                            activeFg = activeTabFg,
+                            activeBg = currentActiveBg,
+                            activeFg = currentActiveFg,
                             tabBarBg = tabBarBg,
                             onTabSelected = { onTabSelected(tab.id) },
                             onTabClosed = { onTabClosed(tab.id) },
@@ -331,13 +340,13 @@ fun TerminalTabBar(
                                 when {
                                     isCurrentActive ->
                                         ActiveTabRightFillet(
-                                            activeBg = activeTabBg,
+                                            activeBg = currentActiveBg,
                                             tabBarBg = tabBarBg,
                                             height = tabHeight,
                                         )
                                     isNextActive ->
                                         ActiveTabLeftFillet(
-                                            activeBg = activeTabBg,
+                                            activeBg = currentActiveBg,
                                             tabBarBg = tabBarBg,
                                             height = tabHeight,
                                         )
@@ -368,7 +377,7 @@ fun TerminalTabBar(
                     ) {
                         if (selectedTabIndex == tabs.lastIndex && tabs.isNotEmpty()) {
                             ActiveTabRightFillet(
-                                activeBg = activeTabBg,
+                                activeBg = currentActiveBg,
                                 tabBarBg = tabBarBg,
                                 height = tabHeight,
                             )
@@ -410,7 +419,7 @@ fun TerminalTabBar(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TerminalTab(
-    tab: TerminalSession,
+    tab: TabInfo,
     selected: Boolean,
     tabWidth: Dp,
     tabHeight: Dp,
@@ -421,13 +430,23 @@ private fun TerminalTab(
     tabBarBg: Color,
     onTabSelected: () -> Unit,
     onTabClosed: () -> Unit,
-    tabViewModel: TerminalViewModel,
+    tabViewModel: TerminalViewModel?,
 ) {
     // TODO(b/522513318): Implement an embedded live terminal view rendering preview thumbnail
     // when tabs are highly highly compressed.
     var showCloseDialog by remember { mutableStateOf(false) }
     var hasTextOverflow by remember { mutableStateOf(false) }
-    val title by tabViewModel.title.collectAsStateWithLifecycle()
+
+    val title =
+        when (tab) {
+            is SettingsTabInfo -> stringResource(R.string.settings_title)
+            is TerminalTabInfo -> {
+                val titleFlow = remember(tabViewModel) { tabViewModel?.title }
+                val titleState = titleFlow?.collectAsStateWithLifecycle(initialValue = "")
+                titleState?.value ?: ""
+            }
+        }
+
     val isDesktopWindowingMode = WindowInsets.isCaptionBarVisible
     val interactionSource = remember { MutableInteractionSource() }
     val isHighlyCompressed = tabWidth <= COMPRESSED_TAB_WIDTH_THRESHOLD
@@ -448,7 +467,7 @@ private fun TerminalTab(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        tabViewModel.terminalClose()
+                        tabViewModel?.terminalClose()
                         onTabClosed()
                         showCloseDialog = false
                     }
@@ -537,13 +556,18 @@ private fun TerminalTab(
             if (showCloseButton) {
                 IconButton(
                     onClick = {
-                        if (isLastTab) {
-                            onTabClosed()
-                        } else if (isDesktopWindowingMode) {
-                            tabViewModel.terminalClose()
-                            onTabClosed()
-                        } else {
-                            showCloseDialog = true
+                        when (tab) {
+                            is SettingsTabInfo -> onTabClosed()
+                            is TerminalTabInfo -> {
+                                if (isLastTab) {
+                                    onTabClosed()
+                                } else if (isDesktopWindowingMode) {
+                                    tabViewModel?.terminalClose()
+                                    onTabClosed()
+                                } else {
+                                    showCloseDialog = true
+                                }
+                            }
                         }
                     },
                     modifier = Modifier.size(closeButtonSize).padding(start = 2.dp),
@@ -569,11 +593,7 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
     val themeViewModel: ThemeViewModel = viewModel()
     val currentTheme by themeViewModel.currentTheme.collectAsStateWithLifecycle()
 
-    val themeColors =
-        rememberAnimatedTerminalThemeColors(
-            currentTheme = currentTheme,
-            isDarkTheme = isSystemInDarkTheme(),
-        )
+    val themeColors = rememberAnimatedTerminalThemeColors(currentTheme = currentTheme)
     val activeBg = themeColors.background
     val activeFg = themeColors.foreground
 
@@ -825,9 +845,9 @@ internal data class TerminalThemeColors(val background: Color, val foreground: C
  */
 @Composable
 internal fun rememberAnimatedTerminalThemeColors(
-    currentTheme: TerminalTheme?,
-    isDarkTheme: Boolean = isSystemInDarkTheme(),
+    currentTheme: TerminalTheme?
 ): TerminalThemeColors {
+    val isDarkTheme = isSystemInDarkTheme()
     val defaultBg = if (isDarkTheme) Color.Black else Color.White
     val defaultFg = if (isDarkTheme) Color.White else Color.Black
 
