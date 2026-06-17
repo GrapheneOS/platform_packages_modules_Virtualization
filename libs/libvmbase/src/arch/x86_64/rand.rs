@@ -55,6 +55,7 @@ pub(crate) fn platform_entropy(n_bytes: usize) -> Result<Entropy> {
         if let Some(random_data) = rdseed64() {
             return Ok(random_data.to_ne_bytes());
         }
+        core::hint::spin_loop();
     }
 
     Err(Error::Platform(PlatformError::NoEntropy))
