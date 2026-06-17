@@ -15,12 +15,16 @@
  */
 package com.android.virtualization.terminal
 
+import com.android.virtualization.debian.aidl.ISftpServerCallback
+
 internal interface DebianServiceBase {
     fun shutdownDebian(): Boolean
 
     fun setAvailableStorageBytes(availableBytes: Long): Boolean
 
     fun startStreamingLogs(source: String)
+
+    fun startSftpServer(sftpToken: String, callback: ISftpServerCallback)
 
     fun stop()
 }

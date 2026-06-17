@@ -29,7 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -55,16 +54,7 @@ class MainActivity : ComponentActivity() {
             val context = LocalContext.current
             val colorScheme =
                 if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-
             val view = LocalView.current
-            if (!view.isInEditMode) {
-                SideEffect {
-                    val window = (view.context as Activity).window
-                    WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars =
-                        !darkTheme
-                    window.insetsController?.setCaptionBarAppearance(isLight = !darkTheme)
-                }
-            }
 
             MaterialTheme(colorScheme = colorScheme) {
                 val viewModel: MainViewModel = viewModel()
@@ -148,7 +138,7 @@ class MainActivity : ComponentActivity() {
  * window navigation controls (minimize, maximize, close) render with appropriate dark or light
  * contrasts against the background title bar layer.
  */
-private fun WindowInsetsController.setCaptionBarAppearance(isLight: Boolean) {
+internal fun WindowInsetsController.setCaptionBarAppearance(isLight: Boolean) {
     val transparentBackground = WindowInsetsController.APPEARANCE_TRANSPARENT_CAPTION_BAR_BACKGROUND
     val lightCaptionBars = WindowInsetsController.APPEARANCE_LIGHT_CAPTION_BARS
     val appearance = transparentBackground or (if (isLight) lightCaptionBars else 0)

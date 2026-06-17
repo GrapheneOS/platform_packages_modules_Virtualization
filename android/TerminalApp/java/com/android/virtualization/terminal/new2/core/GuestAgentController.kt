@@ -15,7 +15,11 @@
  */
 package com.android.virtualization.terminal.new2.core
 
+import android.annotation.RequiresNoPermission
 import android.content.Context
+import android.system.Os
+import android.system.OsConstants
+import android.system.VmSocketAddress
 import android.system.virtualizationcommon.IGuestAgent
 import android.util.Log
 import com.android.virtualization.debian.aidl.IDebianService
@@ -24,11 +28,13 @@ import com.android.virtualization.terminal.DebianService
 import com.android.virtualization.terminal.DebianServiceBase
 import com.android.virtualization.terminal.PortsStateManager
 import com.android.virtualization.terminal.StorageBalloonWorker
+import java.io.FileOutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 data class OpenPort(val port: Int, val name: String, val isForwarded: Boolean) {
@@ -81,7 +87,9 @@ class GuestAgentController(
                 it.startStreamingLogs("syslog")
                 it.startStreamingLogs("dmesg")
                 StorageBalloonWorker.start(context, it)
+                startSftpServer(it, cid)
             }
+
         clipboardController = ClipboardController(context, service)
         portsStateManager.registerListener(portsListener)
         updatePortsState()
@@ -153,6 +161,66 @@ class GuestAgentController(
             openPorts.add(OpenPort(-1, app, true))
         }
         _ports.value = openPorts
+    }
+
+    private fun startSftpServer(debianService: DebianServiceBase, cid: Int) {
+        val sftpToken = java.util.UUID.randomUUID().toString()
+        val callback =
+            object : com.android.virtualization.debian.aidl.ISftpServerCallback.Stub() {
+                @RequiresNoPermission
+                override fun onSftpServerStarted(port: Int) {
+                    handleSftpServerStarted(port, cid, sftpToken)
+                }
+
+                @RequiresNoPermission
+                override fun onSftpServerFailed(reason: String) {
+                    Log.e(TAG, "SFTP server failed to start: $reason")
+                }
+            }
+
+        try {
+            debianService.startSftpServer(sftpToken, callback)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to call startSftpServer", e)
+        }
+    }
+
+    private fun handleSftpServerStarted(port: Int, cid: Int, sftpToken: String) {
+        Log.d(TAG, "SFTP server started successfully on port ${port.toUInt()}")
+        scope.launch(Dispatchers.IO) {
+            var fd: java.io.FileDescriptor? = null
+            try {
+                Log.d(TAG, "Connecting to SFTP server on port ${port.toUInt()}...")
+                fd = Os.socket(OsConstants.AF_VSOCK, OsConstants.SOCK_STREAM, /* protocol= */ 0)
+                val address = VmSocketAddress(port, cid)
+                Os.connect(fd, address)
+
+                // Authenticate by transmitting the security token
+                val stream = FileOutputStream(fd)
+                stream.write((sftpToken + "\n").toByteArray(Charsets.UTF_8))
+                stream.flush()
+                Log.d(TAG, "SFTP connection authenticated successfully")
+
+                // TODO(b/512201480): Pass the socket file descriptor to the JNI SFTP client.
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to connect to SFTP server", e)
+            } finally {
+                // TODO(b/512201480): Remove when we actually start the SFTP client. This is just
+                // cleaning up unused fd's for now.
+                closeSocketFd(fd)
+            }
+        }
+    }
+
+    private fun closeSocketFd(fd: java.io.FileDescriptor?) {
+        if (fd != null && fd.valid()) {
+            try {
+                Os.close(fd)
+                Log.d(TAG, "SFTP connection closed")
+            } catch (e: Exception) {
+                Log.e(TAG, "Error closing vsock socket", e)
+            }
+        }
     }
 
     companion object {
