@@ -777,20 +777,33 @@ public class VirtualMachineCustomImageConfig {
     @Hide
     public static final class UsbConfig {
         private static final String KEY_USE_CONTROLLER = "use_controller";
+        private static final String KEY_DEVICES = "devices";
         public final boolean controller;
+        @Nullable public final String[] devices;
+
+        public UsbConfig(boolean controller, @Nullable String[] devices) {
+            this.controller = controller;
+            this.devices = devices;
+        }
 
         public UsbConfig(boolean controller) {
-            this.controller = controller;
+            this(controller, null);
         }
 
         public boolean getUsbController() {
             return this.controller;
         }
 
+        @Nullable
+        public String[] getDevices() {
+            return this.devices;
+        }
+
         android.system.virtualizationservice.UsbConfig toParceclable() {
             android.system.virtualizationservice.UsbConfig parcelable =
                     new android.system.virtualizationservice.UsbConfig();
             parcelable.controller = this.controller;
+            parcelable.devices = this.devices;
             return parcelable;
         }
 
@@ -800,18 +813,26 @@ public class VirtualMachineCustomImageConfig {
             }
             Builder builder = new Builder();
             builder.setController(pb.getBoolean(KEY_USE_CONTROLLER));
+            String[] devices = pb.getStringArray(KEY_DEVICES);
+            if (devices != null) {
+                builder.setDevices(devices);
+            }
             return builder.build();
         }
 
         private PersistableBundle toPersistableBundle() {
             PersistableBundle pb = new PersistableBundle();
             pb.putBoolean(KEY_USE_CONTROLLER, this.controller);
+            if (this.devices != null) {
+                pb.putStringArray(KEY_DEVICES, this.devices);
+            }
             return pb;
         }
 
         @Hide
         public static class Builder {
             private boolean useController = false;
+            @Nullable private String[] devices;
 
             @Hide
             public Builder() {}
@@ -823,8 +844,14 @@ public class VirtualMachineCustomImageConfig {
             }
 
             @Hide
+            public Builder setDevices(@Nullable String[] devices) {
+                this.devices = devices;
+                return this;
+            }
+
+            @Hide
             public UsbConfig build() {
-                return new UsbConfig(useController);
+                return new UsbConfig(useController, devices);
             }
         }
     }
