@@ -75,6 +75,15 @@ pub enum CompOsType {
     OdRefresh,
 }
 
+impl CompOsType {
+    fn vm_profile_name(&self) -> String {
+        match self {
+            Self::Dex2Oat => "CompOS_Dex2Oat".to_string(),
+            Self::OdRefresh => "CompOs_OdRefresh".to_string(),
+        }
+    }
+}
+
 /// Parameters to be used when creating a virtual machine instance.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VmParameters {
@@ -170,6 +179,7 @@ impl ComposClient {
             memoryMib: parameters.memory_mib.unwrap_or(0), // 0 means use the default
             cpuOptions: cpu_options,
             customConfig: custom_config,
+            profileName: Some(parameters.compos_type.vm_profile_name()),
             ..Default::default()
         });
 
