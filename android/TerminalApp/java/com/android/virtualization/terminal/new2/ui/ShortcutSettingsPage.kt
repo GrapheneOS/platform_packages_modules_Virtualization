@@ -209,7 +209,7 @@ fun ShortcutEntryItem(
         if (entry.mode == ShortcutMode.CUSTOM) entry.customKey else entry.action.defaultKey
     val comboString = comboToShow?.toString() ?: ""
 
-    ListItem(
+    SettingsListItem(
         headlineContent = {
             Text(
                 text = stringResource(entry.action.resId),
