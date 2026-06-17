@@ -41,6 +41,7 @@
 #include <sys/statvfs.h>
 #include <sys/sysinfo.h>
 #include <sys/system_properties.h>
+#include <sys/utsname.h>
 
 #include <chrono>
 #include <condition_variable>
@@ -235,6 +236,17 @@ Result<void> start_test_service() {
             }
 
             return ScopedAStatus::ok();
+        }
+
+        ScopedAStatus getKernelRelease(std::string* out) override {
+            struct utsname uts;
+            if (uname(&uts) == 0) {
+                *out = uts.release;
+                return ScopedAStatus::ok();
+            } else {
+                return ScopedAStatus::fromServiceSpecificErrorWithMessage(-1,
+                                                                          "Failed to call uname");
+            }
         }
 
         ScopedAStatus insecurelyExposeVmInstanceSecret(std::vector<uint8_t>* out) override {
@@ -673,6 +685,12 @@ Result<void> start_test_service() {
                 return ScopedAStatus::fromExceptionCodeWithMessage(EX_SERVICE_SPECIFIC,
                                                                    "not available before SDK 37");
             }
+        }
+
+        ScopedAStatus hasCpufreqPolicy0(bool* out) override {
+            const char* path = "/sys/devices/system/cpu/cpufreq/policy0";
+            *out = std::filesystem::exists(path);
+            return ScopedAStatus::ok();
         }
 
     private:

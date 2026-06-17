@@ -178,4 +178,14 @@ interface ITestService {
      * @param target_state The target storage state to wait for.
      */
     void waitForStorageState(int target_state);
+
+    /**
+     * Returns true if /sys/devices/system/cpu/cpufreq/policy0 directory exists.
+     */
+    boolean hasCpufreqPolicy0();
+
+    /**
+     * Returns the kernel release of the VM.
+     */
+    String getKernelRelease();
 }
