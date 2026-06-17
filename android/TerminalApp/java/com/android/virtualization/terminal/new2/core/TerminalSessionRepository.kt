@@ -28,6 +28,23 @@ object TerminalSessionRepository {
     private val _sessions = MutableStateFlow<List<TerminalSession>>(emptyList())
     val sessions: StateFlow<List<TerminalSession>> = _sessions.asStateFlow()
 
+    private val _windowTabCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
+
+    fun updateTabCount(windowId: String, count: Int) {
+        Log.d("TerminalSessionRepo", "updateTabCount: windowId=$windowId, count=$count")
+        val current = _windowTabCounts.value.toMutableMap()
+        if (count > 0) {
+            current[windowId] = count
+        } else {
+            current.remove(windowId)
+        }
+        _windowTabCounts.value = current
+    }
+
+    fun totalTabCount(): Int {
+        return _windowTabCounts.value.values.sum()
+    }
+
     /** Adds a new terminal session for a window and returns its ID. */
     fun addSession(windowId: String): String {
         val newSession = TerminalSession(windowId = windowId)
