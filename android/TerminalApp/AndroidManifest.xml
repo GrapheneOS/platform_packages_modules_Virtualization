@@ -111,6 +111,11 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Run VM instances" />
         </service>
+        <activity
+            android:name=".WaylandActivity"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:theme="@style/VmTerminalAppTheme" />
     </application>
 
 </manifest>
