@@ -20,9 +20,9 @@ rust_defaults {
         "libhw_timeout_multiplier",
         "libnum_traits",
         "libprotobuf",
-        "librustutils",
         "libminijail_rust",
         "libvmclient",
+        "librustutils",
         "libplatformproperties_rust",
     ],
     shared_libs: [
@@ -38,6 +38,9 @@ rust_library {
     apex_available: [
         "com.android.compos",
     ],
+    rustlibs: [
+        "libcompos_wrappers",
+    ],
 }
 
 rust_library {
@@ -45,7 +48,10 @@ rust_library {
     crate_name: "compos_common_with_mocks",
     defaults: ["libcompos_common_defaults"],
     cfgs: ["test"],
-    rustlibs: ["libmockall"],
+    rustlibs: [
+        "libcompos_wrappers_with_mocks",
+        "libmockall",
+    ],
 }
 
 rust_protobuf {

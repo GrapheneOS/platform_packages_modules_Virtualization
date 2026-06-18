@@ -21,8 +21,14 @@ pub mod compos_client;
 pub mod odrefresh;
 pub mod timeouts;
 
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use compos_client::{CompOsType, VmParameters};
+#[cfg(not(test))]
+use compos_wrappers::system_properties;
+#[cfg(test)]
+use compos_wrappers_with_mocks::mock_system_properties as system_properties;
+use log::info;
+use std::str::FromStr;
 
 /// The magic word that is prepended to the sha256 of the secure compilation manifest
 /// before signing and signature verification.
@@ -95,4 +101,33 @@ pub fn get_vm_config_path(vm_parameters: &VmParameters, has_system_ext: bool) ->
         }
         .to_owned()),
     }
+}
+
+/// Returns the memory size (in MiB) configured for the CompOS VM.
+///
+/// This reads the configuration from system properties (with a default of 800 MiB)
+/// and applies any vendor adjustments.
+pub fn compos_memory_mib() -> Result<i32> {
+    // Enough memory to complete compilation in the VM, for older versions of ART that don't set the
+    // property explicitly.
+    const DEFAULT_MEMORY_MIB: u32 = 800;
+
+    let art_requested_mib =
+        read_property("composd.vm.art.memory_mib.config")?.unwrap_or(DEFAULT_MEMORY_MIB);
+
+    let vm_adjustment_mib = read_property("composd.vm.vendor.memory_mib.config")?.unwrap_or(0);
+
+    info!(
+        "Compilation VM memory: ART requests {art_requested_mib} MiB, \
+        VM adjust is {vm_adjustment_mib}"
+    );
+    art_requested_mib
+        .checked_add_signed(vm_adjustment_mib)
+        .and_then(|x| x.try_into().ok())
+        .context("Invalid vm memory adjustment")
+}
+
+fn read_property<T: FromStr>(name: &str) -> Result<Option<T>> {
+    let str = system_properties::read(name).context("Failed to read {name}")?;
+    str.map(|s| s.parse().map_err(|_| anyhow!("Invalid {name}: {s}"))).transpose()
 }
