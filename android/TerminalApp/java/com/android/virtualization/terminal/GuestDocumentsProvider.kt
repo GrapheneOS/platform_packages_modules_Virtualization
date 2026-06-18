@@ -25,12 +25,42 @@ import android.provider.DocumentsContract
 import android.provider.DocumentsProvider
 import android.util.Log
 import com.android.system.virtualmachine.flags.Flags
+import com.android.virtualization.terminal.new2.core.VmController
 import java.io.FileNotFoundException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
+/**
+ * Implements the [DocumentsProvider] to serve the guest VM's filesystem to the DocumentsUI.
+ *
+ * This class retrieves the active [SftpClient] dynamically from [VmController] to execute queries.
+ * The client's lifecycle and resource cleanup are managed by the VM lifecycle controllers.
+ *
+ * Override methods like [queryRoots], [queryDocument], and [queryChildDocuments] are invoked by the
+ * framework on arbitrary Binder threads. File streaming operations, like [openDocument], must
+ * offload heavy network and JNI disk I/O to background worker threads or coroutine dispatchers to
+ * avoid blocking the Binder thread pool.
+ */
 class GuestDocumentsProvider : DocumentsProvider() {
+
+    private val providerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     override fun onCreate(): Boolean {
         Log.d(TAG, "GuestDocumentsProvider onCreate")
+        val ctx = context ?: return true
+
+        // Observe the SFTP client changes and notify the system that the roots have changed.
+        providerScope.launch {
+            VmController.sftpClient.collect { client ->
+                Log.d(TAG, "SFTP client state changed: $client. Notifying provider roots changed.")
+                ctx.contentResolver.notifyChange(
+                    DocumentsContract.buildRootsUri(Constants.GUEST_DOCUMENTS_PROVIDER_AUTHORITY),
+                    null,
+                )
+            }
+        }
         return true
     }
 
@@ -115,6 +145,8 @@ class GuestDocumentsProvider : DocumentsProvider() {
         private const val TAG = "GuestDocumentsProvider"
         private const val ROOT_ID = "guest_root"
         private const val ROOT_DOCUMENT_ID = "root"
+
+        private fun getSftpClient(): SftpClient? = VmController.getSftpClient()
 
         private val DEFAULT_ROOT_PROJECTION =
             arrayOf(

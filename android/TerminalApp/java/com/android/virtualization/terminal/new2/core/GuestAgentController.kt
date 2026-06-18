@@ -17,18 +17,17 @@ package com.android.virtualization.terminal.new2.core
 
 import android.annotation.RequiresNoPermission
 import android.content.Context
-import android.system.Os
-import android.system.OsConstants
-import android.system.VmSocketAddress
+import android.os.ParcelFileDescriptor
 import android.system.virtualizationcommon.IGuestAgent
+import android.system.virtualmachine.VirtualMachine
 import android.util.Log
 import com.android.virtualization.debian.aidl.IDebianService
 import com.android.virtualization.terminal.ClipboardController
 import com.android.virtualization.terminal.DebianService
 import com.android.virtualization.terminal.DebianServiceBase
 import com.android.virtualization.terminal.PortsStateManager
+import com.android.virtualization.terminal.SftpClient
 import com.android.virtualization.terminal.StorageBalloonWorker
-import java.io.FileOutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,6 +59,9 @@ class GuestAgentController(
     private var clipboardController: ClipboardController? = null
     private val portsStateManager = PortsStateManager.getInstance(context)
 
+    private val _sftpClient = MutableStateFlow<SftpClient?>(null)
+    val sftpClient: StateFlow<SftpClient?> = _sftpClient.asStateFlow()
+
     private val _ports = MutableStateFlow<List<OpenPort>>(emptyList())
     val ports: StateFlow<List<OpenPort>> = _ports.asStateFlow()
 
@@ -70,7 +72,7 @@ class GuestAgentController(
             }
         }
 
-    suspend fun start(cid: Int, guestAgent: IGuestAgent, service: IDebianService) {
+    suspend fun start(vm: VirtualMachine, guestAgent: IGuestAgent, service: IDebianService) {
         Log.d(TAG, "Starting guest agent controller with AIDL")
 
         if (!aidlGuestAgent) {
@@ -82,12 +84,12 @@ class GuestAgentController(
             stop()
         }
         debianService =
-            DebianService(context, scope, cid, guestAgent, service).also {
+            DebianService(context, scope, vm.cid, guestAgent, service).also {
                 it.startStreamingLogs("journald")
                 it.startStreamingLogs("syslog")
                 it.startStreamingLogs("dmesg")
                 StorageBalloonWorker.start(context, it)
-                startSftpServer(it, cid)
+                startSftpServer(it, vm)
             }
 
         clipboardController = ClipboardController(context, service)
@@ -100,6 +102,9 @@ class GuestAgentController(
         portsStateManager.unregisterListener(portsListener)
         clipboardController?.onDestroy()
         clipboardController = null
+        val client = _sftpClient.value
+        _sftpClient.value = null
+        client?.close()
         val service = debianService
         debianService = null
         service?.let { it.stop() }
@@ -163,13 +168,13 @@ class GuestAgentController(
         _ports.value = openPorts
     }
 
-    private fun startSftpServer(debianService: DebianServiceBase, cid: Int) {
+    private fun startSftpServer(debianService: DebianServiceBase, vm: VirtualMachine) {
         val sftpToken = java.util.UUID.randomUUID().toString()
         val callback =
             object : com.android.virtualization.debian.aidl.ISftpServerCallback.Stub() {
                 @RequiresNoPermission
                 override fun onSftpServerStarted(port: Int) {
-                    handleSftpServerStarted(port, cid, sftpToken)
+                    handleSftpServerStarted(port, vm, sftpToken, debianService)
                 }
 
                 @RequiresNoPermission
@@ -185,40 +190,45 @@ class GuestAgentController(
         }
     }
 
-    private fun handleSftpServerStarted(port: Int, cid: Int, sftpToken: String) {
+    private fun handleSftpServerStarted(
+        port: Int,
+        vm: VirtualMachine,
+        sftpToken: String,
+        startedService: DebianServiceBase,
+    ) {
         Log.d(TAG, "SFTP server started successfully on port ${port.toUInt()}")
         scope.launch(Dispatchers.IO) {
-            var fd: java.io.FileDescriptor? = null
+            var pfd: ParcelFileDescriptor? = null
+            var client: SftpClient? = null
             try {
                 Log.d(TAG, "Connecting to SFTP server on port ${port.toUInt()}...")
-                fd = Os.socket(OsConstants.AF_VSOCK, OsConstants.SOCK_STREAM, /* protocol= */ 0)
-                val address = VmSocketAddress(port, cid)
-                Os.connect(fd, address)
+                // vsock ports are unsigned 32-bit integers. Since Java/Kotlin Int is signed,
+                // we represent it as a Long and mask it to treat it as unsigned.
+                val unsignedPort = port.toLong() and 0xFFFFFFFFL
+                pfd = vm.connectVsock(unsignedPort)
 
-                // Authenticate by transmitting the security token
-                val stream = FileOutputStream(fd)
-                stream.write((sftpToken + "\n").toByteArray(Charsets.UTF_8))
-                stream.flush()
-                Log.d(TAG, "SFTP connection authenticated successfully")
+                client = SftpClient(pfd, sftpToken)
+                pfd = null // Ownership transferred to SftpClient
 
-                // TODO(b/512201480): Pass the socket file descriptor to the JNI SFTP client.
+                // Switch back to the control thread (which scope runs on) to safely modify
+                // state and prevent races with stop() or VM restarts, maintaining the
+                // single-threaded event loop model.
+                withContext(scope.coroutineContext) {
+                    if (debianService === startedService) {
+                        val oldClient = _sftpClient.value
+                        _sftpClient.value = client
+                        client = null // Registered successfully, prevent closing in finally
+                        oldClient?.close()
+                        Log.d(TAG, "SFTP connection established and registered")
+                    } else {
+                        Log.w(TAG, "VM instance changed, closing stale SFTP client")
+                    }
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to connect to SFTP server", e)
             } finally {
-                // TODO(b/512201480): Remove when we actually start the SFTP client. This is just
-                // cleaning up unused fd's for now.
-                closeSocketFd(fd)
-            }
-        }
-    }
-
-    private fun closeSocketFd(fd: java.io.FileDescriptor?) {
-        if (fd != null && fd.valid()) {
-            try {
-                Os.close(fd)
-                Log.d(TAG, "SFTP connection closed")
-            } catch (e: Exception) {
-                Log.e(TAG, "Error closing vsock socket", e)
+                pfd?.close()
+                client?.close()
             }
         }
     }

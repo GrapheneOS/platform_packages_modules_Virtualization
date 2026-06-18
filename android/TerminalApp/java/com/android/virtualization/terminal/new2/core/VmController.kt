@@ -40,6 +40,7 @@ import com.android.virtualization.terminal.InstalledImage
 import com.android.virtualization.terminal.InstalledImage.Companion.roundUp
 import com.android.virtualization.terminal.Logger
 import com.android.virtualization.terminal.R
+import com.android.virtualization.terminal.SftpClient
 import com.android.virtualization.terminal.new2.ui.main.SettingsViewModel
 import com.android.virtualization.terminal.new2.util.LoggingMutableStateFlow
 import java.io.IOException
@@ -114,6 +115,16 @@ object VmController {
                 initialValue = emptyList(),
             )
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val sftpClient: StateFlow<SftpClient?> =
+        _guestAgentController
+            .flatMapLatest { controller -> controller?.sftpClient ?: flowOf(null) }
+            .stateIn(
+                scope = repositoryScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = null,
+            )
+
     @Volatile
     var virtualMachine: VirtualMachine? = null
         private set
@@ -170,6 +181,10 @@ object VmController {
 
     fun shutdownVm() {
         repositoryScope.launch { _guestAgentController.value?.shutdownVm() }
+    }
+
+    fun getSftpClient(): SftpClient? {
+        return sftpClient.value
     }
 
     fun setMemoryBalloonPercent(percent: Int) {
@@ -735,7 +750,7 @@ private class VmCallback(private val context: Context, private val vmName: Strin
             }
 
             val (guestAgent, debianService, cid) = result.getOrThrow()
-            VmController._guestAgentController.value?.start(cid, guestAgent, debianService)
+            VmController._guestAgentController.value?.start(vm, guestAgent, debianService)
             Log.d(TAG, "Guest agent ready")
         }
     }
