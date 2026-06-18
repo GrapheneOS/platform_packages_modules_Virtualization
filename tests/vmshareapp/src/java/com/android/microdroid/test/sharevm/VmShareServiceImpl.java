@@ -350,5 +350,15 @@ public class VmShareServiceImpl extends Service {
         public String startUdsClientAndGetData() {
             throw new UnsupportedOperationException("Not supported");
         }
+
+        @Override
+        public boolean hasCpufreqPolicy0() throws RemoteException {
+            return mServiceInVm.hasCpufreqPolicy0();
+        }
+
+        @Override
+        public String getKernelRelease() throws RemoteException {
+            return mServiceInVm.getKernelRelease();
+        }
     }
 }

@@ -46,7 +46,6 @@ import android.system.virtualizationservice.DeviceAssignmentConfig;
 import android.system.virtualizationservice.DiskImage;
 import android.system.virtualizationservice.Partition;
 import android.system.virtualizationservice.SharedPath;
-import android.system.virtualizationservice.UsbConfig;
 import android.system.virtualizationservice.VirtualMachineAppConfig;
 import android.system.virtualizationservice.VirtualMachinePayloadConfig;
 import android.system.virtualizationservice.VirtualMachineRawConfig;
@@ -876,12 +875,7 @@ public final class VirtualMachineConfig {
         config.balloon = customImageConfig.useAutoMemoryBalloon();
         config.usbConfig =
                 Optional.ofNullable(customImageConfig.getUsbConfig())
-                        .map(
-                                uc -> {
-                                    UsbConfig usbConfig = new UsbConfig();
-                                    usbConfig.controller = uc.getUsbController();
-                                    return usbConfig;
-                                })
+                        .map(uc -> uc.toParceclable())
                         .orElse(null);
         config.smbiosOptions =
                 Optional.ofNullable(customImageConfig.getSmbiosOptions())

@@ -15,7 +15,7 @@
 service virtualizationservice /apex/com.android.virt/bin/virtualizationservice
     class main
     user system
-    group system
+    group system usb
     disabled
     oneshot
     interface aidl android.system.virtualizationservice

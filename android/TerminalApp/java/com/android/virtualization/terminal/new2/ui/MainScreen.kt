@@ -747,15 +747,14 @@ private fun rememberAdjustedToolbarBg(): Color {
     return remember(activeTabBg, systemSurface, isWindowFocused) {
         val activeLuminance = activeTabBg.luminance()
         val surfaceLuminance = systemSurface.luminance()
-        val contrastDiff = kotlin.math.abs(activeLuminance - surfaceLuminance)
+        val lighter = kotlin.math.max(activeLuminance, surfaceLuminance)
+        val darker = kotlin.math.min(activeLuminance, surfaceLuminance)
+        val contrastRatio = (lighter + 0.05f) / (darker + 0.05f)
 
-        // The contrast detection threshold (based on luminance difference) between the active tab
-        // background and the system surface color.
-        // If the luminance difference is smaller than this threshold, we apply artificial color
+        // The contrast ratio threshold between the active tab background and the system surface.
+        // If the contrast ratio is lower than this threshold, we apply artificial color
         // blending to secure distinct contrast.
-        // Adjusted to 0.12f (20% lower than the original 0.15f) for a better balance of usability
-        // and readability.
-        val contrastThreshold = 0.12f
+        val contrastThreshold = 1.22f
 
         // The blending ratio based on the window focus state.
         // When the window is focused (active), a higher blend ratio (0.16f) is applied to ensure
@@ -765,7 +764,7 @@ private fun rememberAdjustedToolbarBg(): Color {
         // 20%.
         val blendAmount = if (isWindowFocused) 0.16f else 0.064f
 
-        if (contrastDiff < contrastThreshold) {
+        if (contrastRatio < contrastThreshold) {
             if (activeLuminance > 0.5f) {
                 systemSurface.blend(Color.Black, blendAmount)
             } else {

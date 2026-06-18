@@ -57,13 +57,6 @@ flag {
 }
 
 flag {
-  name: "terminal_newui_jetpack"
-  namespace: "virtualization"
-  description: "Flag used to guard the new implementation of the terminal app using jetpack compose"
-  bug: "448356313"
-}
-
-flag {
   name: "terminal_wayland_bridge"
   namespace: "virtualization"
   description: "Flag for wayland-bridge integration in terminal"
@@ -89,4 +82,11 @@ flag {
   namespace: "virtualization"
   description: "Flag for backup and restore support in terminal"
   bug: "524394572"
+}
+
+flag {
+  name: "guest_file_sharing"
+  namespace: "virtualization"
+  description: "Flag for sharing guest VM files with Android host"
+  bug: "524272454"
 }
