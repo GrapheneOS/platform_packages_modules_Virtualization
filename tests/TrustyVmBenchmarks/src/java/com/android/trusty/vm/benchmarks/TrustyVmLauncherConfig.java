@@ -19,15 +19,18 @@ package com.android.trusty.vm.benchmarks;
 /** Configuration for launching a VM */
 public class TrustyVmLauncherConfig {
     public final String kernelPath;
+    public final String rpcServiceConfigPath;
     public final String vmName;
 
-    public TrustyVmLauncherConfig(String kernelPath, String vmName) {
+    public TrustyVmLauncherConfig(String kernelPath, String rpcServiceConfigPath, String vmName) {
         this.kernelPath = kernelPath;
+        this.rpcServiceConfigPath = rpcServiceConfigPath;
         this.vmName = vmName;
     }
 
     public static final TrustyVmLauncherConfig SECURITY_VM =
             new TrustyVmLauncherConfig(
                     "/data/local/tmp/trusty_vm/trusty_security_vm.elf",
+                    "/data/local/tmp/trusty_vm/security_vm_rpc_service_config.json",
                     "trusty_security_vm");
 }
