@@ -40,6 +40,7 @@
           fontFamily: 'monospace'
       });
       const fitAddon = new FitAddon.FitAddon();
+      window.term = term;
       term.loadAddon(fitAddon);
       term.open(document.getElementById('terminal'));
       term.focus();
@@ -75,5 +76,6 @@
           window.ConsoleApp.onTerminalReady();
       }
     </script>
+    <script src="js/autofocus_fix.js"></script>
   </body>
 </html>
