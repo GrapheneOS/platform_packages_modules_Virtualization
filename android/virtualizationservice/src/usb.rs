@@ -19,7 +19,7 @@ use anyhow::{Result, anyhow};
 use binder::ParcelFileDescriptor;
 use log::{error, info, warn};
 use std::collections::{HashMap, HashSet};
-use std::fs::{OpenOptions, read_dir, read_to_string};
+use std::fs::{OpenOptions, read_dir};
 use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -67,39 +67,86 @@ pub fn parse_vid_pid(spec: &str) -> Result<(u16, u16), String> {
     Ok((vid, pid))
 }
 
-/// Common helper to scan /sys/bus/usb/devices and return the matched device node path.
+/// NOTE: Reading from sysfs is blocked by SELinux since USB device directories in sysfs
+/// are labeled as generic `sysfs` type. Granting broad `read` access to the generic `sysfs`
+/// type to the `virtualizationservice` domain is strictly forbidden by system-wide `neverallow`
+/// rules to prevent exposing all other hardware attributes. Scanning devfs (/dev/bus/usb)
+/// and parsing descriptors bypasses this restriction safely, as the process runs with
+/// GID 1018 (usb) and matches the `usb_device` SELinux type which has narrower policy limits.
 fn scan_sysfs_usb_devices<F>(mut matcher: F) -> Result<Option<(u16, u16, PathBuf)>>
 where
     F: FnMut(&Path, u16, u16) -> bool,
 {
-    let sysfs = Path::new("/sys/bus/usb/devices");
-    let entries = match read_dir(sysfs) {
+    let dev_usb = Path::new("/dev/bus/usb");
+    info!("scan_sysfs_usb_devices: scanning devfs {}", dev_usb.display());
+    let bus_entries = match read_dir(dev_usb) {
         Ok(e) => e,
-        Err(_) => return Ok(None),
+        Err(e) => {
+            info!("scan_sysfs_usb_devices: read_dir({}) failed: {}", dev_usb.display(), e);
+            return Ok(None);
+        }
     };
 
-    for entry in entries.flatten() {
-        let ep = entry.path();
-        let fname = entry.file_name();
-        let ns = fname.to_string_lossy();
-        if ns.contains(':') || ns.starts_with("usb") {
+    for bus_entry in bus_entries.flatten() {
+        let bus_path = bus_entry.path();
+        let bus_name = bus_entry.file_name();
+        let bus_s = bus_name.to_string_lossy();
+        info!("scan_sysfs_usb_devices: checking bus: {}", bus_s);
+        if bus_s.len() != 3 || !bus_s.chars().all(|c| c.is_ascii_digit()) {
             continue;
         }
 
-        let Ok(rv) = read_to_string(ep.join("idVendor")) else { continue };
-        let Ok(rp) = read_to_string(ep.join("idProduct")) else { continue };
-        let Ok(vid) = u16::from_str_radix(rv.trim(), 16) else { continue };
-        let Ok(pid) = u16::from_str_radix(rp.trim(), 16) else { continue };
+        let dev_entries = match read_dir(&bus_path) {
+            Ok(e) => e,
+            Err(e) => {
+                info!("scan_sysfs_usb_devices: read_dir({}) failed: {}", bus_path.display(), e);
+                continue;
+            }
+        };
 
-        if matcher(&ep, vid, pid) {
-            let Ok(bus_s) = read_to_string(ep.join("busnum")) else { continue };
-            let Ok(dev_s) = read_to_string(ep.join("devnum")) else { continue };
-            let Ok(bus) = bus_s.trim().parse::<u32>() else { continue };
-            let Ok(dev) = dev_s.trim().parse::<u32>() else { continue };
-            let dev_path = PathBuf::from(format!("/dev/bus/usb/{bus:03}/{dev:03}"));
-            return Ok(Some((vid, pid, dev_path)));
+        for dev_entry in dev_entries.flatten() {
+            let dev_path = dev_entry.path();
+            let dev_name = dev_entry.file_name();
+            let dev_s = dev_name.to_string_lossy();
+            info!("scan_sysfs_usb_devices: checking dev: {}", dev_s);
+            if dev_s.len() != 3 || !dev_s.chars().all(|c| c.is_ascii_digit()) {
+                continue;
+            }
+
+            let mut file = match std::fs::File::open(&dev_path) {
+                Ok(f) => f,
+                Err(e) => {
+                    info!(
+                        "scan_sysfs_usb_devices: failed to open devnode {}: {}",
+                        dev_path.display(),
+                        e
+                    );
+                    continue;
+                }
+            };
+
+            use std::io::Read;
+            let mut buf = [0u8; 12];
+            if let Err(e) = file.read_exact(&mut buf) {
+                info!(
+                    "scan_sysfs_usb_devices: failed to read descriptor for {}: {}",
+                    dev_path.display(),
+                    e
+                );
+                continue;
+            }
+
+            let vid = u16::from_le_bytes([buf[8], buf[9]]);
+            let pid = u16::from_le_bytes([buf[10], buf[11]]);
+            info!("scan_sysfs_usb_devices: parsed dev {} vid:pid {:04x?}:{:04x?}", dev_s, vid, pid);
+
+            if matcher(&dev_path, vid, pid) {
+                info!("scan_sysfs_usb_devices: matched specs for {}", dev_path.display());
+                return Ok(Some((vid, pid, dev_path)));
+            }
         }
     }
+    info!("scan_sysfs_usb_devices: scan finished, no match found");
     Ok(None)
 }
 
@@ -255,13 +302,19 @@ fn handle_netlink_packet(usb_state: &Arc<Mutex<UsbState>>, pkt: &[u8]) {
         return;
     }
 
-    let sysdir =
-        PathBuf::from("/sys").join(uevent.devpath.strip_prefix("/").unwrap_or(&uevent.devpath));
-
-    let Ok(rv) = read_to_string(sysdir.join("idVendor")) else { return };
-    let Ok(rp) = read_to_string(sysdir.join("idProduct")) else { return };
-    let Ok(vid) = u16::from_str_radix(rv.trim(), 16) else { return };
-    let Ok(pid) = u16::from_str_radix(rp.trim(), 16) else { return };
+    // Parse the VID/PID from the UEvent "PRODUCT" environment variable (format: "vid/pid/release")
+    // directly instead of querying sysfs, avoiding EACCES due to SELinux sysfs neverallow
+    // restrictions.
+    let product_env = match uevent.env.get("PRODUCT") {
+        Some(p) => p,
+        None => return,
+    };
+    let parts: Vec<&str> = product_env.split('/').collect();
+    if parts.len() < 2 {
+        return;
+    }
+    let Ok(vid) = u16::from_str_radix(parts[0], 16) else { return };
+    let Ok(pid) = u16::from_str_radix(parts[1], 16) else { return };
 
     let cids: Vec<Cid> = {
         let usb_state_guard = usb_state.lock().unwrap();

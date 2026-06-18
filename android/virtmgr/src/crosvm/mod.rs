@@ -1302,11 +1302,30 @@ impl VmInstance {
     }
 
     pub fn attach_usb_device_fd(&self, device_fd: &ParcelFileDescriptor) -> Result<()> {
-        let cloned = device_fd.as_ref().try_clone()?;
-        let dev_path = PathBuf::from(format!("/proc/self/fd/{}", cloned.as_raw_fd()));
-        info!("attach_usb_device_fd: dev_path={}", dev_path.display());
+        let raw_fd = device_fd.as_raw_fd();
+        // crosvm's validate_raw_fd rejects FDs with FD_CLOEXEC set (binder ParcelFileDescriptor
+        // sets it). We must call libc::dup(2) which clears the CLOEXEC flag on the duplicated
+        // FD, allowing the validation inside crosvm to pass.
+        // SAFETY: raw_fd is valid and dup(2) has no side effects other than allocating a new FD.
+        let dup_fd = unsafe { libc::dup(raw_fd) };
+        if dup_fd < 0 {
+            bail!("dup({raw_fd}) failed: {}", std::io::Error::last_os_error());
+        }
+        // SAFETY: dup_fd is successfully allocated and we wrap it to own the resource.
+        let owned_dup = unsafe { OwnedFd::from_raw_fd(dup_fd) };
+        let dev_path = PathBuf::from(format!("/proc/self/fd/{}", owned_dup.as_raw_fd()));
+        info!(
+            "attach_usb_device_fd: socket={} dev_path={} (orig fd={raw_fd})",
+            self.crosvm_control_socket_path.display(),
+            dev_path.display()
+        );
         let result = vm_control::client::do_usb_attach(&self.crosvm_control_socket_path, &dev_path)
             .map_err(|e| anyhow!("do_usb_attach error: {e:?}"))?;
+        // Explicitly drop owned_dup here to extend the duplicated FD lifetime until
+        // do_usb_attach (which is synchronous) finishes executing. If not explicitly dropped,
+        // Rust's NLL optimization might close the FD before do_usb_attach opens the procfs path,
+        // resulting in EBADF.
+        drop(owned_dup);
         match result {
             vm_control::UsbControlResult::Ok { port } => {
                 info!("USB attached at port {port}");
