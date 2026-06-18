@@ -18,6 +18,10 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="app_name" msgid="5597111707986572208">"ටර්මිනලය"</string>
     <string name="action_settings" msgid="5729342767795123227">"සැකසීම්"</string>
+    <string name="more_options" msgid="5942878249887673034">"තවත් විකල්ප"</string>
+    <string name="action_new_window" msgid="3841978986190779743">"නව කවුළුව"</string>
+    <string name="font_decrease" msgid="6406239424408858375">"අඩු කරන්න"</string>
+    <string name="font_increase" msgid="3229735533537314957">"වැඩි කරන්න"</string>
     <string name="permission_dlg_title_required" msgid="7330907054330473886">"අවසරය අවශ්‍යයි"</string>
     <string name="permission_dlg_message_required" msgid="7912498378440483592">"ටර්මිනලයට නිවැරදිව ක්‍රියා කිරීමට පහත අවසර අවශ්‍ය වේ: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
     <string name="permission_snkbar_message_missing" msgid="4744825588569702643">"පහත අවසර මඟ හැරී ඇත. සැකසීම් තුළ ඒවා ලබා දෙන්න: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
@@ -126,11 +130,17 @@
     <string name="settings_port_auto_forward_title" msgid="6137595987731540055">"සියලු තොටවල් ස්වයංක්‍රීයව යොමු කරන්න"</string>
     <string name="settings_port_auto_forward_summary" msgid="5612315113900737152">"VM වෙතින් සියලු තොට ඉල්ලීම් ස්වයංක්‍රීයව යොමු කරන්න. මෙය සබල කිරීමෙන් ආරක්ෂක අවදානම් ඇති කළ හැකි ය."</string>
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"සැම විටම සියල්ලට ඉඩ දෙන්න"</string>
+    <string name="notif_port_action_allow_once" msgid="486699044304627534">"එක වරක් ඉඩ දෙන්න"</string>
+    <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"සැම විට ඉඩ දෙන්න"</string>
     <string name="notif_port_title_request_multiple" msgid="3748896092335182629">"තොට කිහිපයක් ඉදිරියට ගෙන යාමේ ඉල්ලීම්"</string>
     <string name="notif_port_content_request_multiple" msgid="1685834819880557131">"<xliff:g id="PORTS">%s</xliff:g> තොටවලට ඉඩ දෙන්න ද?"</string>
     <string name="notif_port_action_accept_all" msgid="4938923729699903779">"සියල්ල පිළිගන්න"</string>
     <string name="notif_port_action_deny_all" msgid="857054398025246579">"සියල්ල ප්‍රතික්ෂේප කරන්න"</string>
     <string name="toast_auto_forward_enabled" msgid="8333686042426069651">"සියලු තොටවල් ස්වයංක්‍රීයව යොමු කිරීම සබල කර ඇත. ඔබට මෙය සැකසීම් තුළින් අබල කළ හැකි ය."</string>
+    <string name="dialog_global_forwarding_title" msgid="2020750779587358390">"සියලු යෙදුම්වලට ඉඩ දෙන්න ද?"</string>
+    <string name="dialog_global_forwarding_message" msgid="5311463255054752477">"අප සියලු යෙදුම් සඳහා තොට ඉදිරියට ගෙන යාමට ඉඩ දිය යුතු ද?"</string>
+    <string name="notif_app_port_title" msgid="7188537874284314415">"තොට ඉදිරියට ගෙන යාමේ ඉල්ලීම"</string>
+    <string name="notif_app_port_content" msgid="8662318866459716275">"<xliff:g id="APP_NAME">%1$s</xliff:g> තොටවල් විවෘත කිරීමට උත්සාහ කරමින් සිටියි: <xliff:g id="PORTS">%2$s</xliff:g>. යොමු කිරීමට ඉඩ දෙන්න ද?"</string>
     <string name="settings_recovery_title" msgid="6586840079226383285">"ප්‍රතිසාධනය"</string>
     <string name="settings_recovery_title_reset" msgid="1444631721892180834">"ආරම්භක අනුවාදයට යළි සකසන්න"</string>
     <string name="settings_recovery_dlg_title_reset" msgid="4134032634578348207">"ටර්මිනලය යළි සකසන්න"</string>
@@ -149,13 +159,14 @@
     <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"යෙදීමට, ටර්මිනලය යළි ඇරඹීම කළ යුතු යි."</string>
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"දැන් යළි අරඹන්න"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"පසුව"</string>
-    <string name="settings_theming_title" msgid="3492991542904668500">"තේමා යෙදීම"</string>
-    <string name="settings_theming_dark_title" msgid="2838813019095650400">"අඳුරු තේමාව"</string>
-    <string name="settings_theming_light_title" msgid="802420526965083485">"ආලෝක තේමාව"</string>
+    <string name="settings_theming_title" msgid="2242712905711972020">"පෙනුම"</string>
+    <string name="settings_color_scheme_title" msgid="560655145914883024">"වර්ණ පටිපාටිය"</string>
+    <string name="settings_theming_dark_title" msgid="8197492958796819071">"අඳුරු"</string>
+    <string name="settings_theming_light_title" msgid="7555080555097001973">"ළා පාට"</string>
     <string name="settings_theming_follow_dark" msgid="1950894914514922618">"අඳුරු ප්‍රකාරය සඳහා තෝරාගත් තේමාව භාවිතා කරන්න"</string>
     <string name="settings_theming_follow_light" msgid="9058867046037385530">"ආලෝක ප්‍රකාරය සඳහා තෝරාගත් තේමාව භාවිතා කරන්න"</string>
-    <string name="settings_theming_btn_download" msgid="5198342078664934474">"තවත් තේමා බාගන්න"</string>
-    <string name="settings_theming_download_hint" msgid="2384995866294706745">"Alacritty ආකෘතියෙන් තේමා බාගන්න."</string>
+    <string name="settings_theming_btn_download" msgid="1050707570734079250">"තවත් වර්ණ පටිපාටි බාගන්න"</string>
+    <string name="settings_theming_download_hint" msgid="2857884886104111979">"කරුණාකර Alacritty ආකෘතියෙන් වර්ණ පටිපාටි බාගන්න."</string>
     <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"<xliff:g id="THEME_NAME">%s</xliff:g> තේමාව මකන්න"</string>
     <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"තේමාව මකන්න ද?"</string>
     <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"ඔබට \"<xliff:g id="THEME_NAME">%s</xliff:g>\" තේමාව මැකීමට අවශ්‍ය බව විශ්වාස ද?"</string>
@@ -165,8 +176,17 @@
     <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"සම්මත අඳුරු (පෙර සැකසූ)"</string>
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"සම්මත ආලෝකය (පෙර සැකසූ)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"ටර්මිනල් තේමාව ආයාත කරන්න"</string>
+    <string name="settings_font_title" msgid="4579744964004232627">"අකුරු වර්ගය"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"ෆොන්ට තරම"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"තරම"</string>
+    <!-- no translation found for settings_font_family_title (1649756910991514281) -->
+    <skip />
+    <!-- no translation found for settings_font_family_default (1119292588010069454) -->
+    <skip />
+    <!-- no translation found for settings_font_family_import (3883634207406886713) -->
+    <skip />
+    <!-- no translation found for settings_font_family_dialog_title (8255760172423681075) -->
+    <skip />
     <string name="error_title" msgid="405150657301906598">"ප්‍රතිසාධනය කළ නොහැකි දෝෂය"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"දෝෂයක් වාර්තා කරන්න"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"සැකසීම්"</string>
@@ -174,4 +194,55 @@
     <string name="upgrade_desc" msgid="5082726326034764623">"ඔබ භාවිතා කළ Linux පර්යන්තය යල් පැන ගොස් ඇත. ඉදිරියට යාමට උත්ශ්‍රේණි කරන්න.\nදත්ත <xliff:g id="PATH">/mnt/backup</xliff:g> හි උපස්ථ කරනු ලැබේ"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"උත්ශ්‍රේණි කරන්න"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"මූසික අගුල මුදා හැරීමට Ctrl+Alt ඔබන්න"</string>
+    <string name="menu_new_window" msgid="245070829920623378">"නව කවුළුව"</string>
+    <!-- no translation found for shortcut_settings_title (7159209148509549586) -->
+    <skip />
+    <!-- no translation found for shortcut_mode_disabled (5136711534387461769) -->
+    <skip />
+    <!-- no translation found for shortcut_mode_default (7048398405030829663) -->
+    <skip />
+    <!-- no translation found for shortcut_mode_custom (1081288879685668250) -->
+    <skip />
+    <!-- no translation found for shortcut_action_new_window (4925502560871351358) -->
+    <skip />
+    <!-- no translation found for shortcut_action_new_tab (6306696954514373786) -->
+    <skip />
+    <!-- no translation found for shortcut_action_close_tab (7069948348711565202) -->
+    <skip />
+    <!-- no translation found for shortcut_action_next_tab (8360964304539674534) -->
+    <skip />
+    <!-- no translation found for shortcut_action_prev_tab (8220349979538414966) -->
+    <skip />
+    <!-- no translation found for shortcut_action_open_settings (5057955269853667362) -->
+    <skip />
+    <!-- no translation found for shortcut_action_toggle_display (7477899073562220906) -->
+    <skip />
+    <!-- no translation found for shortcut_action_font_zoom_in (8459476726993752634) -->
+    <skip />
+    <!-- no translation found for shortcut_action_font_zoom_out (8372384275688658740) -->
+    <skip />
+    <!-- no translation found for shortcut_action_font_zoom_reset (7809033519245479398) -->
+    <skip />
+    <!-- no translation found for shortcut_custom_dialog_title (2349428615776385797) -->
+    <skip />
+    <!-- no translation found for shortcut_custom_dialog_hint (6769389438732303195) -->
+    <skip />
+    <!-- no translation found for shortcut_collision_dialog_title (5305552668319603026) -->
+    <skip />
+    <!-- no translation found for shortcut_collision_dialog_message (4941801009295801368) -->
+    <skip />
+    <!-- no translation found for shortcut_collision_btn_overwrite (3526713731029511284) -->
+    <skip />
+    <!-- no translation found for shortcut_reserved_dialog_title (6914009279430254026) -->
+    <skip />
+    <!-- no translation found for shortcut_reserved_dialog_message (5637880121524532355) -->
+    <skip />
+    <string name="shortcut_new_window" msgid="7708874620847849250">"නව කවුළුව"</string>
+    <string name="shortcut_settings" msgid="909191672863862206">"සැකසීම්"</string>
+    <!-- no translation found for shortcut_config_dialog_tip (8158880489173028084) -->
+    <skip />
+    <!-- no translation found for shortcut_custom_key_change_hint (6820306376664297893) -->
+    <skip />
+    <!-- no translation found for shortcut_custom_key_set_hint (1140765410761447822) -->
+    <skip />
 </resources>

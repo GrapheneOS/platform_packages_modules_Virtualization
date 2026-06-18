@@ -18,6 +18,10 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="app_name" msgid="5597111707986572208">"ターミナル"</string>
     <string name="action_settings" msgid="5729342767795123227">"設定"</string>
+    <string name="more_options" msgid="5942878249887673034">"その他のオプション"</string>
+    <string name="action_new_window" msgid="3841978986190779743">"新しいウィンドウ"</string>
+    <string name="font_decrease" msgid="6406239424408858375">"小さくする"</string>
+    <string name="font_increase" msgid="3229735533537314957">"大きくする"</string>
     <string name="permission_dlg_title_required" msgid="7330907054330473886">"権限が必要です"</string>
     <string name="permission_dlg_message_required" msgid="7912498378440483592">"ターミナルを正しく動作させるには、<xliff:g id="PERMISSION_LIST">%s</xliff:g>の権限が必要です"</string>
     <string name="permission_snkbar_message_missing" msgid="4744825588569702643">"必要な権限がありません。[設定] で<xliff:g id="PERMISSION_LIST">%s</xliff:g>の権限を付与してください"</string>
@@ -88,9 +92,15 @@
     <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"virtio-console を有効にしますか？"</string>
     <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"virtio-console を有効にすると、VM コンソールに直接接続されます。複数のタブと自動ログインが無効になります。ログインは手動で行う必要があります（デフォルトのユーザー名 / パスワード: droid / droid）。変更内容は、次にターミナル アプリを起動したときに有効になります。"</string>
     <string name="settings_display_resolution_title" msgid="2299422750697419842">"ディスプレイ解像度"</string>
-    <string name="settings_display_resolution_full" msgid="1934435847075952454">"100%%"</string>
-    <string name="settings_display_resolution_half" msgid="8817295705374047791">"50%%"</string>
-    <string name="settings_display_resolution_quarter" msgid="3705900552539109641">"25%%"</string>
+    <!-- String.format failed for translation -->
+    <!-- no translation found for settings_display_resolution_full (1934435847075952454) -->
+    <skip />
+    <!-- String.format failed for translation -->
+    <!-- no translation found for settings_display_resolution_half (8817295705374047791) -->
+    <skip />
+    <!-- String.format failed for translation -->
+    <!-- no translation found for settings_display_resolution_quarter (3705900552539109641) -->
+    <skip />
     <string name="settings_display_resolution_full_hint" msgid="5979427185150015339">"パフォーマンスが低下する恐れがあります。"</string>
     <string name="settings_display_resolution_half_hint" msgid="7952269802485928968">"推奨"</string>
     <string name="settings_display_resolution_quarter_hint" msgid="770354668663140131">"画質が低下する恐れがあります。"</string>
@@ -123,22 +133,20 @@
     <string name="settings_port_dlg_error_invalid_range" msgid="5104349284627455025">"ポート番号が無効です"</string>
     <string name="settings_port_dlg_error_existing" msgid="1821993705509289688">"ポートはすでに存在します"</string>
     <string name="settings_port_message_empty" msgid="9197003967311264281">"開いているポートはありません"</string>
-    <!-- no translation found for settings_port_auto_forward_title (6137595987731540055) -->
-    <skip />
-    <!-- no translation found for settings_port_auto_forward_summary (5612315113900737152) -->
-    <skip />
-    <!-- no translation found for notif_port_action_always_allow (3026439735398443916) -->
-    <skip />
-    <!-- no translation found for notif_port_title_request_multiple (3748896092335182629) -->
-    <skip />
-    <!-- no translation found for notif_port_content_request_multiple (1685834819880557131) -->
-    <skip />
-    <!-- no translation found for notif_port_action_accept_all (4938923729699903779) -->
-    <skip />
-    <!-- no translation found for notif_port_action_deny_all (857054398025246579) -->
-    <skip />
-    <!-- no translation found for toast_auto_forward_enabled (8333686042426069651) -->
-    <skip />
+    <string name="settings_port_auto_forward_title" msgid="6137595987731540055">"すべてのポートの自動転送"</string>
+    <string name="settings_port_auto_forward_summary" msgid="5612315113900737152">"VM からのすべてのポート リクエストを自動的に転送します。この設定を有効にすると、セキュリティ リスクが生じるおそれがあります。"</string>
+    <string name="notif_port_action_always_allow" msgid="3026439735398443916">"常にすべて許可"</string>
+    <string name="notif_port_action_allow_once" msgid="486699044304627534">"今回だけ許可"</string>
+    <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"常に許可"</string>
+    <string name="notif_port_title_request_multiple" msgid="3748896092335182629">"複数のポート転送リクエスト"</string>
+    <string name="notif_port_content_request_multiple" msgid="1685834819880557131">"ポート <xliff:g id="PORTS">%s</xliff:g> を許可しますか？"</string>
+    <string name="notif_port_action_accept_all" msgid="4938923729699903779">"すべて承認"</string>
+    <string name="notif_port_action_deny_all" msgid="857054398025246579">"すべて拒否"</string>
+    <string name="toast_auto_forward_enabled" msgid="8333686042426069651">"すべてのポートの自動転送が有効になりました。この設定は [設定] で無効にできます。"</string>
+    <string name="dialog_global_forwarding_title" msgid="2020750779587358390">"すべてのアプリを許可しますか？"</string>
+    <string name="dialog_global_forwarding_message" msgid="5311463255054752477">"すべてのアプリにポート転送を許可しますか？"</string>
+    <string name="notif_app_port_title" msgid="7188537874284314415">"ポート転送リクエスト"</string>
+    <string name="notif_app_port_content" msgid="8662318866459716275">"<xliff:g id="APP_NAME">%1$s</xliff:g> がポート <xliff:g id="PORTS">%2$s</xliff:g> を開こうとしています。転送を許可しますか？"</string>
     <string name="settings_recovery_title" msgid="6586840079226383285">"リカバリ"</string>
     <string name="settings_recovery_title_reset" msgid="1444631721892180834">"最初のバージョンにリセット"</string>
     <string name="settings_recovery_dlg_title_reset" msgid="4134032634578348207">"ターミナルのリセット"</string>
@@ -157,13 +165,14 @@
     <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"適用するには、ターミナルを再起動してください。"</string>
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"今すぐ再起動"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"後で"</string>
-    <string name="settings_theming_title" msgid="3492991542904668500">"テーマ設定"</string>
-    <string name="settings_theming_dark_title" msgid="2838813019095650400">"ダークモード"</string>
-    <string name="settings_theming_light_title" msgid="802420526965083485">"ライトモード"</string>
+    <string name="settings_theming_title" msgid="2242712905711972020">"デザイン"</string>
+    <string name="settings_color_scheme_title" msgid="560655145914883024">"カラーパターン"</string>
+    <string name="settings_theming_dark_title" msgid="8197492958796819071">"ダーク"</string>
+    <string name="settings_theming_light_title" msgid="7555080555097001973">"ライト"</string>
     <string name="settings_theming_follow_dark" msgid="1950894914514922618">"ダークモード用に選択したテーマを使用する"</string>
     <string name="settings_theming_follow_light" msgid="9058867046037385530">"ライトモード用に選択したテーマを使用する"</string>
-    <string name="settings_theming_btn_download" msgid="5198342078664934474">"他のテーマをダウンロード"</string>
-    <string name="settings_theming_download_hint" msgid="2384995866294706745">"Alacritty 形式でテーマをダウンロードしてください。"</string>
+    <string name="settings_theming_btn_download" msgid="1050707570734079250">"他のカラーパターンをダウンロード"</string>
+    <string name="settings_theming_download_hint" msgid="2857884886104111979">"Alacritty 形式でカラーパターンをダウンロードしてください。"</string>
     <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"テーマ「<xliff:g id="THEME_NAME">%s</xliff:g>」を削除"</string>
     <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"テーマを削除しますか？"</string>
     <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"テーマ「<xliff:g id="THEME_NAME">%s</xliff:g>」を削除してもよろしいですか？"</string>
@@ -173,8 +182,17 @@
     <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"標準ダーク（プリセット）"</string>
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"標準ライト（プリセット）"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"ターミナル テーマをインポート"</string>
+    <string name="settings_font_title" msgid="4579744964004232627">"フォント"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"フォントサイズ"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"サイズ"</string>
+    <!-- no translation found for settings_font_family_title (1649756910991514281) -->
+    <skip />
+    <!-- no translation found for settings_font_family_default (1119292588010069454) -->
+    <skip />
+    <!-- no translation found for settings_font_family_import (3883634207406886713) -->
+    <skip />
+    <!-- no translation found for settings_font_family_dialog_title (8255760172423681075) -->
+    <skip />
     <string name="error_title" msgid="405150657301906598">"修復不可能なエラー"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"バグを報告"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"設定"</string>
@@ -182,4 +200,31 @@
     <string name="upgrade_desc" msgid="5082726326034764623">"お使いの Linux ターミナルは最新ではありません。続行するにはアップグレードしてください。\nデータは <xliff:g id="PATH">/mnt/backup</xliff:g> にバックアップされます"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"アップグレード"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"マウスロックを解除するには Ctrl+Alt キーを押します"</string>
+    <string name="menu_new_window" msgid="245070829920623378">"新しいウィンドウ"</string>
+    <string name="shortcut_settings_title" msgid="7159209148509549586">"キーボード ショートカット"</string>
+    <string name="shortcut_mode_disabled" msgid="5136711534387461769">"無効"</string>
+    <string name="shortcut_mode_default" msgid="7048398405030829663">"デフォルト ショートカット"</string>
+    <string name="shortcut_mode_custom" msgid="1081288879685668250">"カスタム ショートカット"</string>
+    <string name="shortcut_action_new_window" msgid="4925502560871351358">"新しいウィンドウ"</string>
+    <string name="shortcut_action_new_tab" msgid="6306696954514373786">"新しいタブ"</string>
+    <string name="shortcut_action_close_tab" msgid="7069948348711565202">"タブを閉じる"</string>
+    <string name="shortcut_action_next_tab" msgid="8360964304539674534">"次のタブ"</string>
+    <string name="shortcut_action_prev_tab" msgid="8220349979538414966">"前のタブ"</string>
+    <string name="shortcut_action_open_settings" msgid="5057955269853667362">"設定を開く"</string>
+    <string name="shortcut_action_toggle_display" msgid="7477899073562220906">"仮想ディスプレイを切り替える"</string>
+    <string name="shortcut_action_font_zoom_in" msgid="8459476726993752634">"フォントサイズを拡大"</string>
+    <string name="shortcut_action_font_zoom_out" msgid="8372384275688658740">"フォントサイズを縮小"</string>
+    <string name="shortcut_action_font_zoom_reset" msgid="7809033519245479398">"フォントサイズをリセット"</string>
+    <string name="shortcut_custom_dialog_title" msgid="2349428615776385797">"カスタム ショートカットの設定"</string>
+    <string name="shortcut_custom_dialog_hint" msgid="6769389438732303195">"割り当てるキーの組み合わせを押します"</string>
+    <string name="shortcut_collision_dialog_title" msgid="5305552668319603026">"ショートカットの競合"</string>
+    <string name="shortcut_collision_dialog_message" msgid="4941801009295801368">"このショートカットはすでに %1$s に割り当てられています。上書きしてもよろしいですか？"</string>
+    <string name="shortcut_collision_btn_overwrite" msgid="3526713731029511284">"上書き"</string>
+    <string name="shortcut_reserved_dialog_title" msgid="6914009279430254026">"予約済みのショートカット"</string>
+    <string name="shortcut_reserved_dialog_message" msgid="5637880121524532355">"このショートカットは、ターミナル アプリでよく使用されます。割り当てると、ゲスト OS アプリに干渉する可能性があります。続行しますか？"</string>
+    <string name="shortcut_new_window" msgid="7708874620847849250">"新しいウィンドウ"</string>
+    <string name="shortcut_settings" msgid="909191672863862206">"設定"</string>
+    <string name="shortcut_config_dialog_tip" msgid="8158880489173028084">"ヒント: 下の [カスタム] オプションの行をタップすると、独自のキーの組み合わせを割り当てることができます。"</string>
+    <string name="shortcut_custom_key_change_hint" msgid="6820306376664297893">"（タップして変更）"</string>
+    <string name="shortcut_custom_key_set_hint" msgid="1140765410761447822">"タップしてカスタム ショートカットを設定"</string>
 </resources>

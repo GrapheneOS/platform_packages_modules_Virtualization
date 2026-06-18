@@ -18,6 +18,10 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="app_name" msgid="5597111707986572208">"เทอร์มินัล"</string>
     <string name="action_settings" msgid="5729342767795123227">"การตั้งค่า"</string>
+    <string name="more_options" msgid="5942878249887673034">"ตัวเลือกเพิ่มเติม"</string>
+    <string name="action_new_window" msgid="3841978986190779743">"หน้าต่างใหม่"</string>
+    <string name="font_decrease" msgid="6406239424408858375">"ลด"</string>
+    <string name="font_increase" msgid="3229735533537314957">"เพิ่ม"</string>
     <string name="permission_dlg_title_required" msgid="7330907054330473886">"จำเป็นต้องมีสิทธิ์"</string>
     <string name="permission_dlg_message_required" msgid="7912498378440483592">"เทอร์มินัลต้องมีสิทธิ์<xliff:g id="PERMISSION_LIST">%s</xliff:g>จึงจะทำงานได้อย่างถูกต้อง"</string>
     <string name="permission_snkbar_message_missing" msgid="4744825588569702643">"ไม่มีสิทธิ์ต่อไปนี้ โปรดให้สิทธิ์<xliff:g id="PERMISSION_LIST">%s</xliff:g>ในการตั้งค่า"</string>
@@ -123,22 +127,20 @@
     <string name="settings_port_dlg_error_invalid_range" msgid="5104349284627455025">"หมายเลขพอร์ตไม่ถูกต้อง"</string>
     <string name="settings_port_dlg_error_existing" msgid="1821993705509289688">"มีพอร์ตอยู่แล้ว"</string>
     <string name="settings_port_message_empty" msgid="9197003967311264281">"ไม่มีพอร์ตที่เปิดอยู่"</string>
-    <!-- no translation found for settings_port_auto_forward_title (6137595987731540055) -->
-    <skip />
-    <!-- no translation found for settings_port_auto_forward_summary (5612315113900737152) -->
-    <skip />
-    <!-- no translation found for notif_port_action_always_allow (3026439735398443916) -->
-    <skip />
-    <!-- no translation found for notif_port_title_request_multiple (3748896092335182629) -->
-    <skip />
-    <!-- no translation found for notif_port_content_request_multiple (1685834819880557131) -->
-    <skip />
-    <!-- no translation found for notif_port_action_accept_all (4938923729699903779) -->
-    <skip />
-    <!-- no translation found for notif_port_action_deny_all (857054398025246579) -->
-    <skip />
-    <!-- no translation found for toast_auto_forward_enabled (8333686042426069651) -->
-    <skip />
+    <string name="settings_port_auto_forward_title" msgid="6137595987731540055">"ส่งต่อพอร์ตทั้งหมดโดยอัตโนมัติ"</string>
+    <string name="settings_port_auto_forward_summary" msgid="5612315113900737152">"ส่งต่อคำขอพอร์ตทั้งหมดจาก VM โดยอัตโนมัติ การเปิดใช้ตัวเลือกนี้อาจก่อให้เกิดความเสี่ยงด้านความปลอดภัย"</string>
+    <string name="notif_port_action_always_allow" msgid="3026439735398443916">"อนุญาตทั้งหมดเสมอ"</string>
+    <string name="notif_port_action_allow_once" msgid="486699044304627534">"อนุญาตครั้งเดียว"</string>
+    <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"อนุญาตเสมอ"</string>
+    <string name="notif_port_title_request_multiple" msgid="3748896092335182629">"คำขอการส่งต่อพอร์ตหลายรายการ"</string>
+    <string name="notif_port_content_request_multiple" msgid="1685834819880557131">"อนุญาตพอร์ต <xliff:g id="PORTS">%s</xliff:g> ไหม"</string>
+    <string name="notif_port_action_accept_all" msgid="4938923729699903779">"ยอมรับทั้งหมด"</string>
+    <string name="notif_port_action_deny_all" msgid="857054398025246579">"ปฏิเสธทั้งหมด"</string>
+    <string name="toast_auto_forward_enabled" msgid="8333686042426069651">"เปิดใช้การส่งต่อพอร์ตทั้งหมดโดยอัตโนมัติแล้ว คุณปิดใช้ตัวเลือกนี้ได้ในการตั้งค่า"</string>
+    <string name="dialog_global_forwarding_title" msgid="2020750779587358390">"อนุญาตแอปทั้งหมดหรือไม่"</string>
+    <string name="dialog_global_forwarding_message" msgid="5311463255054752477">"เราควรอนุญาตการส่งต่อพอร์ตสําหรับแอปทั้งหมดหรือไม่"</string>
+    <string name="notif_app_port_title" msgid="7188537874284314415">"คำขอการส่งต่อพอร์ต"</string>
+    <string name="notif_app_port_content" msgid="8662318866459716275">"<xliff:g id="APP_NAME">%1$s</xliff:g> กำลังพยายามเปิดพอร์ต: <xliff:g id="PORTS">%2$s</xliff:g> อนุญาตให้ส่งต่อไหม"</string>
     <string name="settings_recovery_title" msgid="6586840079226383285">"การกู้คืน"</string>
     <string name="settings_recovery_title_reset" msgid="1444631721892180834">"รีเซ็ตเป็นเวอร์ชันเริ่มต้น"</string>
     <string name="settings_recovery_dlg_title_reset" msgid="4134032634578348207">"รีเซ็ตเทอร์มินัล"</string>
@@ -157,13 +159,14 @@
     <string name="settings_graphics_dlg_message_restart" msgid="7214946243562378664">"ต้องรีสตาร์ทเทอร์มินัลเพื่อให้มีผล"</string>
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"รีสตาร์ทเลย"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"ไว้ทีหลัง"</string>
-    <string name="settings_theming_title" msgid="3492991542904668500">"การกำหนดธีม"</string>
-    <string name="settings_theming_dark_title" msgid="2838813019095650400">"ธีมมืด"</string>
-    <string name="settings_theming_light_title" msgid="802420526965083485">"ธีมสว่าง"</string>
+    <string name="settings_theming_title" msgid="2242712905711972020">"รูปลักษณ์"</string>
+    <string name="settings_color_scheme_title" msgid="560655145914883024">"รูปแบบสี"</string>
+    <string name="settings_theming_dark_title" msgid="8197492958796819071">"มืด"</string>
+    <string name="settings_theming_light_title" msgid="7555080555097001973">"สว่าง"</string>
     <string name="settings_theming_follow_dark" msgid="1950894914514922618">"ใช้ธีมที่เลือกไว้สำหรับโหมดมืด"</string>
     <string name="settings_theming_follow_light" msgid="9058867046037385530">"ใช้ธีมที่เลือกไว้สำหรับโหมดสว่าง"</string>
-    <string name="settings_theming_btn_download" msgid="5198342078664934474">"ดาวน์โหลดธีมเพิ่มเติม"</string>
-    <string name="settings_theming_download_hint" msgid="2384995866294706745">"โปรดดาวน์โหลดธีมในรูปแบบ Alacritty"</string>
+    <string name="settings_theming_btn_download" msgid="1050707570734079250">"ดาวน์โหลดรูปแบบสีเพิ่มเติม"</string>
+    <string name="settings_theming_download_hint" msgid="2857884886104111979">"โปรดดาวน์โหลดรูปแบบสีในรูปแบบ Alacritty"</string>
     <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"ลบธีม <xliff:g id="THEME_NAME">%s</xliff:g>"</string>
     <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"ลบธีมใช่ไหม"</string>
     <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"แน่ใจไหมว่าต้องการลบธีม \"<xliff:g id="THEME_NAME">%s</xliff:g>\""</string>
@@ -173,8 +176,17 @@
     <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"มืดมาตรฐาน (ค่าที่กำหนดล่วงหน้า)"</string>
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"สว่างมาตรฐาน (ค่าที่กำหนดล่วงหน้า)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"นำเข้าธีมเทอร์มินัล"</string>
+    <string name="settings_font_title" msgid="4579744964004232627">"แบบอักษร"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"ขนาดแบบอักษร"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"ขนาด"</string>
+    <!-- no translation found for settings_font_family_title (1649756910991514281) -->
+    <skip />
+    <!-- no translation found for settings_font_family_default (1119292588010069454) -->
+    <skip />
+    <!-- no translation found for settings_font_family_import (3883634207406886713) -->
+    <skip />
+    <!-- no translation found for settings_font_family_dialog_title (8255760172423681075) -->
+    <skip />
     <string name="error_title" msgid="405150657301906598">"ข้อผิดพลาดที่กู้คืนไม่ได้"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"รายงานข้อบกพร่อง"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"การตั้งค่า"</string>
@@ -182,4 +194,31 @@
     <string name="upgrade_desc" msgid="5082726326034764623">"เทอร์มินัล Linux ที่คุณใช้อยู่เป็นเวอร์ชันเก่า โปรดอัปเกรดเพื่อดำเนินการต่อ\nระบบจะสำรองข้อมูลไว้ที่ <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"อัปเกรด"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"กด Ctrl+Alt เพื่อปลดล็อกเมาส์"</string>
+    <string name="menu_new_window" msgid="245070829920623378">"หน้าต่างใหม่"</string>
+    <string name="shortcut_settings_title" msgid="7159209148509549586">"แป้นพิมพ์ลัด"</string>
+    <string name="shortcut_mode_disabled" msgid="5136711534387461769">"ปิดอยู่"</string>
+    <string name="shortcut_mode_default" msgid="7048398405030829663">"แป้นพิมพ์ลัดเริ่มต้น"</string>
+    <string name="shortcut_mode_custom" msgid="1081288879685668250">"แป้นพิมพ์ลัดที่กำหนดเอง"</string>
+    <string name="shortcut_action_new_window" msgid="4925502560871351358">"หน้าต่างใหม่"</string>
+    <string name="shortcut_action_new_tab" msgid="6306696954514373786">"แท็บใหม่"</string>
+    <string name="shortcut_action_close_tab" msgid="7069948348711565202">"ปิดแท็บ"</string>
+    <string name="shortcut_action_next_tab" msgid="8360964304539674534">"แท็บถัดไป"</string>
+    <string name="shortcut_action_prev_tab" msgid="8220349979538414966">"แท็บก่อนหน้า"</string>
+    <string name="shortcut_action_open_settings" msgid="5057955269853667362">"เปิดการตั้งค่า"</string>
+    <string name="shortcut_action_toggle_display" msgid="7477899073562220906">"เปิด/ปิดจอแสดงผลเสมือน"</string>
+    <string name="shortcut_action_font_zoom_in" msgid="8459476726993752634">"เพิ่มขนาดอักษร"</string>
+    <string name="shortcut_action_font_zoom_out" msgid="8372384275688658740">"ลดขนาดอักษร"</string>
+    <string name="shortcut_action_font_zoom_reset" msgid="7809033519245479398">"รีเซ็ตขนาดอักษร"</string>
+    <string name="shortcut_custom_dialog_title" msgid="2349428615776385797">"ตั้งค่าแป้นพิมพ์ลัดที่กำหนดเอง"</string>
+    <string name="shortcut_custom_dialog_hint" msgid="6769389438732303195">"กดชุดแป้นที่ต้องการกำหนด"</string>
+    <string name="shortcut_collision_dialog_title" msgid="5305552668319603026">"แป้นพิมพ์ลัดขัดแย้งกัน"</string>
+    <string name="shortcut_collision_dialog_message" msgid="4941801009295801368">"กำหนดแป้นพิมพ์ลัดนี้ให้กับ %1$s แล้ว คุณต้องการเขียนทับไหม"</string>
+    <string name="shortcut_collision_btn_overwrite" msgid="3526713731029511284">"เขียนทับ"</string>
+    <string name="shortcut_reserved_dialog_title" msgid="6914009279430254026">"แป้นพิมพ์ลัดที่จองไว้"</string>
+    <string name="shortcut_reserved_dialog_message" msgid="5637880121524532355">"แป้นพิมพ์ลัดนี้มักใช้โดยแอปพลิเคชันเทอร์มินัล การกำหนดอาจรบกวนแอปพลิเคชันของระบบปฏิบัติการของผู้มาเยือน ดำเนินการต่อใช่ไหม"</string>
+    <string name="shortcut_new_window" msgid="7708874620847849250">"หน้าต่างใหม่"</string>
+    <string name="shortcut_settings" msgid="909191672863862206">"การตั้งค่า"</string>
+    <string name="shortcut_config_dialog_tip" msgid="8158880489173028084">"เคล็ดลับ: แตะแถวตัวเลือกmujกำหนดเองด้านล่างเพื่อกำหนดชุดแป้นของคุณเอง"</string>
+    <string name="shortcut_custom_key_change_hint" msgid="6820306376664297893">"(แตะเพื่อเปลี่ยน)"</string>
+    <string name="shortcut_custom_key_set_hint" msgid="1140765410761447822">"แตะเพื่อตั้งค่าแป้นพิมพ์ลัดที่กำหนดเอง"</string>
 </resources>
