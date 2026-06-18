@@ -452,7 +452,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     @Test
     @CddTest(requirements = {"3.1/C-0-1"})
     @VsrTest(requirements = {"VSR-7.1-001.006"})
-    @GmsTest(requirements = {"GMS-VSR-7.1-001.005"})
+    @GmsTest(requirements = {"GMS-VSR-7.1-001.006"})
     public void vmAttestationWhenRemoteAttestationIsNotSupported() throws Exception {
         // pVM remote attestation is only supported on protected VMs.
         assumeProtectedVM();
@@ -481,7 +481,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     @Test
     @CddTest(requirements = {"3.1/C-0-1"})
     @VsrTest(requirements = {"VSR-7.1-001.006"})
-    @GmsTest(requirements = {"GMS-VSR-7.1-001.005"})
+    @GmsTest(requirements = {"GMS-VSR-7.1-001.006"})
     public void vmAttestationWithVendorPartitionSucceedsWithInternet() throws Exception {
         assumeVmAttestationSupportedWithInternet();
         assume().withMessage("Test needs Remote Attestation support")
@@ -501,7 +501,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     @Test
     @CddTest(requirements = {"3.1/C-0-1"})
     @VsrTest(requirements = {"VSR-7.1-001.006"})
-    @GmsTest(requirements = {"GMS-VSR-7.1-001.005"})
+    @GmsTest(requirements = {"GMS-VSR-7.1-001.006"})
     public void vmAttestationCompletesWithOrWithoutInternet() throws Exception {
         // pVM remote attestation is only supported on protected VMs.
         assumeProtectedVM();
@@ -530,7 +530,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     @Test
     @CddTest(requirements = {"3.1/C-0-1"})
     @VsrTest(requirements = {"VSR-7.1-001.006"})
-    @GmsTest(requirements = {"GMS-VSR-7.1-001.005"})
+    @GmsTest(requirements = {"GMS-VSR-7.1-001.006"})
     public void vmAttestationSucceedsWithInternet() throws Exception {
         assumeVmAttestationSupportedWithInternet();
 
