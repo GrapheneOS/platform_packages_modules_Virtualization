@@ -2,10 +2,33 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
+java_genrule {
+    name: "vmterminalapp-fbs-java",
+    tools: [
+        "flatc",
+        "soong_zip",
+    ],
+    srcs: ["file_info.fbs"],
+    out: ["vmterminalapp-fbs.srcjar"],
+    cmd: "$(location flatc) -o $(genDir) --java $(in) " +
+        "&& $(location soong_zip) -o $(out) -C $(genDir) -D $(genDir)",
+}
+
+genrule {
+    name: "libsftp_client_jni_flatc_rust",
+    tools: ["flatc"],
+    srcs: ["file_info.fbs"],
+    out: ["file_info_generated.rs"],
+    cmd: "$(location flatc) --rust -o $(genDir) $(in)",
+}
+
 rust_ffi_shared {
     name: "libsftp_client_jni",
     crate_name: "sftp_client_jni",
-    srcs: ["src/lib.rs"],
+    srcs: [
+        "src/lib.rs",
+        ":libsftp_client_jni_flatc_rust",
+    ],
     edition: "2021",
     prefer_rlib: true,
     rustlibs: [
@@ -14,6 +37,8 @@ rust_ffi_shared {
         "libandroid_logger",
         "libopenssh_sftp_client",
         "libtokio",
+        "libflatbuffers",
+        "libfutures",
     ],
     apex_available: [
         "//apex_available:platform",

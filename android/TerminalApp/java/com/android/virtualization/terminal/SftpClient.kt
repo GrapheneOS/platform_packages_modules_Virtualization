@@ -19,6 +19,8 @@ import android.os.ParcelFileDescriptor
 import android.util.Log
 import java.io.IOException
 import java.lang.ref.Cleaner
+import java.nio.ByteBuffer
+import java.util.AbstractList
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.concurrent.withLock
@@ -91,6 +93,59 @@ class SftpClient(pfd: ParcelFileDescriptor, token: String) : AutoCloseable {
         }
     }
 
+    @Throws(IOException::class)
+    fun listDir(path: String): List<SftpFile> {
+        closeLock.readLock().withLock {
+            val bytes = nativeListDir(getNativePtrOrThrow(), path) ?: return emptyList()
+            return LazySftpFileList(ByteBuffer.wrap(bytes))
+        }
+    }
+
+    private class LazySftpFileList(buffer: ByteBuffer) : AbstractList<SftpFile>() {
+        private val fileInfoList = FileInfoList.getRootAsFileInfoList(buffer)
+
+        override val size: Int = fileInfoList.entriesLength()
+
+        override fun get(index: Int): SftpFile {
+            val entry =
+                fileInfoList.entries(index)
+                    ?: throw IndexOutOfBoundsException("Index: $index, Size: $size")
+            return SftpFile(
+                name = entry.name() ?: "",
+                size = entry.size(),
+                isDir = entry.isDir(),
+                lastModified = entry.lastModified(),
+            )
+        }
+    }
+
+    @Throws(IOException::class)
+    fun stat(path: String): SftpFile? {
+        closeLock.readLock().withLock {
+            val bytes = nativeStat(getNativePtrOrThrow(), path) ?: return null
+            if (bytes.isEmpty()) return null
+            val entry = FileInfo.getRootAsFileInfo(ByteBuffer.wrap(bytes))
+            return SftpFile(
+                name = entry.name() ?: "",
+                size = entry.size(),
+                isDir = entry.isDir(),
+                lastModified = entry.lastModified(),
+            )
+        }
+    }
+
+    private fun getNativePtrOrThrow(): Long {
+        val ptr = nativePtr.get()
+        if (ptr == 0L) {
+            throw IllegalStateException("SFTP client is closed")
+        }
+        return ptr
+    }
+
+    private external fun nativeListDir(ptr: Long, path: String): ByteArray?
+
+    private external fun nativeStat(ptr: Long, path: String): ByteArray?
+
     companion object {
         private const val TAG = "SftpClient"
         private val sCleaner = Cleaner.create()
@@ -104,3 +159,5 @@ class SftpClient(pfd: ParcelFileDescriptor, token: String) : AutoCloseable {
         @JvmStatic private external fun nativeClose(ptr: Long)
     }
 }
+
+data class SftpFile(val name: String, val size: Long, val isDir: Boolean, val lastModified: Long)

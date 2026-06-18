@@ -24,6 +24,7 @@ import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsProvider
 import android.util.Log
+import android.webkit.MimeTypeMap
 import com.android.system.virtualmachine.flags.Flags
 import com.android.virtualization.terminal.new2.core.VmController
 import java.io.FileNotFoundException
@@ -87,7 +88,6 @@ class GuestDocumentsProvider : DocumentsProvider() {
     }
 
     override fun queryDocument(documentId: String?, projection: Array<out String>?): Cursor {
-        Log.d(TAG, "queryDocument: $documentId")
         val cursor = MatrixCursor(projection ?: DEFAULT_DOCUMENT_PROJECTION)
         val ctx = context ?: return cursor
         val id = documentId ?: ROOT_DOCUMENT_ID
@@ -102,11 +102,42 @@ class GuestDocumentsProvider : DocumentsProvider() {
                     DocumentsContract.Document.MIME_TYPE_DIR,
                 )
                 add(DocumentsContract.Document.COLUMN_FLAGS, 0)
-                add(DocumentsContract.Document.COLUMN_SIZE, 0L)
+                add(DocumentsContract.Document.COLUMN_SIZE, null)
                 add(DocumentsContract.Document.COLUMN_LAST_MODIFIED, 0L)
             }
+            return cursor
         }
-        // TODO(b/512201480): Integrate with SftpClient to query actual document metadata.
+
+        val client = getSftpClient()
+        if (client == null) {
+            throw FileNotFoundException(ctx.getString(R.string.guest_documents_unavailable))
+        }
+
+        val resolvedPath = getCanonicalPath(id)
+        try {
+            val file = client.stat(resolvedPath)
+            if (file == null) {
+                throw FileNotFoundException("File not found")
+            }
+            cursor.newRow().apply {
+                add(DocumentsContract.Document.COLUMN_DOCUMENT_ID, resolvedPath)
+                add(DocumentsContract.Document.COLUMN_DISPLAY_NAME, file.name)
+                add(
+                    DocumentsContract.Document.COLUMN_MIME_TYPE,
+                    if (file.isDir) {
+                        DocumentsContract.Document.MIME_TYPE_DIR
+                    } else {
+                        getMimeType(file.name)
+                    },
+                )
+                add(DocumentsContract.Document.COLUMN_FLAGS, 0)
+                add(DocumentsContract.Document.COLUMN_SIZE, if (file.isDir) null else file.size)
+                add(DocumentsContract.Document.COLUMN_LAST_MODIFIED, file.lastModified * 1000)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to query document", e)
+            throw FileNotFoundException("Failed to query document: ${e.message}")
+        }
         return cursor
     }
 
@@ -115,18 +146,70 @@ class GuestDocumentsProvider : DocumentsProvider() {
         projection: Array<out String>?,
         sortOrder: String?,
     ): Cursor {
-        Log.d(TAG, "queryChildDocuments: $parentDocumentId")
         val cursor = MatrixCursor(projection ?: DEFAULT_DOCUMENT_PROJECTION)
         val ctx = context ?: return cursor
 
-        // Return empty list of files, but set EXTRA_INFO to display the status message in the UI
-        val extras = Bundle()
-        val msg = ctx.getString(R.string.guest_documents_unavailable)
-        extras.putString(DocumentsContract.EXTRA_INFO, msg)
-        cursor.setExtras(extras)
+        val parentId = parentDocumentId ?: ROOT_DOCUMENT_ID
 
-        // TODO(b/512201480): Integrate with SftpClient to query actual child documents.
+        val client = getSftpClient()
+        if (client == null) {
+            // Return empty list of files, but set EXTRA_INFO to display the status message in the
+            // UI
+            val extras = Bundle()
+            val msg = ctx.getString(R.string.guest_documents_unavailable)
+            extras.putString(DocumentsContract.EXTRA_INFO, msg)
+            cursor.setExtras(extras)
+            return cursor
+        }
+
+        val resolvedPath = getCanonicalPath(parentId)
+        try {
+            val files = client.listDir(resolvedPath)
+            val baseResolvedPath = resolvedPath.removeSuffix("/")
+            for (file in files) {
+                val childId = "$baseResolvedPath/${file.name}"
+                cursor.newRow().apply {
+                    add(DocumentsContract.Document.COLUMN_DOCUMENT_ID, childId)
+                    add(DocumentsContract.Document.COLUMN_DISPLAY_NAME, file.name)
+                    add(
+                        DocumentsContract.Document.COLUMN_MIME_TYPE,
+                        if (file.isDir) {
+                            DocumentsContract.Document.MIME_TYPE_DIR
+                        } else {
+                            getMimeType(file.name)
+                        },
+                    )
+                    add(DocumentsContract.Document.COLUMN_FLAGS, 0)
+                    add(DocumentsContract.Document.COLUMN_SIZE, if (file.isDir) null else file.size)
+                    add(DocumentsContract.Document.COLUMN_LAST_MODIFIED, file.lastModified * 1000)
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to query child documents", e)
+            val extras = Bundle()
+            extras.putString(DocumentsContract.EXTRA_INFO, "Failed to load files: ${e.message}")
+            cursor.setExtras(extras)
+        }
         return cursor
+    }
+
+    private fun getCanonicalPath(documentId: String): String {
+        return if (documentId == ROOT_DOCUMENT_ID) HOME_DIR else documentId
+    }
+
+    private fun getMimeType(filename: String): String {
+        // We avoid MimeTypeMap.getFileExtensionFromUrl() because it expects a fully-formatted URL.
+        // If a filename contains special characters (such as spaces, hashes '#', or question marks
+        // '?'),
+        // the URL parsing fails and returns an empty extension, failing to resolve the MIME type.
+        val extension = filename.substringAfterLast('.', "")
+        if (extension.isNotEmpty()) {
+            val type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension.lowercase())
+            if (type != null) {
+                return type
+            }
+        }
+        return "application/octet-stream"
     }
 
     override fun openDocument(
@@ -134,7 +217,6 @@ class GuestDocumentsProvider : DocumentsProvider() {
         mode: String,
         signal: CancellationSignal?,
     ): ParcelFileDescriptor {
-        Log.d(TAG, "openDocument: $documentId")
         // TODO(b/512201480): Integrate with SftpClient to open and stream actual document content.
         val ctx = context ?: throw FileNotFoundException("Context is null")
         val msg = ctx.getString(R.string.guest_documents_unavailable)
@@ -145,6 +227,7 @@ class GuestDocumentsProvider : DocumentsProvider() {
         private const val TAG = "GuestDocumentsProvider"
         private const val ROOT_ID = "guest_root"
         private const val ROOT_DOCUMENT_ID = "root"
+        private const val HOME_DIR = "/home/droid"
 
         private fun getSftpClient(): SftpClient? = VmController.getSftpClient()
 

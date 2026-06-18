@@ -25,9 +25,10 @@
 //! to Java. When receiving the pointer back from Java on close, the heap-allocated `SftpState`
 //! struct should also be deallocated.
 
+use futures::stream::StreamExt;
 use jni::JNIEnv;
 use jni::objects::{JClass, JObject, JString};
-use jni::sys::jlong;
+use jni::sys::{jbyteArray, jlong};
 use openssh_sftp_client::{Sftp, SftpOptions};
 use std::os::fd::{FromRawFd, OwnedFd};
 use std::sync::{Arc, OnceLock};
@@ -35,9 +36,43 @@ use tokio::io::AsyncWriteExt;
 use tokio::net::UnixStream;
 use tokio::runtime::Runtime;
 
+// The following lints are allowed for the FlatBuffer compiler (flatc) auto-generated code,
+// which is included at build time. We cannot modify the generated code, so style, clippy,
+// and toolchain-compatibility warnings/errors are silenced here.
+#[allow(warnings)]
+#[allow(clippy::all)]
+#[allow(unsafe_op_in_unsafe_fn)]
+#[allow(mismatched_lifetime_syntaxes)]
+mod file_info_generated {
+    include!(concat!(env!("OUT_DIR"), "/file_info_generated.rs"));
+}
+use file_info_generated::com::android::virtualization::terminal as fb;
 #[allow(dead_code)]
 struct SftpState {
     sftp: Sftp,
+}
+
+#[derive(Debug)]
+enum SftpClientError {
+    Sftp(openssh_sftp_client::Error),
+    Security(String),
+}
+
+impl std::fmt::Display for SftpClientError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            SftpClientError::Sftp(e) => write!(f, "SFTP error: {}", e),
+            SftpClientError::Security(msg) => write!(f, "SecurityException: {}", msg),
+        }
+    }
+}
+
+impl std::error::Error for SftpClientError {}
+
+impl From<openssh_sftp_client::Error> for SftpClientError {
+    fn from(e: openssh_sftp_client::Error) -> Self {
+        SftpClientError::Sftp(e)
+    }
 }
 
 fn get_runtime() -> Result<&'static Runtime, std::io::Error> {
@@ -53,6 +88,70 @@ fn get_runtime() -> Result<&'static Runtime, std::io::Error> {
 fn throw_io_exception(env: &mut JNIEnv, msg: String) {
     if let Err(e) = env.throw_new("java/io/IOException", msg) {
         log::error!("Failed to throw IOException: {:?}", e);
+    }
+}
+
+fn setup_jni_context(
+    env: &mut JNIEnv<'_>,
+    ptr: jlong,
+    path: &JString<'_>,
+) -> Option<(&'static SftpState, String, &'static Runtime)> {
+    if ptr == 0 {
+        throw_io_exception(env, "Null native pointer".to_string());
+        return None;
+    }
+    let raw = ptr as *const SftpState;
+    // SAFETY: The pointer was generated using Arc::into_raw in nativeInit.
+    let state = unsafe { &*raw };
+
+    let path_str: String = match env.get_string(path) {
+        Ok(s) => s.into(),
+        Err(e) => {
+            throw_io_exception(env, format!("Invalid path string: {:?}", e));
+            return None;
+        }
+    };
+
+    let runtime = match get_runtime() {
+        Ok(r) => r,
+        Err(e) => {
+            log::error!("Failed to get Tokio runtime: {:?}", e);
+            throw_io_exception(env, format!("Failed to get Tokio runtime: {:?}", e));
+            return None;
+        }
+    };
+
+    Some((state, path_str, runtime))
+}
+
+fn handle_jni_result(
+    env: &mut JNIEnv<'_>,
+    result: Result<Vec<u8>, SftpClientError>,
+    op_name: &str,
+) -> jbyteArray {
+    match result {
+        Ok(bytes) => match env.byte_array_from_slice(&bytes) {
+            Ok(arr) => arr.into_raw(),
+            Err(e) => {
+                throw_io_exception(
+                    env,
+                    format!("Failed to create JNI byte array for {}: {:?}", op_name, e),
+                );
+                std::ptr::null_mut()
+            }
+        },
+        Err(e) => {
+            log::error!("Failed to {}: {:?}", op_name, e);
+            match e {
+                SftpClientError::Security(msg) => {
+                    let _ = env.throw_new("java/lang/SecurityException", msg);
+                }
+                _ => {
+                    throw_io_exception(env, format!("Failed to {}: {}", op_name, e));
+                }
+            }
+            std::ptr::null_mut()
+        }
     }
 }
 
@@ -211,4 +310,135 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
             // If this was the last reference, SftpState will be dropped, closing the connection.
         }
     }
+}
+
+async fn canonicalize_and_validate_path(
+    fs: &mut openssh_sftp_client::fs::Fs,
+    path: &str,
+) -> Result<std::path::PathBuf, SftpClientError> {
+    let canonical = fs.canonicalize(path).await?;
+    let home_dir = std::path::Path::new("/home/droid");
+    if !canonical.starts_with(home_dir) {
+        return Err(SftpClientError::Security(format!(
+            "Path traversal attempt detected via symlink: {}",
+            canonical.display()
+        )));
+    }
+    Ok(canonical)
+}
+/// Lists the contents of the directory at the given path, returning a serialized FileInfoList
+/// FlatBuffer byte array.
+#[no_mangle]
+pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativeListDir(
+    mut env: JNIEnv,
+    _class: JClass,
+    ptr: jlong,
+    path: JString,
+) -> jbyteArray {
+    let (state, path_str, runtime) = match setup_jni_context(&mut env, ptr, &path) {
+        Some(ctx) => ctx,
+        None => return std::ptr::null_mut(),
+    };
+
+    let result = runtime.block_on(async {
+        let sftp = &state.sftp;
+        let mut fs = sftp.fs();
+
+        // Resolve and validate the path using our helper
+        let canonical = canonicalize_and_validate_path(&mut fs, &path_str).await?;
+
+        let entries = fs.open_dir(canonical).await?.read_dir();
+        tokio::pin!(entries);
+
+        let mut builder = flatbuffers::FlatBufferBuilder::with_capacity(1024);
+        let mut file_info_offsets = Vec::new();
+
+        while let Some(entry) = entries.next().await {
+            let entry = entry.map_err(openssh_sftp_client::Error::from)?;
+            let filename = entry.filename().to_string_lossy().into_owned();
+
+            // Skip "." and ".." to keep the listing clean for DocumentsProvider
+            if filename == "." || filename == ".." {
+                continue;
+            }
+
+            let metadata = entry.metadata();
+            let size = metadata.len().unwrap_or(0);
+            let is_dir = metadata.file_type().map(|t| t.is_dir()).unwrap_or(false);
+            // Modified time might be None in some SFTP servers, default to 0
+            let last_modified = metadata.modified().map(|t| t.into_raw() as u64).unwrap_or(0);
+
+            let name_offset = builder.create_string(&filename);
+            let file_info = fb::FileInfo::create(
+                &mut builder,
+                &fb::FileInfoArgs { name: Some(name_offset), size, is_dir, last_modified },
+            );
+            file_info_offsets.push(file_info);
+        }
+
+        let entries_offset = builder.create_vector(&file_info_offsets);
+        let list_offset = fb::FileInfoList::create(
+            &mut builder,
+            &fb::FileInfoListArgs { entries: Some(entries_offset) },
+        );
+
+        builder.finish(list_offset, None);
+        Ok::<Vec<u8>, SftpClientError>(builder.finished_data().to_vec())
+    });
+
+    handle_jni_result(&mut env, result, "list directory")
+}
+
+/// Stats the file at the given path, returning a serialized FileInfo FlatBuffer byte array.
+#[no_mangle]
+pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativeStat(
+    mut env: JNIEnv,
+    _class: JClass,
+    ptr: jlong,
+    path: JString,
+) -> jbyteArray {
+    let (state, path_str, runtime) = match setup_jni_context(&mut env, ptr, &path) {
+        Some(ctx) => ctx,
+        None => return std::ptr::null_mut(),
+    };
+
+    let result = runtime.block_on(async {
+        let sftp = &state.sftp;
+        let mut fs = sftp.fs();
+
+        // Resolve and validate the path using our helper
+        let canonical = canonicalize_and_validate_path(&mut fs, &path_str).await?;
+
+        let metadata = fs.metadata(canonical).await?;
+        let size = metadata.len().unwrap_or(0);
+        let is_dir = metadata.file_type().map(|t| t.is_dir()).unwrap_or(false);
+        let last_modified = metadata.modified().map(|t| t.into_raw() as u64).unwrap_or(0);
+
+        // Extract the filename from the path
+        let filename = std::path::Path::new(&path_str)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_string();
+
+        let mut builder = flatbuffers::FlatBufferBuilder::with_capacity(1024);
+        let name_offset = builder.create_string(&filename);
+        let file_info = fb::FileInfo::create(
+            &mut builder,
+            &fb::FileInfoArgs { name: Some(name_offset), size, is_dir, last_modified },
+        );
+        builder.finish(file_info, None);
+        Ok::<Vec<u8>, SftpClientError>(builder.finished_data().to_vec())
+    });
+
+    // Guard: Intercept and handle the special 'NoSuchFile' case locally
+    if let Err(SftpClientError::Sftp(openssh_sftp_client::error::Error::SftpError(
+        openssh_sftp_client::error::SftpErrorKind::NoSuchFile,
+        _,
+    ))) = &result
+    {
+        return std::ptr::null_mut(); // Return null quietly, bypassing the helper
+    }
+
+    handle_jni_result(&mut env, result, "stat file")
 }
