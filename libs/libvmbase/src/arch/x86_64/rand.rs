@@ -15,10 +15,10 @@
 //! Random number generator implementation for x86_64
 
 use crate::rand::{Entropy, Error, Result};
-use core::arch::asm;
 use core::arch::x86_64::__cpuid_count;
+use core::arch::x86_64::_rdrand64_step;
 
-const RDSEED_MAX_RETRIES: i32 = 10;
+const RDRAND_MAX_RETRIES: i32 = 10;
 
 /// Error type for rand operations.
 #[derive(Debug, thiserror::Error)]
@@ -33,16 +33,16 @@ pub enum PlatformError {
 
 pub(crate) const MAX_BYTES_PER_CALL: usize = size_of::<u64>();
 
-fn rdseed_supported() -> bool {
-    // SAFETY: CPUID itself and CPUID leaf EAX=7,ECX=0 are available on all x86-64 implementations
+fn rdrand_supported() -> bool {
+    // SAFETY: CPUID itself and CPUID leaf EAX=1 are available on all x86-64 implementations
     // and has no memory-safety side effects.
     #[allow(unused_unsafe)]
-    let extended_features = unsafe { __cpuid_count(7, 0) };
-    extended_features.ebx & (1 << 18) != 0
+    let cpuid = unsafe { __cpuid_count(1, 0) };
+    cpuid.ecx & (1 << 30) != 0
 }
 
 pub(crate) fn init() -> Result<()> {
-    if rdseed_supported() { Ok(()) } else { Err(Error::Platform(PlatformError::UnsupportedCpu)) }
+    if rdrand_supported() { Ok(()) } else { Err(Error::Platform(PlatformError::UnsupportedCpu)) }
 }
 
 /// Returns an array where the first `n_bytes` bytes hold entropy.
@@ -51,8 +51,8 @@ pub(crate) fn init() -> Result<()> {
 pub(crate) fn platform_entropy(n_bytes: usize) -> Result<Entropy> {
     assert!(n_bytes <= MAX_BYTES_PER_CALL);
 
-    for _ in 0..RDSEED_MAX_RETRIES {
-        if let Some(random_data) = rdseed64() {
+    for _ in 0..RDRAND_MAX_RETRIES {
+        if let Some(random_data) = rdrand64() {
             return Ok(random_data.to_ne_bytes());
         }
         core::hint::spin_loop();
@@ -61,23 +61,11 @@ pub(crate) fn platform_entropy(n_bytes: usize) -> Result<Entropy> {
     Err(Error::Platform(PlatformError::NoEntropy))
 }
 
-// Return 64 bits of random data from the RDSEED instruction, or `None` if the entropy source is not
+// Return 64 bits of random data from the RDRAND instruction, or `None` if the generator is not
 // ready yet.
-fn rdseed64() -> Option<u64> {
-    let random_data: u64;
-    let carry_flag: u8;
-
-    // SAFETY: RDSEED is available at all privilege levels and only writes to the output register
-    // and EFLAGS.
-    unsafe {
-        asm!(
-            "rdseed {}",
-            "setc {}",
-            out(reg) random_data,
-            out(reg_byte) carry_flag,
-            options(nomem, nostack),
-        );
-    }
-
-    if carry_flag == 1 { Some(random_data) } else { None }
+fn rdrand64() -> Option<u64> {
+    let mut random_data = 0;
+    // SAFETY: RDRAND is supported (checked during init).
+    let success = unsafe { _rdrand64_step(&mut random_data) == 1 };
+    if success { Some(random_data) } else { None }
 }
