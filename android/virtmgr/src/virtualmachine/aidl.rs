@@ -426,7 +426,6 @@ impl I::IVirtualMachine for VirtualMachine {
             .detach_usb_devices_by_vid_pid(vendor_id as u16, product_id as u16)
             .or_service_specific_exception(-1)
     }
-    }
 }
 
 impl Drop for VirtualMachine {
@@ -671,23 +670,7 @@ impl I::IVirtualMachineService for VirtualMachineService {
         info!("VM with CID {cid} has registered guest agent on port {port}");
         vm.set_guest_agent(port);
         vm.callbacks.notify_guest_agent_registered(cid, port);
-        // Tell virtualizationservice about USB devices this VM wants now -- crosvm's XHCI
-        // emulation can't deliver port events until the guest XHCI driver has initialised
-        // its event ring. Guest-agent registration is a reliable proxy for that.
-        if !vm.usb_watch_specs.is_empty() {
-            if let Some(service) = global_service() {
-                let cid_i32 = cid.try_into().unwrap_or(-1);
-                match service.registerUsbWatcher(cid_i32, Some(&vm.usb_watch_specs)) {
-                    Ok(()) => {
-                        info!("Registered USB watcher for cid={cid} specs={:?}", vm.usb_watch_specs)
-                    }
-                    Err(e) => warn!(
-                        "registerUsbWatcher cid={cid} specs={:?} failed: {e}",
-                        vm.usb_watch_specs
-                    ),
-                }
-            }
-        }
+
         Ok(())
     }
 

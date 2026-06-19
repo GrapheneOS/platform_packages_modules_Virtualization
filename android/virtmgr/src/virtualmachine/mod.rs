@@ -545,17 +545,6 @@ pub(crate) fn create_vm_internal(
     };
     let command = CrosvmCommand::build_from(context).or_service_specific_exception(-1)?;
 
-    // Collect USB watch specs: any VID:PID this VM wants auto-attached after start. These
-    // are now handled by virtualizationservice's uevent watcher rather than as --usb-device
-    // CLI args at crosvm spawn time.
-    let usb_watch_specs: Vec<Option<String>> = config
-        .usbConfig
-        .as_ref()
-        .filter(|c| c.controller)
-        .and_then(|c| c.devices.as_ref())
-        .map(|devs| devs.iter().flatten().cloned().map(Some).collect())
-        .unwrap_or_default();
-
     // Actually start the VM.
     let crosvm_config = CrosvmConfig {
         cid,
@@ -565,7 +554,6 @@ pub(crate) fn create_vm_internal(
         protected: *is_protected,
         detect_hangup,
         command,
-        usb_watch_specs,
     };
 
     let instance = Arc::new(

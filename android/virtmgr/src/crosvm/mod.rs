@@ -483,9 +483,6 @@ pub struct VmInstance {
     shared_memory_handler: Mutex<SharedMemoryHandler>,
     /// States of host directories shared with the guest.
     pub shared_directories: Mutex<Vec<SharedDirectoryState>>,
-    /// VID:PID specs to register with virtualizationservice once the guest agent reports
-    /// in. Empty means no USB devices wanted by this VM.
-    pub usb_watch_specs: Vec<Option<String>>,
 }
 
 impl fmt::Display for VmInstance {
@@ -521,7 +518,7 @@ impl VmInstance {
             .ok()
             .flatten()
             .map_or_else(|| format!("{requester_uid}"), |u| u.name);
-        let usb_watch_specs = config.usb_watch_specs.clone();
+
         let instance = VmInstance {
             vm_state: Mutex::new(VmState::NotStarted { config: Box::new(config) }),
             vm_state_changed_condvar: Condvar::new(),
@@ -551,7 +548,6 @@ impl VmInstance {
             host_console_name: Mutex::new(None),
             shared_memory_handler: Mutex::new(SharedMemoryHandler::new()),
             shared_directories: Mutex::new(Vec::new()),
-            usb_watch_specs,
         };
         info!("{} created", &instance);
         Ok(instance)
@@ -1367,9 +1363,6 @@ pub struct CrosvmConfig {
     pub protected: bool,
     pub detect_hangup: bool,
     pub command: CrosvmCommand,
-    /// VID:PID specs to hand to virtualizationservice for USB hot-plug auto-attach
-    /// once crosvm is up. Empty means "no USB devices wanted".
-    pub usb_watch_specs: Vec<Option<String>>,
 }
 
 /// Shared path between host and guest VM.

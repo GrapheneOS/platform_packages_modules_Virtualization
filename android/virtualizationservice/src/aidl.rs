@@ -31,7 +31,6 @@ use android_vs_internal::aidl::android::system::virtualizationservice_internal;
 use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IAssignableDeviceGuard::{IAssignableDeviceGuard, BnAssignableDeviceGuard};
 use android_system_virtualizationservice::aidl::android::system::virtualizationservice::AssignableDeviceSelector::AssignableDeviceSelector;
 use android_system_virtualizationservice_internal::aidl::android::system::virtualizationservice_internal::IVfioBindingGuard::IVfioBindingGuard;
-use crate::usb::UsbState;
 use anyhow::{anyhow, ensure, Context, Result};
 use avflog::LogResult;
 use binder::binder_impl::IBinderInternal;
@@ -207,7 +206,6 @@ pub struct VirtualizationServiceInternal {
     state: Arc<Mutex<GlobalState>>,
     display_service_set: Arc<Condvar>,
     shutdown_monitor: Arc<Mutex<ShutdownMonitor>>,
-    usb_state: Arc<Mutex<UsbState>>,
 }
 
 impl VirtualizationServiceInternal {
@@ -216,7 +214,6 @@ impl VirtualizationServiceInternal {
             state: Arc::new(Mutex::new(GlobalState::new())),
             display_service_set: Arc::new(Condvar::new()),
             shutdown_monitor: Arc::new(Mutex::new(ShutdownMonitor::new())),
-            usb_state: Arc::new(Mutex::new(UsbState::new())),
         };
 
         let service_clone = service.clone();
@@ -472,12 +469,11 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
     ) -> binder::Result<()> {
         check_manage_access()?;
         let state_weak = Arc::downgrade(&self.state);
-        let usb_state_weak = Arc::downgrade(&self.usb_state);
         let condvar = self.display_service_set.clone();
         self.state
             .lock()
             .unwrap()
-            .register_virtual_machine(cid as Cid, vm, state_weak, usb_state_weak, condvar)
+            .register_virtual_machine(cid as Cid, vm, state_weak, condvar)
             .or_binder_exception(ExceptionCode::ILLEGAL_STATE)
     }
 
@@ -487,7 +483,7 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
             .state
             .lock()
             .unwrap()
-            .unregister_virtual_machine(cid as Cid, &self.usb_state)
+            .unregister_virtual_machine(cid as Cid)
             .or_binder_exception(ExceptionCode::ILLEGAL_STATE);
         self.display_service_set.notify_all();
         res
@@ -758,87 +754,6 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
         Ok(tap_fd)
     }
 
-    fn openUsbDevice(&self, vendor_product: &str) -> binder::Result<ParcelFileDescriptor> {
-        check_manage_virtual_machine_usb()?;
-        let (vid, pid) = crate::usb::parse_vid_pid(vendor_product).map_err(|e| {
-            Status::new_exception_str(ExceptionCode::ILLEGAL_ARGUMENT, Some(&e.to_string()))
-        })?;
-
-        match crate::usb::find_usb_dev_path(vid, pid) {
-            Ok(Some(dev_path)) => {
-                let file = std::fs::OpenOptions::new()
-                    .read(true)
-                    .write(true)
-                    .open(&dev_path)
-                    .map_err(|e| {
-                        Status::new_exception_str(
-                            ExceptionCode::SERVICE_SPECIFIC,
-                            Some(&format!("Failed to open USB device {}: {e}", dev_path.display())),
-                        )
-                    })?;
-                info!("Opened USB device {} at {}", vendor_product, dev_path.display());
-                Ok(ParcelFileDescriptor::new(file))
-            }
-            Ok(None) => Err(Status::new_exception_str(
-                ExceptionCode::SERVICE_SPECIFIC,
-                Some(&format!("USB device {} not found", vendor_product)),
-            ))
-            .with_log(),
-            Err(e) => Err(Status::new_exception_str(
-                ExceptionCode::SERVICE_SPECIFIC,
-                Some(&format!("Failed to scan sysfs: {e}")),
-            ))
-            .with_log(),
-        }
-    }
-
-    fn registerUsbWatcher(
-        &self,
-        cid: i32,
-        vendor_product_specs: Option<&[Option<String>]>,
-    ) -> binder::Result<()> {
-        check_manage_virtual_machine_usb()?;
-        let cid = cid as Cid;
-        let parsed: Vec<(u16, u16)> = vendor_product_specs
-            .unwrap_or(&[])
-            .iter()
-            .filter_map(|s| s.as_deref())
-            .map(|s| crate::usb::parse_vid_pid(s).map_err(|e| anyhow::anyhow!(e)))
-            .collect::<Result<Vec<_>>>()
-            .map_err(|e| {
-                Status::new_exception_str(ExceptionCode::ILLEGAL_ARGUMENT, Some(&e.to_string()))
-            })?;
-
-        info!("registerUsbWatcher cid={cid} specs={parsed:04x?}");
-
-        {
-            let mut usb_state = self.usb_state.lock().unwrap();
-            if parsed.is_empty() {
-                usb_state.usb_watchers.remove(&cid);
-                usb_state.pending_attaches.retain(|(c, _, _), _| *c != cid);
-                usb_state.attached_devices.remove(&cid);
-            } else {
-                usb_state.usb_watchers.insert(cid, parsed.clone());
-            }
-        }
-
-        if parsed.is_empty() {
-            return Ok(());
-        }
-
-        // virtmgr only calls us after onGuestAgentRegistered fires, so the guest XHCI driver
-        // has already initialised its event ring. Sweep any already-plugged devices now;
-        // later plug events are handled by ensure_usb_hotplug_loop.
-        crate::usb::ensure_usb_hotplug_loop(self.state.clone(), self.usb_state.clone());
-        crate::usb::spawn_usb_initial_sweep(
-            self.state.clone(),
-            self.usb_state.clone(),
-            cid,
-            parsed,
-        );
-        Ok(())
-    }
-
     fn deleteTapInterface(&self, tap_fd: &ParcelFileDescriptor) -> binder::Result<()> {
         check_internet_permission()?;
         check_use_custom_virtual_machine()?;
@@ -1054,7 +969,6 @@ impl GlobalState {
         cid: Cid,
         vm: &Strong<dyn IVirtualMachine>,
         state_weak: Weak<Mutex<GlobalState>>,
-        usb_state_weak: Weak<Mutex<UsbState>>,
         condvar: Arc<Condvar>,
     ) -> Result<()> {
         let vm_clone = vm.clone();
@@ -1075,12 +989,7 @@ impl GlobalState {
 
             state.virtual_machines.remove(&cid);
             state.display_services.remove(&cid);
-            if let Some(usb_state) = usb_state_weak.upgrade() {
-                let mut usb_state = usb_state.lock().unwrap();
-                usb_state.usb_watchers.remove(&cid);
-                usb_state.pending_attaches.retain(|(c, _, _), _| *c != cid);
-                usb_state.attached_devices.remove(&cid);
-            }
+
             condvar.notify_all();
             info!("Virtual machine with CID {cid} unregistered due to death");
 
@@ -1099,17 +1008,7 @@ impl GlobalState {
         Ok(())
     }
 
-    fn unregister_virtual_machine(
-        &mut self,
-        cid: Cid,
-        usb_state: &Arc<Mutex<UsbState>>,
-    ) -> Result<()> {
-        {
-            let mut usb_state = usb_state.lock().unwrap();
-            usb_state.usb_watchers.remove(&cid);
-            usb_state.pending_attaches.retain(|(c, _, _), _| *c != cid);
-            usb_state.attached_devices.remove(&cid);
-        }
+    fn unregister_virtual_machine(&mut self, cid: Cid) -> Result<()> {
         if self.virtual_machines.remove(&cid).is_some() {
             info!("Virtual machine with CID {cid} unregistered");
             let temp_dir = format!("{TEMPORARY_DIRECTORY}/{cid}").into();
@@ -1287,12 +1186,6 @@ fn check_manage_access() -> binder::Result<()> {
 /// Check whether the caller of the current Binder method is allowed to use custom VMs
 fn check_use_custom_virtual_machine() -> binder::Result<()> {
     check_permission("android.permission.USE_CUSTOM_VIRTUAL_MACHINE")
-}
-
-/// Check whether the caller of the current Binder method is allowed to pass a host
-/// USB device into a VM.
-fn check_manage_virtual_machine_usb() -> binder::Result<()> {
-    check_permission("android.permission.MANAGE_VIRTUAL_MACHINE_USB")
 }
 
 /// Check whether the caller of the current Binder method is allowed to create socket and

@@ -59,6 +59,8 @@ import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.hardware.usb.UsbDevice;
+import android.hardware.usb.UsbDeviceConnection;
 import android.os.Binder;
 import android.os.Build;
 import android.os.IBinder;
@@ -1659,6 +1661,65 @@ public class VirtualMachine implements AutoCloseable {
         }
     }
 
+    /**
+     * Attaches a USB device via an opened UsbDeviceConnection.
+     *
+     * @param connection The opened connection to the USB device.
+     * @throws VirtualMachineException if the attach operation fails or the VM is not running.
+     */
+    @Hide
+    public void attachUsbDevice(@NonNull UsbDeviceConnection connection)
+            throws VirtualMachineException {
+        requireNonNull(connection, "UsbDeviceConnection must not be null");
+        synchronized (mLock) {
+            if (mVirtualMachine == null) {
+                throw new VirtualMachineException("Failed to attach USB device: VM is not running");
+            }
+            int fd = connection.getFileDescriptor();
+            if (fd < 0) {
+                throw new VirtualMachineException(
+                        "Failed to attach USB device: Invalid file descriptor");
+            }
+            try (ParcelFileDescriptor pfd = ParcelFileDescriptor.fromFd(fd)) {
+                mVirtualMachine.attachUsbDevice(pfd);
+            } catch (IOException | RemoteException | ServiceSpecificException e) {
+                throw new VirtualMachineException("Failed to attach USB device", e);
+            }
+        }
+    }
+
+    /**
+     * Detaches a USB device based on its vendor and product ID.
+     *
+     * @param vendorId The vendor ID of the target device.
+     * @param productId The product ID of the target device.
+     * @throws VirtualMachineException if the detach operation fails or the VM is not running.
+     */
+    @Hide
+    public void detachUsbDevice(int vendorId, int productId) throws VirtualMachineException {
+        synchronized (mLock) {
+            if (mVirtualMachine == null) {
+                throw new VirtualMachineException("Failed to detach USB device: VM is not running");
+            }
+            try {
+                mVirtualMachine.detachUsbDevicesByVidPid(vendorId, productId);
+            } catch (RemoteException | ServiceSpecificException e) {
+                throw new VirtualMachineException("Failed to detach USB device", e);
+            }
+        }
+    }
+
+    /**
+     * Detaches a USB device.
+     *
+     * @param device The USB device to detach.
+     * @throws VirtualMachineException if the detach operation fails or the VM is not running.
+     */
+    @Hide
+    public void detachUsbDevice(@NonNull UsbDevice device) throws VirtualMachineException {
+        requireNonNull(device, "UsbDevice must not be null");
+        detachUsbDevice(device.getVendorId(), device.getProductId());
+    }
     @Hide
     public void setMemoryBalloonByPercent(int percent) {
         if (percent < 0 || percent > 100) {
