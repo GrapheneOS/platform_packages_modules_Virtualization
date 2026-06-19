@@ -90,3 +90,10 @@ flag {
   description: "Flag for sharing guest VM files with Android host"
   bug: "524272454"
 }
+
+flag {
+  name: "selective_host_file_sharing"
+  namespace: "virtualization"
+  description: "Flag for selective host file sharing"
+  bug: "523902556"
+}

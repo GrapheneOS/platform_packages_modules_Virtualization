@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 
 	"github.com/google/blueprint"
+	"github.com/google/blueprint/pathtools"
 
 	"android/soong/android"
 	"android/soong/cc"
@@ -123,8 +124,8 @@ func (c *cidataIsoPackage) GenerateAndroidBuildActions(ctx android.ModuleContext
 	// in a single pattern (e.g. '**/.*/**/*'), so we specify depths explicitly to cover
 	// cases like 'root_files/home/droid/.config/weston.ini'.
 	var rootDirAllFiles android.Paths
-	rootDirAllFiles = append(rootDirAllFiles, ctx.GlobFiles(filepath.Join(rootDirPath.String(), "**/*"), nil)...)
-	rootDirAllFiles = append(rootDirAllFiles, ctx.GlobFiles(filepath.Join(rootDirPath.String(), "**/.*/*"), nil)...)
+	rootDirAllFiles = append(rootDirAllFiles, ctx.GlobFiles(pathtools.GlobArgs{Pattern: filepath.Join(rootDirPath.String(), "**/*")})...)
+	rootDirAllFiles = append(rootDirAllFiles, ctx.GlobFiles(pathtools.GlobArgs{Pattern: filepath.Join(rootDirPath.String(), "**/.*/*")})...)
 
 	builder.Command().BuiltTool("cp").
 		Flag("-R").

@@ -20,25 +20,20 @@
 use crate::wrappers::compos_common_injection;
 
 #[cfg(not(test))]
-use {crate::instance_starter::InstanceStarter, compos_wrappers::system_properties};
+use crate::instance_starter::InstanceStarter;
 #[cfg(test)]
-use {
-    crate::instance_starter::MockInstanceStarter as InstanceStarter,
-    compos_wrappers_with_mocks::mock_system_properties as system_properties,
-};
+use crate::instance_starter::MockInstanceStarter as InstanceStarter;
 
 use crate::instance_starter::CompOsInstance;
 use android_system_virtualizationservice::aidl::android::system::virtualizationservice;
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::{Result, bail};
 use binder::Strong;
 
 use compos_common_injection::{
     CURRENT_INSTANCE_DIR, DEX2OAT_INSTANCE_DIR, TEST_INSTANCE_DIR,
     compos_client::{CompOsType, VmCpuTopology, VmParameters},
+    compos_memory_mib,
 };
-
-use log::info;
-use std::str::FromStr;
 use std::sync::{Arc, Mutex, Weak};
 use virtualizationservice::IVirtualizationService::IVirtualizationService;
 
@@ -155,31 +150,6 @@ fn new_vm_parameters(name: String, compos_type: CompOsType, base_os: &str) -> Re
         debug_mode: bool::default(),
     };
     Ok(vm_param)
-}
-
-fn compos_memory_mib() -> Result<i32> {
-    // Enough memory to complete compilation in the VM, for older versions of ART that don't set the
-    // property explicitly.
-    const DEFAULT_MEMORY_MIB: u32 = 800;
-
-    let art_requested_mib =
-        read_property("composd.vm.art.memory_mib.config")?.unwrap_or(DEFAULT_MEMORY_MIB);
-
-    let vm_adjustment_mib = read_property("composd.vm.vendor.memory_mib.config")?.unwrap_or(0);
-
-    info!(
-        "Compilation VM memory: ART requests {art_requested_mib} MiB, \
-        VM adjust is {vm_adjustment_mib}"
-    );
-    art_requested_mib
-        .checked_add_signed(vm_adjustment_mib)
-        .and_then(|x| x.try_into().ok())
-        .context("Invalid vm memory adjustment")
-}
-
-fn read_property<T: FromStr>(name: &str) -> Result<Option<T>> {
-    let str = system_properties::read(name).context("Failed to read {name}")?;
-    str.map(|s| s.parse().map_err(|_| anyhow!("Invalid {name}: {s}"))).transpose()
 }
 
 // Ensures we only run one instance at a time.

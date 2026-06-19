@@ -104,6 +104,16 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/share_file_path" />
         </provider>
+        <provider
+            android:name=".GuestDocumentsProvider"
+            android:authorities="com.android.virtualization.terminal.guestdocuments"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
         <service android:name=".new2.core.VmService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
@@ -111,6 +121,11 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Run VM instances" />
         </service>
+        <activity
+            android:name=".WaylandActivity"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:theme="@style/VmTerminalAppTheme" />
     </application>
 
 </manifest>

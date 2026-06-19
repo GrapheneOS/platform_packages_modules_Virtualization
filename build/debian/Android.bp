@@ -18,6 +18,7 @@ bootstrap_go_package {
     deps: [
         "blueprint",
         "blueprint-gobtools",
+        "blueprint-pathtools",
         "blueprint-proptools",
         "soong",
         "soong-android",

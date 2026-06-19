@@ -34,6 +34,7 @@ use compos_common::odrefresh::{
 use compos_common::{
     COMPOS_DATA_ROOT, CURRENT_INSTANCE_DIR, IDSIG_FILE, IDSIG_MANIFEST_APK_FILE,
     IDSIG_MANIFEST_EXT_APK_FILE, INSTANCE_ID_FILE, INSTANCE_IMAGE_FILE, TEST_INSTANCE_DIR,
+    compos_memory_mib,
 };
 use log::error;
 use std::fs;
@@ -94,6 +95,7 @@ enum Instance {
     Current,
     Pending,
     Test,
+    Dex2oat,
 }
 
 fn main() {
@@ -116,6 +118,7 @@ fn try_main() -> Result<()> {
         Instance::Current => (CURRENT_INSTANCE_DIR, CURRENT_ARTIFACTS_SUBDIR),
         Instance::Pending => (CURRENT_INSTANCE_DIR, PENDING_ARTIFACTS_SUBDIR),
         Instance::Test => (TEST_INSTANCE_DIR, TEST_ARTIFACTS_SUBDIR),
+        Instance::Dex2oat => (compos_common::DEX2OAT_INSTANCE_DIR, CURRENT_ARTIFACTS_SUBDIR),
     };
 
     let instance_dir = Path::new(COMPOS_DATA_ROOT).join(instance_subdir);
@@ -141,6 +144,11 @@ fn try_main() -> Result<()> {
             Ok(())
         }
         None => {
+            if matches!(args.instance, Instance::Dex2oat) {
+                bail!(
+                    "Artifact verification is not supported for Dex2Oat instance in compos_verify"
+                );
+            }
             let public_key = start_vm_and_retrieve_key(&args, &instance_dir)?;
             run_verify(&public_key, &artifacts_dir)
         }
@@ -187,10 +195,20 @@ fn start_vm_and_retrieve_key(args: &Args, instance_dir: &Path) -> Result<Vec<u8>
         &VmParameters {
             name: vm_name.to_owned(),
             base_os: args.os.clone(),
-            cpu_topology: VmCpuTopology::OneCpu,
+            // We must match the CPU topology and memory size used during compilation.
+            // Otherwise, the generated Device Tree Blob (DTB) will have a different measurement,
+            // causing Secretkeeper to reject the VM's identity (DicePolicyError) when we try
+            // to retrieve the key.
+            cpu_topology: match compos_type {
+                CompOsType::OdRefresh => VmCpuTopology::OneCpu,
+                CompOsType::Dex2Oat => VmCpuTopology::MatchHost,
+            },
             debug_mode: args.debug,
             compos_type,
-            memory_mib: Option::default(),
+            memory_mib: match compos_type {
+                CompOsType::OdRefresh => Option::default(),
+                CompOsType::Dex2Oat => Some(compos_memory_mib()?),
+            },
             prefer_staged: bool::default(),
         },
     )?;
