@@ -6,6 +6,9 @@ prebuilt_etc {
         android_arm64: {
             src: ":vmbase_test_vm_signed",
         },
+        android_x86_64: {
+            src: ":vmbase_test_vm_signed",
+        },
     },
     installable: false,
     visibility: ["//visibility:private"],

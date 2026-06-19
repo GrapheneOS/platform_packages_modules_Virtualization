@@ -421,6 +421,21 @@ fn share_dma_buf_test_impl(
     Ok(())
 }
 
+#[test]
+fn test_entropy_protected_vm() -> Result<()> {
+    init_logger();
+
+    run_test(c"vts_libavf_test_entropy", VmType::Protected, |vsock_stream, _vm| {
+        let response = process_request(vsock_stream, Request::TestEntropy)
+            .context("failed to process request")?;
+        let Response::TestEntropy(success) = response else {
+            bail!("Expected Response::TestEntropy but was {response:?}");
+        };
+        ensure!(success, "Request::TestEntropy failed");
+        Ok(())
+    })
+}
+
 // TODO(ioffe): move code below in libdma_buf_heap library?
 mod ioctl {
     use super::*;
