@@ -54,8 +54,16 @@ open class TerminalView constructor(context: Context, attrs: AttributeSet?) :
     private val a11yManager =
         context.getSystemService<AccessibilityManager>(AccessibilityManager::class.java)
 
+    init {
+        // Disable the default focus highlight (the orange outline) drawn by the system
+        // when this view gains focus in non-touch mode. We handle text input focus internally
+        // in WebKit/JS (which requires a brief delay during tab switches), so this container-level
+        // highlight is unnecessary and causes visual flashing during transitions.
+        defaultFocusHighlightEnabled = false
+    }
+
     @Throws(IOException::class)
-    private fun readAssetAsString(context: Context, filePath: String): String {
+    protected fun readAssetAsString(context: Context, filePath: String): String {
         return String(context.assets.open(filePath).readAllBytes())
     }
 
