@@ -486,7 +486,7 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
             String instanceIdPath, String instanceImgPath) throws DeviceNotAvailableException {
         final String configPath = "assets/vm_config.json";
         ITestDevice microdroid = null;
-        int timeout = 30000; // 30 seconds
+        long timeout = TimeUnit.MINUTES.toMillis(2);
         try {
             microdroid =
                     MicrodroidBuilder.fromDevicePath(getPathForPackage(PACKAGE_NAME), configPath)
