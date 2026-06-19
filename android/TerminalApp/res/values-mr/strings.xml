@@ -114,6 +114,7 @@
     <string name="notif_keep_awake_active" msgid="7857677816675880040">"टर्मिनल डिव्हाइस सक्रिय ठेवत आहे"</string>
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"बंद करा"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"सेटिंग्ज"</string>
+    <string name="settings_security_title" msgid="4756388412274546313">"सुरक्षा"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"पोर्ट नियंत्रण"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"ऐकण्याचे पोर्ट"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"अनुमती असलेले सेव्ह केलेले पोर्ट"</string>
@@ -179,14 +180,10 @@
     <string name="settings_font_title" msgid="4579744964004232627">"फाँट"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"फाँटचा आकार"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"आकार"</string>
-    <!-- no translation found for settings_font_family_title (1649756910991514281) -->
-    <skip />
-    <!-- no translation found for settings_font_family_default (1119292588010069454) -->
-    <skip />
-    <!-- no translation found for settings_font_family_import (3883634207406886713) -->
-    <skip />
-    <!-- no translation found for settings_font_family_dialog_title (8255760172423681075) -->
-    <skip />
+    <string name="settings_font_family_title" msgid="1649756910991514281">"फाँट फॅमिली"</string>
+    <string name="settings_font_family_default" msgid="1119292588010069454">"सिस्टीम डीफॉल्ट"</string>
+    <string name="settings_font_family_import" msgid="3883634207406886713">"कस्टम फाँट इंपोर्ट करा..."</string>
+    <string name="settings_font_family_dialog_title" msgid="8255760172423681075">"फाँट फॅमिली निवडणे"</string>
     <string name="error_title" msgid="405150657301906598">"रिकव्‍हर न करता येणारी एरर"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"बगची तक्रार करा"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"सेटिंग्ज"</string>
@@ -212,7 +209,7 @@
     <string name="shortcut_custom_dialog_title" msgid="2349428615776385797">"कस्टम शॉर्टकट सेट करा"</string>
     <string name="shortcut_custom_dialog_hint" msgid="6769389438732303195">"तुम्हाला असाइन करायचे असलेले की काँबिनेशन प्रेस करा"</string>
     <string name="shortcut_collision_dialog_title" msgid="5305552668319603026">"शॉर्टकटसंबंधित परस्परविरोध"</string>
-    <string name="shortcut_collision_dialog_message" msgid="4941801009295801368">"हा शॉर्टकट आधीच %1$s ला असाइन केलेला आहे. तुम्हाला तो ओव्हरराइट करायचा आहे का?"</string>
+    <string name="shortcut_collision_dialog_message" msgid="3338023947837797582">"हा शॉर्टकट यापूर्वी <xliff:g id="CONFLICTING_SHORTCUT_ACTION">%1$s</xliff:g> साठी असाइन केलेला आहे. तुम्हाला तो ओव्हरराइट करायचा आहे का?"</string>
     <string name="shortcut_collision_btn_overwrite" msgid="3526713731029511284">"ओव्हरराइट करा"</string>
     <string name="shortcut_reserved_dialog_title" msgid="6914009279430254026">"राखीव शॉर्टकट"</string>
     <string name="shortcut_reserved_dialog_message" msgid="5637880121524532355">"हा शॉर्टकट टर्मिनल अ‍ॅप्लिकेशनद्वारे साधारणपणे वापरला जातो. ते असाइन केल्याने अतिथी OS अ‍ॅप्लिकेशनमध्ये अडथळा येऊ शकतो. पुढे सुरू ठेवायचे आहे का?"</string>
@@ -221,4 +218,8 @@
     <string name="shortcut_config_dialog_tip" msgid="8158880489173028084">"टीप: तुमचे स्वतःचे की कॉंबिनेशन असाइन करण्यासाठी खालील कस्टम पर्याय पंक्तीवर टॅप करा."</string>
     <string name="shortcut_custom_key_change_hint" msgid="6820306376664297893">"(बदलण्यासाठी टॅप करा)"</string>
     <string name="shortcut_custom_key_set_hint" msgid="1140765410761447822">"कस्टम शॉर्टकट सेट करण्यासाठी टॅप करा"</string>
+    <string name="terminal_dlg_title_exit_vm" msgid="5057538523195112154">"टर्मिनल बंद करायचे आहे का?"</string>
+    <string name="terminal_dlg_message_exit_vm" msgid="6509252656548106641">"टर्मिनल बंद केल्याने रन होणाऱ्या सर्व Linux बॅकग्राउंड प्रक्रिया थांबतील."</string>
+    <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"बंद करा"</string>
+    <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"पुन्हा विचारू नका"</string>
 </resources>

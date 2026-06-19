@@ -114,6 +114,7 @@
     <string name="notif_keep_awake_active" msgid="7857677816675880040">"Terminal ऐप्लिकेशन की वजह से डिवाइस, स्लीप मोड में नहीं जा रहा है"</string>
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"बंद करें"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"सेटिंग"</string>
+    <string name="settings_security_title" msgid="4756388412274546313">"सुरक्षा"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"पोर्ट कंट्रोल"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"लिसनिंग पोर्ट"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"सेव किए गए सभी पोर्ट जिन्हें अनुमति मिली हुई है"</string>
@@ -179,14 +180,10 @@
     <string name="settings_font_title" msgid="4579744964004232627">"फ़ॉन्ट"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"फ़ॉन्ट का साइज़"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"साइज़"</string>
-    <!-- no translation found for settings_font_family_title (1649756910991514281) -->
-    <skip />
-    <!-- no translation found for settings_font_family_default (1119292588010069454) -->
-    <skip />
-    <!-- no translation found for settings_font_family_import (3883634207406886713) -->
-    <skip />
-    <!-- no translation found for settings_font_family_dialog_title (8255760172423681075) -->
-    <skip />
+    <string name="settings_font_family_title" msgid="1649756910991514281">"फ़ॉन्ट फ़ैमिली"</string>
+    <string name="settings_font_family_default" msgid="1119292588010069454">"सिस्टम डिफ़ॉल्ट"</string>
+    <string name="settings_font_family_import" msgid="3883634207406886713">"पसंद के मुताबिक फ़ॉन्ट इंपोर्ट करें..."</string>
+    <string name="settings_font_family_dialog_title" msgid="8255760172423681075">"फ़ॉन्ट फ़ैमिली चुनें"</string>
     <string name="error_title" msgid="405150657301906598">"ऐसी गड़बड़ी जिसकी वजह से डेटा वापस नहीं पाया जा सकता"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"गड़बड़ी की शिकायत करें"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"सेटिंग"</string>
@@ -212,7 +209,7 @@
     <string name="shortcut_custom_dialog_title" msgid="2349428615776385797">"पसंद के मुताबिक शॉर्टकट सेट करें"</string>
     <string name="shortcut_custom_dialog_hint" msgid="6769389438732303195">"बटन का वह कॉम्बिनेशन दबाएं जो असाइन करना है"</string>
     <string name="shortcut_collision_dialog_title" msgid="5305552668319603026">"शॉर्टकट में गड़बड़ी है"</string>
-    <string name="shortcut_collision_dialog_message" msgid="4941801009295801368">"यह शॉर्टकट पहले से ही %1$s को असाइन किया गया है. क्या आपको इसे बदलना है?"</string>
+    <string name="shortcut_collision_dialog_message" msgid="3338023947837797582">"यह शॉर्टकट पहले से ही <xliff:g id="CONFLICTING_SHORTCUT_ACTION">%1$s</xliff:g> के लिए असाइन किया गया है. क्या आपको इसे बदलना है?"</string>
     <string name="shortcut_collision_btn_overwrite" msgid="3526713731029511284">"ओवरराइट करें"</string>
     <string name="shortcut_reserved_dialog_title" msgid="6914009279430254026">"यह शॉर्टकट पहले से ही रिज़र्व है"</string>
     <string name="shortcut_reserved_dialog_message" msgid="5637880121524532355">"इस शॉर्टकट का इस्तेमाल आम तौर पर टर्मिनल ऐप्लिकेशन करते हैं. इसे असाइन करने से, गेस्ट ओएस के ऐप्लिकेशन में समस्या आ सकती है. क्या आपको जारी रखना है?"</string>
@@ -221,4 +218,8 @@
     <string name="shortcut_config_dialog_tip" msgid="8158880489173028084">"सलाह: बटनों का अपना कॉम्बिनेशन असाइन करने के लिए, नीचे दिए गए \'पसंद के मुताबिक बनाएं\' विकल्प वाली पंक्ति पर टैप करें."</string>
     <string name="shortcut_custom_key_change_hint" msgid="6820306376664297893">"(इस सेटिंग को बदलने के लिए टैप करें)"</string>
     <string name="shortcut_custom_key_set_hint" msgid="1140765410761447822">"पसंद के मुताबिक शॉर्टकट सेट करने के लिए टैप करें"</string>
+    <string name="terminal_dlg_title_exit_vm" msgid="5057538523195112154">"क्या टर्मिनल बंद करना है?"</string>
+    <string name="terminal_dlg_message_exit_vm" msgid="6509252656548106641">"टर्मिनल बंद करने पर, बैकग्राउंड में चल रही Linux की सभी प्रोसेस बंद हो जाएंगी."</string>
+    <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"बंद करें"</string>
+    <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"दोबारा न पूछें"</string>
 </resources>
