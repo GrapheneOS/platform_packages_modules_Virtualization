@@ -24,7 +24,17 @@ rust_ffi_static {
 cc_binary {
     name: "vmbase_test_vm_elf",
     stem: "vmbase_test_vm",
-    defaults: ["vmbase_elf_0x80000000_defaults"],
+    defaults: ["vmbase_elf_defaults"],
+    arch: {
+        arm64: {
+            asflags: ["-DVMBASE_IMAGE_LOAD_ADDR=0x80000000"],
+            ldflags: ["-Wl,--defsym,_VMBASE_IMAGE_LOAD_ADDR=0x80000000"],
+        },
+        x86_64: {
+            asflags: ["-DVMBASE_IMAGE_LOAD_ADDR=0x7fc00000"],
+            ldflags: ["-Wl,--defsym,_VMBASE_IMAGE_LOAD_ADDR=0x7fc00000"],
+        },
+    },
     static_libs: [
         "libvmbase_test_vm",
     ],
@@ -36,6 +46,9 @@ raw_binary {
     enabled: false,
     target: {
         android_arm64: {
+            enabled: true,
+        },
+        android_x86_64: {
             enabled: true,
         },
     },
@@ -63,6 +76,10 @@ avb_add_hash_footer {
             src: ":vmbase_test_vm_unsigned",
             enabled: true,
         },
+        x86_64: {
+            src: ":vmbase_test_vm_unsigned",
+            enabled: true,
+        },
     },
 }
 
@@ -71,6 +88,9 @@ prebuilt_etc {
     filename: "vmbase_test_vm.bin",
     target: {
         android_arm64: {
+            src: ":vmbase_test_vm_signed",
+        },
+        android_x86_64: {
             src: ":vmbase_test_vm_signed",
         },
     },

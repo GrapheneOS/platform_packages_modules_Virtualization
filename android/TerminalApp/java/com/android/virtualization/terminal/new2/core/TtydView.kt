@@ -49,6 +49,8 @@ import kotlin.math.roundToInt
 class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
     TerminalView(context, attrs) {
 
+    private val autofocusFix: String = readAssetAsString(context, "js/autofocus_fix.js")
+
     var onShortcutDetected: ((KeyEvent) -> Unit)? = null
     var onTerminalReady: (() -> Unit)? = null
     var onTerminalDisconnected: (() -> Unit)? = null
@@ -470,6 +472,7 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
                 })();
             """
             view.evaluateJavascript(js, null)
+            view.evaluateJavascript(autofocusFix, null)
         }
     }
 

@@ -108,6 +108,18 @@ unsafe fn process_read_mapped_data(range_start: usize, range_end: usize) -> Vec<
     data.to_vec()
 }
 
+fn process_test_entropy() -> bool {
+    info!("Testing entropy (calling random_array 1000 times)...");
+    for i in 0..1000 {
+        if let Err(e) = vmbase::rand::random_array::<8>() {
+            error!("Entropy failed at iteration {i}: {e:?}");
+            return false;
+        }
+    }
+    info!("Entropy test passed.");
+    true
+}
+
 /// Processes requests coming from the test process on the Android host.
 ///
 /// # Safety
@@ -130,6 +142,7 @@ unsafe fn process_request(req: Request) -> Response {
             // the `process_read_mapped_data` function.
             unsafe { Response::ReadMappedData(process_read_mapped_data(range_start, range_end)) }
         }
+        Request::TestEntropy => Response::TestEntropy(process_test_entropy()),
         Request::Shutdown => unreachable!(),
     }
 }

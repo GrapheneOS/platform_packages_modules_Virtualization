@@ -191,8 +191,8 @@ impl IDex2OatTaskCallback for Dex2OatCallback {
         }
         self.check_state_is_started()?;
         let result_ctx = SuccessResultContext {
-            wall_time_ms: metrics.wallclock_time_milliseconds.try_into().unwrap(),
-            cpu_time_ms: metrics.cpu_time_milliseconds.try_into().unwrap(),
+            wall_time_ms: metrics.wallclock_time_milliseconds.try_into().unwrap_or(0),
+            cpu_time_ms: metrics.cpu_time_milliseconds.try_into().unwrap_or(0),
         };
         let success_data_ptr =
             (&result_ctx as *const SuccessResultContext) as *const FFISuccessData;
@@ -215,13 +215,13 @@ impl IDex2OatTaskCallback for Dex2OatCallback {
         let failure_data = FailureResultContext {
             reason,
             exit_code: details.exit_code,
-            signal_code: if details.signal != 0 {
-                Some(details.signal.try_into().unwrap())
+            signal_code: if details.signal > 0 {
+                Some(details.signal.try_into().unwrap_or(0))
             } else {
                 None
             },
-            cpu_time: details.cpu_time_milliseconds.try_into().unwrap(),
-            wall_time: details.wallclock_time_milliseconds.try_into().unwrap(),
+            cpu_time: details.cpu_time_milliseconds.try_into().unwrap_or(0),
+            wall_time: details.wallclock_time_milliseconds.try_into().unwrap_or(0),
             message: CString::new(details.message.clone()).unwrap(),
         };
         let failure_data_ptr =

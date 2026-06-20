@@ -36,6 +36,8 @@ pub enum Request {
     MemRelinquish(usize, usize),
     /// Reads the mapped data at the given range.
     ReadMappedData(usize, usize),
+    /// Run a test calling getentropy in a loop to verify it works under load.
+    TestEntropy,
     /// Shut down the VM. No response is expected.
     Shutdown,
 }
@@ -47,6 +49,7 @@ impl fmt::Display for Request {
             Self::MapData(..) => write!(f, "MapData"),
             Self::MemRelinquish(..) => write!(f, "MemRelinquish"),
             Self::ReadMappedData(..) => write!(f, "ReadMappedData"),
+            Self::TestEntropy => write!(f, "TestEntropy"),
             Self::Shutdown => write!(f, "Shutdown"),
         }
     }
@@ -66,6 +69,9 @@ pub enum Response {
     MemRelinquish(bool),
     /// Response to the `Request::ReadMappedData`.
     ReadMappedData(Vec<u8>),
+    /// Response to the `Request::TestEntropy`.
+    /// Contains `true` if the test passed, or `false` otherwise.
+    TestEntropy(bool),
 }
 
 impl fmt::Display for Response {
@@ -75,6 +81,7 @@ impl fmt::Display for Response {
             Self::MapData(..) => write!(f, "MapData"),
             Self::MemRelinquish(..) => write!(f, "MemRelinquish"),
             Self::ReadMappedData(..) => write!(f, "ReadMappedData"),
+            Self::TestEntropy(..) => write!(f, "TestEntropy"),
         }
     }
 }
