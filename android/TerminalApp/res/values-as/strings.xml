@@ -114,6 +114,7 @@
     <string name="notif_keep_awake_active" msgid="7857677816675880040">"টাৰ্মিনেলটোৱে ডিভাইচটো সক্ৰিয় কৰি ৰাখিছে"</string>
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"অফ কৰক"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"ছেটিং"</string>
+    <string name="settings_security_title" msgid="4756388412274546313">"সুৰক্ষা"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"প’ৰ্ট নিয়ন্ত্ৰণ"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"শুনা প’ৰ্ট"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"ছেভ কৰা অনুমোদিত প’ৰ্ট"</string>
@@ -129,11 +130,11 @@
     <string name="settings_port_message_empty" msgid="9197003967311264281">"কোনো প’ৰ্ট খোলা নাই"</string>
     <string name="settings_port_auto_forward_title" msgid="6137595987731540055">"আটাইবোৰ প’ৰ্ট স্বয়ংক্ৰিয়ভাৱে ফৰৱাৰ্ড কৰক"</string>
     <string name="settings_port_auto_forward_summary" msgid="5612315113900737152">"VMৰ পৰা অহা আটাইবোৰ প’ৰ্টৰ অনুৰোধ স্বয়ংক্ৰিয়ভাৱে ফৰৱাৰ্ড কৰক। এইটো সক্ষম কৰাটোৱে সুৰক্ষা সম্পৰ্কীয় বিপদাশংকাৰ সৃষ্টি কৰিব পাৰে।"</string>
-    <string name="notif_port_action_always_allow" msgid="3026439735398443916">"আটাইবোৰকে সদায় অনুমতি দিয়ক"</string>
+    <string name="notif_port_action_always_allow" msgid="3026439735398443916">"সদায় আটাইবোৰৰ অনুমতি দিয়ক"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"এবাৰ অনুমতি দিয়ক"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"সদায়ৰ বাবে অনুমতি দিয়ক"</string>
     <string name="notif_port_title_request_multiple" msgid="3748896092335182629">"একাধিক প’ৰ্ট ফৰৱাৰ্ড কৰাৰ অনুৰোধ"</string>
-    <string name="notif_port_content_request_multiple" msgid="1685834819880557131">"প’ৰ্টৰ <xliff:g id="PORTS">%s</xliff:g> অনুমতি দিবনে?"</string>
+    <string name="notif_port_content_request_multiple" msgid="1685834819880557131">"<xliff:g id="PORTS">%s</xliff:g> প’ৰ্টৰ অনুমতি দিবনে?"</string>
     <string name="notif_port_action_accept_all" msgid="4938923729699903779">"আটাইবোৰ গ্ৰহণ কৰক"</string>
     <string name="notif_port_action_deny_all" msgid="857054398025246579">"আটাইবোৰ প্ৰত্যাখ্যান কৰক"</string>
     <string name="toast_auto_forward_enabled" msgid="8333686042426069651">"আটাইবোৰ প’ৰ্ট স্বয়ংক্ৰিয়ভাৱে ফৰৱাৰ্ড কৰাটো সক্ষম কৰা হৈছে। আপুনি ছেটিঙত এইটো অক্ষম কৰিব পাৰে।"</string>
@@ -179,14 +180,10 @@
     <string name="settings_font_title" msgid="4579744964004232627">"ফ’ণ্ট"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"ফণ্টৰ আকাৰ"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"আকাৰ"</string>
-    <!-- no translation found for settings_font_family_title (1649756910991514281) -->
-    <skip />
-    <!-- no translation found for settings_font_family_default (1119292588010069454) -->
-    <skip />
-    <!-- no translation found for settings_font_family_import (3883634207406886713) -->
-    <skip />
-    <!-- no translation found for settings_font_family_dialog_title (8255760172423681075) -->
-    <skip />
+    <string name="settings_font_family_title" msgid="1649756910991514281">"ফণ্টৰ বৰ্গ"</string>
+    <string name="settings_font_family_default" msgid="1119292588010069454">"ছিষ্টেম ডিফ’ল্ট"</string>
+    <string name="settings_font_family_import" msgid="3883634207406886713">"কাষ্টম ফণ্ট আমদানি কৰক..."</string>
+    <string name="settings_font_family_dialog_title" msgid="8255760172423681075">"ফণ্টৰ বৰ্গ বাছনি কৰক"</string>
     <string name="error_title" msgid="405150657301906598">"পুনৰুদ্ধাৰ কৰিব নোৱৰা আসোঁৱাহ"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"বাগৰ অভিযোগ দিয়ক"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"ছেটিং"</string>
@@ -195,54 +192,35 @@
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"আপগ্ৰে’ড কৰক"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"মাউছ লক নিষ্ক্ৰিয় কৰিবলৈ Ctrl+Alt টিপক"</string>
     <string name="menu_new_window" msgid="245070829920623378">"নতুন ৱিণ্ড’"</string>
-    <!-- no translation found for shortcut_settings_title (7159209148509549586) -->
+    <string name="shortcut_settings_title" msgid="7159209148509549586">"কীব’ৰ্ডৰ শ্বৰ্টকাট"</string>
+    <string name="shortcut_mode_disabled" msgid="5136711534387461769">"অক্ষম কৰা আছে"</string>
+    <string name="shortcut_mode_default" msgid="7048398405030829663">"ডিফ’ল্ট শ্বৰ্টকাট"</string>
+    <string name="shortcut_mode_custom" msgid="1081288879685668250">"কাষ্টম শ্বৰ্টকাট"</string>
+    <string name="shortcut_action_new_window" msgid="4925502560871351358">"নতুন ৱিণ্ড"</string>
+    <string name="shortcut_action_new_tab" msgid="6306696954514373786">"নতুন টেব"</string>
+    <string name="shortcut_action_close_tab" msgid="7069948348711565202">"টেব বন্ধ কৰক"</string>
+    <string name="shortcut_action_next_tab" msgid="8360964304539674534">"পৰৱৰ্তী টেব"</string>
+    <string name="shortcut_action_prev_tab" msgid="8220349979538414966">"পূৰ্বৱৰ্তী টেব"</string>
+    <string name="shortcut_action_open_settings" msgid="5057955269853667362">"ছেটিং খোলক"</string>
+    <string name="shortcut_action_toggle_display" msgid="7477899073562220906">"ভাৰ্চুৱেল ডিছপ্লে’ ট’গল কৰক"</string>
+    <string name="shortcut_action_font_zoom_in" msgid="8459476726993752634">"ফণ্টৰ আকাৰ বৃদ্ধি কৰক"</string>
+    <string name="shortcut_action_font_zoom_out" msgid="8372384275688658740">"ফণ্টৰ আকাৰ কমাওক"</string>
+    <string name="shortcut_action_font_zoom_reset" msgid="7809033519245479398">"ফণ্টৰ আকাৰ ৰিছেট কৰক"</string>
+    <string name="shortcut_custom_dialog_title" msgid="2349428615776385797">"কাষ্টম শ্বৰ্টকাট ছেট কৰক"</string>
+    <string name="shortcut_custom_dialog_hint" msgid="6769389438732303195">"আপুনি আবণ্টন কৰিব বিচৰা কীৰ মিশ্ৰণটো টিপক"</string>
+    <string name="shortcut_collision_dialog_title" msgid="5305552668319603026">"শ্বৰ্টকাট সম্পৰ্কীয় সংঘাত"</string>
+    <!-- no translation found for shortcut_collision_dialog_message (3338023947837797582) -->
     <skip />
-    <!-- no translation found for shortcut_mode_disabled (5136711534387461769) -->
-    <skip />
-    <!-- no translation found for shortcut_mode_default (7048398405030829663) -->
-    <skip />
-    <!-- no translation found for shortcut_mode_custom (1081288879685668250) -->
-    <skip />
-    <!-- no translation found for shortcut_action_new_window (4925502560871351358) -->
-    <skip />
-    <!-- no translation found for shortcut_action_new_tab (6306696954514373786) -->
-    <skip />
-    <!-- no translation found for shortcut_action_close_tab (7069948348711565202) -->
-    <skip />
-    <!-- no translation found for shortcut_action_next_tab (8360964304539674534) -->
-    <skip />
-    <!-- no translation found for shortcut_action_prev_tab (8220349979538414966) -->
-    <skip />
-    <!-- no translation found for shortcut_action_open_settings (5057955269853667362) -->
-    <skip />
-    <!-- no translation found for shortcut_action_toggle_display (7477899073562220906) -->
-    <skip />
-    <!-- no translation found for shortcut_action_font_zoom_in (8459476726993752634) -->
-    <skip />
-    <!-- no translation found for shortcut_action_font_zoom_out (8372384275688658740) -->
-    <skip />
-    <!-- no translation found for shortcut_action_font_zoom_reset (7809033519245479398) -->
-    <skip />
-    <!-- no translation found for shortcut_custom_dialog_title (2349428615776385797) -->
-    <skip />
-    <!-- no translation found for shortcut_custom_dialog_hint (6769389438732303195) -->
-    <skip />
-    <!-- no translation found for shortcut_collision_dialog_title (5305552668319603026) -->
-    <skip />
-    <!-- no translation found for shortcut_collision_dialog_message (4941801009295801368) -->
-    <skip />
-    <!-- no translation found for shortcut_collision_btn_overwrite (3526713731029511284) -->
-    <skip />
-    <!-- no translation found for shortcut_reserved_dialog_title (6914009279430254026) -->
-    <skip />
-    <!-- no translation found for shortcut_reserved_dialog_message (5637880121524532355) -->
-    <skip />
+    <string name="shortcut_collision_btn_overwrite" msgid="3526713731029511284">"অভাৰৰাইট কৰক"</string>
+    <string name="shortcut_reserved_dialog_title" msgid="6914009279430254026">"সংৰক্ষিত শ্বৰ্টকাট"</string>
+    <string name="shortcut_reserved_dialog_message" msgid="5637880121524532355">"এই শ্বৰ্টকাটটো সাধাৰণতে টাৰ্মিনেল এপ্লিকেশ্বনে ব্যৱহাৰ কৰে। এইটো আবণ্টন কৰিলে অতিথি OS এপ্লিকেশ্বনসমূহত ব্যাঘাত জন্মিব পাৰে। অব্যাহত ৰাখিবনে?"</string>
     <string name="shortcut_new_window" msgid="7708874620847849250">"নতুন ৱিণ্ড’"</string>
     <string name="shortcut_settings" msgid="909191672863862206">"ছেটিং"</string>
-    <!-- no translation found for shortcut_config_dialog_tip (8158880489173028084) -->
-    <skip />
-    <!-- no translation found for shortcut_custom_key_change_hint (6820306376664297893) -->
-    <skip />
-    <!-- no translation found for shortcut_custom_key_set_hint (1140765410761447822) -->
-    <skip />
+    <string name="shortcut_config_dialog_tip" msgid="8158880489173028084">"কিটিপ: আপোনাৰ নিজৰ কীৰ মিশ্ৰণ আবণ্টন কৰিবলৈ তলৰ কাষ্টম বিকল্পৰ শাৰীটোত টিপক।"</string>
+    <string name="shortcut_custom_key_change_hint" msgid="6820306376664297893">"(সলনি কৰিবলৈ টিপক)"</string>
+    <string name="shortcut_custom_key_set_hint" msgid="1140765410761447822">"কাষ্টম শ্বৰ্টকাট ছেট কৰিবলৈ টিপক"</string>
+    <string name="terminal_dlg_title_exit_vm" msgid="5057538523195112154">"টাৰ্মিনেল বন্ধ কৰিবনে?"</string>
+    <string name="terminal_dlg_message_exit_vm" msgid="6509252656548106641">"টাৰ্মিনেল বন্ধ কৰিলে চলি থকা আটাইবোৰ Linuxৰ নেপথ্যৰ প্ৰক্ৰিয়া বন্ধ হ’ব।"</string>
+    <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"বন্ধ কৰক"</string>
+    <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"পুনৰাই নুসুধিব"</string>
 </resources>

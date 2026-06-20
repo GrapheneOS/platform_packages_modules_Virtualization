@@ -120,6 +120,7 @@
     <string name="notif_keep_awake_active" msgid="7857677816675880040">"ターミナルがデバイスをスリープ状態に移行しないようにしています"</string>
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"OFF にする"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"設定"</string>
+    <string name="settings_security_title" msgid="4756388412274546313">"セキュリティ"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"ポートの管理"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"リスニング ポート"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"保存済みの許可ポート"</string>
@@ -185,14 +186,10 @@
     <string name="settings_font_title" msgid="4579744964004232627">"フォント"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"フォントサイズ"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"サイズ"</string>
-    <!-- no translation found for settings_font_family_title (1649756910991514281) -->
-    <skip />
-    <!-- no translation found for settings_font_family_default (1119292588010069454) -->
-    <skip />
-    <!-- no translation found for settings_font_family_import (3883634207406886713) -->
-    <skip />
-    <!-- no translation found for settings_font_family_dialog_title (8255760172423681075) -->
-    <skip />
+    <string name="settings_font_family_title" msgid="1649756910991514281">"フォント ファミリー"</string>
+    <string name="settings_font_family_default" msgid="1119292588010069454">"システムのデフォルト"</string>
+    <string name="settings_font_family_import" msgid="3883634207406886713">"カスタム フォントをインポート..."</string>
+    <string name="settings_font_family_dialog_title" msgid="8255760172423681075">"フォント ファミリーの選択"</string>
     <string name="error_title" msgid="405150657301906598">"修復不可能なエラー"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"バグを報告"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"設定"</string>
@@ -218,7 +215,7 @@
     <string name="shortcut_custom_dialog_title" msgid="2349428615776385797">"カスタム ショートカットの設定"</string>
     <string name="shortcut_custom_dialog_hint" msgid="6769389438732303195">"割り当てるキーの組み合わせを押します"</string>
     <string name="shortcut_collision_dialog_title" msgid="5305552668319603026">"ショートカットの競合"</string>
-    <string name="shortcut_collision_dialog_message" msgid="4941801009295801368">"このショートカットはすでに %1$s に割り当てられています。上書きしてもよろしいですか？"</string>
+    <string name="shortcut_collision_dialog_message" msgid="3338023947837797582">"このショートカットはすでに「<xliff:g id="CONFLICTING_SHORTCUT_ACTION">%1$s</xliff:g>」に割り当てられています。上書きしてもよろしいですか？"</string>
     <string name="shortcut_collision_btn_overwrite" msgid="3526713731029511284">"上書き"</string>
     <string name="shortcut_reserved_dialog_title" msgid="6914009279430254026">"予約済みのショートカット"</string>
     <string name="shortcut_reserved_dialog_message" msgid="5637880121524532355">"このショートカットは、ターミナル アプリでよく使用されます。割り当てると、ゲスト OS アプリに干渉する可能性があります。続行しますか？"</string>
@@ -227,4 +224,8 @@
     <string name="shortcut_config_dialog_tip" msgid="8158880489173028084">"ヒント: 下の [カスタム] オプションの行をタップすると、独自のキーの組み合わせを割り当てることができます。"</string>
     <string name="shortcut_custom_key_change_hint" msgid="6820306376664297893">"（タップして変更）"</string>
     <string name="shortcut_custom_key_set_hint" msgid="1140765410761447822">"タップしてカスタム ショートカットを設定"</string>
+    <string name="terminal_dlg_title_exit_vm" msgid="5057538523195112154">"ターミナルを閉じますか？"</string>
+    <string name="terminal_dlg_message_exit_vm" msgid="6509252656548106641">"ターミナルを閉じると、実行中の Linux バックグラウンド プロセスがすべて停止します。"</string>
+    <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"閉じる"</string>
+    <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"今後表示しない"</string>
 </resources>

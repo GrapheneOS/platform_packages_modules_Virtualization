@@ -114,6 +114,7 @@
     <string name="notif_keep_awake_active" msgid="7857677816675880040">"Útstöð heldur tækinu vakandi"</string>
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"Slökkva"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"Stillingar"</string>
+    <string name="settings_security_title" msgid="4756388412274546313">"Öryggi"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"Gáttarstýring"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Hlustunargáttir"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"Vistaðar leyfðar gáttir"</string>
@@ -179,14 +180,10 @@
     <string name="settings_font_title" msgid="4579744964004232627">"Leturgerð"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"Leturstærð"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"Stærð"</string>
-    <!-- no translation found for settings_font_family_title (1649756910991514281) -->
-    <skip />
-    <!-- no translation found for settings_font_family_default (1119292588010069454) -->
-    <skip />
-    <!-- no translation found for settings_font_family_import (3883634207406886713) -->
-    <skip />
-    <!-- no translation found for settings_font_family_dialog_title (8255760172423681075) -->
-    <skip />
+    <string name="settings_font_family_title" msgid="1649756910991514281">"Leturhópur"</string>
+    <string name="settings_font_family_default" msgid="1119292588010069454">"Sjálfgildi kerfis"</string>
+    <string name="settings_font_family_import" msgid="3883634207406886713">"Flytja inn sérsniðna leturgerð..."</string>
+    <string name="settings_font_family_dialog_title" msgid="8255760172423681075">"Velja leturhóp"</string>
     <string name="error_title" msgid="405150657301906598">"Óleiðréttanleg villa"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"Tilkynna villu"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"Stillingar"</string>
@@ -212,7 +209,8 @@
     <string name="shortcut_custom_dialog_title" msgid="2349428615776385797">"Stilla sérsniðna flýtileið"</string>
     <string name="shortcut_custom_dialog_hint" msgid="6769389438732303195">"Ýttu á lyklasamsetninguna sem þú vilt úthluta"</string>
     <string name="shortcut_collision_dialog_title" msgid="5305552668319603026">"Árekstur flýtileiða"</string>
-    <string name="shortcut_collision_dialog_message" msgid="4941801009295801368">"Þessi flýtileið er þegar úthlutað á %1$s. Viltu skrifa yfir það?"</string>
+    <!-- no translation found for shortcut_collision_dialog_message (3338023947837797582) -->
+    <skip />
     <string name="shortcut_collision_btn_overwrite" msgid="3526713731029511284">"Yfirskrifa"</string>
     <string name="shortcut_reserved_dialog_title" msgid="6914009279430254026">"Frátekin flýtileið"</string>
     <string name="shortcut_reserved_dialog_message" msgid="5637880121524532355">"Þessi flýtileið er algeng í forritum fyrir útstöðvar. Úthlutun þess gæti truflað forrit í stýrikerfi gests. Halda áfram?"</string>
@@ -221,4 +219,8 @@
     <string name="shortcut_config_dialog_tip" msgid="8158880489173028084">"Ábending: Ýttu á línuna „Sérsniðið“ hér fyrir neðan til að úthluta þinni eigin lyklasamsetningu."</string>
     <string name="shortcut_custom_key_change_hint" msgid="6820306376664297893">"(Ýttu til að breyta)"</string>
     <string name="shortcut_custom_key_set_hint" msgid="1140765410761447822">"Ýttu til að stilla sérsniðna flýtileið"</string>
+    <string name="terminal_dlg_title_exit_vm" msgid="5057538523195112154">"Loka útstöð?"</string>
+    <string name="terminal_dlg_message_exit_vm" msgid="6509252656548106641">"Ef þú lokar útstöðinni stöðvast öll Linux-bakgrunnsvinnsla."</string>
+    <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"Loka"</string>
+    <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"Ekki spyrja aftur"</string>
 </resources>

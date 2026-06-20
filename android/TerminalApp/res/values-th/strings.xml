@@ -114,6 +114,7 @@
     <string name="notif_keep_awake_active" msgid="7857677816675880040">"เทอร์มินัลปลุกให้อุปกรณ์ทำงานตลอดเวลา"</string>
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"ปิด"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"การตั้งค่า"</string>
+    <string name="settings_security_title" msgid="4756388412274546313">"ความปลอดภัย"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"การควบคุมพอร์ต"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"พอร์ตที่กำลังรอการเชื่อมต่อ"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"บันทึกพอร์ตที่อนุญาตแล้ว"</string>
@@ -179,14 +180,10 @@
     <string name="settings_font_title" msgid="4579744964004232627">"แบบอักษร"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"ขนาดแบบอักษร"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"ขนาด"</string>
-    <!-- no translation found for settings_font_family_title (1649756910991514281) -->
-    <skip />
-    <!-- no translation found for settings_font_family_default (1119292588010069454) -->
-    <skip />
-    <!-- no translation found for settings_font_family_import (3883634207406886713) -->
-    <skip />
-    <!-- no translation found for settings_font_family_dialog_title (8255760172423681075) -->
-    <skip />
+    <string name="settings_font_family_title" msgid="1649756910991514281">"ชุดแบบอักษร"</string>
+    <string name="settings_font_family_default" msgid="1119292588010069454">"ค่าเริ่มต้นของระบบ"</string>
+    <string name="settings_font_family_import" msgid="3883634207406886713">"นำเข้าแบบอักษรที่กำหนดเอง..."</string>
+    <string name="settings_font_family_dialog_title" msgid="8255760172423681075">"เลือกชุดแบบอักษร"</string>
     <string name="error_title" msgid="405150657301906598">"ข้อผิดพลาดที่กู้คืนไม่ได้"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"รายงานข้อบกพร่อง"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"การตั้งค่า"</string>
@@ -212,7 +209,8 @@
     <string name="shortcut_custom_dialog_title" msgid="2349428615776385797">"ตั้งค่าแป้นพิมพ์ลัดที่กำหนดเอง"</string>
     <string name="shortcut_custom_dialog_hint" msgid="6769389438732303195">"กดชุดแป้นที่ต้องการกำหนด"</string>
     <string name="shortcut_collision_dialog_title" msgid="5305552668319603026">"แป้นพิมพ์ลัดขัดแย้งกัน"</string>
-    <string name="shortcut_collision_dialog_message" msgid="4941801009295801368">"กำหนดแป้นพิมพ์ลัดนี้ให้กับ %1$s แล้ว คุณต้องการเขียนทับไหม"</string>
+    <!-- no translation found for shortcut_collision_dialog_message (3338023947837797582) -->
+    <skip />
     <string name="shortcut_collision_btn_overwrite" msgid="3526713731029511284">"เขียนทับ"</string>
     <string name="shortcut_reserved_dialog_title" msgid="6914009279430254026">"แป้นพิมพ์ลัดที่จองไว้"</string>
     <string name="shortcut_reserved_dialog_message" msgid="5637880121524532355">"แป้นพิมพ์ลัดนี้มักใช้โดยแอปพลิเคชันเทอร์มินัล การกำหนดอาจรบกวนแอปพลิเคชันของระบบปฏิบัติการของผู้มาเยือน ดำเนินการต่อใช่ไหม"</string>
@@ -221,4 +219,8 @@
     <string name="shortcut_config_dialog_tip" msgid="8158880489173028084">"เคล็ดลับ: แตะแถวตัวเลือกmujกำหนดเองด้านล่างเพื่อกำหนดชุดแป้นของคุณเอง"</string>
     <string name="shortcut_custom_key_change_hint" msgid="6820306376664297893">"(แตะเพื่อเปลี่ยน)"</string>
     <string name="shortcut_custom_key_set_hint" msgid="1140765410761447822">"แตะเพื่อตั้งค่าแป้นพิมพ์ลัดที่กำหนดเอง"</string>
+    <string name="terminal_dlg_title_exit_vm" msgid="5057538523195112154">"ปิดเทอร์มินัลหรือไม่"</string>
+    <string name="terminal_dlg_message_exit_vm" msgid="6509252656548106641">"การปิดเทอร์มินัลจะหยุดกระบวนการเบื้องหลังของ Linux ที่กำลังทำงานอยู่ทั้งหมด"</string>
+    <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"ปิด"</string>
+    <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"ไม่ต้องถามอีก"</string>
 </resources>

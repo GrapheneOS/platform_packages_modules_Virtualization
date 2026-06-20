@@ -114,6 +114,7 @@
     <string name="notif_keep_awake_active" msgid="7857677816675880040">"Terminal, ಸಾಧನವನ್ನು ಸಕ್ರಿಯವಾಗಿರಿಸುತ್ತದೆ"</string>
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"ಆಫ್ ಮಾಡಿ"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"ಸೆಟ್ಟಿಂಗ್‌ಗಳು"</string>
+    <string name="settings_security_title" msgid="4756388412274546313">"ಭದ್ರತೆ"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"ಪೋರ್ಟ್ ನಿಯಂತ್ರಣ"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"ಆಲಿಸುವ ಪೋರ್ಟ್‌ಗಳು"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"ಅನುಮತಿಸಲಾದ ಪೋರ್ಟ್‌ಗಳನ್ನು ಸೇವ್ ಮಾಡಲಾಗಿದೆ"</string>
@@ -179,14 +180,10 @@
     <string name="settings_font_title" msgid="4579744964004232627">"ಫಾಂಟ್"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"ಫಾಂಟ್ ಗಾತ್ರ"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"ಗಾತ್ರ"</string>
-    <!-- no translation found for settings_font_family_title (1649756910991514281) -->
-    <skip />
-    <!-- no translation found for settings_font_family_default (1119292588010069454) -->
-    <skip />
-    <!-- no translation found for settings_font_family_import (3883634207406886713) -->
-    <skip />
-    <!-- no translation found for settings_font_family_dialog_title (8255760172423681075) -->
-    <skip />
+    <string name="settings_font_family_title" msgid="1649756910991514281">"ಫಾಂಟ್ ಕುಟುಂಬ"</string>
+    <string name="settings_font_family_default" msgid="1119292588010069454">"ಸಿಸ್ಟಂ ಡೀಫಾಲ್ಟ್"</string>
+    <string name="settings_font_family_import" msgid="3883634207406886713">"ಕಸ್ಟಮ್ ಫಾಂಟ್ ಅನ್ನು ಇಂಪೋರ್ಟ್ ಮಾಡಿ..."</string>
+    <string name="settings_font_family_dialog_title" msgid="8255760172423681075">"ಫಾಂಟ್ ಕುಟುಂಬವನ್ನು ಆಯ್ಕೆಮಾಡಿ"</string>
     <string name="error_title" msgid="405150657301906598">"ಮರುಪಡೆಯಲಾಗದ ದೋಷ"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"ಬಗ್ ವರದಿ ಮಾಡಿ"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"ಸೆಟ್ಟಿಂಗ್‌ಗಳು"</string>
@@ -195,54 +192,35 @@
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"ಅಪ್‌ಗ್ರೇಡ್ ಮಾಡಿ"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"ಮೌಸ್ ಲಾಕ್ ಅನ್ನು ಬಿಡುಗಡೆ ಮಾಡಲು Ctrl+Alt ಒತ್ತಿರಿ"</string>
     <string name="menu_new_window" msgid="245070829920623378">"ಹೊಸ ವಿಂಡೋ"</string>
-    <!-- no translation found for shortcut_settings_title (7159209148509549586) -->
+    <string name="shortcut_settings_title" msgid="7159209148509549586">"ಕೀಬೋರ್ಡ್ ಶಾರ್ಟ್‌ಕಟ್‌ಗಳು"</string>
+    <string name="shortcut_mode_disabled" msgid="5136711534387461769">"ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ"</string>
+    <string name="shortcut_mode_default" msgid="7048398405030829663">"ಡೀಫಾಲ್ಟ್ ಶಾರ್ಟ್‌ಕಟ್"</string>
+    <string name="shortcut_mode_custom" msgid="1081288879685668250">"ಕಸ್ಟಮ್ ಶಾರ್ಟ್‌ಕಟ್"</string>
+    <string name="shortcut_action_new_window" msgid="4925502560871351358">"ಹೊಸ ವಿಂಡೋ"</string>
+    <string name="shortcut_action_new_tab" msgid="6306696954514373786">"ಹೊಸ ಟ್ಯಾಬ್"</string>
+    <string name="shortcut_action_close_tab" msgid="7069948348711565202">"ಟ್ಯಾಬ್ ಮುಚ್ಚಿರಿ"</string>
+    <string name="shortcut_action_next_tab" msgid="8360964304539674534">"ಮುಂದಿನ ಟ್ಯಾಬ್"</string>
+    <string name="shortcut_action_prev_tab" msgid="8220349979538414966">"ಹಿಂದಿನ ಟ್ಯಾಬ್"</string>
+    <string name="shortcut_action_open_settings" msgid="5057955269853667362">"ಸೆಟ್ಟಿಂಗ್‍ಗಳನ್ನು ತೆರೆಯಿರಿ"</string>
+    <string name="shortcut_action_toggle_display" msgid="7477899073562220906">"ವರ್ಚುವಲ್ ಡಿಸ್‌ಪ್ಲೇ ಅನ್ನು ಟಾಗಲ್ ಮಾಡಿ"</string>
+    <string name="shortcut_action_font_zoom_in" msgid="8459476726993752634">"ಫಾಂಟ್ ಗಾತ್ರವನ್ನು ಹೆಚ್ಚಿಸಿ"</string>
+    <string name="shortcut_action_font_zoom_out" msgid="8372384275688658740">"ಫಾಂಟ್ ಗಾತ್ರವನ್ನು ಕಡಿಮೆ ಮಾಡಿ"</string>
+    <string name="shortcut_action_font_zoom_reset" msgid="7809033519245479398">"ಫಾಂಟ್ ಗಾತ್ರವನ್ನು ರೀಸೆಟ್ ಮಾಡಿ"</string>
+    <string name="shortcut_custom_dialog_title" msgid="2349428615776385797">"ಕಸ್ಟಮ್ ಶಾರ್ಟ್‌ಕಟ್ ಅನ್ನು ಸೆಟ್ ಮಾಡಿ"</string>
+    <string name="shortcut_custom_dialog_hint" msgid="6769389438732303195">"ನೀವು ನಿಯೋಜಿಸಲು ಬಯಸುವ ಕೀ ಸಂಯೋಜನೆಯನ್ನು ಒತ್ತಿರಿ"</string>
+    <string name="shortcut_collision_dialog_title" msgid="5305552668319603026">"ಶಾರ್ಟ್‌ಕಟ್ ಸಂಘರ್ಷ"</string>
+    <!-- no translation found for shortcut_collision_dialog_message (3338023947837797582) -->
     <skip />
-    <!-- no translation found for shortcut_mode_disabled (5136711534387461769) -->
-    <skip />
-    <!-- no translation found for shortcut_mode_default (7048398405030829663) -->
-    <skip />
-    <!-- no translation found for shortcut_mode_custom (1081288879685668250) -->
-    <skip />
-    <!-- no translation found for shortcut_action_new_window (4925502560871351358) -->
-    <skip />
-    <!-- no translation found for shortcut_action_new_tab (6306696954514373786) -->
-    <skip />
-    <!-- no translation found for shortcut_action_close_tab (7069948348711565202) -->
-    <skip />
-    <!-- no translation found for shortcut_action_next_tab (8360964304539674534) -->
-    <skip />
-    <!-- no translation found for shortcut_action_prev_tab (8220349979538414966) -->
-    <skip />
-    <!-- no translation found for shortcut_action_open_settings (5057955269853667362) -->
-    <skip />
-    <!-- no translation found for shortcut_action_toggle_display (7477899073562220906) -->
-    <skip />
-    <!-- no translation found for shortcut_action_font_zoom_in (8459476726993752634) -->
-    <skip />
-    <!-- no translation found for shortcut_action_font_zoom_out (8372384275688658740) -->
-    <skip />
-    <!-- no translation found for shortcut_action_font_zoom_reset (7809033519245479398) -->
-    <skip />
-    <!-- no translation found for shortcut_custom_dialog_title (2349428615776385797) -->
-    <skip />
-    <!-- no translation found for shortcut_custom_dialog_hint (6769389438732303195) -->
-    <skip />
-    <!-- no translation found for shortcut_collision_dialog_title (5305552668319603026) -->
-    <skip />
-    <!-- no translation found for shortcut_collision_dialog_message (4941801009295801368) -->
-    <skip />
-    <!-- no translation found for shortcut_collision_btn_overwrite (3526713731029511284) -->
-    <skip />
-    <!-- no translation found for shortcut_reserved_dialog_title (6914009279430254026) -->
-    <skip />
-    <!-- no translation found for shortcut_reserved_dialog_message (5637880121524532355) -->
-    <skip />
+    <string name="shortcut_collision_btn_overwrite" msgid="3526713731029511284">"ಓವರ್‌ರೈಟ್ ಮಾಡಿ"</string>
+    <string name="shortcut_reserved_dialog_title" msgid="6914009279430254026">"ರಿಸರ್ವ್ ಮಾಡಲಾದ ಶಾರ್ಟ್‌ಕಟ್"</string>
+    <string name="shortcut_reserved_dialog_message" msgid="5637880121524532355">"ಈ ಶಾರ್ಟ್‌ಕಟ್ ಅನ್ನು ಸಾಮಾನ್ಯವಾಗಿ ಟರ್ಮಿನಲ್ ಅಪ್ಲಿಕೇಶನ್‌ಗಳು ಬಳಸುತ್ತವೆ. ಅದನ್ನು ನಿಯೋಜಿಸುವುದರಿಂದ ಅತಿಥಿ OS ಆ್ಯಪ್‌ಗಳಿಗೆ ಅಡ್ಡಿಯಾಗಬಹುದು. ಮುಂದುವರಿಸಬೇಕೇ?"</string>
     <string name="shortcut_new_window" msgid="7708874620847849250">"ಹೊಸ ವಿಂಡೋ"</string>
     <string name="shortcut_settings" msgid="909191672863862206">"ಸೆಟ್ಟಿಂಗ್‌ಗಳು"</string>
-    <!-- no translation found for shortcut_config_dialog_tip (8158880489173028084) -->
-    <skip />
-    <!-- no translation found for shortcut_custom_key_change_hint (6820306376664297893) -->
-    <skip />
-    <!-- no translation found for shortcut_custom_key_set_hint (1140765410761447822) -->
-    <skip />
+    <string name="shortcut_config_dialog_tip" msgid="8158880489173028084">"ಸಲಹೆ: ನಿಮ್ಮ ಸ್ವಂತ ಕೀ ಸಂಯೋಜನೆಯನ್ನು ನಿಯೋಜಿಸಲು ಕೆಳಗಿನ ಕಸ್ಟಮ್ ಆಯ್ಕೆಯ ಸಾಲನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ."</string>
+    <string name="shortcut_custom_key_change_hint" msgid="6820306376664297893">"(ಬದಲಾಯಿಸಲು ಟ್ಯಾಪ್ ಮಾಡಿ)"</string>
+    <string name="shortcut_custom_key_set_hint" msgid="1140765410761447822">"ಕಸ್ಟಮ್ ಶಾರ್ಟ್‌ಕಟ್ ಸೆಟ್ ಮಾಡಲು ಟ್ಯಾಪ್ ಮಾಡಿ"</string>
+    <string name="terminal_dlg_title_exit_vm" msgid="5057538523195112154">"ಟರ್ಮಿನಲ್ ಅನ್ನು ಮುಚ್ಚಬೇಕೆ?"</string>
+    <string name="terminal_dlg_message_exit_vm" msgid="6509252656548106641">"ಟರ್ಮಿನಲ್ ಅನ್ನು ಮುಚ್ಚಿದರೆ, ಹಿನ್ನೆಲೆಯಲ್ಲಿ ರನ್ ಆಗುತ್ತಿರುವ ಎಲ್ಲಾ Linux ಪ್ರಕ್ರಿಯೆಗಳು ನಿಲ್ಲುತ್ತವೆ."</string>
+    <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"ಮುಚ್ಚಿರಿ"</string>
+    <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"ಮತ್ತೆ ಕೇಳಬೇಡಿ"</string>
 </resources>
