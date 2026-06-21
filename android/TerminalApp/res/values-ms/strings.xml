@@ -114,6 +114,7 @@
     <string name="notif_keep_awake_active" msgid="7857677816675880040">"Terminal memastikan peranti sentiasa berjaga"</string>
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"Matikan"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"Tetapan"</string>
+    <string name="settings_security_title" msgid="4756388412274546313">"Keselamatan"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"Kawalan port"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Port mendengar"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"Port yang dibenarkan disimpan"</string>
@@ -140,7 +141,7 @@
     <string name="dialog_global_forwarding_title" msgid="2020750779587358390">"Benarkan semua apl?"</string>
     <string name="dialog_global_forwarding_message" msgid="5311463255054752477">"Adakah kiriman semula port untuk semua apl patut dibenarkan?"</string>
     <string name="notif_app_port_title" msgid="7188537874284314415">"Permintaan Kiriman Semula Port"</string>
-    <string name="notif_app_port_content" msgid="8662318866459716275">"<xliff:g id="APP_NAME">%1$s</xliff:g> cuba membuka port: <xliff:g id="PORTS">%2$s</xliff:g>. Benarkan pemajuan?"</string>
+    <string name="notif_app_port_content" msgid="8662318866459716275">"<xliff:g id="APP_NAME">%1$s</xliff:g> cuba membuka port: <xliff:g id="PORTS">%2$s</xliff:g>. Benarkan pengiriman semula?"</string>
     <string name="settings_recovery_title" msgid="6586840079226383285">"Pemulihan"</string>
     <string name="settings_recovery_title_reset" msgid="1444631721892180834">"Tetapkan semula kepada versi awal"</string>
     <string name="settings_recovery_dlg_title_reset" msgid="4134032634578348207">"Tetapkan semula terminal"</string>
@@ -179,14 +180,10 @@
     <string name="settings_font_title" msgid="4579744964004232627">"Fon"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"Saiz fon"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"Saiz"</string>
-    <!-- no translation found for settings_font_family_title (1649756910991514281) -->
-    <skip />
-    <!-- no translation found for settings_font_family_default (1119292588010069454) -->
-    <skip />
-    <!-- no translation found for settings_font_family_import (3883634207406886713) -->
-    <skip />
-    <!-- no translation found for settings_font_family_dialog_title (8255760172423681075) -->
-    <skip />
+    <string name="settings_font_family_title" msgid="1649756910991514281">"Keluarga fon"</string>
+    <string name="settings_font_family_default" msgid="1119292588010069454">"Ciri lalai sistem"</string>
+    <string name="settings_font_family_import" msgid="3883634207406886713">"Import fon tersuai..."</string>
+    <string name="settings_font_family_dialog_title" msgid="8255760172423681075">"Pilih Keluarga Fon"</string>
     <string name="error_title" msgid="405150657301906598">"Ralat yang tidak dapat dipulihkan"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"Laporkan pepijat"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"Tetapan"</string>
@@ -212,7 +209,7 @@
     <string name="shortcut_custom_dialog_title" msgid="2349428615776385797">"Tetapkan pintasan tersuai"</string>
     <string name="shortcut_custom_dialog_hint" msgid="6769389438732303195">"Tekan gabungan kekunci yang mahu anda tetapkan"</string>
     <string name="shortcut_collision_dialog_title" msgid="5305552668319603026">"Konflik pintasan"</string>
-    <string name="shortcut_collision_dialog_message" msgid="4941801009295801368">"Pintasan ini sudah ditetapkan kepada %1$s. Adakah anda mahu menulis ganti pintasan tersebut?"</string>
+    <string name="shortcut_collision_dialog_message" msgid="3338023947837797582">"Pintasan ini sudah ditetapkan kepada <xliff:g id="CONFLICTING_SHORTCUT_ACTION">%1$s</xliff:g>. Adakah anda mahu menulis ganti pintasan tersebut?"</string>
     <string name="shortcut_collision_btn_overwrite" msgid="3526713731029511284">"Tulis ganti"</string>
     <string name="shortcut_reserved_dialog_title" msgid="6914009279430254026">"Pintasan yang dikhaskan"</string>
     <string name="shortcut_reserved_dialog_message" msgid="5637880121524532355">"Pintasan ini biasanya digunakan oleh aplikasi terminal. Tindakan menetapkan tetapan ini boleh mengganggu aplikasi OS tetamu. Teruskan?"</string>
@@ -221,4 +218,8 @@
     <string name="shortcut_config_dialog_tip" msgid="8158880489173028084">"Petua: Ketik baris pilihan Tersuai di bawah untuk menetapkan gabungan kekunci anda sendiri."</string>
     <string name="shortcut_custom_key_change_hint" msgid="6820306376664297893">"(Ketik untuk menukar)"</string>
     <string name="shortcut_custom_key_set_hint" msgid="1140765410761447822">"Ketik untuk menetapkan pintasan tersuai"</string>
+    <string name="terminal_dlg_title_exit_vm" msgid="5057538523195112154">"Tutup terminal?"</string>
+    <string name="terminal_dlg_message_exit_vm" msgid="6509252656548106641">"Tindakan menutup terminal akan menghentikan semua proses latar Linux yang sedang dijalankan."</string>
+    <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"Tutup"</string>
+    <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"Jangan tanya lagi"</string>
 </resources>

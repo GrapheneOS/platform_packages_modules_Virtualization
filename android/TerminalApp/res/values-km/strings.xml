@@ -114,6 +114,7 @@
     <string name="notif_keep_awake_active" msgid="7857677816675880040">"ទែមីណាល់កំពុងទុកឱ្យឧបករណ៍បើកចោល"</string>
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"បិទ"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"ការកំណត់"</string>
+    <string name="settings_security_title" msgid="4756388412274546313">"សុវត្ថិភាព"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"ការគ្រប់គ្រងច្រក"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"ច្រកស្ដាប់"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"បានរក្សាទុកច្រកដែលត្រូវបានអនុញ្ញាត"</string>
@@ -179,14 +180,10 @@
     <string name="settings_font_title" msgid="4579744964004232627">"ពុម្ពអក្សរ"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"ទំហំពុម្ពអក្សរ"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"ទំហំ"</string>
-    <!-- no translation found for settings_font_family_title (1649756910991514281) -->
-    <skip />
-    <!-- no translation found for settings_font_family_default (1119292588010069454) -->
-    <skip />
-    <!-- no translation found for settings_font_family_import (3883634207406886713) -->
-    <skip />
-    <!-- no translation found for settings_font_family_dialog_title (8255760172423681075) -->
-    <skip />
+    <string name="settings_font_family_title" msgid="1649756910991514281">"អំបូរ​ពុម្ពអក្សរ"</string>
+    <string name="settings_font_family_default" msgid="1119292588010069454">"លំនាំ​ដើម​ប្រព័ន្ធ"</string>
+    <string name="settings_font_family_import" msgid="3883634207406886713">"នាំចូលពុម្ពអក្សរផ្ទាល់ខ្លួន..."</string>
+    <string name="settings_font_family_dialog_title" msgid="8255760172423681075">"ជ្រើសរើស​អំបូរ​ពុម្ពអក្សរ"</string>
     <string name="error_title" msgid="405150657301906598">"បញ្ហា​ដែលបណ្ដាលឱ្យមិនអាច​ស្ដារបាន"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"រាយការណ៍ពីបញ្ហា"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"ការកំណត់"</string>
@@ -195,54 +192,35 @@
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"ការដំឡើងកំណែ"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"ចុច Ctrl+Alt ដើម្បីលែងម៉ៅស៍"</string>
     <string name="menu_new_window" msgid="245070829920623378">"វិនដូ​ថ្មី"</string>
-    <!-- no translation found for shortcut_settings_title (7159209148509549586) -->
+    <string name="shortcut_settings_title" msgid="7159209148509549586">"ផ្លូវកាត់​ក្ដារ​ចុច"</string>
+    <string name="shortcut_mode_disabled" msgid="5136711534387461769">"បាន​បិទ"</string>
+    <string name="shortcut_mode_default" msgid="7048398405030829663">"ផ្លូវកាត់លំនាំដើម"</string>
+    <string name="shortcut_mode_custom" msgid="1081288879685668250">"ផ្លូវកាត់ផ្ទាល់ខ្លួន"</string>
+    <string name="shortcut_action_new_window" msgid="4925502560871351358">"វិនដូថ្មី"</string>
+    <string name="shortcut_action_new_tab" msgid="6306696954514373786">"ផ្ទាំង​ថ្មី"</string>
+    <string name="shortcut_action_close_tab" msgid="7069948348711565202">"បិទផ្ទាំង"</string>
+    <string name="shortcut_action_next_tab" msgid="8360964304539674534">"ផ្ទាំង​បន្ទាប់"</string>
+    <string name="shortcut_action_prev_tab" msgid="8220349979538414966">"ផ្ទាំង​មុន"</string>
+    <string name="shortcut_action_open_settings" msgid="5057955269853667362">"បើកការកំណត់"</string>
+    <string name="shortcut_action_toggle_display" msgid="7477899073562220906">"បិទ/បើកផ្ទាំងអេក្រង់និម្មិត"</string>
+    <string name="shortcut_action_font_zoom_in" msgid="8459476726993752634">"បង្កើន​ទំហំ​ពុម្ព​អក្សរ"</string>
+    <string name="shortcut_action_font_zoom_out" msgid="8372384275688658740">"បន្ថយ​ទំហំ​ពុម្ព​អក្សរ"</string>
+    <string name="shortcut_action_font_zoom_reset" msgid="7809033519245479398">"កំណត់ទំហំពុម្ពអក្សរឡើងវិញ"</string>
+    <string name="shortcut_custom_dialog_title" msgid="2349428615776385797">"កំណត់ផ្លូវកាត់ផ្ទាល់ខ្លួន"</string>
+    <string name="shortcut_custom_dialog_hint" msgid="6769389438732303195">"ចុចបន្សំគ្រាប់ចុចដែលអ្នកចង់កំណត់"</string>
+    <string name="shortcut_collision_dialog_title" msgid="5305552668319603026">"ការជាន់គ្នាជាមួយផ្លូវកាត់"</string>
+    <!-- no translation found for shortcut_collision_dialog_message (3338023947837797582) -->
     <skip />
-    <!-- no translation found for shortcut_mode_disabled (5136711534387461769) -->
-    <skip />
-    <!-- no translation found for shortcut_mode_default (7048398405030829663) -->
-    <skip />
-    <!-- no translation found for shortcut_mode_custom (1081288879685668250) -->
-    <skip />
-    <!-- no translation found for shortcut_action_new_window (4925502560871351358) -->
-    <skip />
-    <!-- no translation found for shortcut_action_new_tab (6306696954514373786) -->
-    <skip />
-    <!-- no translation found for shortcut_action_close_tab (7069948348711565202) -->
-    <skip />
-    <!-- no translation found for shortcut_action_next_tab (8360964304539674534) -->
-    <skip />
-    <!-- no translation found for shortcut_action_prev_tab (8220349979538414966) -->
-    <skip />
-    <!-- no translation found for shortcut_action_open_settings (5057955269853667362) -->
-    <skip />
-    <!-- no translation found for shortcut_action_toggle_display (7477899073562220906) -->
-    <skip />
-    <!-- no translation found for shortcut_action_font_zoom_in (8459476726993752634) -->
-    <skip />
-    <!-- no translation found for shortcut_action_font_zoom_out (8372384275688658740) -->
-    <skip />
-    <!-- no translation found for shortcut_action_font_zoom_reset (7809033519245479398) -->
-    <skip />
-    <!-- no translation found for shortcut_custom_dialog_title (2349428615776385797) -->
-    <skip />
-    <!-- no translation found for shortcut_custom_dialog_hint (6769389438732303195) -->
-    <skip />
-    <!-- no translation found for shortcut_collision_dialog_title (5305552668319603026) -->
-    <skip />
-    <!-- no translation found for shortcut_collision_dialog_message (4941801009295801368) -->
-    <skip />
-    <!-- no translation found for shortcut_collision_btn_overwrite (3526713731029511284) -->
-    <skip />
-    <!-- no translation found for shortcut_reserved_dialog_title (6914009279430254026) -->
-    <skip />
-    <!-- no translation found for shortcut_reserved_dialog_message (5637880121524532355) -->
-    <skip />
+    <string name="shortcut_collision_btn_overwrite" msgid="3526713731029511284">"សរសេរ​ជាន់"</string>
+    <string name="shortcut_reserved_dialog_title" msgid="6914009279430254026">"ផ្លូវកាត់ដែលបានបម្រុងទុក"</string>
+    <string name="shortcut_reserved_dialog_message" msgid="5637880121524532355">"ផ្លូវកាត់នេះត្រូវបានប្រើជាទូទៅដោយកម្មវិធីទែមីណាល់។ ការកំណត់វាអាចរំខានដល់កម្មវិធីប្រព័ន្ធ​ប្រតិបត្តិការភ្ញៀវ។ បន្តឬ?"</string>
     <string name="shortcut_new_window" msgid="7708874620847849250">"វិនដូ​ថ្មី"</string>
     <string name="shortcut_settings" msgid="909191672863862206">"ការកំណត់"</string>
-    <!-- no translation found for shortcut_config_dialog_tip (8158880489173028084) -->
-    <skip />
-    <!-- no translation found for shortcut_custom_key_change_hint (6820306376664297893) -->
-    <skip />
-    <!-- no translation found for shortcut_custom_key_set_hint (1140765410761447822) -->
-    <skip />
+    <string name="shortcut_config_dialog_tip" msgid="8158880489173028084">"គន្លឹះ៖ ចុចជួរដេកជម្រើស \"ផ្ទាល់ខ្លួន\" ខាងក្រោម ដើម្បីកំណត់បន្សំគ្រាប់ចុចរបស់អ្នកផ្ទាល់។"</string>
+    <string name="shortcut_custom_key_change_hint" msgid="6820306376664297893">"(ចុចដើម្បីប្ដូរ)"</string>
+    <string name="shortcut_custom_key_set_hint" msgid="1140765410761447822">"ចុច ដើម្បីកំណត់ផ្លូវកាត់ផ្ទាល់ខ្លួន"</string>
+    <string name="terminal_dlg_title_exit_vm" msgid="5057538523195112154">"បិទទែមីណាល់ឬ?"</string>
+    <string name="terminal_dlg_message_exit_vm" msgid="6509252656548106641">"ការបិទទែមីណាល់នឹងបញ្ឈប់ដំណើរការនៅផ្ទៃខាងក្រោយ Linux ដែលកំពុងដំណើរការទាំងអស់។"</string>
+    <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"បិទ"</string>
+    <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"កុំសួរទៀត"</string>
 </resources>

@@ -412,7 +412,11 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel, isFreefo
                                     },
                                     onSettings = {
                                         showOverflowMenu = false
-                                        viewModel.openSettings(SettingsDestination.Theming)
+                                        if (isCompact) {
+                                            viewModel.setShowSettings(true)
+                                        } else {
+                                            viewModel.openSettings(SettingsDestination.Theming)
+                                        }
                                         viewModel.setIsImeVisible(false)
                                     },
                                 )

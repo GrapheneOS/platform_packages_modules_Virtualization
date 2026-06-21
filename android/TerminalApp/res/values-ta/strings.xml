@@ -114,6 +114,7 @@
     <string name="notif_keep_awake_active" msgid="7857677816675880040">"சாதனத்தை டெர்மினல் செயலிலேயே வைத்திருக்கிறது"</string>
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"ஆஃப் செய்"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"அமைப்புகள்"</string>
+    <string name="settings_security_title" msgid="4756388412274546313">"பாதுகாப்பு"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"போர்ட் கட்டுப்பாடு"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"லிஸனிங் போர்ட்டுகள்"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"சேமித்த அனுமதிக்கப்பட்ட போர்ட்டுகள்"</string>
@@ -179,14 +180,10 @@
     <string name="settings_font_title" msgid="4579744964004232627">"எழுத்து வடிவம்"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"எழுத்து வடிவ அளவு"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"அளவு"</string>
-    <!-- no translation found for settings_font_family_title (1649756910991514281) -->
-    <skip />
-    <!-- no translation found for settings_font_family_default (1119292588010069454) -->
-    <skip />
-    <!-- no translation found for settings_font_family_import (3883634207406886713) -->
-    <skip />
-    <!-- no translation found for settings_font_family_dialog_title (8255760172423681075) -->
-    <skip />
+    <string name="settings_font_family_title" msgid="1649756910991514281">"எழுத்து வடிவக் குடும்பம்"</string>
+    <string name="settings_font_family_default" msgid="1119292588010069454">"சிஸ்டத்தின் இயல்பு"</string>
+    <string name="settings_font_family_import" msgid="3883634207406886713">"பிரத்தியேக எழுத்து வடிவத்தை இம்போர்ட் செய்..."</string>
+    <string name="settings_font_family_dialog_title" msgid="8255760172423681075">"எழுத்து வடிவக் குடும்பத்தைத் தேர்ந்தெடுங்கள்"</string>
     <string name="error_title" msgid="405150657301906598">"சரிசெய்ய முடியாத பிழை"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"பிழையைப் புகாரளி"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"அமைப்புகள்"</string>
@@ -195,54 +192,35 @@
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"மேம்படுத்து"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"மவுஸை அன்லாக் செய்ய Ctrl+Alt பட்டனை அழுத்தவும்"</string>
     <string name="menu_new_window" msgid="245070829920623378">"புதிய சாளரம்"</string>
-    <!-- no translation found for shortcut_settings_title (7159209148509549586) -->
+    <string name="shortcut_settings_title" msgid="7159209148509549586">"கீபோர்டு ஷார்ட்கட்கள்"</string>
+    <string name="shortcut_mode_disabled" msgid="5136711534387461769">"முடக்கப்பட்டுள்ளது"</string>
+    <string name="shortcut_mode_default" msgid="7048398405030829663">"இயல்பு ஷார்ட்கட்"</string>
+    <string name="shortcut_mode_custom" msgid="1081288879685668250">"பிரத்தியேக ஷார்ட்கட்"</string>
+    <string name="shortcut_action_new_window" msgid="4925502560871351358">"புதிய சாளரம்"</string>
+    <string name="shortcut_action_new_tab" msgid="6306696954514373786">"புதிய பிரிவு"</string>
+    <string name="shortcut_action_close_tab" msgid="7069948348711565202">"பிரிவை மூடு"</string>
+    <string name="shortcut_action_next_tab" msgid="8360964304539674534">"அடுத்த பிரிவு"</string>
+    <string name="shortcut_action_prev_tab" msgid="8220349979538414966">"முந்தைய பிரிவு"</string>
+    <string name="shortcut_action_open_settings" msgid="5057955269853667362">"அமைப்புகளைத் திற"</string>
+    <string name="shortcut_action_toggle_display" msgid="7477899073562220906">"விர்ச்சுவல் டிஸ்ப்ளேவை நிலைமாற்று"</string>
+    <string name="shortcut_action_font_zoom_in" msgid="8459476726993752634">"எழுத்து வடிவ அளவை அதிகரி"</string>
+    <string name="shortcut_action_font_zoom_out" msgid="8372384275688658740">"எழுத்து வடிவ அளவைக் குறை"</string>
+    <string name="shortcut_action_font_zoom_reset" msgid="7809033519245479398">"எழுத்து வடிவ அளவை ரீசெட் செய்"</string>
+    <string name="shortcut_custom_dialog_title" msgid="2349428615776385797">"பிரத்தியேக ஷார்ட்கட்டை அமையுங்கள்"</string>
+    <string name="shortcut_custom_dialog_hint" msgid="6769389438732303195">"நீங்கள் ஒதுக்க விரும்பும் பட்டன் சேர்க்கையை அழுத்தவும்"</string>
+    <string name="shortcut_collision_dialog_title" msgid="5305552668319603026">"ஷார்ட்கட் முரண்"</string>
+    <!-- no translation found for shortcut_collision_dialog_message (3338023947837797582) -->
     <skip />
-    <!-- no translation found for shortcut_mode_disabled (5136711534387461769) -->
-    <skip />
-    <!-- no translation found for shortcut_mode_default (7048398405030829663) -->
-    <skip />
-    <!-- no translation found for shortcut_mode_custom (1081288879685668250) -->
-    <skip />
-    <!-- no translation found for shortcut_action_new_window (4925502560871351358) -->
-    <skip />
-    <!-- no translation found for shortcut_action_new_tab (6306696954514373786) -->
-    <skip />
-    <!-- no translation found for shortcut_action_close_tab (7069948348711565202) -->
-    <skip />
-    <!-- no translation found for shortcut_action_next_tab (8360964304539674534) -->
-    <skip />
-    <!-- no translation found for shortcut_action_prev_tab (8220349979538414966) -->
-    <skip />
-    <!-- no translation found for shortcut_action_open_settings (5057955269853667362) -->
-    <skip />
-    <!-- no translation found for shortcut_action_toggle_display (7477899073562220906) -->
-    <skip />
-    <!-- no translation found for shortcut_action_font_zoom_in (8459476726993752634) -->
-    <skip />
-    <!-- no translation found for shortcut_action_font_zoom_out (8372384275688658740) -->
-    <skip />
-    <!-- no translation found for shortcut_action_font_zoom_reset (7809033519245479398) -->
-    <skip />
-    <!-- no translation found for shortcut_custom_dialog_title (2349428615776385797) -->
-    <skip />
-    <!-- no translation found for shortcut_custom_dialog_hint (6769389438732303195) -->
-    <skip />
-    <!-- no translation found for shortcut_collision_dialog_title (5305552668319603026) -->
-    <skip />
-    <!-- no translation found for shortcut_collision_dialog_message (4941801009295801368) -->
-    <skip />
-    <!-- no translation found for shortcut_collision_btn_overwrite (3526713731029511284) -->
-    <skip />
-    <!-- no translation found for shortcut_reserved_dialog_title (6914009279430254026) -->
-    <skip />
-    <!-- no translation found for shortcut_reserved_dialog_message (5637880121524532355) -->
-    <skip />
+    <string name="shortcut_collision_btn_overwrite" msgid="3526713731029511284">"மாற்றியமை"</string>
+    <string name="shortcut_reserved_dialog_title" msgid="6914009279430254026">"ஒதுக்கப்பட்ட ஷார்ட்கட்"</string>
+    <string name="shortcut_reserved_dialog_message" msgid="5637880121524532355">"டெர்மினல் ஆப்ஸில் இந்த ஷார்ட்கட் பொதுவாகப் பயன்படுத்தப்படுகிறது. அதை ஒதுக்குவது விருந்தினர் OS ஆப்ஸுக்கு இடையூறு ஏற்படுத்தலாம். தொடரவா?"</string>
     <string name="shortcut_new_window" msgid="7708874620847849250">"புதிய சாளரம்"</string>
     <string name="shortcut_settings" msgid="909191672863862206">"அமைப்புகள்"</string>
-    <!-- no translation found for shortcut_config_dialog_tip (8158880489173028084) -->
-    <skip />
-    <!-- no translation found for shortcut_custom_key_change_hint (6820306376664297893) -->
-    <skip />
-    <!-- no translation found for shortcut_custom_key_set_hint (1140765410761447822) -->
-    <skip />
+    <string name="shortcut_config_dialog_tip" msgid="8158880489173028084">"உதவிக்குறிப்பு: உங்கள் சொந்த பட்டன் சேர்க்கையை ஒதுக்க, கீழே உள்ள பிரத்தியேக விருப்பத்தின் வரிசையைத் தட்டவும்."</string>
+    <string name="shortcut_custom_key_change_hint" msgid="6820306376664297893">"(மாற்ற தட்டவும்)"</string>
+    <string name="shortcut_custom_key_set_hint" msgid="1140765410761447822">"பிரத்தியேக ஷார்ட்கட்டை அமைக்க தட்டவும்"</string>
+    <string name="terminal_dlg_title_exit_vm" msgid="5057538523195112154">"டெர்மினலை மூடவா?"</string>
+    <string name="terminal_dlg_message_exit_vm" msgid="6509252656548106641">"டெர்மினலை மூடுவது செயலிலுள்ள அனைத்து Linux பின்னணிச் செயல்பாடுகளையும் நிறுத்தும்."</string>
+    <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"மூடு"</string>
+    <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"மீண்டும் கேட்காதே"</string>
 </resources>

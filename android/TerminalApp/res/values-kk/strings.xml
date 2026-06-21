@@ -114,6 +114,7 @@
     <string name="notif_keep_awake_active" msgid="7857677816675880040">"Терминал құрылғыны қосулы күйінде ұстап тұр."</string>
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"Өшіру"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"Параметрлер"</string>
+    <string name="settings_security_title" msgid="4756388412274546313">"Қауіпсіздік"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"Портты басқару"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Тыңдау порттары"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"Рұқсат берілген порттар сақталды"</string>
@@ -179,14 +180,10 @@
     <string name="settings_font_title" msgid="4579744964004232627">"Қаріп"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"Қаріп өлшемі"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"Өлшемі"</string>
-    <!-- no translation found for settings_font_family_title (1649756910991514281) -->
-    <skip />
-    <!-- no translation found for settings_font_family_default (1119292588010069454) -->
-    <skip />
-    <!-- no translation found for settings_font_family_import (3883634207406886713) -->
-    <skip />
-    <!-- no translation found for settings_font_family_dialog_title (8255760172423681075) -->
-    <skip />
+    <string name="settings_font_family_title" msgid="1649756910991514281">"Қаріптер тобы"</string>
+    <string name="settings_font_family_default" msgid="1119292588010069454">"Жүйенің әдепкі параметрі"</string>
+    <string name="settings_font_family_import" msgid="3883634207406886713">"Арнаулы қаріпті импорттау…"</string>
+    <string name="settings_font_family_dialog_title" msgid="8255760172423681075">"Қаріптер тобын таңдау"</string>
     <string name="error_title" msgid="405150657301906598">"Қалпына келтіруге жол бермейтін қате"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"Қатені хабарлау"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"Параметрлер"</string>
@@ -212,7 +209,7 @@
     <string name="shortcut_custom_dialog_title" msgid="2349428615776385797">"Арнаулы пернелер тіркесімін орнату"</string>
     <string name="shortcut_custom_dialog_hint" msgid="6769389438732303195">"Қолданғыңыз ккелетін пернелер тіркесімін басыңыз."</string>
     <string name="shortcut_collision_dialog_title" msgid="5305552668319603026">"Пернелер тіркесімінің қайшылығы"</string>
-    <string name="shortcut_collision_dialog_message" msgid="4941801009295801368">"Бұл пернелер тіркесімі %1$s әрекетіне қолданылып қойған. Оны қайта анықтағыңыз келе ме?"</string>
+    <string name="shortcut_collision_dialog_message" msgid="3338023947837797582">"Бұл пернелер тіркесімі әлдеқашан <xliff:g id="CONFLICTING_SHORTCUT_ACTION">%1$s</xliff:g> әрекетіне тағайындалған. Оны алмастырғыңыз келе ме?"</string>
     <string name="shortcut_collision_btn_overwrite" msgid="3526713731029511284">"Қайта анықтау"</string>
     <string name="shortcut_reserved_dialog_title" msgid="6914009279430254026">"Сақталған пернелер тіркесімі"</string>
     <string name="shortcut_reserved_dialog_message" msgid="5637880121524532355">"Бұл пернелер тіркесімін терминал қолданбалары жиі пайдаланады. Оны қолдану қонақ операциялық жүйенің қолданбаларына кедергі келтіруі мүмкін. Жалғастыру керек пе?"</string>
@@ -221,4 +218,8 @@
     <string name="shortcut_config_dialog_tip" msgid="8158880489173028084">"Кеңес: төмендегі \"Арнаулы\" опциясының жолын түртіп, өзіңіз пернелер тіркесімін жасаңыз."</string>
     <string name="shortcut_custom_key_change_hint" msgid="6820306376664297893">"(Өзгерту үшін түртіңіз)"</string>
     <string name="shortcut_custom_key_set_hint" msgid="1140765410761447822">"Пернелер тіркесімін орнату үшін түртіңіз"</string>
+    <string name="terminal_dlg_title_exit_vm" msgid="5057538523195112154">"Терминалды жабу керек пе?"</string>
+    <string name="terminal_dlg_message_exit_vm" msgid="6509252656548106641">"Терминалды жапсаңыз, барлық ашық тұрған Linux фондық процесі тоқтайды."</string>
+    <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"Жабу"</string>
+    <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"Қайта сұралмасын"</string>
 </resources>

@@ -114,6 +114,7 @@
     <string name="notif_keep_awake_active" msgid="7857677816675880040">"පර්යන්තය උපාංගය අවදියෙන් තබා ගනී"</string>
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"ක්‍රියාවිරහිත කරන්න"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"සැකසීම්"</string>
+    <string name="settings_security_title" msgid="4756388412274546313">"ආරක්ෂාව"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"පෝටය පාලනය"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"සවන්දීමේ පෝටයන්"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"සුරකින ලද ඉඩ දුන් පෝටයන්"</string>
@@ -179,14 +180,10 @@
     <string name="settings_font_title" msgid="4579744964004232627">"අකුරු වර්ගය"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"ෆොන්ට තරම"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"තරම"</string>
-    <!-- no translation found for settings_font_family_title (1649756910991514281) -->
-    <skip />
-    <!-- no translation found for settings_font_family_default (1119292588010069454) -->
-    <skip />
-    <!-- no translation found for settings_font_family_import (3883634207406886713) -->
-    <skip />
-    <!-- no translation found for settings_font_family_dialog_title (8255760172423681075) -->
-    <skip />
+    <string name="settings_font_family_title" msgid="1649756910991514281">"අකුරු වර්ග පවුල"</string>
+    <string name="settings_font_family_default" msgid="1119292588010069454">"පද්ධති පෙරනිමිය"</string>
+    <string name="settings_font_family_import" msgid="3883634207406886713">"අභිරුචි අකුරු වර්ග ආයාත කරන්න..."</string>
+    <string name="settings_font_family_dialog_title" msgid="8255760172423681075">"අකුරු වර්ග පවුල තෝරන්න"</string>
     <string name="error_title" msgid="405150657301906598">"ප්‍රතිසාධනය කළ නොහැකි දෝෂය"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"දෝෂයක් වාර්තා කරන්න"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"සැකසීම්"</string>
@@ -195,54 +192,34 @@
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"උත්ශ්‍රේණි කරන්න"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"මූසික අගුල මුදා හැරීමට Ctrl+Alt ඔබන්න"</string>
     <string name="menu_new_window" msgid="245070829920623378">"නව කවුළුව"</string>
-    <!-- no translation found for shortcut_settings_title (7159209148509549586) -->
-    <skip />
-    <!-- no translation found for shortcut_mode_disabled (5136711534387461769) -->
-    <skip />
-    <!-- no translation found for shortcut_mode_default (7048398405030829663) -->
-    <skip />
-    <!-- no translation found for shortcut_mode_custom (1081288879685668250) -->
-    <skip />
-    <!-- no translation found for shortcut_action_new_window (4925502560871351358) -->
-    <skip />
-    <!-- no translation found for shortcut_action_new_tab (6306696954514373786) -->
-    <skip />
-    <!-- no translation found for shortcut_action_close_tab (7069948348711565202) -->
-    <skip />
-    <!-- no translation found for shortcut_action_next_tab (8360964304539674534) -->
-    <skip />
-    <!-- no translation found for shortcut_action_prev_tab (8220349979538414966) -->
-    <skip />
-    <!-- no translation found for shortcut_action_open_settings (5057955269853667362) -->
-    <skip />
-    <!-- no translation found for shortcut_action_toggle_display (7477899073562220906) -->
-    <skip />
-    <!-- no translation found for shortcut_action_font_zoom_in (8459476726993752634) -->
-    <skip />
-    <!-- no translation found for shortcut_action_font_zoom_out (8372384275688658740) -->
-    <skip />
-    <!-- no translation found for shortcut_action_font_zoom_reset (7809033519245479398) -->
-    <skip />
-    <!-- no translation found for shortcut_custom_dialog_title (2349428615776385797) -->
-    <skip />
-    <!-- no translation found for shortcut_custom_dialog_hint (6769389438732303195) -->
-    <skip />
-    <!-- no translation found for shortcut_collision_dialog_title (5305552668319603026) -->
-    <skip />
-    <!-- no translation found for shortcut_collision_dialog_message (4941801009295801368) -->
-    <skip />
-    <!-- no translation found for shortcut_collision_btn_overwrite (3526713731029511284) -->
-    <skip />
-    <!-- no translation found for shortcut_reserved_dialog_title (6914009279430254026) -->
-    <skip />
-    <!-- no translation found for shortcut_reserved_dialog_message (5637880121524532355) -->
-    <skip />
+    <string name="shortcut_settings_title" msgid="7159209148509549586">"යතුරු පුවරු කෙටිමං"</string>
+    <string name="shortcut_mode_disabled" msgid="5136711534387461769">"අබලයි"</string>
+    <string name="shortcut_mode_default" msgid="7048398405030829663">"පෙරනිමි කෙටිමඟ"</string>
+    <string name="shortcut_mode_custom" msgid="1081288879685668250">"අභිරුචි කෙටිමඟ"</string>
+    <string name="shortcut_action_new_window" msgid="4925502560871351358">"නව කවුළුව"</string>
+    <string name="shortcut_action_new_tab" msgid="6306696954514373786">"නව පටිත්ත"</string>
+    <string name="shortcut_action_close_tab" msgid="7069948348711565202">"පටිත්ත වසන්න"</string>
+    <string name="shortcut_action_next_tab" msgid="8360964304539674534">"ඊළඟ ටැබය"</string>
+    <string name="shortcut_action_prev_tab" msgid="8220349979538414966">"පෙර ටැබය"</string>
+    <string name="shortcut_action_open_settings" msgid="5057955269853667362">"සැකසීම් විවෘත කරන්න"</string>
+    <string name="shortcut_action_toggle_display" msgid="7477899073562220906">"අතථ්‍ය සංදර්ශකය ටොගල කරන්න"</string>
+    <string name="shortcut_action_font_zoom_in" msgid="8459476726993752634">"ෆොන්ට තරම වැඩි කරන්න"</string>
+    <string name="shortcut_action_font_zoom_out" msgid="8372384275688658740">"ෆොන්ට තරම අඩු කරන්න"</string>
+    <string name="shortcut_action_font_zoom_reset" msgid="7809033519245479398">"ෆොන්ට තරම යළි සකසන්න"</string>
+    <string name="shortcut_custom_dialog_title" msgid="2349428615776385797">"අභිරුචි කෙටිමඟ සකසන්න"</string>
+    <string name="shortcut_custom_dialog_hint" msgid="6769389438732303195">"ඔබට පැවරීමට අවශ්‍ය යතුරු සංයෝජනය ඔබන්න"</string>
+    <string name="shortcut_collision_dialog_title" msgid="5305552668319603026">"කෙටිමං ගැටුම"</string>
+    <string name="shortcut_collision_dialog_message" msgid="3338023947837797582">"මෙම කෙටිමඟ දැනටමත් <xliff:g id="CONFLICTING_SHORTCUT_ACTION">%1$s</xliff:g> වෙත පවරා ඇත. ඔබට එය ප්‍රතිස්ථාපනය කිරීමට අවශ්‍යද?"</string>
+    <string name="shortcut_collision_btn_overwrite" msgid="3526713731029511284">"උඩින් ලියන්න"</string>
+    <string name="shortcut_reserved_dialog_title" msgid="6914009279430254026">"වෙන් කළ කෙටිමඟ"</string>
+    <string name="shortcut_reserved_dialog_message" msgid="5637880121524532355">"මෙම කෙටිමඟ පර්යන්ත යෙදුම් මගින් බහුලව භාවිත වේ. එය පැවරීම අථත්‍ය OS යෙදුම්වලට බාධා කළ හැකි ය. ඉදිරියට යන්න ද?"</string>
     <string name="shortcut_new_window" msgid="7708874620847849250">"නව කවුළුව"</string>
     <string name="shortcut_settings" msgid="909191672863862206">"සැකසීම්"</string>
-    <!-- no translation found for shortcut_config_dialog_tip (8158880489173028084) -->
-    <skip />
-    <!-- no translation found for shortcut_custom_key_change_hint (6820306376664297893) -->
-    <skip />
-    <!-- no translation found for shortcut_custom_key_set_hint (1140765410761447822) -->
-    <skip />
+    <string name="shortcut_config_dialog_tip" msgid="8158880489173028084">"ඉඟිය: ඔබේම යතුරු සංයෝජනයක් පැවරීමට පහත අභිරුචි විකල්ප පේළිය තට්ටු කරන්න."</string>
+    <string name="shortcut_custom_key_change_hint" msgid="6820306376664297893">"(වෙනස් කිරීමට තට්ටු කරන්න)"</string>
+    <string name="shortcut_custom_key_set_hint" msgid="1140765410761447822">"අභිරුචි කෙටිමඟ සැකසීමට තට්ටු කරන්න"</string>
+    <string name="terminal_dlg_title_exit_vm" msgid="5057538523195112154">"පර්යන්තය වසන්න ද?"</string>
+    <string name="terminal_dlg_message_exit_vm" msgid="6509252656548106641">"පර්යන්තය වැසීමෙන් සියලු ක්‍රියාත්මක වන Linux පසුබිම් ක්‍රියාවලීන් නතර වනු ඇත."</string>
+    <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"වසන්න"</string>
+    <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"නැවත නොවිමසන්න"</string>
 </resources>
