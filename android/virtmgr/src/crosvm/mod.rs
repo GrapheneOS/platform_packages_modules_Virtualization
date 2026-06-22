@@ -637,8 +637,6 @@ impl VmInstance {
         let death_reason = virtualmachine::to_death_reason(&result, &failure_reason);
         let exit_signal = runner::exit_signal(&result);
 
-        self.callbacks.callback_on_died(self.cid, death_reason);
-
         let vm_metric = self.vm_metric.lock().unwrap();
         write_vm_exited_stats_sync(
             self.requester_uid as i32,
@@ -647,6 +645,8 @@ impl VmInstance {
             exit_signal,
             &vm_metric,
         );
+
+        self.callbacks.callback_on_died(self.cid, death_reason);
 
         if let Some((psi_thread, evt_fd)) = psi_thread_and_evt_fd {
             evt_fd.write(1).expect("failed to stop PSI thread");
