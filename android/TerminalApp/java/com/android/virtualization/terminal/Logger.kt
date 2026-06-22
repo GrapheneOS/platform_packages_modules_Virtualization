@@ -128,21 +128,36 @@ internal object Logger {
             ZipOutputStream(fos).use { zos ->
                 val logDirs =
                     context.filesDir.listFiles { it.isDirectory() && it.name.endsWith(".log") }
-                        ?: return
-                for (dir in logDirs) {
-                    val logFiles =
-                        dir.listFiles { it.isFile() && it.name.endsWith(".txt") } ?: continue
-                    for (file in logFiles) {
-                        // To prevent absolute paths in the zip
-                        val entryName = file.toRelativeString(context.filesDir)
+                if (logDirs != null) {
+                    for (dir in logDirs) {
+                        val logFiles =
+                            dir.listFiles { it.isFile() && it.name.endsWith(".txt") } ?: continue
+                        for (file in logFiles) {
+                            zipFileEntry(zos, file, context.filesDir)
+                        }
+                    }
+                }
 
-                        zos.putNextEntry(ZipEntry(entryName))
-                        Files.copy(file.toPath(), zos)
-                        zos.closeEntry()
+                // Attach profiling heap dumps if they exist
+                val profilingDir = java.io.File(context.filesDir, "profiling")
+                if (profilingDir.exists() && profilingDir.isDirectory) {
+                    val profilingFiles = profilingDir.listFiles { it.isFile() }
+                    if (profilingFiles != null) {
+                        for (file in profilingFiles) {
+                            zipFileEntry(zos, file, context.filesDir)
+                        }
                     }
                 }
             }
         }
+    }
+
+    private fun zipFileEntry(zos: ZipOutputStream, file: java.io.File, baseDir: java.io.File) {
+        // To prevent absolute paths in the zip
+        val entryName = file.toRelativeString(baseDir)
+        zos.putNextEntry(ZipEntry(entryName))
+        Files.copy(file.toPath(), zos)
+        zos.closeEntry()
     }
 
     fun deleteOldLogs(dir: Path, numLogsToKeep: Long) {
