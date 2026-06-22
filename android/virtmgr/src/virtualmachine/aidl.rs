@@ -404,6 +404,16 @@ impl I::IVirtualMachine for VirtualMachine {
     fn getDisplays(&self) -> binder::Result<Vec<I::VirtualMachineDisplay>> {
         self.instance.list_displays().or_service_specific_exception(-1)
     }
+
+    fn shareDirectory(&self, _path: &str) -> binder::Result<bool> {
+        check_manage_access()?;
+        Err(binder::Status::new_service_specific_error(-1, Some(c"Not implemented")))
+    }
+
+    fn unshareDirectory(&self, _path: &str) -> binder::Result<bool> {
+        check_manage_access()?;
+        Err(binder::Status::new_service_specific_error(-1, Some(c"Not implemented")))
+    }
 }
 
 impl Drop for VirtualMachine {

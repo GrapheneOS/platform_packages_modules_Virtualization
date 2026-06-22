@@ -43,6 +43,7 @@ import static android.system.virtualmachine.VirtualMachineCallback.STOP_REASON_V
 import static java.util.Objects.requireNonNull;
 
 import android.annotation.CallbackExecutor;
+import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
@@ -85,6 +86,7 @@ import android.util.Pair;
 import android.view.MotionEvent;
 
 import com.android.internal.annotations.GuardedBy;
+import com.android.system.virtualmachine.flags.Flags;
 
 import libcore.io.IoBridge;
 import libcore.io.IoUtils;
@@ -1603,6 +1605,56 @@ public class VirtualMachine implements AutoCloseable {
                 return Arrays.asList(mVirtualMachine.getDisplays());
             } catch (RemoteException | ServiceSpecificException e) {
                 throw new VirtualMachineException("Failed to get displays", e);
+            }
+        }
+    }
+
+    /**
+     * Dynamically shares a host directory with the guest VM at runtime.
+     *
+     * <p>The VM must have been configured with at least one shared directory at boot time to
+     * support dynamic sharing at runtime.
+     *
+     * @param hostPath The absolute path of the host directory to share.
+     * @return {@code true} if the directory was successfully shared. {@code false} if the path is
+     *     invalid (e.g. not absolute).
+     * @throws IllegalArgumentException if {@code hostPath} does not exist or is not a directory.
+     * @throws VirtualMachineException if the VM is not running, or does not support sharing.
+     */
+    @Hide
+    @FlaggedApi(Flags.FLAG_SELECTIVE_HOST_FILE_SHARING)
+    public boolean shareDirectory(@NonNull String hostPath) throws VirtualMachineException {
+        File file = new File(hostPath);
+        if (!file.exists() || !file.isDirectory()) {
+            throw new IllegalArgumentException("Path must be an existing directory: " + hostPath);
+        }
+        synchronized (mLock) {
+            IVirtualMachine vm = getRunningVm();
+            try {
+                return vm.shareDirectory(hostPath);
+            } catch (RemoteException | ServiceSpecificException e) {
+                throw new VirtualMachineException("Failed to share directory: " + hostPath, e);
+            }
+        }
+    }
+
+    /**
+     * Dynamically unshares a host directory from the running VM.
+     *
+     * @param hostPath The absolute path of the host directory to unshare.
+     * @return {@code true} if the directory was shared and is now unshared. {@code false} if the
+     *     directory was not explicitly shared.
+     * @throws VirtualMachineException if the VM is not running, or does not support sharing.
+     */
+    @Hide
+    @FlaggedApi(Flags.FLAG_SELECTIVE_HOST_FILE_SHARING)
+    public boolean unshareDirectory(@NonNull String hostPath) throws VirtualMachineException {
+        synchronized (mLock) {
+            IVirtualMachine vm = getRunningVm();
+            try {
+                return vm.unshareDirectory(hostPath);
+            } catch (RemoteException | ServiceSpecificException e) {
+                throw new VirtualMachineException("Failed to unshare directory: " + hostPath, e);
             }
         }
     }
