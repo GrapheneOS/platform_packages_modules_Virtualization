@@ -2,6 +2,18 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
+soong_config_module_type {
+    name: "terminal_android_library",
+    module_type: "android_library",
+    config_namespace: "virtualization",
+    bool_variables: [
+        "enable_terminal_by_default",
+    ],
+    properties: [
+        "resource_dirs",
+    ],
+}
+
 java_defaults {
     name: "VmTerminalAppDefaults",
     optimize: {
@@ -13,7 +25,7 @@ java_defaults {
     },
 }
 
-android_library {
+terminal_android_library {
     name: "VmTerminalApp.impl",
     defaults: ["VmTerminalAppDefaults"],
     srcs: [
@@ -21,6 +33,11 @@ android_library {
         "java/**/*.kt",
     ],
     resource_dirs: ["res"],
+    soong_config_variables: {
+        enable_terminal_by_default: {
+            resource_dirs: ["res-enabled"],
+        },
+    },
     manifest: "AndroidManifest.xml",
     asset_dirs: [
         "assets",
@@ -75,7 +92,7 @@ android_library {
 android_app {
     name: "VmTerminalApp",
     defaults: ["VmTerminalAppDefaults"],
-    resource_dirs: ["res"],
+    resource_dirs: [],
     static_libs: ["VmTerminalApp.impl"],
     jni_libs: [
         "libforwarder_host_jni",
