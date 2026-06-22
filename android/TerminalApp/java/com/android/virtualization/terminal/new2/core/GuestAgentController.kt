@@ -28,12 +28,19 @@ import com.android.virtualization.terminal.DebianServiceBase
 import com.android.virtualization.terminal.PortsStateManager
 import com.android.virtualization.terminal.SftpClient
 import com.android.virtualization.terminal.StorageBalloonWorker
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
 data class OpenPort(val port: Int, val name: String, val isForwarded: Boolean) {
@@ -45,9 +52,10 @@ data class OpenPort(val port: Int, val name: String, val isForwarded: Boolean) {
  *
  * <p>Architectural note:
  * <ul>
- * <li>Single threaded event loop instead of locking/mutexes, inherited from VmController.
- * <li>Blocking IPC calls or disk I/O are offloaded to an IO dispatcher to prevent blocking the
- *   control thread.
+ * <li>Enforces thread-safety by routing all state modifications and lifecycle transitions through a
+ *   single backing thread. This removes the need for locks, mutexes, or volatile state variables.
+ * <li>Any blocking IPC calls, network operations, or disk I/O are offloaded to [Dispatchers.IO] to
+ *   keep the single-threaded control loop responsive.
  * </ul>
  */
 class GuestAgentController(
@@ -55,6 +63,13 @@ class GuestAgentController(
     private val aidlGuestAgent: Boolean,
     private val scope: CoroutineScope,
 ) {
+    private val controllerJob = SupervisorJob(scope.coroutineContext[Job])
+    private val controllerScope = CoroutineScope(scope.coroutineContext + controllerJob)
+
+    private val controlExecutor =
+        Executors.newSingleThreadExecutor { r -> Thread(r, "GuestAgentController-thread") }
+    private val controlDispatcher = controlExecutor.asCoroutineDispatcher()
+
     private var debianService: DebianServiceBase? = null
     private var clipboardController: ClipboardController? = null
     private val portsStateManager = PortsStateManager.getInstance(context)
@@ -68,36 +83,75 @@ class GuestAgentController(
     private val portsListener =
         object : PortsStateManager.Listener {
             override fun onPortsStateUpdated(oldActivePorts: Set<Int>, newActivePorts: Set<Int>) {
-                updatePortsState()
+                try {
+                    controllerScope.launch(controlDispatcher) { updatePortsState() }
+                } catch (e: RejectedExecutionException) {
+                    Log.w(TAG, "Control dispatcher is shut down; ignoring port update", e)
+                }
             }
         }
 
-    suspend fun start(vm: VirtualMachine, guestAgent: IGuestAgent, service: IDebianService) {
-        Log.d(TAG, "Starting guest agent controller with AIDL")
+    suspend fun start(vm: VirtualMachine, guestAgent: IGuestAgent, service: IDebianService) =
+        withContext(controlDispatcher) {
+            Log.d(TAG, "Starting guest agent controller with AIDL")
 
-        if (!aidlGuestAgent) {
-            Log.w(TAG, "Ignoring AIDL setup. soong generated CIDATA is required")
-            return
-        }
-        if (debianService != null) {
-            Log.w(TAG, "GuestAgentController is started again. It might had been crashed.")
-            stop()
-        }
-        debianService =
-            DebianService(context, scope, vm.cid, guestAgent, service).also {
-                it.startStreamingLogs("journald")
-                it.startStreamingLogs("syslog")
-                it.startStreamingLogs("dmesg")
-                StorageBalloonWorker.start(context, it)
-                startSftpServer(it, vm)
+            if (!aidlGuestAgent) {
+                Log.w(TAG, "Ignoring AIDL setup. soong generated CIDATA is required")
+                return@withContext
+            }
+            if (debianService != null) {
+                Log.w(TAG, "GuestAgentController is started again. It might have crashed.")
+                stopOnControlThread()
+            }
+            val serviceInstance =
+                DebianService(context, controllerScope, vm.cid, guestAgent, service)
+            debianService = serviceInstance
+
+            withContext(Dispatchers.IO) {
+                serviceInstance.startStreamingLogs("journald")
+                serviceInstance.startStreamingLogs("syslog")
+                serviceInstance.startStreamingLogs("dmesg")
+                StorageBalloonWorker.start(context, serviceInstance)
+                startSftpServer(serviceInstance, vm)
             }
 
-        clipboardController = ClipboardController(context, service)
-        portsStateManager.registerListener(portsListener)
-        updatePortsState()
-    }
+            // Check if we were stopped or restarted while suspending (defending against
+            // post-suspension races)
+            if (debianService !== serviceInstance) {
+                Log.w(TAG, "GuestAgentController was stopped or restarted during initialization.")
+                return@withContext
+            }
+
+            clipboardController = ClipboardController(context, service)
+            portsStateManager.registerListener(portsListener)
+            updatePortsState()
+        }
 
     fun stop() {
+        if (controlExecutor.isShutdown) {
+            return
+        }
+        try {
+            if (Thread.currentThread().name == "GuestAgentController-thread") {
+                stopOnControlThread()
+            } else {
+                // Android lifecycle callbacks (like onDestroy) are synchronous and expect
+                // all resource cleanup to be completed before they return. We use runBlocking
+                // to block the calling lifecycle thread, forcing the single-threaded control
+                // dispatcher to finish stopOnControlThread() synchronously before we proceed
+                // to shut down the executor.
+                runBlocking(controlDispatcher) { stopOnControlThread() }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error during stop", e)
+        } finally {
+            controlExecutor.shutdown()
+        }
+    }
+
+    private fun stopOnControlThread() {
+        controllerJob
+            .cancelChildren() // Automatically cancels all child coroutines, keeping the job active
         clearTransientAppPorts()
         portsStateManager.unregisterListener(portsListener)
         clipboardController?.onDestroy()
@@ -114,17 +168,20 @@ class GuestAgentController(
         portsStateManager.clearTransientAppPorts()
     }
 
-    suspend fun pullClipboardFromGuest() {
-        clipboardController?.let { withContext(Dispatchers.IO) { it.pullFromGuest() } }
-    }
+    suspend fun pullClipboardFromGuest() =
+        withContext(controlDispatcher) {
+            clipboardController?.let { withContext(Dispatchers.IO) { it.pullFromGuest() } }
+        }
 
-    suspend fun pushClipboardToGuest() {
-        clipboardController?.let { withContext(Dispatchers.IO) { it.pushToGuestIfNeeded() } }
-    }
+    suspend fun pushClipboardToGuest() =
+        withContext(controlDispatcher) {
+            clipboardController?.let { withContext(Dispatchers.IO) { it.pushToGuestIfNeeded() } }
+        }
 
-    suspend fun shutdownVm() {
-        debianService?.let { withContext(Dispatchers.IO) { it.shutdownDebian() } }
-    }
+    suspend fun shutdownVm() =
+        withContext(controlDispatcher) {
+            debianService?.let { withContext(Dispatchers.IO) { it.shutdownDebian() } }
+        }
 
     fun enablePortForwarding(port: Int, enable: Boolean) {
         portsStateManager.updateEnabledPort(port, enable)
@@ -197,7 +254,7 @@ class GuestAgentController(
         startedService: DebianServiceBase,
     ) {
         Log.d(TAG, "SFTP server started successfully on port ${port.toUInt()}")
-        scope.launch(Dispatchers.IO) {
+        controllerScope.launch(Dispatchers.IO) {
             var pfd: ParcelFileDescriptor? = null
             var client: SftpClient? = null
             try {
@@ -210,10 +267,10 @@ class GuestAgentController(
                 client = SftpClient(pfd, sftpToken)
                 pfd = null // Ownership transferred to SftpClient
 
-                // Switch back to the control thread (which scope runs on) to safely modify
+                // Switch back to the control thread to safely modify
                 // state and prevent races with stop() or VM restarts, maintaining the
                 // single-threaded event loop model.
-                withContext(scope.coroutineContext) {
+                withContext(controlDispatcher) {
                     if (debianService === startedService) {
                         val oldClient = _sftpClient.value
                         _sftpClient.value = client
