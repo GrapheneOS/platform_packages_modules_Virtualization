@@ -405,14 +405,12 @@ impl I::IVirtualMachine for VirtualMachine {
         self.instance.list_displays().or_service_specific_exception(-1)
     }
 
-    fn shareDirectory(&self, _path: &str) -> binder::Result<bool> {
-        check_manage_access()?;
-        Err(binder::Status::new_service_specific_error(-1, Some(c"Not implemented")))
+    fn shareDirectory(&self, path: &str) -> binder::Result<bool> {
+        self.instance.share_directory(path).or_service_specific_exception(-1)
     }
 
-    fn unshareDirectory(&self, _path: &str) -> binder::Result<bool> {
-        check_manage_access()?;
-        Err(binder::Status::new_service_specific_error(-1, Some(c"Not implemented")))
+    fn unshareDirectory(&self, path: &str) -> binder::Result<bool> {
+        self.instance.unshare_directory(path).or_service_specific_exception(-1)
     }
 }
 
