@@ -50,6 +50,7 @@ public class Application : AndroidApplication() {
         Installer.initialize(this)
         VmController.initialize(this)
         setupNotificationChannels()
+        TerminalProfilingManager.initialize(this)
 
         initWaylandBridge()
     }
