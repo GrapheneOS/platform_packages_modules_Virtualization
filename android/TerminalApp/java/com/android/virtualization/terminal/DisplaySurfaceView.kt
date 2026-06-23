@@ -215,10 +215,12 @@ class DisplaySurfaceView(context: Context, attrs: AttributeSet?) : SurfaceView(c
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
         if (!isSoftInputAllowed) {
-            outAttrs.inputType = InputType.TYPE_NULL
-        } else {
-            outAttrs.inputType = InputType.TYPE_CLASS_TEXT
+            return null
         }
+        outAttrs.inputType =
+            InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
+                InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
         outAttrs.imeOptions =
             outAttrs.imeOptions or
                 EditorInfo.IME_FLAG_NO_EXTRACT_UI or
