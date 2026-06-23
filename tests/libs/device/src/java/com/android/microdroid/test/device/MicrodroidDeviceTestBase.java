@@ -330,8 +330,10 @@ public abstract class MicrodroidDeviceTestBase {
         assume().withMessage("Internet connection is required for this test")
                 .that(isNetworkConnected())
                 .isTrue();
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        UiAutomation uiAutomation = instrumentation.getUiAutomation();
         assume().withMessage("The RKP server hostname is not configured -- assume RKP disabled.")
-                .that(SystemProperties.get("remote_provisioning.hostname"))
+                .that(runInShell(TAG, uiAutomation, "getprop remote_provisioning.hostname").trim())
                 .isNotEmpty();
         assume().withMessage("AVF key provisioning is not supported on CF.")
                 .that(isCuttlefish())
