@@ -43,6 +43,7 @@ rust_defaults {
         "libcfg_if",
         "libclap",
         "libcrosvm_control_static",
+        "libvm_control",
         "libcommand_fds",
         "libdisk",
         "libdm_rust",

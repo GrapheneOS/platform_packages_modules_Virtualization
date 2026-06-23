@@ -21,6 +21,7 @@ use android_logger::LogId;
 use anyhow::{Context, Result, anyhow, bail};
 use binder::ProcessState;
 use clap::{Parser, Subcommand, ValueEnum};
+use command_fds::inherited::{init_inherited_fds, take_fd_ownership};
 use compos_aidl_interface::aidl::com::android::compos::{
     ICompOsService::ICompOsService, IVerifiedDex2OatService::IVerifiedDex2OatService,
 };
@@ -40,7 +41,7 @@ use log::error;
 use std::fs;
 use std::fs::File;
 use std::io::{Read, Write};
-use std::os::unix::io::{FromRawFd, RawFd};
+use std::os::unix::io::RawFd;
 use std::path::Path;
 
 const MAX_FILE_SIZE_BYTES: u64 = 100 * 1024;
@@ -99,6 +100,10 @@ enum Instance {
 }
 
 fn main() {
+    // SAFETY: We call this at the very beginning of the program to safely claim
+    // ownership of inherited FDs and set CLOEXEC on them.
+    unsafe { init_inherited_fds().unwrap() };
+
     android_logger::init_once(
         android_logger::Config::default()
             .with_tag("compos_verify")
@@ -114,6 +119,7 @@ fn main() {
 
 fn try_main() -> Result<()> {
     let args = Args::parse();
+
     let (instance_subdir, artifacts_subdir) = match args.instance {
         Instance::Current => (CURRENT_INSTANCE_DIR, CURRENT_ARTIFACTS_SUBDIR),
         Instance::Pending => (CURRENT_INSTANCE_DIR, PENDING_ARTIFACTS_SUBDIR),
@@ -137,8 +143,9 @@ fn try_main() -> Result<()> {
             if let Some(path) = out_file_name {
                 fs::write(path, public_key).context("Failed to write public key to file")?;
             } else if let Some(fd) = out_fd {
-                // SAFETY: The caller provides a raw file descriptor. We trust it is valid.
-                let mut file = unsafe { File::from_raw_fd(*fd) };
+                let owned_fd =
+                    take_fd_ownership(*fd).context("Failed to take ownership of out_fd")?;
+                let mut file = File::from(owned_fd);
                 file.write_all(&public_key).context("Failed to write public key to fd")?;
             }
             Ok(())

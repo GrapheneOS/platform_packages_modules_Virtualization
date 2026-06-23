@@ -29,6 +29,7 @@ import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -135,6 +136,12 @@ fun DisplayScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
     // should update the global IME state to avoid infinite loops and race conditions.
     var isFocused by remember { mutableStateOf(false) }
 
+    LaunchedEffect(displaySurfaceView) {
+        if (displaySurfaceView != null) {
+            displaySurfaceView?.requestFocus()
+        }
+    }
+
     LaunchedEffect(displaySurfaceView, isImeVisible) {
         val dsv = displaySurfaceView ?: return@LaunchedEffect
         if (isImeVisible) {
@@ -207,7 +214,7 @@ fun DisplayScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                 },
             ) {
                 AndroidView(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().focusable(),
                     factory = { ctx ->
                         val container =
                             FrameLayout(ctx).apply {
@@ -220,11 +227,10 @@ fun DisplayScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                                 isFocusableInTouchMode = true
                                 setOnFocusChangeListener { _, hasFocus ->
                                     isFocused = hasFocus
-                                    if (hasFocus) {
+                                    if (hasFocus && !hasPhysicalKeyboard) {
                                         showSoftInput()
                                     }
                                 }
-                                requestFocus()
                             }
                         val cursorView =
                             SurfaceView(ctx).apply {

@@ -78,3 +78,15 @@ pub fn path_to_cstring(path: &Path) -> CString {
     // The path contains invalid utf8 or a null, which should never happen.
     panic!("bad path: {path:?}");
 }
+
+const PER_USER_RANGE: u32 = 100000;
+
+/// Converts a UID to its corresponding Android User ID.
+pub fn uid_to_user_id(uid: u32) -> u32 {
+    uid / PER_USER_RANGE
+}
+
+/// Returns the path to the shared directory for a given user ID.
+pub fn shared_dir_for_user(user_id: u32) -> std::path::PathBuf {
+    std::path::PathBuf::from(format!("/storage/emulated/{}", user_id))
+}

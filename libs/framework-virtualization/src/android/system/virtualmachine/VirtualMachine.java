@@ -43,6 +43,7 @@ import static android.system.virtualmachine.VirtualMachineCallback.STOP_REASON_V
 import static java.util.Objects.requireNonNull;
 
 import android.annotation.CallbackExecutor;
+import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
@@ -58,6 +59,8 @@ import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.hardware.usb.UsbDevice;
+import android.hardware.usb.UsbDeviceConnection;
 import android.os.Binder;
 import android.os.Build;
 import android.os.IBinder;
@@ -85,6 +88,7 @@ import android.util.Pair;
 import android.view.MotionEvent;
 
 import com.android.internal.annotations.GuardedBy;
+import com.android.system.virtualmachine.flags.Flags;
 
 import libcore.io.IoBridge;
 import libcore.io.IoUtils;
@@ -1607,6 +1611,115 @@ public class VirtualMachine implements AutoCloseable {
         }
     }
 
+    /**
+     * Dynamically shares a host directory with the guest VM at runtime.
+     *
+     * <p>The VM must have been configured with at least one shared directory at boot time to
+     * support dynamic sharing at runtime.
+     *
+     * @param hostPath The absolute path of the host directory to share.
+     * @return {@code true} if the directory was successfully shared. {@code false} if the path is
+     *     invalid (e.g. not absolute).
+     * @throws IllegalArgumentException if {@code hostPath} does not exist or is not a directory.
+     * @throws VirtualMachineException if the VM is not running, or does not support sharing.
+     */
+    @Hide
+    @FlaggedApi(Flags.FLAG_SELECTIVE_HOST_FILE_SHARING)
+    public boolean shareDirectory(@NonNull String hostPath) throws VirtualMachineException {
+        File file = new File(hostPath);
+        if (!file.exists() || !file.isDirectory()) {
+            throw new IllegalArgumentException("Path must be an existing directory: " + hostPath);
+        }
+        synchronized (mLock) {
+            IVirtualMachine vm = getRunningVm();
+            try {
+                return vm.shareDirectory(hostPath);
+            } catch (RemoteException | ServiceSpecificException e) {
+                throw new VirtualMachineException("Failed to share directory: " + hostPath, e);
+            }
+        }
+    }
+
+    /**
+     * Dynamically unshares a host directory from the running VM.
+     *
+     * @param hostPath The absolute path of the host directory to unshare.
+     * @return {@code true} if the directory was shared and is now unshared. {@code false} if the
+     *     directory was not explicitly shared.
+     * @throws VirtualMachineException if the VM is not running, or does not support sharing.
+     */
+    @Hide
+    @FlaggedApi(Flags.FLAG_SELECTIVE_HOST_FILE_SHARING)
+    public boolean unshareDirectory(@NonNull String hostPath) throws VirtualMachineException {
+        synchronized (mLock) {
+            IVirtualMachine vm = getRunningVm();
+            try {
+                return vm.unshareDirectory(hostPath);
+            } catch (RemoteException | ServiceSpecificException e) {
+                throw new VirtualMachineException("Failed to unshare directory: " + hostPath, e);
+            }
+        }
+    }
+
+    /**
+     * Attaches a USB device via an opened UsbDeviceConnection.
+     *
+     * @param connection The opened connection to the USB device.
+     * @throws VirtualMachineException if the attach operation fails or the VM is not running.
+     */
+    @Hide
+    public void attachUsbDevice(@NonNull UsbDeviceConnection connection)
+            throws VirtualMachineException {
+        requireNonNull(connection, "UsbDeviceConnection must not be null");
+        synchronized (mLock) {
+            if (mVirtualMachine == null) {
+                throw new VirtualMachineException("Failed to attach USB device: VM is not running");
+            }
+            int fd = connection.getFileDescriptor();
+            if (fd < 0) {
+                throw new VirtualMachineException(
+                        "Failed to attach USB device: Invalid file descriptor");
+            }
+            try (ParcelFileDescriptor pfd = ParcelFileDescriptor.fromFd(fd)) {
+                mVirtualMachine.attachUsbDevice(pfd);
+            } catch (IOException | RemoteException | ServiceSpecificException e) {
+                throw new VirtualMachineException("Failed to attach USB device", e);
+            }
+        }
+    }
+
+    /**
+     * Detaches a USB device based on its vendor and product ID.
+     *
+     * @param vendorId The vendor ID of the target device.
+     * @param productId The product ID of the target device.
+     * @throws VirtualMachineException if the detach operation fails or the VM is not running.
+     */
+    @Hide
+    public void detachUsbDevice(int vendorId, int productId) throws VirtualMachineException {
+        synchronized (mLock) {
+            if (mVirtualMachine == null) {
+                throw new VirtualMachineException("Failed to detach USB device: VM is not running");
+            }
+            try {
+                mVirtualMachine.detachUsbDevicesByVidPid(vendorId, productId);
+            } catch (RemoteException | ServiceSpecificException e) {
+                throw new VirtualMachineException("Failed to detach USB device", e);
+            }
+        }
+    }
+
+    /**
+     * Detaches a USB device.
+     *
+     * @param device The USB device to detach.
+     * @throws VirtualMachineException if the detach operation fails or the VM is not running.
+     */
+    @Hide
+    public void detachUsbDevice(@NonNull UsbDevice device) throws VirtualMachineException {
+        requireNonNull(device, "UsbDevice must not be null");
+        detachUsbDevice(device.getVendorId(), device.getProductId());
+    }
     @Hide
     public void setMemoryBalloonByPercent(int percent) {
         if (percent < 0 || percent > 100) {

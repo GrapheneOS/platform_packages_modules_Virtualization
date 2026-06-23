@@ -52,7 +52,7 @@ use std::fmt;
 use std::fs::File;
 use std::io::{Read, Seek};
 use std::mem;
-use std::os::unix::io::{AsFd, FromRawFd, IntoRawFd, OwnedFd};
+use std::os::unix::io::{AsFd, AsRawFd, FromRawFd, IntoRawFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::sync::{Arc, Condvar, LazyLock, Mutex};
@@ -86,6 +86,19 @@ pub enum PayloadState {
     Finished,
     Hangup, // Hasn't reached to Ready before timeout expires
 }
+
+/// Represents the state of a host directory shared with the guest.
+#[derive(Debug, Clone)]
+pub struct SharedDirectoryState {
+    /// The host directory that is shared as the base (e.g., /storage/emulated/0).
+    pub base_dir: PathBuf,
+    /// The control socket path to manage the allowlist for this shared directory.
+    pub socket_path: PathBuf,
+    /// The list of host paths currently allowlisted under this shared directory.
+    pub active_paths: Vec<PathBuf>,
+}
+
+const CROSVM_CONTROL_TIMEOUT_MS: u64 = 1000;
 
 /// The current state of the VM itself.
 pub enum VmState {
@@ -136,7 +149,21 @@ impl VmState {
             let detect_hangup = config.detect_hangup;
 
             let mut vhost_user_devices: Vec<SharedChild> = Vec::new();
-            vhost_user_devices.extend(runner::run_virtiofs(&config)?);
+            let (devices, control_sockets) = runner::run_virtiofs(
+                &config,
+                instance.requester_uid,
+                &instance.temporary_directory,
+            )?;
+            vhost_user_devices.extend(devices);
+            let shared_dirs = control_sockets
+                .into_iter()
+                .map(|(socket_path, base_dir)| SharedDirectoryState {
+                    base_dir,
+                    socket_path,
+                    active_paths: Vec::new(),
+                })
+                .collect();
+            *instance.shared_directories.lock().unwrap() = shared_dirs;
             vhost_user_devices.extend(runner::maybe_run_virtiosnd(&config)?);
 
             for shared_path in &config.shared_paths {
@@ -157,6 +184,11 @@ impl VmState {
 
             // If this fails and returns an error, `self` will be left in the `Failed` state.
             let child = Arc::new(runner::run_vm(config.command)?);
+            // The USB watcher list is registered with virtualizationservice from
+            // registerGuestAgent (in virtualmachine/aidl.rs) once the guest agent reports in,
+            // because crosvm's XHCI emulation can't deliver port events until the guest
+            // kernel XHCI driver has initialised its event ring. Attaching earlier would
+            // burn through hub ports.
 
             // It is too late to add a system API to control the ballooning behavior, so we
             // automically enable it only when the payload is granted
@@ -449,6 +481,8 @@ pub struct VmInstance {
     pub host_console_name: Mutex<Option<String>>,
     /// Manages memory that was shared with guest.
     shared_memory_handler: Mutex<SharedMemoryHandler>,
+    /// States of host directories shared with the guest.
+    pub shared_directories: Mutex<Vec<SharedDirectoryState>>,
 }
 
 impl fmt::Display for VmInstance {
@@ -484,6 +518,7 @@ impl VmInstance {
             .ok()
             .flatten()
             .map_or_else(|| format!("{requester_uid}"), |u| u.name);
+
         let instance = VmInstance {
             vm_state: Mutex::new(VmState::NotStarted { config: Box::new(config) }),
             vm_state_changed_condvar: Condvar::new(),
@@ -512,6 +547,7 @@ impl VmInstance {
             global_service_death_recipient: Mutex::new(None),
             host_console_name: Mutex::new(None),
             shared_memory_handler: Mutex::new(SharedMemoryHandler::new()),
+            shared_directories: Mutex::new(Vec::new()),
         };
         info!("{} created", &instance);
         Ok(instance)
@@ -637,8 +673,6 @@ impl VmInstance {
         let death_reason = virtualmachine::to_death_reason(&result, &failure_reason);
         let exit_signal = runner::exit_signal(&result);
 
-        self.callbacks.callback_on_died(self.cid, death_reason);
-
         let vm_metric = self.vm_metric.lock().unwrap();
         write_vm_exited_stats_sync(
             self.requester_uid as i32,
@@ -647,6 +681,8 @@ impl VmInstance {
             exit_signal,
             &vm_metric,
         );
+
+        self.callbacks.callback_on_died(self.cid, death_reason);
 
         if let Some((psi_thread, evt_fd)) = psi_thread_and_evt_fd {
             evt_fd.write(1).expect("failed to stop PSI thread");
@@ -724,6 +760,148 @@ impl VmInstance {
             Ok(())
         } else {
             bail!("Invalid payload state transition from {:?} to {:?}", *state_locked, new_state)
+        }
+    }
+
+    fn get_relative_path(host_path: &Path, shared_dir: &Path) -> Result<String> {
+        let rel = host_path
+            .strip_prefix(shared_dir)
+            .map_err(|_| anyhow!("Requested path is not under the shared directory"))?;
+        let rel_str = rel.to_str().ok_or_else(|| anyhow!("Path contains invalid UTF-8"))?;
+        if rel_str.is_empty() { Ok("/".to_string()) } else { Ok(format!("/{}", rel_str)) }
+    }
+
+    fn validate_and_canonicalize_path(&self, host_path_str: &str) -> Result<PathBuf> {
+        if !avf_aconfig::selective_host_file_sharing() {
+            bail!("selective_host_file_sharing flag is disabled");
+        }
+
+        let host_path = Path::new(host_path_str);
+        let host_path = host_path
+            .canonicalize()
+            .map_err(|_| anyhow!("Failed to canonicalize the requested path"))?;
+        if !host_path.is_absolute() {
+            bail!("Path must be absolute");
+        }
+
+        if host_path.components().any(|c| c == std::path::Component::ParentDir) {
+            bail!("Permission denied: paths with '..' are forbidden.");
+        }
+
+        let user_id = uid_to_user_id(self.requester_uid);
+        let shared_dir = shared_dir_for_user(user_id);
+        if host_path.starts_with(shared_dir.join("Android")) {
+            bail!("Permission denied: sharing /Android paths is forbidden.");
+        }
+
+        Ok(host_path)
+    }
+
+    fn crosvm_client_fs_allowlist_add(socket_path: &Path, relative_path: &str) -> Result<bool> {
+        let path_cstring = std::ffi::CString::new(relative_path.as_bytes())
+            .map_err(|_| anyhow!("Invalid path: contains null byte"))?;
+        let path_ptrs = [path_cstring.as_ptr()];
+
+        use std::os::unix::ffi::OsStrExt;
+        let socket_path_cstring = std::ffi::CString::new(socket_path.as_os_str().as_bytes())
+            .map_err(|_| anyhow!("Invalid socket path: contains null byte"))?;
+
+        // Safety:
+        // 1. `socket_path_cstring` and all pointers in `path_ptrs` are valid, null-terminated C
+        //    strings.
+        // 2. These C strings only need to live for the duration of this FFI call, as the underlying
+        //    `crosvm_control` implementation copies them into owned Rust structures immediately.
+        let success = unsafe {
+            crosvm_control::crosvm_device_client_fs_allowlist_add(
+                socket_path_cstring.as_ptr(),
+                path_ptrs.as_ptr(),
+                path_ptrs.len(),
+                CROSVM_CONTROL_TIMEOUT_MS,
+            )
+        };
+        Ok(success)
+    }
+
+    fn crosvm_client_fs_allowlist_remove(socket_path: &Path, relative_path: &str) -> Result<bool> {
+        let path_cstring = std::ffi::CString::new(relative_path.as_bytes())
+            .map_err(|_| anyhow!("Invalid path: contains null byte"))?;
+        let path_ptrs = [path_cstring.as_ptr()];
+
+        use std::os::unix::ffi::OsStrExt;
+        let socket_path_cstring = std::ffi::CString::new(socket_path.as_os_str().as_bytes())
+            .map_err(|_| anyhow!("Invalid socket path: contains null byte"))?;
+
+        // Safety:
+        // 1. `socket_path_cstring` and all pointers in `path_ptrs` are valid, null-terminated C
+        //    strings.
+        // 2. These C strings only need to live for the duration of this FFI call, as the underlying
+        //    `crosvm_control` implementation copies them into owned Rust structures immediately.
+        let success = unsafe {
+            crosvm_control::crosvm_device_client_fs_allowlist_remove(
+                socket_path_cstring.as_ptr(),
+                path_ptrs.as_ptr(),
+                path_ptrs.len(),
+                CROSVM_CONTROL_TIMEOUT_MS,
+            )
+        };
+        Ok(success)
+    }
+
+    /// Dynamically shares a host directory with the guest VM at runtime.
+    pub fn share_directory(&self, host_path_str: &str) -> Result<bool> {
+        let host_path = self.validate_and_canonicalize_path(host_path_str)?;
+
+        let mut shared_dirs = self
+            .shared_directories
+            .lock()
+            .map_err(|_| anyhow!("Failed to lock shared_directories: poisoned"))?;
+
+        let sd = shared_dirs
+            .iter_mut()
+            .find(|sd| host_path.starts_with(&sd.base_dir))
+            .ok_or_else(|| anyhow!("No matching shared directory found"))?;
+
+        if sd.active_paths.contains(&host_path) {
+            return Ok(false);
+        }
+
+        let relative_path = Self::get_relative_path(&host_path, &sd.base_dir)?;
+        let success = Self::crosvm_client_fs_allowlist_add(&sd.socket_path, &relative_path)?;
+
+        if success {
+            sd.active_paths.push(host_path);
+            Ok(true)
+        } else {
+            debug!("Failed to add path to allowlist via crosvm_control: {:?}", relative_path);
+            bail!("Failed to add path to allowlist via crosvm_control");
+        }
+    }
+
+    /// Dynamically unshares a host directory with the guest VM at runtime.
+    pub fn unshare_directory(&self, host_path_str: &str) -> Result<bool> {
+        let host_path = self.validate_and_canonicalize_path(host_path_str)?;
+
+        let mut shared_dirs = self
+            .shared_directories
+            .lock()
+            .map_err(|_| anyhow!("Failed to lock shared_directories: poisoned"))?;
+
+        let sd = match shared_dirs.iter_mut().find(|sd| sd.active_paths.contains(&host_path)) {
+            Some(sd) => sd,
+            None => return Ok(false),
+        };
+
+        let relative_path = Self::get_relative_path(&host_path, &sd.base_dir)?;
+        let success = Self::crosvm_client_fs_allowlist_remove(&sd.socket_path, &relative_path)?;
+
+        if success {
+            if let Some(pos) = sd.active_paths.iter().position(|x| *x == host_path) {
+                sd.active_paths.swap_remove(pos);
+            }
+            Ok(true)
+        } else {
+            debug!("Failed to remove path from allowlist via crosvm_control: {:?}", relative_path);
+            bail!("Failed to remove path from allowlist via crosvm_control");
         }
     }
 
@@ -1117,6 +1295,62 @@ impl VmInstance {
                 },
             })
             .collect())
+    }
+
+    pub fn attach_usb_device_fd(&self, device_fd: &ParcelFileDescriptor) -> Result<()> {
+        let raw_fd = device_fd.as_raw_fd();
+        // crosvm's validate_raw_fd rejects FDs with FD_CLOEXEC set (binder ParcelFileDescriptor
+        // sets it). We must call libc::dup(2) which clears the CLOEXEC flag on the duplicated
+        // FD, allowing the validation inside crosvm to pass.
+        // SAFETY: raw_fd is valid and dup(2) has no side effects other than allocating a new FD.
+        let dup_fd = unsafe { libc::dup(raw_fd) };
+        if dup_fd < 0 {
+            bail!("dup({raw_fd}) failed: {}", std::io::Error::last_os_error());
+        }
+        // SAFETY: dup_fd is successfully allocated and we wrap it to own the resource.
+        let owned_dup = unsafe { OwnedFd::from_raw_fd(dup_fd) };
+        let dev_path = PathBuf::from(format!("/proc/self/fd/{}", owned_dup.as_raw_fd()));
+        info!(
+            "attach_usb_device_fd: socket={} dev_path={} (orig fd={raw_fd})",
+            self.crosvm_control_socket_path.display(),
+            dev_path.display()
+        );
+        let result = vm_control::client::do_usb_attach(&self.crosvm_control_socket_path, &dev_path)
+            .map_err(|e| anyhow!("do_usb_attach error: {e:?}"))?;
+        // Explicitly drop owned_dup here to extend the duplicated FD lifetime until
+        // do_usb_attach (which is synchronous) finishes executing. If not explicitly dropped,
+        // Rust's NLL optimization might close the FD before do_usb_attach opens the procfs path,
+        // resulting in EBADF.
+        drop(owned_dup);
+        match result {
+            vm_control::UsbControlResult::Ok { port } => {
+                info!("USB attached at port {port}");
+                Ok(())
+            }
+            other => bail!("do_usb_attach returned non-Ok variant: {other:?}"),
+        }
+    }
+
+    pub fn detach_usb_devices_by_vid_pid(&self, vendor_id: u16, product_id: u16) -> Result<()> {
+        let socket_path = &self.crosvm_control_socket_path;
+        let listing = vm_control::client::do_usb_list(socket_path)
+            .map_err(|e| anyhow!("do_usb_list error: {e:?}"))?;
+        let devices = match listing {
+            vm_control::UsbControlResult::Devices(devs) => devs,
+            other => bail!("do_usb_list returned non-Devices variant: {other:?}"),
+        };
+        for d in devices.iter().filter(|d| d.valid()) {
+            if d.vendor_id == vendor_id && d.product_id == product_id {
+                info!(
+                    "detach_usb_devices_by_vid_pid: detaching port={} {:04x}:{:04x}",
+                    d.port, d.vendor_id, d.product_id
+                );
+                if let Err(e) = vm_control::client::do_usb_detach(socket_path, d.port) {
+                    warn!("do_usb_detach(port={}) failed: {e:?}", d.port);
+                }
+            }
+        }
+        Ok(())
     }
 }
 

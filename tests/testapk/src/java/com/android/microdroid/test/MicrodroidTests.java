@@ -99,6 +99,7 @@ import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.RandomAccessFile;
 import java.io.Writer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -543,6 +544,33 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
 
         runAndVerifyVmAttestationSucceeds(
                 vm, "" /* tenantPackageName */, TEST_APP_PACKAGE_NAME, VM_ATTESTATION_MESSAGE);
+    }
+
+    @Test
+    @GmsTest(requirements = {"GMS-VSR-7.1-001.006"})
+    public void vmAttestationSucceedsWithInternetAndHasRkpBackedRoot() throws Exception {
+        assumeVmAttestationSupportedWithInternet();
+        assumeTrue("Device must support RKP for this test", isRemoteAttestationSupported());
+        assumeTrue(
+                "Skipping RKP root check based on shouldTestRkp pre-conditions", shouldTestRkp());
+
+        VirtualMachineConfig config =
+                newVmConfigBuilderWithPayloadBinary(VM_ATTESTATION_PAYLOAD_PATH)
+                        .setProtectedVm(mProtectedVm)
+                        .setDebugLevel(DEBUG_LEVEL_FULL)
+                        .build();
+        VirtualMachine vm = forceCreateNewVirtualMachine("vm_attestation_root_checking_vm", config);
+
+        byte[] challenge = "challenge".getBytes(StandardCharsets.UTF_8);
+        SigningResult signingResult =
+                runVmAttestationService(
+                        TAG,
+                        vm,
+                        challenge,
+                        VM_ATTESTATION_MESSAGE.getBytes(StandardCharsets.UTF_8));
+        assertThat(signingResult.status).isEqualTo(AttestationStatus.OK);
+
+        assertRootIsRkpBacked(signingResult.certificateChain);
     }
 
     private void checkVmAttestationWithValidChallenge(VirtualMachine vm) throws Exception {
