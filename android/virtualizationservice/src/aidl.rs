@@ -35,8 +35,8 @@ use anyhow::{anyhow, ensure, Context, Result};
 use avflog::LogResult;
 use binder::binder_impl::IBinderInternal;
 use binder::{
-    self, wait_for_interface, DeathRecipient, ExceptionCode, IBinder, Interface, IntoBinderResult,
-    ParcelFileDescriptor, Status, StatusCode, Strong,
+    self, wait_for_interface, DeathRecipient, ExceptionCode, IBinder, Interface,
+    IntoBinderResult, ParcelFileDescriptor, Status, StatusCode, Strong,
 };
 use der::Reader;
 use libc::{VMADDR_CID_HOST, VMADDR_CID_HYPERVISOR, VMADDR_CID_LOCAL};
@@ -754,39 +754,6 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
         Ok(tap_fd)
     }
 
-    fn openUsbDevice(&self, vendor_product: &str) -> binder::Result<ParcelFileDescriptor> {
-        check_manage_virtual_machine_usb()?;
-        let (vid, pid) = crate::usb::parse_vid_pid(vendor_product)
-            .map_err(|e| Status::new_exception_str(ExceptionCode::ILLEGAL_ARGUMENT, Some(&e)))?;
-
-        match crate::usb::find_usb_dev_path(vid, pid) {
-            Ok(Some(dev_path)) => {
-                let file = std::fs::OpenOptions::new()
-                    .read(true)
-                    .write(true)
-                    .open(&dev_path)
-                    .map_err(|e| {
-                        Status::new_exception_str(
-                            ExceptionCode::SERVICE_SPECIFIC,
-                            Some(&format!("Failed to open USB device {}: {e}", dev_path.display())),
-                        )
-                    })?;
-                info!("Opened USB device {} at {}", vendor_product, dev_path.display());
-                Ok(ParcelFileDescriptor::new(file))
-            }
-            Ok(None) => Err(Status::new_exception_str(
-                ExceptionCode::SERVICE_SPECIFIC,
-                Some(&format!("USB device {} not found", vendor_product)),
-            ))
-            .with_log(),
-            Err(e) => Err(Status::new_exception_str(
-                ExceptionCode::SERVICE_SPECIFIC,
-                Some(&format!("Failed to scan sysfs: {e}")),
-            ))
-            .with_log(),
-        }
-    }
-
     fn deleteTapInterface(&self, tap_fd: &ParcelFileDescriptor) -> binder::Result<()> {
         check_internet_permission()?;
         check_use_custom_virtual_machine()?;
@@ -924,9 +891,9 @@ impl IAssignableDeviceGuard for AssignableDeviceGuard {
 /// The mutable state of the VirtualizationServiceInternal. There should only be one instance
 /// of this struct.
 #[derive(Default)]
-struct GlobalState {
+pub(crate) struct GlobalState {
     /// List of VMs currently running.
-    virtual_machines: HashMap<Cid, (Strong<dyn IVirtualMachine>, DeathRecipient)>,
+    pub(crate) virtual_machines: HashMap<Cid, (Strong<dyn IVirtualMachine>, DeathRecipient)>,
 
     /// State relating to secrets held by (optional) Secretkeeper instance on behalf of VMs.
     sk_state: Option<maintenance::State>,
@@ -1022,6 +989,7 @@ impl GlobalState {
 
             state.virtual_machines.remove(&cid);
             state.display_services.remove(&cid);
+
             condvar.notify_all();
             info!("Virtual machine with CID {cid} unregistered due to death");
 
@@ -1041,7 +1009,6 @@ impl GlobalState {
     }
 
     fn unregister_virtual_machine(&mut self, cid: Cid) -> Result<()> {
-        self.display_services.remove(&cid);
         if self.virtual_machines.remove(&cid).is_some() {
             info!("Virtual machine with CID {cid} unregistered");
             let temp_dir = format!("{TEMPORARY_DIRECTORY}/{cid}").into();
@@ -1219,12 +1186,6 @@ fn check_manage_access() -> binder::Result<()> {
 /// Check whether the caller of the current Binder method is allowed to use custom VMs
 fn check_use_custom_virtual_machine() -> binder::Result<()> {
     check_permission("android.permission.USE_CUSTOM_VIRTUAL_MACHINE")
-}
-
-/// Check whether the caller of the current Binder method is allowed to pass a host
-/// USB device into a VM.
-fn check_manage_virtual_machine_usb() -> binder::Result<()> {
-    check_permission("android.permission.MANAGE_VIRTUAL_MACHINE_USB")
 }
 
 /// Check whether the caller of the current Binder method is allowed to create socket and

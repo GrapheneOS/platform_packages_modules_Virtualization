@@ -15,8 +15,13 @@
  */
 package com.android.virtualization.terminal.new2.core
 
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbManager
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.StatFs
@@ -384,6 +389,10 @@ object VmController {
                 vm.setCallback(vmExecutor, callback)
                 vm.run()
                 Log.i(TAG, "VM is running (CID: ${vm.cid})")
+                repositoryScope.launch(Dispatchers.IO) {
+                    attachAllUsbDevices(vm)
+                    registerUsbHotplugReceiver(vm)
+                }
 
                 if (canUseTtydOverVsock()) {
                     Log.i(TAG, "Connect to ttyd using vsock")
@@ -592,6 +601,7 @@ object VmController {
         if (vm == virtualMachine) {
             discoveryTimeoutJob?.cancel()
             _guestAgentController.value?.stop()
+            unregisterUsbHotplugReceiver()
             virtualMachine = null
             _vmState.value = targetState
         }
@@ -633,6 +643,168 @@ object VmController {
     }
 
     private const val GUEST_SPARSE_DISK_SIZE_PERCENTAGE = 95
+
+    private const val ACTION_USB_PERMISSION = "com.android.virtualization.terminal.USB_PERMISSION"
+
+    private fun attachAllUsbDevices(vm: VirtualMachine) {
+        val usbManager = context.getSystemService(Context.USB_SERVICE) as? UsbManager ?: return
+        val deviceList = usbManager.deviceList
+        Log.i(TAG, "Scanning for USB devices... Found ${deviceList.size} devices")
+        for (device in deviceList.values) {
+            if (!usbManager.hasPermission(device)) {
+                Log.i(TAG, "Requesting permission for USB device: ${device.deviceName}")
+                requestUsbPermission(usbManager, device)
+            } else {
+                openAndAttachDevice(vm, usbManager, device)
+            }
+        }
+    }
+
+    private fun requestUsbPermission(usbManager: UsbManager, device: UsbDevice) {
+        repositoryScope.launch(Dispatchers.Main) {
+            val permissionIntent =
+                PendingIntent.getBroadcast(
+                    context,
+                    0,
+                    Intent(ACTION_USB_PERMISSION).apply { setPackage(context.packageName) },
+                    PendingIntent.FLAG_MUTABLE,
+                )
+
+            val filter = IntentFilter(ACTION_USB_PERMISSION)
+            context.registerReceiver(
+                object : BroadcastReceiver() {
+                    override fun onReceive(context: Context, intent: Intent) {
+                        if (ACTION_USB_PERMISSION == intent.action) {
+                            synchronized(this) {
+                                val dev: UsbDevice? =
+                                    intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
+                                if (
+                                    intent.getBooleanExtra(
+                                        UsbManager.EXTRA_PERMISSION_GRANTED,
+                                        false,
+                                    )
+                                ) {
+                                    dev?.let {
+                                        virtualMachine?.let { vm ->
+                                            repositoryScope.launch(Dispatchers.IO) {
+                                                openAndAttachDevice(vm, usbManager, it)
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    Log.d(TAG, "Permission denied for device $dev")
+                                }
+                            }
+                        }
+                        context.unregisterReceiver(this)
+                    }
+                },
+                filter,
+                Context.RECEIVER_NOT_EXPORTED,
+            )
+
+            usbManager.requestPermission(device, permissionIntent)
+        }
+    }
+
+    private fun openAndAttachDevice(vm: VirtualMachine, usbManager: UsbManager, device: UsbDevice) {
+        try {
+            val connection = usbManager.openDevice(device)
+            if (connection != null) {
+                try {
+                    Log.i(
+                        TAG,
+                        "Attaching USB device: ${device.deviceName} (VID=${device.vendorId}, PID=${device.productId})",
+                    )
+                    vm.attachUsbDevice(connection)
+                } finally {
+                    connection.close()
+                }
+            } else {
+                Log.e(
+                    TAG,
+                    "Failed to open USB device (Returned null connection): ${device.deviceName} " +
+                        "(VID=${device.vendorId}, PID=${device.productId}, Class=${device.deviceClass})",
+                )
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Exception while attaching USB device ${device.deviceName}", e)
+        }
+    }
+
+    private var usbHotplugReceiver: BroadcastReceiver? = null
+
+    private fun registerUsbHotplugReceiver(vm: VirtualMachine) {
+        repositoryScope.launch(Dispatchers.Main) {
+            val usbManager =
+                context.getSystemService(Context.USB_SERVICE) as? UsbManager ?: return@launch
+            val filter =
+                IntentFilter().apply {
+                    addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
+                    addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+                }
+
+            val receiver =
+                object : BroadcastReceiver() {
+                    override fun onReceive(context: Context, intent: Intent) {
+                        val action = intent.action
+                        val device: UsbDevice? = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
+                        device?.let { dev ->
+                            repositoryScope.launch(Dispatchers.IO) {
+                                if (UsbManager.ACTION_USB_DEVICE_ATTACHED == action) {
+                                    Log.i(
+                                        TAG,
+                                        "USB Device Attached: ${dev.deviceName} (VID=${dev.vendorId}, PID=${dev.productId})",
+                                    )
+                                    if (!usbManager.hasPermission(dev)) {
+                                        Log.i(
+                                            TAG,
+                                            "Requesting permission for dynamically attached USB device: ${dev.deviceName}",
+                                        )
+                                        requestUsbPermission(usbManager, dev)
+                                    } else {
+                                        openAndAttachDevice(vm, usbManager, dev)
+                                    }
+                                } else if (UsbManager.ACTION_USB_DEVICE_DETACHED == action) {
+                                    Log.i(
+                                        TAG,
+                                        "USB Device Detached: ${dev.deviceName} (VID=${dev.vendorId}, PID=${dev.productId})",
+                                    )
+                                    try {
+                                        vm.detachUsbDevice(dev)
+                                    } catch (e: Exception) {
+                                        Log.e(TAG, "Failed to detach USB device", e)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+            usbHotplugReceiver = receiver
+            Log.i(
+                TAG,
+                "Dynamic USB hotplug broadcast receiver registered successfully on Main thread.",
+            )
+        }
+    }
+
+    private fun unregisterUsbHotplugReceiver() {
+        repositoryScope.launch(Dispatchers.Main) {
+            usbHotplugReceiver?.let {
+                try {
+                    context.unregisterReceiver(it)
+                    Log.i(
+                        TAG,
+                        "Dynamic USB hotplug broadcast receiver unregistered from Main thread.",
+                    )
+                } catch (e: Exception) {
+                    /* ignore */
+                }
+                usbHotplugReceiver = null
+            }
+        }
+    }
 }
 
 private class VmCallback(private val context: Context, private val vmName: String) :

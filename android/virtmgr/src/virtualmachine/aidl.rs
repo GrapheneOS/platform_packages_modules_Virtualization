@@ -412,6 +412,20 @@ impl I::IVirtualMachine for VirtualMachine {
     fn unshareDirectory(&self, path: &str) -> binder::Result<bool> {
         self.instance.unshare_directory(path).or_service_specific_exception(-1)
     }
+
+    fn attachUsbDevice(&self, device_fd: &ParcelFileDescriptor) -> binder::Result<()> {
+        // No caller-uid check: IVirtualMachine is served over RpcBinder/UDS where the caller
+        // shares this process's uid (see virtmgr::get_calling_uid). The actual gate is upstream
+        // at virtualizationservice::openUsbDevice (MANAGE_VIRTUAL_MACHINE_USB) -- the only path
+        // to opening a /dev/bus/usb/* fd that crosvm can use.
+        self.instance.attach_usb_device_fd(device_fd).or_service_specific_exception(-1)
+    }
+
+    fn detachUsbDevicesByVidPid(&self, vendor_id: i32, product_id: i32) -> binder::Result<()> {
+        self.instance
+            .detach_usb_devices_by_vid_pid(vendor_id as u16, product_id as u16)
+            .or_service_specific_exception(-1)
+    }
 }
 
 impl Drop for VirtualMachine {
@@ -656,6 +670,7 @@ impl I::IVirtualMachineService for VirtualMachineService {
         info!("VM with CID {cid} has registered guest agent on port {port}");
         vm.set_guest_agent(port);
         vm.callbacks.notify_guest_agent_registered(cid, port);
+
         Ok(())
     }
 

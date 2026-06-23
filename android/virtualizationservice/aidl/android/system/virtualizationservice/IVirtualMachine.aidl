@@ -148,4 +148,23 @@ interface IVirtualMachine {
      *         false if the path was not explicitly shared.
      */
     boolean unshareDirectory(in @utf8InCpp String path);
+
+    /**
+     * Attaches a USB device (already opened as a file descriptor) to the running VM via the
+     * crosvm control socket. The host-side socket cannot be reached from outside the per-VM
+     * process (its owner is the app uid), so the system-level USB watcher in
+     * virtualizationservice opens the /dev/bus/usb/.../ node and hands it off here.
+     */
+    void attachUsbDevice(in ParcelFileDescriptor deviceFd);
+
+    /**
+     * Detaches any USB devices currently attached to this VM whose vendor and product IDs
+     * match. virtualizationservice calls this before each attach so that crosvm's emulated
+     * XHCI hub releases ports held by stale fds (cable yanked, moved to a different host
+     * port, or a kernel re-enumeration created a new devnum). Without this, every plug
+     * event consumes a fresh port until the hub's port pool is exhausted.
+     *
+     * Best-effort: missing ports / mismatched IDs are silently ignored.
+     */
+    void detachUsbDevicesByVidPid(int vendorId, int productId);
 }

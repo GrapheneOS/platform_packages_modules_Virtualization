@@ -892,9 +892,9 @@ impl CrosvmCommand {
         Ok(())
     }
 
-    fn add_usb_arg(&mut self, _context: &RunContext) {
-        let config = _context.config;
-        let use_usb = if let Some(config) = &config.usbConfig { config.controller } else { false };
+    fn add_usb_arg(&mut self, context: &RunContext) {
+        let config = context.config;
+        let use_usb = matches!(&config.usbConfig, Some(c) if c.controller);
         if !use_usb {
             self.arg("--no-usb");
         }
