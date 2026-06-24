@@ -16,6 +16,7 @@
 package com.android.virtualization.terminal.new2.ui
 
 import android.graphics.Color as AndroidGraphicsColor
+import android.util.Log
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.annotation.VisibleForTesting
@@ -626,6 +627,19 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
 
     val storedImeVisibility by mainViewModel.isImeVisible.collectAsStateWithLifecycle()
     val hasPhysicalKeyboard by mainViewModel.hasPhysicalKeyboard.collectAsStateWithLifecycle()
+
+    val pendingCommandToExecute by
+        terminalViewModel.pendingCommandToExecute.collectAsStateWithLifecycle()
+
+    LaunchedEffect(pendingCommandToExecute, terminalView) {
+        val cmd = pendingCommandToExecute
+        if (cmd != null && terminalView is TtydView) {
+            Log.d("TerminalScreen", "Executing custom scheme command for tab $tabId: $cmd")
+            terminalView.executeCommand(cmd)
+            terminalViewModel.onCommandExecuted()
+        }
+    }
+
     val isWindowImeVisible = WindowInsets.isImeVisible
     // isFocused is used to track whether this tab is currently active and focused.
     // This is necessary to gate IME visibility synchronization; only the focused tab

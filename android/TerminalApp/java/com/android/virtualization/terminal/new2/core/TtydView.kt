@@ -325,6 +325,83 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
         loadUrl(url.toString())
     }
 
+    /**
+     * Executes a terminal command by injecting JavaScript into the WebView.
+     *
+     * Note: This relies on polling the xterm.js buffer to detect if the guest shell prompt (e.g.,
+     * droid@, debian:, or $ ) is ready. Polling is necessary because executing commands before the
+     * shell is fully interactive can cause input characters to be lost.
+     *
+     * TODO(b/527325841): Implement a more robust guest-to-host handshake channel rather than string
+     *   matching.
+     */
+    fun executeCommand(command: String) {
+        val escaped = command.replace("'", "\\'")
+        val js =
+            """
+            (function() {
+                var cmd = '$escaped';
+                var retries = 0;
+                var maxRetries = 150; // 30 seconds limit
+                function trySend() {
+                    if (window.ttydSocket && window.ttydSocket.readyState === WebSocket.OPEN) {
+                        var hasPrompt = false;
+                        try {
+                            if (window.term && window.term.buffer && window.term.buffer.active) {
+                                var buffer = window.term.buffer.active;
+                                for (var i = 0; i < buffer.length; i++) {
+                                    var line = buffer.getLine(i);
+                                    if (line) {
+                                        var text = line.translateToString(true);
+                                        if (text.indexOf("droid@") !== -1 || text.indexOf("debian:") !== -1 || text.indexOf("$ ") !== -1) {
+                                            hasPrompt = true;
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                        } catch (e) {
+                            console.error("Error checking xterm buffer: " + e);
+                        }
+
+                        if (hasPrompt) {
+                            window.term.paste(cmd);
+                            var helper = document.querySelector("textarea.xterm-helper-textarea");
+                            if (helper) {
+                                helper.dispatchEvent(new KeyboardEvent('keypress', {charCode: 13}));
+                            }
+                            console.log("Executed command via JS injection: " + cmd);
+                        } else {
+                            if (retries < maxRetries) {
+                                retries++;
+                                console.log("Shell prompt not ready yet, retrying (" + retries + "/" + maxRetries + ") in 200ms...");
+                                setTimeout(trySend, 200);
+                            } else {
+                                console.error("Timed out waiting for shell prompt. Sending anyway as fallback.");
+                                window.term.paste(cmd);
+                                var helper = document.querySelector("textarea.xterm-helper-textarea");
+                                if (helper) {
+                                    helper.dispatchEvent(new KeyboardEvent('keypress', {charCode: 13}));
+                                }
+                            }
+                        }
+                    } else {
+                        if (retries < maxRetries) {
+                            retries++;
+                            console.log("ttydSocket not open yet, retrying (" + retries + "/" + maxRetries + ") in 200ms...");
+                            setTimeout(trySend, 200);
+                        } else {
+                            console.error("Timed out waiting for ttydSocket. Failed to execute command.");
+                        }
+                    }
+                }
+                trySend();
+            })();
+        """
+                .trimIndent()
+        evaluateJavascript(js, null)
+    }
+
     private fun getTerminalServiceUrl(terminalAddress: TerminalAddress, ssl: Boolean): URL? {
         val config = resources.configuration
         val a11yManager = context.getSystemService(AccessibilityManager::class.java)
@@ -381,6 +458,10 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
     }
 
     private inner class TtydWebViewClient : WebViewClient() {
+        private var connectionRetryCount = 0
+        private val maxConnectionRetries = 10
+        private val retryDelayMs = 500L
+
         override fun onPageStarted(
             view: WebView?,
             url: String?,
@@ -423,21 +504,41 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
             request: WebResourceRequest,
             error: WebResourceError,
         ) {
-            Log.e("TtydWebViewClient", "WebView Error: ${error.errorCode} - ${error.description}")
-            // Consider errors like network loss, host lookup failure as disconnection
-            if (
-                error.errorCode == WebViewClient.ERROR_HOST_LOOKUP ||
+            if (request.isForMainFrame) {
+                Log.e(
+                    "TtydWebViewClient",
+                    "WebView MainFrame Error: ${error.errorCode} - ${error.description}",
+                )
+                if (
                     error.errorCode == WebViewClient.ERROR_CONNECT ||
-                    error.errorCode == WebViewClient.ERROR_TIMEOUT ||
-                    error.errorCode == WebViewClient.ERROR_BAD_URL
-            ) {
-                this@TtydView.onTerminalDisconnected?.invoke()
+                        error.errorCode == WebViewClient.ERROR_TIMEOUT
+                ) {
+                    if (connectionRetryCount < maxConnectionRetries) {
+                        connectionRetryCount++
+                        Log.i(
+                            "TtydWebViewClient",
+                            "Temporary connection failure. Retrying reload ($connectionRetryCount/$maxConnectionRetries) in ${retryDelayMs}ms...",
+                        )
+                        view.postDelayed({ view.reload() }, retryDelayMs)
+                        return
+                    }
+                }
+
+                if (
+                    error.errorCode == WebViewClient.ERROR_HOST_LOOKUP ||
+                        error.errorCode == WebViewClient.ERROR_CONNECT ||
+                        error.errorCode == WebViewClient.ERROR_TIMEOUT ||
+                        error.errorCode == WebViewClient.ERROR_BAD_URL
+                ) {
+                    this@TtydView.onTerminalDisconnected?.invoke()
+                }
             }
             super.onReceivedError(view, request, error)
         }
 
         override fun onPageFinished(view: WebView, url: String) {
             super.onPageFinished(view, url)
+            connectionRetryCount = 0
             mapTouchToMouseEvent()
             applyTerminalDisconnectCallback()
             injectFontLoader()

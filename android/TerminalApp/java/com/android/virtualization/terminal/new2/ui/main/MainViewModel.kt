@@ -39,6 +39,7 @@ import com.android.virtualization.terminal.new2.core.VmState
 import com.android.virtualization.terminal.new2.ui.MainActivity
 import com.android.virtualization.terminal.new2.ui.PERMISSIONS
 import com.android.virtualization.terminal.new2.ui.SettingsDestination
+import com.android.virtualization.terminal.new2.ui.TerminalIntentActivity
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -91,6 +92,17 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
                 .also { Log.d("MainViewModel", "windowId initialized/restored: $it") }
 
     var hasVmEverStarted = false
+
+    private val _approvedCommand = MutableStateFlow<String?>(null)
+    val approvedCommand: StateFlow<String?> = _approvedCommand.asStateFlow()
+
+    private val _isIntentProcessed = MutableStateFlow(false)
+    val isIntentProcessed: StateFlow<Boolean> = _isIntentProcessed.asStateFlow()
+
+    val vmState = VmController.vmState
+
+    private val _isInstalled = MutableStateFlow(false)
+    val isInstalled: StateFlow<Boolean> = _isInstalled.asStateFlow()
     private var customConfigPath: String? =
         if (Build.isDebuggable()) savedStateHandle[MainActivity.EXTRA_CONFIG_PATH] else null
 
@@ -237,6 +249,16 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
         } else if (intent.action == MainActivity.ACTION_PROMPT_GLOBAL_PORT_FORWARDING) {
             _showGlobalForwardingDialog.value = true
         }
+
+        val approvedCmd = intent.getStringExtra(TerminalIntentActivity.EXTRA_APPROVED_COMMAND)
+        if (approvedCmd != null) {
+            Log.d("MainViewModel", "Received approved custom command: $approvedCmd")
+            intent.removeExtra(TerminalIntentActivity.EXTRA_APPROVED_COMMAND)
+            executeApprovedCommand(approvedCmd)
+        }
+
+        _isIntentProcessed.value = true
+        checkAndRequestPermissions()
     }
 
     fun setGlobalForwardingDialog(show: Boolean) {
@@ -493,14 +515,58 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
         VmController.stop()
     }
 
-    fun restartVm() {
-        if (isClosing) return
-        hasVmEverStarted = false
+    fun checkAndRequestPermissions() {
+        val context = getApplication<Application>()
+        _permissionRequired.value =
+            PERMISSIONS.any { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        refreshPermissionState()
+    }
+
+    fun executeApprovedCommand(cmd: String) {
+        _approvedCommand.value = cmd
+        val currentInstallState = Installer.installState.value
+        if (currentInstallState !is InstallState.Installed) {
+            Log.d(
+                "MainViewModel",
+                "VM not installed. Triggering automatic installation for approved command.",
+            )
+            Installer.install()
+            return
+        }
+
+        val vmState = VmController.vmState.value
+        if (vmState is VmState.Running) {
+            Log.d(
+                "MainViewModel",
+                "VM is already running. Creating a new tab for approved command.",
+            )
+            val newId = TerminalSessionRepository.addSession(windowId)
+            TerminalSessionRepository.setPendingCommand(newId, cmd)
+            _tabs.value = _tabs.value + TerminalTabInfo(newId)
+            _selectedTabId.value = newId
+            _approvedCommand.value = null
+        } else {
+            Log.d(
+                "MainViewModel",
+                "VM is not running. Starting VM. Saving approved command globally.",
+            )
+            TerminalSessionRepository.setGlobalPendingCommand(cmd)
+            _approvedCommand.value = null
+            startVm()
+        }
+    }
+
+    private fun resetSessions() {
         TerminalSessionRepository.reset(windowId)
         val activeSessions =
             TerminalSessionRepository.sessions.value.filter { it.windowId == windowId }
         _tabs.value = activeSessions.map { TerminalTabInfo(it.id) }
         _selectedTabId.value = activeSessions.firstOrNull()?.id
+    }
+
+    fun restartVm() {
+        if (isClosing) return
+        resetSessions()
         if (VmController.vmState.value is VmState.Rebooting) {
             VmController.reset()
         } else {
@@ -568,12 +634,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
                 }
             }
         }
-
         val context = getApplication<Application>()
-        _permissionRequired.value =
-            PERMISSIONS.any { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-        refreshPermissionState()
-
         viewModelScope.launch {
             Logger.oomEvents.collect { emitErrorEvent(MainUiState.ErrorHandler.OomError) }
         }
@@ -657,17 +718,29 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
                 if (hasMandatory) {
                     launch {
                         Installer.installState.collectLatest { installState ->
+                            _isInstalled.value = installState is InstallState.Installed
                             if (installState is InstallState.Installed) {
+                                val cmd = _approvedCommand.value
+                                if (cmd != null) {
+                                    TerminalSessionRepository.setGlobalPendingCommand(cmd)
+                                    _approvedCommand.value = null
+                                }
+
                                 // Reset sessions to start fresh upon installation completion.
-                                TerminalSessionRepository.reset(windowId)
+                                resetSessions()
 
                                 // Once installed, start observing UI state and trigger VM startup
-                                // whenever it returns to a Ready state.
-                                uiState.collect { state ->
-                                    if (state is MainUiState.Ready) {
-                                        startVm()
+                                // whenever it returns to a Ready state, ensuring intent processing
+                                // is complete
+                                // and no security warning is pending.
+                                combine(uiState, isIntentProcessed) { state, processed ->
+                                        state to processed
                                     }
-                                }
+                                    .collect { (state, processed) ->
+                                        if (state is MainUiState.Ready && processed) {
+                                            startVm()
+                                        }
+                                    }
                             } else {
                                 // If installation is removed or checking, reset flags and UI.
                                 hasVmEverStarted = false

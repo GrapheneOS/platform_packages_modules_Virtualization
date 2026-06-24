@@ -26,6 +26,7 @@ import androidx.lifecycle.viewModelScope
 import com.android.virtualization.terminal.R
 import com.android.virtualization.terminal.new2.core.ConsoleView
 import com.android.virtualization.terminal.new2.core.TerminalAddress
+import com.android.virtualization.terminal.new2.core.TerminalSessionRepository
 import com.android.virtualization.terminal.new2.core.TtydView
 import com.android.virtualization.terminal.new2.core.VmController
 import com.android.virtualization.terminal.new2.util.LoggingMutableStateFlow
@@ -48,6 +49,25 @@ sealed interface TerminalUiState {
 }
 
 class TerminalViewModel(application: Application) : AndroidViewModel(application) {
+    private var sessionId: String? = null
+    private val _pendingCommandToExecute = MutableStateFlow<String?>(null)
+    val pendingCommandToExecute: StateFlow<String?> = _pendingCommandToExecute.asStateFlow()
+
+    fun onCommandExecuted() {
+        val sId = sessionId ?: return
+        _pendingCommandToExecute.value = null
+        viewModelScope.launch {
+            val isGlobal =
+                TerminalSessionRepository.globalPendingCommand.value != null &&
+                    TerminalSessionRepository.sessions.value.firstOrNull()?.id == sId
+            if (isGlobal) {
+                TerminalSessionRepository.setGlobalPendingCommand(null)
+            } else {
+                TerminalSessionRepository.clearPendingCommand(sId)
+            }
+        }
+    }
+
     private val _uiState =
         LoggingMutableStateFlow<TerminalUiState>(
             MutableStateFlow(TerminalUiState.Initializing),
@@ -91,6 +111,7 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun getOrCreateTtydView(sessionId: String, terminalAddress: TerminalAddress): TtydView {
+        this.sessionId = sessionId
         if (ttydView == null) {
             Log.d("TerminalViewModel", "Creating new TtydView")
             _uiState.value = TerminalUiState.Connecting
@@ -107,6 +128,33 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
                     onFontSizeResetRequested = { sharedSettingsViewModel.resetFontSize() }
                     load(terminalAddress)
                 }
+
+            viewModelScope.launch {
+                combine(
+                        uiState,
+                        TerminalSessionRepository.sessions,
+                        TerminalSessionRepository.pendingCommands,
+                        TerminalSessionRepository.globalPendingCommand,
+                    ) { state, sessions, pendingCmds, globalCmd ->
+                        if (state == TerminalUiState.Ready) {
+                            var cmd = pendingCmds[sessionId]
+                            if (cmd == null) {
+                                val isFirstTab = sessions.firstOrNull()?.id == sessionId
+                                if (isFirstTab) {
+                                    cmd = globalCmd
+                                }
+                            }
+                            cmd
+                        } else {
+                            null
+                        }
+                    }
+                    .collect { cmd ->
+                        if (cmd != null) {
+                            _pendingCommandToExecute.value = cmd
+                        }
+                    }
+            }
 
             viewModelScope.launch {
                 combine(sharedThemeViewModel.currentTheme, uiState) { theme, state ->
