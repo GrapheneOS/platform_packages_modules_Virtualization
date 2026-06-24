@@ -278,6 +278,9 @@ mod test {
     use compos_aidl_interface::aidl::com::android::compos::ICompOsService::{
         BnCompOsService, MockICompOsService,
     };
+    use compos_aidl_interface::aidl::com::android::compos::IVerifiedDex2OatService::{
+        BnVerifiedDex2OatService, MockIVerifiedDex2OatService,
+    };
     use compos_common_with_mocks::{
         binder::to_binder_result,
         compos_client::{CompOsService, CompOsType, MockComposClient, VmCpuTopology, VmParameters},
@@ -415,7 +418,12 @@ mod test {
 
         let mut lazy_service_guard_mock = wrappers::binder::MockLazyServiceGuard::default();
         let compos_client_mock = {
+            let dex2oat_binder_mock = {
+                let mock = MockIVerifiedDex2OatService::new();
+                BnVerifiedDex2OatService::new_binder(mock, BinderFeatures::default())
+            };
             let mut mock = MockComposClient::new();
+            mock.expect_connect_service().return_once(move || Ok(dex2oat_binder_mock));
             mock.expect_shutdown()
                 .withf(|s| matches!(s, CompOsService::Dex2Oat(_)))
                 .return_const(());
@@ -494,7 +502,12 @@ mod test {
 
         let mut lazy_service_guard_mock = wrappers::binder::MockLazyServiceGuard::default();
         let compos_client_mock = {
+            let dex2oat_binder_mock = {
+                let mock = MockIVerifiedDex2OatService::new();
+                BnVerifiedDex2OatService::new_binder(mock, BinderFeatures::default())
+            };
             let mut mock = MockComposClient::new();
+            mock.expect_connect_service().return_once(move || Ok(dex2oat_binder_mock));
             mock.expect_shutdown()
                 .withf(|s| matches!(s, CompOsService::Dex2Oat(_)))
                 .return_const(());
