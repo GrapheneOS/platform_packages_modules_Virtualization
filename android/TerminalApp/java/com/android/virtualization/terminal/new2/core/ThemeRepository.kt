@@ -22,7 +22,6 @@ import android.net.Uri
 import android.util.Log
 import com.android.virtualization.terminal.R
 import java.io.File
-import java.io.FileInputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -107,7 +106,7 @@ object ThemeRepository {
             if (file.isFile && file.name.endsWith(".toml")) {
                 val themeName = file.name.substringBeforeLast(".")
                 try {
-                    FileInputStream(file).use { inputStream ->
+                    file.inputStream().use { inputStream ->
                         AlacrittyThemeParser.parse(inputStream, themeName)?.let {
                             themes.add(it.copy(isPreset = false))
                         }
@@ -148,37 +147,62 @@ object ThemeRepository {
 
         return try {
             val contentResolver = application.contentResolver
-            contentResolver.openInputStream(uri)?.use { inputStream ->
-                val fileName = getFileName(application, uri) ?: "imported_theme.toml"
-                val theme =
-                    AlacrittyThemeParser.parse(inputStream, fileName.substringBeforeLast("."))
-                if (theme != null) {
-                    // Save the file first
-                    val destFile = File(themeDir, fileName)
-                    application.contentResolver.openInputStream(uri)?.use { newInputStream ->
-                        Files.copy(
-                            newInputStream,
+            val rawFileName = getFileName(application, uri) ?: "imported_theme.toml"
+            val fileName = File(rawFileName).name
+            val destFile = File(themeDir, fileName)
+
+            if (!isSafePath(destFile, themeDir)) {
+                return false
+            }
+
+            val tempFile = File.createTempFile("theme_import_", ".tmp", application.cacheDir)
+            try {
+                contentResolver.openInputStream(uri)?.use { inputStream ->
+                    Files.copy(inputStream, tempFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                } ?: return false
+
+                tempFile.inputStream().use { tempInputStream ->
+                    val theme =
+                        AlacrittyThemeParser.parse(
+                            tempInputStream,
+                            fileName.substringBeforeLast("."),
+                        )
+                    if (theme != null) {
+                        Files.move(
+                            tempFile.toPath(),
                             destFile.toPath(),
                             StandardCopyOption.REPLACE_EXISTING,
+                            StandardCopyOption.ATOMIC_MOVE,
                         )
-                    }
 
-                    // Update the list without re-parsing everything
-                    val updatedTheme = theme.copy(isPreset = false)
-                    _importedThemes.update { currentList ->
-                        val newList = currentList.toMutableList()
-                        newList.removeAll { it.name == updatedTheme.name }
-                        newList.add(updatedTheme)
-                        newList
+                        val updatedTheme = theme.copy(isPreset = false)
+                        _importedThemes.update { currentList ->
+                            val newList = currentList.toMutableList()
+                            newList.removeAll { it.name == updatedTheme.name }
+                            newList.add(updatedTheme)
+                            newList
+                        }
+                        true
+                    } else {
+                        Log.e(TAG, "Failed to parse theme for import from URI: $uri")
+                        false
                     }
-                    true
-                } else {
-                    Log.e(TAG, "Failed to parse theme for import from URI: $uri")
-                    false
                 }
-            } ?: false
+            } finally {
+                if (tempFile.exists()) {
+                    tempFile.delete()
+                }
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Error importing theme from URI: $uri", e)
+            false
+        }
+    }
+
+    private fun isSafePath(file: File, baseDir: File): Boolean {
+        return try {
+            file.canonicalPath.startsWith(baseDir.canonicalPath + File.separator)
+        } catch (e: Exception) {
             false
         }
     }
