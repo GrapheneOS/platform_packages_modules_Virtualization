@@ -131,7 +131,7 @@
     <string name="settings_port_auto_forward_title" msgid="6137595987731540055">"Tự động chuyển tiếp tất cả các cổng"</string>
     <string name="settings_port_auto_forward_summary" msgid="5612315113900737152">"Tự động chuyển tiếp tất cả yêu cầu về cổng từ máy ảo. Việc bật chế độ này có thể gây ra rủi ro về bảo mật."</string>
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"Luôn cho phép tất cả"</string>
-    <string name="notif_port_action_allow_once" msgid="486699044304627534">"Cho phép một lần"</string>
+    <string name="notif_port_action_allow_once" msgid="486699044304627534">"Cho phép 1 lần"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"Luôn cho phép"</string>
     <string name="notif_port_title_request_multiple" msgid="3748896092335182629">"Nhiều yêu cầu chuyển tiếp cổng"</string>
     <string name="notif_port_content_request_multiple" msgid="1685834819880557131">"Cho phép các cổng <xliff:g id="PORTS">%s</xliff:g>?"</string>
@@ -166,7 +166,7 @@
     <string name="settings_theming_light_title" msgid="7555080555097001973">"Sáng"</string>
     <string name="settings_theming_follow_dark" msgid="1950894914514922618">"Sử dụng giao diện đã chọn cho Chế độ tối"</string>
     <string name="settings_theming_follow_light" msgid="9058867046037385530">"Sử dụng giao diện đã chọn cho Chế độ sáng"</string>
-    <string name="settings_theming_btn_download" msgid="1050707570734079250">"Tải thêm bảng phối màu xuống"</string>
+    <string name="settings_theming_btn_download" msgid="1050707570734079250">"Tải bảng phối màu khác xuống"</string>
     <string name="settings_theming_download_hint" msgid="2857884886104111979">"Vui lòng tải các bảng phối màu xuống ở định dạng Alacritty."</string>
     <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"Xoá giao diện <xliff:g id="THEME_NAME">%s</xliff:g>"</string>
     <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"Xoá giao diện?"</string>
@@ -209,8 +209,7 @@
     <string name="shortcut_custom_dialog_title" msgid="2349428615776385797">"Đặt phím tắt tuỳ chỉnh"</string>
     <string name="shortcut_custom_dialog_hint" msgid="6769389438732303195">"Nhấn tổ hợp phím bạn muốn gán"</string>
     <string name="shortcut_collision_dialog_title" msgid="5305552668319603026">"Xung đột phím tắt"</string>
-    <!-- no translation found for shortcut_collision_dialog_message (3338023947837797582) -->
-    <skip />
+    <string name="shortcut_collision_dialog_message" msgid="3338023947837797582">"Phím tắt này đã được gán cho <xliff:g id="CONFLICTING_SHORTCUT_ACTION">%1$s</xliff:g>. Bạn có muốn ghi đè không?"</string>
     <string name="shortcut_collision_btn_overwrite" msgid="3526713731029511284">"Ghi đè"</string>
     <string name="shortcut_reserved_dialog_title" msgid="6914009279430254026">"Phím tắt đã được đặt trước"</string>
     <string name="shortcut_reserved_dialog_message" msgid="5637880121524532355">"Phím tắt này thường được các ứng dụng đầu cuối sử dụng. Việc gán phím tắt này có thể ảnh hưởng đến các ứng dụng của hệ điều hành khách. Bạn có muốn tiếp tục không?"</string>
@@ -223,4 +222,30 @@
     <string name="terminal_dlg_message_exit_vm" msgid="6509252656548106641">"Thao tác đóng cửa sổ Terminal sẽ dừng tất cả các tiến trình nền đang chạy trên Linux."</string>
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"Đóng"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"Không hỏi lại"</string>
+    <!-- no translation found for guest_documents_root_title (112179466280911446) -->
+    <skip />
+    <!-- no translation found for guest_documents_root_summary (1495081090290329316) -->
+    <skip />
+    <!-- no translation found for guest_documents_unavailable (4010049223287701145) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_title (2208769396038352992) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_empty (6729858241042526843) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_btn_add (4724804571183779268) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_btn_remove (5922679550390032293) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_note (7510380782208138867) -->
+    <skip />
+    <!-- no translation found for failed_to_share_folder (2384138763436692465) -->
+    <skip />
+    <!-- no translation found for failed_to_share_folder_permission_error (47615796566003092) -->
+    <skip />
+    <!-- no translation found for failed_to_grant_permission (950470332992930007) -->
+    <skip />
+    <!-- no translation found for failed_to_unshare_folder (991303987501358128) -->
+    <skip />
+    <!-- no translation found for internal_storage (6815599111644659319) -->
+    <skip />
 </resources>

@@ -209,8 +209,7 @@
     <string name="shortcut_custom_dialog_title" msgid="2349428615776385797">"စိတ်ကြိုက်ဖြတ်လမ်း သတ်မှတ်ရန်"</string>
     <string name="shortcut_custom_dialog_hint" msgid="6769389438732303195">"သတ်မှတ်လိုသော ကီးပေါင်းစပ်မှုကို နှိပ်ပါ"</string>
     <string name="shortcut_collision_dialog_title" msgid="5305552668319603026">"ဖြတ်လမ်း တိုက်ဆိုင်မှု"</string>
-    <!-- no translation found for shortcut_collision_dialog_message (3338023947837797582) -->
-    <skip />
+    <string name="shortcut_collision_dialog_message" msgid="3338023947837797582">"ဤဖြတ်လမ်းကို <xliff:g id="CONFLICTING_SHORTCUT_ACTION">%1$s</xliff:g> သို့ သတ်မှတ်ထားပြီးဖြစ်သည်။ ၎င်းကို အစားထိုးလိုပါသလား။"</string>
     <string name="shortcut_collision_btn_overwrite" msgid="3526713731029511284">"အစားထိုးရန်"</string>
     <string name="shortcut_reserved_dialog_title" msgid="6914009279430254026">"ကြိုတင်သတ်မှတ်ထားသော ဖြတ်လမ်း"</string>
     <string name="shortcut_reserved_dialog_message" msgid="5637880121524532355">"ဤဖြတ်လမ်းကို တာမီနယ် အပလီကေးရှင်းများက အသုံးများသည်။ ၎င်းကို သတ်မှတ်ခြင်းသည် ဧည့်သည် OS အပလီကေးရှင်းများကို အနှောင့်အယှက်ဖြစ်စေနိုင်သည်။ ရှေ့ဆက်မလား"</string>
@@ -223,4 +222,30 @@
     <string name="terminal_dlg_message_exit_vm" msgid="6509252656548106641">"တာမီနယ် ပိတ်လိုက်ပါက လုပ်ဆောင်နေသော Linux နောက်ခံလုပ်ဆောင်ချက်အားလုံးကို ရပ်ပါမည်။"</string>
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"ပိတ်ရန်"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"ထပ်မမေးပါနှင့်"</string>
+    <!-- no translation found for guest_documents_root_title (112179466280911446) -->
+    <skip />
+    <!-- no translation found for guest_documents_root_summary (1495081090290329316) -->
+    <skip />
+    <!-- no translation found for guest_documents_unavailable (4010049223287701145) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_title (2208769396038352992) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_empty (6729858241042526843) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_btn_add (4724804571183779268) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_btn_remove (5922679550390032293) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_note (7510380782208138867) -->
+    <skip />
+    <!-- no translation found for failed_to_share_folder (2384138763436692465) -->
+    <skip />
+    <!-- no translation found for failed_to_share_folder_permission_error (47615796566003092) -->
+    <skip />
+    <!-- no translation found for failed_to_grant_permission (950470332992930007) -->
+    <skip />
+    <!-- no translation found for failed_to_unshare_folder (991303987501358128) -->
+    <skip />
+    <!-- no translation found for internal_storage (6815599111644659319) -->
+    <skip />
 </resources>

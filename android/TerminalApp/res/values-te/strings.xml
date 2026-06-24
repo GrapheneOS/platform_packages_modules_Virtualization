@@ -209,8 +209,7 @@
     <string name="shortcut_custom_dialog_title" msgid="2349428615776385797">"అనుకూల షార్ట్‌కట్‌ను సెట్ చేయండి"</string>
     <string name="shortcut_custom_dialog_hint" msgid="6769389438732303195">"మీరు కేటాయించాలనుకుంటున్న కీ కాంబినేషన్‌ను నొక్కండి"</string>
     <string name="shortcut_collision_dialog_title" msgid="5305552668319603026">"షార్ట్‌కట్ వైరుధ్యం"</string>
-    <!-- no translation found for shortcut_collision_dialog_message (3338023947837797582) -->
-    <skip />
+    <string name="shortcut_collision_dialog_message" msgid="3338023947837797582">"ఈ షార్ట్‌కట్‌ను ఇప్పటికే <xliff:g id="CONFLICTING_SHORTCUT_ACTION">%1$s</xliff:g>‌కు కేటాయించారు. మీరు దీన్ని ఓవర్‌రైట్ చేయాలనుకుంటున్నారా?"</string>
     <string name="shortcut_collision_btn_overwrite" msgid="3526713731029511284">"భర్తీ చేయి"</string>
     <string name="shortcut_reserved_dialog_title" msgid="6914009279430254026">"రిజర్వ్ చేసిన షార్ట్‌కట్"</string>
     <string name="shortcut_reserved_dialog_message" msgid="5637880121524532355">"ఈ షార్ట్‌కట్‌ను సాధారణంగా టెర్మినల్ అప్లికేషన్‌లు ఉపయోగిస్తాయి. దీన్ని కేటాయించడం వలన గెస్ట్ OS అప్లికేషన్‌లకు అంతరాయం కలగవచ్చు. కొనసాగించాలా?"</string>
@@ -223,4 +222,30 @@
     <string name="terminal_dlg_message_exit_vm" msgid="6509252656548106641">"టెర్మినల్‌ను మూసివేయడం వలన రన్ అవుతున్న అన్ని Linux బ్యాక్‌గ్రౌండ్ ప్రాసెస్‌లు ఆగిపోతాయి."</string>
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"మూసివేయండి"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"మళ్లీ అడగవద్దు"</string>
+    <!-- no translation found for guest_documents_root_title (112179466280911446) -->
+    <skip />
+    <!-- no translation found for guest_documents_root_summary (1495081090290329316) -->
+    <skip />
+    <!-- no translation found for guest_documents_unavailable (4010049223287701145) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_title (2208769396038352992) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_empty (6729858241042526843) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_btn_add (4724804571183779268) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_btn_remove (5922679550390032293) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_note (7510380782208138867) -->
+    <skip />
+    <!-- no translation found for failed_to_share_folder (2384138763436692465) -->
+    <skip />
+    <!-- no translation found for failed_to_share_folder_permission_error (47615796566003092) -->
+    <skip />
+    <!-- no translation found for failed_to_grant_permission (950470332992930007) -->
+    <skip />
+    <!-- no translation found for failed_to_unshare_folder (991303987501358128) -->
+    <skip />
+    <!-- no translation found for internal_storage (6815599111644659319) -->
+    <skip />
 </resources>

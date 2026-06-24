@@ -209,8 +209,7 @@
     <string name="shortcut_custom_dialog_title" msgid="2349428615776385797">"កំណត់ផ្លូវកាត់ផ្ទាល់ខ្លួន"</string>
     <string name="shortcut_custom_dialog_hint" msgid="6769389438732303195">"ចុចបន្សំគ្រាប់ចុចដែលអ្នកចង់កំណត់"</string>
     <string name="shortcut_collision_dialog_title" msgid="5305552668319603026">"ការជាន់គ្នាជាមួយផ្លូវកាត់"</string>
-    <!-- no translation found for shortcut_collision_dialog_message (3338023947837797582) -->
-    <skip />
+    <string name="shortcut_collision_dialog_message" msgid="3338023947837797582">"ផ្លូវកាត់នេះត្រូវបានកំណត់ទៅ <xliff:g id="CONFLICTING_SHORTCUT_ACTION">%1$s</xliff:g> ស្រាប់ហើយ។ តើអ្នកចង់សរសេរជាន់ពីលើវាដែរឬទេ?"</string>
     <string name="shortcut_collision_btn_overwrite" msgid="3526713731029511284">"សរសេរ​ជាន់"</string>
     <string name="shortcut_reserved_dialog_title" msgid="6914009279430254026">"ផ្លូវកាត់ដែលបានបម្រុងទុក"</string>
     <string name="shortcut_reserved_dialog_message" msgid="5637880121524532355">"ផ្លូវកាត់នេះត្រូវបានប្រើជាទូទៅដោយកម្មវិធីទែមីណាល់។ ការកំណត់វាអាចរំខានដល់កម្មវិធីប្រព័ន្ធ​ប្រតិបត្តិការភ្ញៀវ។ បន្តឬ?"</string>
@@ -223,4 +222,27 @@
     <string name="terminal_dlg_message_exit_vm" msgid="6509252656548106641">"ការបិទទែមីណាល់នឹងបញ្ឈប់ដំណើរការនៅផ្ទៃខាងក្រោយ Linux ដែលកំពុងដំណើរការទាំងអស់។"</string>
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"បិទ"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"កុំសួរទៀត"</string>
+    <string name="guest_documents_root_title" msgid="112179466280911446">"Linux VM"</string>
+    <string name="guest_documents_root_summary" msgid="1495081090290329316">"ឯកសារ"</string>
+    <string name="guest_documents_unavailable" msgid="4010049223287701145">"បច្ចុប្បន្ន មិនអាចប្រើឯកសារបានទេ"</string>
+    <!-- no translation found for settings_shared_folders_title (2208769396038352992) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_empty (6729858241042526843) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_btn_add (4724804571183779268) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_btn_remove (5922679550390032293) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_note (7510380782208138867) -->
+    <skip />
+    <!-- no translation found for failed_to_share_folder (2384138763436692465) -->
+    <skip />
+    <!-- no translation found for failed_to_share_folder_permission_error (47615796566003092) -->
+    <skip />
+    <!-- no translation found for failed_to_grant_permission (950470332992930007) -->
+    <skip />
+    <!-- no translation found for failed_to_unshare_folder (991303987501358128) -->
+    <skip />
+    <!-- no translation found for internal_storage (6815599111644659319) -->
+    <skip />
 </resources>
