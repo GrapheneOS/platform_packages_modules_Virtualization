@@ -60,6 +60,22 @@ extern "C" fn abort() -> ! {
     panic!("C code called abort()")
 }
 
+/// Stub for libc++ hardening abort, required by BoringSSL.
+///
+/// # Safety
+///
+/// `format` must be a valid pointer to a NUL-terminated string.
+#[unsafe(export_name = "_ZNSt3__122__libcpp_verbose_abortEPKcz")]
+unsafe extern "C" fn __libcpp_verbose_abort(format: *const c_char) -> ! {
+    // SAFETY: The caller guaranteed that `format` is a valid NUL-terminated string.
+    let format = unsafe { CStr::from_ptr(format) };
+    if let Ok(format) = format.to_str() {
+        error!("FATAL BIONIC ERROR: {format} (unformatted)");
+    }
+
+    panic!("C++ code called __libcpp_verbose_abort()")
+}
+
 /// Error number set and read by C functions.
 pub static mut ERRNO: c_int = 0;
 
