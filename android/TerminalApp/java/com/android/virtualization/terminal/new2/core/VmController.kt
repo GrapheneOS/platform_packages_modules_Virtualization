@@ -33,6 +33,7 @@ import android.system.virtualmachine.VirtualMachineCustomImageConfig
 import android.system.virtualmachine.VirtualMachineException
 import android.system.virtualmachine.VirtualMachineManager
 import android.util.Log
+import com.android.system.virtualmachine.flags.Flags
 import com.android.virtualization.debian.aidl.IDebianService
 import com.android.virtualization.terminal.AndroidToVmBridge
 import com.android.virtualization.terminal.Application
@@ -45,6 +46,7 @@ import com.android.virtualization.terminal.InstalledImage
 import com.android.virtualization.terminal.InstalledImage.Companion.roundUp
 import com.android.virtualization.terminal.Logger
 import com.android.virtualization.terminal.R
+import com.android.virtualization.terminal.SftpClient
 import com.android.virtualization.terminal.new2.ui.main.SettingsViewModel
 import com.android.virtualization.terminal.new2.util.LoggingMutableStateFlow
 import java.io.IOException
@@ -97,6 +99,9 @@ object VmController {
     private val _vmState = LoggingMutableStateFlow<VmState>(MutableStateFlow(VmState.Ready), TAG)
     val vmState: StateFlow<VmState> = _vmState.asStateFlow()
 
+    private val _sharedFolders = MutableStateFlow<List<String>>(emptyList())
+    val sharedFolders: StateFlow<List<String>> = _sharedFolders.asStateFlow()
+
     class OomException : RuntimeException("VM died due to OOM")
 
     private val _sessionDiscarded = MutableSharedFlow<String>()
@@ -119,6 +124,16 @@ object VmController {
                 initialValue = emptyList(),
             )
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val sftpClient: StateFlow<SftpClient?> =
+        _guestAgentController
+            .flatMapLatest { controller -> controller?.sftpClient ?: flowOf(null) }
+            .stateIn(
+                scope = repositoryScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = null,
+            )
+
     @Volatile
     var virtualMachine: VirtualMachine? = null
         private set
@@ -132,6 +147,11 @@ object VmController {
         this.context = context.applicationContext
         val key = CertificateUtils.createOrGetKey()
         CertificateUtils.writeCertificateToFile(this.context, key.certificate)
+        loadSharedFolders()
+    }
+
+    private fun loadSharedFolders() {
+        _sharedFolders.value = SafUriResolver.getSharedFolders(context).sorted()
     }
 
     fun reset() {
@@ -175,6 +195,10 @@ object VmController {
 
     fun shutdownVm() {
         repositoryScope.launch { _guestAgentController.value?.shutdownVm() }
+    }
+
+    fun getSftpClient(): SftpClient? {
+        return sftpClient.value
     }
 
     fun setMemoryBalloonPercent(percent: Int) {
@@ -407,10 +431,11 @@ object VmController {
                         _vmState.value = VmState.Error("Failed to start bridge")
                     } else {
                         Log.i(TAG, "vsock bridge started on localhost:$bridgePort")
-                        _vmState.value =
+                        updateVmStateToRunning(
                             VmState.Running(
                                 TerminalAddress("localhost", bridgePort, bridge.secretKey)
                             )
+                        )
                     }
                 }
 
@@ -528,7 +553,9 @@ object VmController {
                         repositoryScope.launch {
                             if (vm == virtualMachine && _vmState.value == VmState.Starting) {
                                 discoveryTimeoutJob?.cancel()
-                                _vmState.value = VmState.Running(TerminalAddress(ipAddress, port))
+                                updateVmStateToRunning(
+                                    VmState.Running(TerminalAddress(ipAddress, port))
+                                )
                             }
                         }
                     }
@@ -805,6 +832,86 @@ object VmController {
             }
         }
     }
+
+    private fun updateVmStateToRunning(state: VmState.Running) {
+        _vmState.value = state
+        autoShareFolders()
+    }
+
+    fun autoShareFolders() {
+        if (!Flags.selectiveHostFileSharing()) {
+            return
+        }
+        val vm = virtualMachine ?: return
+        if (_vmState.value !is VmState.Running) return
+        repositoryScope.launch {
+            try {
+                val uris = SafUriResolver.getSharedFolders(context).toList()
+                Log.i(TAG, "Auto-sharing folders on startup: $uris")
+                for (uriStr in uris) {
+                    val uri = android.net.Uri.parse(uriStr)
+                    val path = SafUriResolver.resolveUriToPath(context, uri)
+                    if (path != null) {
+                        try {
+                            vm.shareDirectory(path)
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Failed to auto-share folder (exception): $path", e)
+                        }
+                    } else {
+                        Log.e(TAG, "Failed to resolve URI to path: $uriStr")
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to auto-share folders on startup", e)
+            }
+        }
+    }
+
+    suspend fun shareDirectory(uri: android.net.Uri): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            if (!Flags.selectiveHostFileSharing()) {
+                return@withContext Result.failure(IllegalStateException("Feature flag disabled"))
+            }
+            val path =
+                SafUriResolver.resolveUriToPath(context, uri)
+                    ?: return@withContext Result.failure(
+                        IllegalArgumentException("Failed to resolve URI to path")
+                    )
+            val vm = virtualMachine
+            if (vm != null && _vmState.value is VmState.Running) {
+                try {
+                    vm.shareDirectory(path)
+                } catch (e: Exception) {
+                    return@withContext Result.failure(e)
+                }
+            }
+            SafUriResolver.addSharedFolder(context, uri.toString())
+            loadSharedFolders()
+            Result.success(Unit)
+        }
+
+    suspend fun unshareDirectory(uri: android.net.Uri): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            if (!Flags.selectiveHostFileSharing()) {
+                return@withContext Result.failure(IllegalStateException("Feature flag disabled"))
+            }
+            val path =
+                SafUriResolver.resolveUriToPath(context, uri)
+                    ?: return@withContext Result.failure(
+                        IllegalArgumentException("Failed to resolve URI to path")
+                    )
+            val vm = virtualMachine
+            if (vm != null && _vmState.value is VmState.Running) {
+                try {
+                    vm.unshareDirectory(path)
+                } catch (e: Exception) {
+                    return@withContext Result.failure(e)
+                }
+            }
+            SafUriResolver.removeSharedFolder(context, uri.toString())
+            loadSharedFolders()
+            Result.success(Unit)
+        }
 }
 
 private class VmCallback(private val context: Context, private val vmName: String) :
@@ -907,7 +1014,7 @@ private class VmCallback(private val context: Context, private val vmName: Strin
             }
 
             val (guestAgent, debianService, cid) = result.getOrThrow()
-            VmController._guestAgentController.value?.start(cid, guestAgent, debianService)
+            VmController._guestAgentController.value?.start(vm, guestAgent, debianService)
             Log.d(TAG, "Guest agent ready")
         }
     }

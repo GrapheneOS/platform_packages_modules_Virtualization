@@ -222,4 +222,30 @@
     <string name="terminal_dlg_message_exit_vm" msgid="6509252656548106641">"Zavretím terminálu zastavíte všetky spustené procesy systému Linux na pozadí."</string>
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"Zavrieť"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"Nabudúce sa nepýtať"</string>
+    <!-- no translation found for guest_documents_root_title (112179466280911446) -->
+    <skip />
+    <!-- no translation found for guest_documents_root_summary (1495081090290329316) -->
+    <skip />
+    <!-- no translation found for guest_documents_unavailable (4010049223287701145) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_title (2208769396038352992) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_empty (6729858241042526843) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_btn_add (4724804571183779268) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_btn_remove (5922679550390032293) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_note (7510380782208138867) -->
+    <skip />
+    <!-- no translation found for failed_to_share_folder (2384138763436692465) -->
+    <skip />
+    <!-- no translation found for failed_to_share_folder_permission_error (47615796566003092) -->
+    <skip />
+    <!-- no translation found for failed_to_grant_permission (950470332992930007) -->
+    <skip />
+    <!-- no translation found for failed_to_unshare_folder (991303987501358128) -->
+    <skip />
+    <!-- no translation found for internal_storage (6815599111644659319) -->
+    <skip />
 </resources>

@@ -19,4 +19,5 @@
     <item name="activity_split_ratio" format="float" type="dimen">0.3</item>
     <bool name="gfxstream_supported">false</bool>
     <bool name="soong_generated_cidata">false</bool>
+    <bool name="config_terminal_enabled">false</bool>
 </resources>

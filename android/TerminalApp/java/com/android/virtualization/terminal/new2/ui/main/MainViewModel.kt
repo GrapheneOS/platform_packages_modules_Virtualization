@@ -497,6 +497,10 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
         if (isClosing) return
         hasVmEverStarted = false
         TerminalSessionRepository.reset(windowId)
+        val activeSessions =
+            TerminalSessionRepository.sessions.value.filter { it.windowId == windowId }
+        _tabs.value = activeSessions.map { TerminalTabInfo(it.id) }
+        _selectedTabId.value = activeSessions.firstOrNull()?.id
         if (VmController.vmState.value is VmState.Rebooting) {
             VmController.reset()
         } else {

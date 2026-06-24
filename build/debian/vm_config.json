@@ -39,8 +39,7 @@
         "backend": "2d"
     },
     "usb_config": {
-        "controller": true,
-        "devices": ["18d1:27a7"]
+        "controller": true
     },
     "boot_timeout_secs": 60
 }

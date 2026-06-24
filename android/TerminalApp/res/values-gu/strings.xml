@@ -209,8 +209,7 @@
     <string name="shortcut_custom_dialog_title" msgid="2349428615776385797">"કસ્ટમ શૉર્ટકટ સેટ કરો"</string>
     <string name="shortcut_custom_dialog_hint" msgid="6769389438732303195">"તમે અસાઇન કરવા માગતા હો તે કી કૉમ્બિનેશનને દબાવો"</string>
     <string name="shortcut_collision_dialog_title" msgid="5305552668319603026">"શૉર્ટકટ સંબંધિત વિરોધાભાસ"</string>
-    <!-- no translation found for shortcut_collision_dialog_message (3338023947837797582) -->
-    <skip />
+    <string name="shortcut_collision_dialog_message" msgid="3338023947837797582">"આ શૉર્ટકટ પહેલેથી <xliff:g id="CONFLICTING_SHORTCUT_ACTION">%1$s</xliff:g>ને સોંપવામાં આવ્યો છે. શું તમે તેને ઓવરરાઇટ કરવા માગો છો?"</string>
     <string name="shortcut_collision_btn_overwrite" msgid="3526713731029511284">"ઓવરરાઇટ કરો"</string>
     <string name="shortcut_reserved_dialog_title" msgid="6914009279430254026">"આરક્ષિત શૉર્ટકટ"</string>
     <string name="shortcut_reserved_dialog_message" msgid="5637880121524532355">"આ શૉર્ટકટનો ઉપયોગ સામાન્ય રીતે ટર્મિનલ ઍપ્લિકેશનો દ્વારા કરવામાં આવે છે. તેને અસાઇન કરવાથી અતિથિ OS ઍપ્લિકેશનોમાં વિક્ષેપ આવી શકે છે. ચાલુ રાખીએ?"</string>
@@ -223,4 +222,30 @@
     <string name="terminal_dlg_message_exit_vm" msgid="6509252656548106641">"ટર્મિનલ બંધ કરવાથી Linuxની બૅકગ્રાઉન્ડમાં ચાલતી બધી પ્રક્રિયાઓ બંધ થઈ જશે."</string>
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"બંધ કરો"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"ફરીથી પૂછશો નહીં"</string>
+    <!-- no translation found for guest_documents_root_title (112179466280911446) -->
+    <skip />
+    <!-- no translation found for guest_documents_root_summary (1495081090290329316) -->
+    <skip />
+    <!-- no translation found for guest_documents_unavailable (4010049223287701145) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_title (2208769396038352992) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_empty (6729858241042526843) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_btn_add (4724804571183779268) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_btn_remove (5922679550390032293) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_note (7510380782208138867) -->
+    <skip />
+    <!-- no translation found for failed_to_share_folder (2384138763436692465) -->
+    <skip />
+    <!-- no translation found for failed_to_share_folder_permission_error (47615796566003092) -->
+    <skip />
+    <!-- no translation found for failed_to_grant_permission (950470332992930007) -->
+    <skip />
+    <!-- no translation found for failed_to_unshare_folder (991303987501358128) -->
+    <skip />
+    <!-- no translation found for internal_storage (6815599111644659319) -->
+    <skip />
 </resources>

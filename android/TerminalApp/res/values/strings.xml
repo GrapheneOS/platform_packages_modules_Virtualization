@@ -553,4 +553,29 @@
     <string name="guest_documents_root_summary">Files</string>
     <!-- Message shown in the Files app when guest files are not accessible (e.g. VM is not running) [CHAR LIMIT=none] -->
     <string name="guest_documents_unavailable">Files are currently unavailable</string>
+
+    <!-- ================================================================= -->
+    <!-- Settings - Shared Folders                                         -->
+    <!-- ================================================================= -->
+    <!-- Settings menu title for sharing host directories with the VM [CHAR LIMIT=none] -->
+    <string name="settings_shared_folders_title">Shared folders</string>
+    <!-- Message displayed when there are no shared folders [CHAR LIMIT=none] -->
+    <string name="settings_shared_folders_empty">No folders are shared with the guest VM.</string>
+    <!-- Button to share a folder with the VM [CHAR LIMIT=24] -->
+    <string name="settings_shared_folders_btn_add">Share folder</string>
+    <!-- Description of stop sharing button for dynamic folders. Used for talkback [CHAR LIMIT=20] -->
+    <string name="settings_shared_folders_btn_remove">Stop sharing</string>
+    <!-- Note explaining where shared folders will be visible in the guest [CHAR LIMIT=none] -->
+    <string name="settings_shared_folders_note">Folders added here will be visible within /mnt/shared in the guest.</string>
+
+    <!-- Toast message shown when sharing a folder fails [CHAR LIMIT=none] -->
+    <string name="failed_to_share_folder">Failed to share <xliff:g id="path" example="/storage/emulated/0/Download">%1$s</xliff:g>: <xliff:g id="reason" example="Permission denied">%2$s</xliff:g></string>
+    <!-- Toast message shown when sharing a folder fails due to permission limit or security exception [CHAR LIMIT=none] -->
+    <string name="failed_to_share_folder_permission_error">Failed to share folder. Try removing unused shared folders or double checking sharing permissions.</string>
+    <!-- Toast message shown when granting permission for a folder fails [CHAR LIMIT=none] -->
+    <string name="failed_to_grant_permission">Failed to grant permission for <xliff:g id="path" example="/storage/emulated/0/Download">%1$s</xliff:g>: <xliff:g id="reason" example="Permission denied">%2$s</xliff:g></string>
+    <!-- Toast message shown when unsharing a folder fails [CHAR LIMIT=none] -->
+    <string name="failed_to_unshare_folder">Failed to unshare <xliff:g id="path" example="/storage/emulated/0/Download">%1$s</xliff:g>: <xliff:g id="reason" example="Permission denied">%2$s</xliff:g></string>
+    <!-- Display name for internal storage [CHAR LIMIT=none] -->
+    <string name="internal_storage">Internal Storage</string>
 </resources>

@@ -63,6 +63,7 @@ import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.FolderShared
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Remove
@@ -115,6 +116,7 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.android.system.virtualmachine.flags.Flags
 import com.android.virtualization.terminal.Application
 import com.android.virtualization.terminal.BetterBugLauncher
 import com.android.virtualization.terminal.R
@@ -133,6 +135,7 @@ import kotlinx.coroutines.flow.collect
 @Composable
 fun MainScreen(viewModel: MainViewModel) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
     val installState by Installer.installState.collectAsStateWithLifecycle()
     val showSettings by viewModel.showSettings.collectAsStateWithLifecycle()
     val showGlobalForwardingDialog by
@@ -410,6 +413,18 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel, isFreefo
                                         showOverflowMenu = false
                                         viewModel.createNewWindow()
                                     },
+                                    onSharedFolders =
+                                        if (Flags.selectiveHostFileSharing()) {
+                                            {
+                                                showOverflowMenu = false
+                                                viewModel.openSettings(
+                                                    SettingsDestination.SharedFolders
+                                                )
+                                                viewModel.setIsImeVisible(false)
+                                            }
+                                        } else {
+                                            null
+                                        },
                                     onSettings = {
                                         showOverflowMenu = false
                                         if (isCompact) {
@@ -649,6 +664,7 @@ private fun TerminalOverflowMenu(
     onDismissRequest: () -> Unit,
     onNewWindow: () -> Unit,
     onSettings: () -> Unit,
+    onSharedFolders: (() -> Unit)? = null,
 ) {
     DropdownMenu(
         expanded = expanded,
@@ -667,6 +683,13 @@ private fun TerminalOverflowMenu(
             icon = Icons.Default.OpenInNew,
             onClick = onNewWindow,
         )
+        if (onSharedFolders != null) {
+            OverflowMenuItem(
+                textResId = R.string.settings_shared_folders_title,
+                icon = Icons.Default.FolderShared,
+                onClick = onSharedFolders,
+            )
+        }
         OverflowMenuItem(
             textResId = R.string.settings_title,
             icon = Icons.Default.Settings,

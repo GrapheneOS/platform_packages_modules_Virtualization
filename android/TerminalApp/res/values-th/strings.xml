@@ -138,8 +138,8 @@
     <string name="notif_port_action_accept_all" msgid="4938923729699903779">"ยอมรับทั้งหมด"</string>
     <string name="notif_port_action_deny_all" msgid="857054398025246579">"ปฏิเสธทั้งหมด"</string>
     <string name="toast_auto_forward_enabled" msgid="8333686042426069651">"เปิดใช้การส่งต่อพอร์ตทั้งหมดโดยอัตโนมัติแล้ว คุณปิดใช้ตัวเลือกนี้ได้ในการตั้งค่า"</string>
-    <string name="dialog_global_forwarding_title" msgid="2020750779587358390">"อนุญาตแอปทั้งหมดหรือไม่"</string>
-    <string name="dialog_global_forwarding_message" msgid="5311463255054752477">"เราควรอนุญาตการส่งต่อพอร์ตสําหรับแอปทั้งหมดหรือไม่"</string>
+    <string name="dialog_global_forwarding_title" msgid="2020750779587358390">"อนุญาตแอปทั้งหมดไหม"</string>
+    <string name="dialog_global_forwarding_message" msgid="5311463255054752477">"เราควรอนุญาตการส่งต่อพอร์ตสําหรับแอปทั้งหมดไหม"</string>
     <string name="notif_app_port_title" msgid="7188537874284314415">"คำขอการส่งต่อพอร์ต"</string>
     <string name="notif_app_port_content" msgid="8662318866459716275">"<xliff:g id="APP_NAME">%1$s</xliff:g> กำลังพยายามเปิดพอร์ต: <xliff:g id="PORTS">%2$s</xliff:g> อนุญาตให้ส่งต่อไหม"</string>
     <string name="settings_recovery_title" msgid="6586840079226383285">"การกู้คืน"</string>
@@ -209,8 +209,7 @@
     <string name="shortcut_custom_dialog_title" msgid="2349428615776385797">"ตั้งค่าแป้นพิมพ์ลัดที่กำหนดเอง"</string>
     <string name="shortcut_custom_dialog_hint" msgid="6769389438732303195">"กดชุดแป้นที่ต้องการกำหนด"</string>
     <string name="shortcut_collision_dialog_title" msgid="5305552668319603026">"แป้นพิมพ์ลัดขัดแย้งกัน"</string>
-    <!-- no translation found for shortcut_collision_dialog_message (3338023947837797582) -->
-    <skip />
+    <string name="shortcut_collision_dialog_message" msgid="3338023947837797582">"กำหนดแป้นพิมพ์ลัดนี้ให้กับ <xliff:g id="CONFLICTING_SHORTCUT_ACTION">%1$s</xliff:g> แล้ว คุณต้องการเขียนทับไหม"</string>
     <string name="shortcut_collision_btn_overwrite" msgid="3526713731029511284">"เขียนทับ"</string>
     <string name="shortcut_reserved_dialog_title" msgid="6914009279430254026">"แป้นพิมพ์ลัดที่จองไว้"</string>
     <string name="shortcut_reserved_dialog_message" msgid="5637880121524532355">"แป้นพิมพ์ลัดนี้มักใช้โดยแอปพลิเคชันเทอร์มินัล การกำหนดอาจรบกวนแอปพลิเคชันของระบบปฏิบัติการของผู้มาเยือน ดำเนินการต่อใช่ไหม"</string>
@@ -223,4 +222,27 @@
     <string name="terminal_dlg_message_exit_vm" msgid="6509252656548106641">"การปิดเทอร์มินัลจะหยุดกระบวนการเบื้องหลังของ Linux ที่กำลังทำงานอยู่ทั้งหมด"</string>
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"ปิด"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"ไม่ต้องถามอีก"</string>
+    <string name="guest_documents_root_title" msgid="112179466280911446">"VM ของ Linux"</string>
+    <string name="guest_documents_root_summary" msgid="1495081090290329316">"ไฟล์"</string>
+    <string name="guest_documents_unavailable" msgid="4010049223287701145">"ไฟล์ไม่พร้อมใช้งานในขณะนี้"</string>
+    <!-- no translation found for settings_shared_folders_title (2208769396038352992) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_empty (6729858241042526843) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_btn_add (4724804571183779268) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_btn_remove (5922679550390032293) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_note (7510380782208138867) -->
+    <skip />
+    <!-- no translation found for failed_to_share_folder (2384138763436692465) -->
+    <skip />
+    <!-- no translation found for failed_to_share_folder_permission_error (47615796566003092) -->
+    <skip />
+    <!-- no translation found for failed_to_grant_permission (950470332992930007) -->
+    <skip />
+    <!-- no translation found for failed_to_unshare_folder (991303987501358128) -->
+    <skip />
+    <!-- no translation found for internal_storage (6815599111644659319) -->
+    <skip />
 </resources>
