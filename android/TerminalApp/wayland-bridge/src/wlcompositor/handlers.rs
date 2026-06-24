@@ -11,6 +11,7 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+use crate::ffi::events::MetaState;
 use std::time::Instant;
 
 use evdev::KeyCode;
@@ -321,14 +322,14 @@ impl Compositor {
     ) {
         let current_mods = keyboard.modifier_state();
 
-        if meta_state.shift_on != current_mods.shift {
+        if meta_state.shift_on() != current_mods.shift {
             log::error!(
                 "WAYLAND-ANDROID-BRIDGE: shift mod mismatch, android: {}, smithay: {}, FIXING",
-                meta_state.shift_on,
+                meta_state.shift_on(),
                 current_mods.shift
             );
-            let action = if meta_state.shift_on { KeyState::Pressed } else { KeyState::Released };
-            let keycode = if meta_state.shift_left_on {
+            let action = if meta_state.shift_on() { KeyState::Pressed } else { KeyState::Released };
+            let keycode = if meta_state.shift_left_on() {
                 KeyCode::KEY_LEFTSHIFT
             } else {
                 KeyCode::KEY_RIGHTSHIFT
@@ -342,15 +343,15 @@ impl Compositor {
                 |_, _, _| smithay::input::keyboard::FilterResult::Forward,
             );
         }
-        if meta_state.alt_on != current_mods.alt {
+        if meta_state.alt_on() != current_mods.alt {
             log::error!(
                 "WAYLAND-ANDROID-BRIDGE: alt mod mismatch, android: {}, smithay: {}, FIXING",
-                meta_state.alt_on,
+                meta_state.alt_on(),
                 current_mods.alt
             );
-            let action = if meta_state.alt_on { KeyState::Pressed } else { KeyState::Released };
+            let action = if meta_state.alt_on() { KeyState::Pressed } else { KeyState::Released };
             let keycode =
-                if meta_state.alt_left_on { KeyCode::KEY_LEFTALT } else { KeyCode::KEY_RIGHTALT };
+                if meta_state.alt_left_on() { KeyCode::KEY_LEFTALT } else { KeyCode::KEY_RIGHTALT };
             keyboard.input::<(), _>(
                 self,
                 Keycode::from(u32::from(keycode.code())),
@@ -360,14 +361,14 @@ impl Compositor {
                 |_, _, _| smithay::input::keyboard::FilterResult::Forward,
             );
         }
-        if meta_state.meta_on != current_mods.logo {
+        if meta_state.meta_on() != current_mods.logo {
             log::error!(
                 "WAYLAND-ANDROID-BRIDGE: meta mod mismatch, android: {}, smithay: {}, FIXING",
-                meta_state.meta_on,
+                meta_state.meta_on(),
                 current_mods.logo
             );
-            let action = if meta_state.meta_on { KeyState::Pressed } else { KeyState::Released };
-            let keycode = if meta_state.meta_left_on {
+            let action = if meta_state.meta_on() { KeyState::Pressed } else { KeyState::Released };
+            let keycode = if meta_state.meta_left_on() {
                 KeyCode::KEY_LEFTMETA
             } else {
                 KeyCode::KEY_RIGHTMETA
@@ -381,14 +382,14 @@ impl Compositor {
                 |_, _, _| smithay::input::keyboard::FilterResult::Forward,
             );
         }
-        if meta_state.ctrl_on != current_mods.ctrl {
+        if meta_state.ctrl_on() != current_mods.ctrl {
             log::error!(
                 "WAYLAND-ANDROID-BRIDGE: ctrl mod mismatch, android: {}, smithay: {}, FIXING",
-                meta_state.ctrl_on,
+                meta_state.ctrl_on(),
                 current_mods.ctrl
             );
-            let action = if meta_state.ctrl_on { KeyState::Pressed } else { KeyState::Released };
-            let keycode = if meta_state.ctrl_left_on {
+            let action = if meta_state.ctrl_on() { KeyState::Pressed } else { KeyState::Released };
+            let keycode = if meta_state.ctrl_left_on() {
                 KeyCode::KEY_LEFTCTRL
             } else {
                 KeyCode::KEY_RIGHTCTRL

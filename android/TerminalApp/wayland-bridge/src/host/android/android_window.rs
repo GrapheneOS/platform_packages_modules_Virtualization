@@ -11,14 +11,13 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-use ndk::native_window::NativeWindow;
-
 use dashmap::DashMap;
 use std::sync::LazyLock;
 
 use jni::objects::JValue;
 use jni::sys::jlong;
 
+use crate::ffi::windows::Surface;
 use crate::host::host_application::{HostToplevelItem, WlHostApplication};
 use crate::messages::{HostSurfaceId, WlHostApplicationWindowCreate};
 use crate::renderer::vulkan::surface::swapchain::RendererWindowSurfaceData;
@@ -30,9 +29,8 @@ static ANDROID_WINDOWS: LazyLock<DashMap<u64, AndroidWindow>> = LazyLock::new(Da
 pub struct AndroidWindow {
     // Handle that the JVM side code use to know which window is which
     pub app_activity_id: u64,
-    // NativeWindow maps to android.view.Surface, which can be destroyed when activity instance is
-    // still present
-    pub native_window: Option<NativeWindow>,
+    // android.view.Surface can be destroyed when activity instance is still present
+    pub native_window: Option<Surface>,
 }
 
 #[derive(Debug)]
@@ -129,7 +127,7 @@ pub fn close_wayland_activity(app_level_handle: u64) {
     }
 }
 
-pub fn native_window_attach(app_activity_id: u64, app_native_window: NativeWindow) -> Option<()> {
+pub fn native_window_attach(app_activity_id: u64, app_native_window: Surface) -> Option<()> {
     if let Some(mut android_window) = ANDROID_WINDOWS.get_mut(&app_activity_id) {
         android_window.native_window = Some(app_native_window);
         Some(())

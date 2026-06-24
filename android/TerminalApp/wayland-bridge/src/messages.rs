@@ -11,6 +11,7 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+use crate::ffi::events::MetaState;
 use serde::Serialize as Serialize_Trait;
 use serde_derive::{Deserialize, Serialize};
 use smithay::reexports::wayland_server::protocol::{wl_output::Transform, wl_shm::Format};
@@ -302,52 +303,6 @@ pub struct DelegateBufferDescription {
 
 pub type HostSurfaceId = u32;
 pub type HostBufferId = u32;
-
-// Copy of Android's metastate, was not declared serializable.
-#[derive(Debug, Default, Serialize, Deserialize)]
-pub struct MetaState {
-    pub alt_on: bool,
-    pub alt_left_on: bool,
-    pub alt_right_on: bool,
-    pub shift_on: bool,
-    pub shift_left_on: bool,
-    pub shift_right_on: bool,
-    pub sym_on: bool,
-    pub function_on: bool,
-    pub ctrl_on: bool,
-    pub ctrl_left_on: bool,
-    pub ctrl_right_on: bool,
-    pub meta_on: bool,
-    pub meta_left_on: bool,
-    pub meta_right_on: bool,
-    pub caps_lock_on: bool,
-    pub num_lock_on: bool,
-    pub scroll_lock_on: bool,
-}
-
-impl From<ndk::event::MetaState> for MetaState {
-    fn from(value: ndk::event::MetaState) -> Self {
-        let mut state = MetaState::default();
-        state.alt_on = value.alt_on();
-        state.alt_left_on = value.alt_left_on();
-        state.alt_right_on = value.alt_right_on();
-        state.shift_on = value.shift_on();
-        state.shift_left_on = value.shift_left_on();
-        state.shift_right_on = value.shift_right_on();
-        state.sym_on = value.sym_on();
-        state.function_on = value.sym_on();
-        state.ctrl_on = value.ctrl_on();
-        state.ctrl_left_on = value.ctrl_left_on();
-        state.ctrl_right_on = value.ctrl_right_on();
-        state.meta_on = value.meta_on();
-        state.meta_left_on = value.meta_left_on();
-        state.meta_right_on = value.meta_right_on();
-        state.caps_lock_on = value.caps_lock_on();
-        state.num_lock_on = value.num_lock_on();
-        state.scroll_lock_on = value.scroll_lock_on();
-        return state;
-    }
-}
 
 /// Host to compositor messages
 /// These will be defined to be as close as possible

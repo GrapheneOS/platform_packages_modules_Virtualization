@@ -11,8 +11,10 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+
+use crate::ffi::events::MetaState;
 use crate::messages::{
-    MetaState, WlHostElementState, WlHostFenceCompletion, WlHostMouseButton, WlHostPollRequest,
+    WlHostElementState, WlHostFenceCompletion, WlHostMouseButton, WlHostPollRequest,
 };
 use calloop::channel;
 
@@ -60,7 +62,7 @@ pub enum AndroidEvent {
 pub enum SurfaceEvent {
     Created {
         app_activity_id: u64,
-        surface: ndk::native_window::NativeWindow,
+        surface: crate::ffi::windows::Surface,
     },
     Changed {
         app_activity_id: u64,

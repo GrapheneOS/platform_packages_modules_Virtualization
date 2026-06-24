@@ -11,10 +11,11 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+use crate::ffi::events::MetaState;
 use crate::messages::{
-    HostSurfaceId, MetaState, WlBufferMapData, WlCompositorToHostMessage,
-    WlHostApplicationWindowCreate, WlHostElementState, WlHostFenceCompletion, WlHostMouseButton,
-    WlHostPhysicalSize, WlHostPollRequest, WlHostToCompositorMessage,
+    HostSurfaceId, WlBufferMapData, WlCompositorToHostMessage, WlHostApplicationWindowCreate,
+    WlHostElementState, WlHostFenceCompletion, WlHostMouseButton, WlHostPhysicalSize,
+    WlHostPollRequest, WlHostToCompositorMessage,
 };
 use rustix::fd::BorrowedFd;
 

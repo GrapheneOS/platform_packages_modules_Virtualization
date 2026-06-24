@@ -11,6 +11,7 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+mod ffi;
 mod host;
 mod messages;
 mod pixel_blob;
@@ -80,7 +81,7 @@ pub fn compositor_native_entry() {
                     SurfaceEvent::Created { app_activity_id, surface } => {
                         // Attach the surface (ANativeWindow pointer)
                         let render_data =
-                            RendererWindowSurfaceData::Android(surface.clone().ptr().as_ptr() as *mut c_void);
+                            RendererWindowSurfaceData::Android(surface.clone().0.as_ptr() as *mut c_void);
 
                         let host_surface_id = app.host_android_surface_id_from_activity_id(app_activity_id);
                         if let Some(host_surface) = host_surface_id {

@@ -64,9 +64,11 @@ pub extern "system" fn Java_com_android_virtualization_terminal_Application_moti
     app_activity_id: jlong,
     java_motion_event: jobject,
 ) {
-    // Safe because java_key_event parameter is not nullable in Kotlin side
-    let ndk_motion_event =
-        unsafe { ndk::event::MotionEvent::from_java(env.get_raw(), java_motion_event).unwrap() };
+    // SAFETY: The JNIEnv and java_motion_event are valid pointers passed from Java.
+    let ndk_motion_event = unsafe {
+        crate::ffi::events::MotionEvent::from_java(env.get_raw() as *mut _, java_motion_event)
+            .unwrap()
+    };
 
     if let Some(event) = handle_android_motion_event(&ndk_motion_event, app_activity_id as u64) {
         log::info!("activity_id: {}, motion_event: {:?}", app_activity_id, event);
@@ -89,9 +91,11 @@ pub extern "system" fn Java_com_android_virtualization_terminal_Application_keyE
     java_key_event: jobject,
 ) {
     log::trace!("rust: KeyEvent received from Android, handling");
-    // Safe because java_key_event parameter is not nullable in Kotlin side
-    let ndk_key_event =
-        unsafe { ndk::event::KeyEvent::from_java(env.get_raw(), java_key_event).unwrap() };
+
+    // SAFETY: The JNIEnv and java_key_event are valid pointers passed from Java.
+    let ndk_key_event = unsafe {
+        crate::ffi::events::KeyEvent::from_java(env.get_raw() as *mut _, java_key_event).unwrap()
+    };
     if let Some(event) = handle_android_key_event(&ndk_key_event, app_activity_id as u64) {
         log::info!("activity_id: {}, keyevent: {:?}", app_activity_id, event);
         android_event_send(event);
@@ -120,20 +124,17 @@ pub extern "system" fn Java_com_android_virtualization_terminal_Application_wayl
     surface: jobject, // android.view.Surface
 ) {
     log::trace!("rust: waylandSurfaceCreated!");
-    // The NDK's `NativeWindow` has a safe constructor that takes a JNI `jobject`
-    // representing a `Surface`
-    let native_window = unsafe {
-        ndk::native_window::NativeWindow::from_surface(env.get_native_interface(), surface)
-    };
 
-    match native_window {
-        Some(window) => {
-            android_event_send(AndroidEvent::Surface(SurfaceEvent::Created {
-                app_activity_id: app_activity_id as u64,
-                surface: window,
-            }));
-        }
-        None => log::error!("Failed to create ANativeWindow from surface"),
+    // SAFETY: The JNIEnv and surface are valid pointers passed from Java.
+    if let Some(surface) =
+        unsafe { crate::ffi::windows::Surface::from_java(env.get_raw() as *mut _, surface) }
+    {
+        android_event_send(AndroidEvent::Surface(SurfaceEvent::Created {
+            app_activity_id: app_activity_id as u64,
+            surface,
+        }));
+    } else {
+        log::error!("Failed to create ANativeWindow from surface");
     }
 }
 

@@ -176,7 +176,7 @@ android_test {
 }
 
 cc_prebuilt_library_shared {
-    name: "libwayland_android_bridge",
+    name: "libwayland_android_bridge_prebuilt",
     arch: {
         arm64: {
             srcs: ["prebuilts/arm64/libwayland_android_bridge.so"],

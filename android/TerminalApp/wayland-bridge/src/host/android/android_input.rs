@@ -11,10 +11,9 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+
+use crate::ffi::events::{KeyEvent as NdkKeyEvent, MotionEvent};
 use evdev::KeyCode as LinuxKeyCode;
-use ndk::event::{ButtonState, KeyEvent as NdkKeyEvent, MotionAction, MotionEvent};
-use ndk::event::{Keycode as NdkKeyCode, Source};
-use ndk_sys::AMOTION_EVENT_BUTTON_PRIMARY;
 
 use crate::host::android::android_messages::{AndroidButtonMask, AndroidEvent, KeyEvent};
 use crate::host::android::android_messages::{AndroidMouseEvent, InputPoint};
@@ -38,15 +37,17 @@ pub fn handle_android_motion_event(
     let y = motion_event.pointer_at_index(pointer_idx).y() as f64;
     let raw_x = motion_event.pointer_at_index(pointer_idx).raw_x() as f64;
     let raw_y = motion_event.pointer_at_index(pointer_idx).raw_y() as f64;
-    let source = motion_event.source();
+    let source = motion_event.source() as u32;
 
     let input_point = InputPoint { time: time_ms, px: x, py: y };
 
     log::debug!("handling android motion event at time: {} for source {:?}", time_ms, source);
     log::debug!("pointer count on motion event: {}", motion_event.pointer_count());
 
-    match motion_event.action() {
-        MotionAction::HoverEnter => {
+    let action = (motion_event.action() & android_rs::AMOTION_EVENT_ACTION_MASK as i32) as u32;
+
+    match action {
+        android_rs::AMOTION_EVENT_ACTION_HOVER_ENTER => {
             log::debug!(
                 "should emit wl_pointer::Event::Enter, x: {}, y: {}, activity_id: {}",
                 x,
@@ -56,20 +57,17 @@ pub fn handle_android_motion_event(
 
             Some(AndroidMouseEvent::Enter(input_point))
         }
-        MotionAction::HoverExit => {
+        android_rs::AMOTION_EVENT_ACTION_HOVER_EXIT => {
             log::debug!("should emit wl_pointer::Event::Exit, activity_id: {}", app_activity_id);
 
             Some(AndroidMouseEvent::Exit(input_point))
         }
-        MotionAction::HoverMove | MotionAction::Move => {
+        android_rs::AMOTION_EVENT_ACTION_HOVER_MOVE | android_rs::AMOTION_EVENT_ACTION_MOVE => {
             let mut events = Vec::new();
 
             for motion_evt in motion_event.history() {
                 let historical_event_time = (motion_evt.event_time() / 1_000_000) as u32;
-                let history_index = motion_evt.history_index();
-                let pointer_count = motion_evt.pointers().len();
 
-                // Take only the first pointer of this event (assume mouse input)
                 for pointer in motion_evt.pointers() {
                     let pos_x = pointer.x();
                     let pos_y = pointer.y();
@@ -112,16 +110,15 @@ pub fn handle_android_motion_event(
             log::debug!("for action_move, size of history: {}", motion_event.history_size());
             Some(AndroidMouseEvent::Move(events))
         }
-        MotionAction::Down | MotionAction::ButtonPress => {
+        android_rs::AMOTION_EVENT_ACTION_DOWN | android_rs::AMOTION_EVENT_ACTION_BUTTON_PRESS => {
             // per gemini, android will often send down for first button press and button_press for
             // subsequent ones
-            let button_mask = match source {
-                Source::Mouse | Source::Touchpad => {
-                    AndroidButtonMask { mask: motion_event.button_state().0 }
-                }
-                // Source:: Touchscreen => { AndroidButtonMask { mask: AMOTION_EVENT_BUTTON_PRIMARY
-                // }},
-                _ => AndroidButtonMask { mask: 0 },
+            let button_mask = if source == android_rs::AINPUT_SOURCE_MOUSE
+                || source == android_rs::AINPUT_SOURCE_TOUCHPAD
+            {
+                AndroidButtonMask { mask: motion_event.button_state() }
+            } else {
+                AndroidButtonMask { mask: 0 }
             };
 
             log::debug!(
@@ -132,12 +129,13 @@ pub fn handle_android_motion_event(
             log::debug!("likely this should translate into motion + button smithay events");
             Some(AndroidMouseEvent::ButtonPress(button_mask, input_point))
         }
-        MotionAction::Up | MotionAction::ButtonRelease => {
-            let button_mask = match source {
-                Source::Mouse | Source::Touchpad => {
-                    AndroidButtonMask { mask: motion_event.button_state().0 }
-                }
-                _ => AndroidButtonMask { mask: 0 },
+        android_rs::AMOTION_EVENT_ACTION_UP | android_rs::AMOTION_EVENT_ACTION_BUTTON_RELEASE => {
+            let button_mask = if source == android_rs::AINPUT_SOURCE_MOUSE
+                || source == android_rs::AINPUT_SOURCE_TOUCHPAD
+            {
+                AndroidButtonMask { mask: motion_event.button_state() }
+            } else {
+                AndroidButtonMask { mask: 0 }
             };
 
             log::debug!(
@@ -147,19 +145,19 @@ pub fn handle_android_motion_event(
             );
             Some(AndroidMouseEvent::ButtonRelease(button_mask, input_point))
         }
-        MotionAction::Scroll => {
+        android_rs::AMOTION_EVENT_ACTION_SCROLL => {
             let mut scroll_events = Vec::new();
 
             for evt in motion_event.history() {
                 let historical_event_time = (evt.event_time() / 1_000_000) as u32;
-                let history_index = evt.history_index();
-                let event_pointer_count = evt.pointers().len();
 
                 for pointer in evt.pointers() {
-                    let v_scroll =
-                        pointer.axis_value(ndk::event::Axis::Vscroll) * WHEEL_SCROLL_MULTIPLIER;
-                    let h_scroll =
-                        pointer.axis_value(ndk::event::Axis::Hscroll) * WHEEL_SCROLL_MULTIPLIER;
+                    let v_scroll = pointer
+                        .axis_value(android_rs::AMOTION_EVENT_AXIS_VSCROLL as i32)
+                        * WHEEL_SCROLL_MULTIPLIER;
+                    let h_scroll = pointer
+                        .axis_value(android_rs::AMOTION_EVENT_AXIS_HSCROLL as i32)
+                        * WHEEL_SCROLL_MULTIPLIER;
                     let pointer_index = pointer.pointer_index();
 
                     log::debug!("pointer {}: vs: {} hs: {}", pointer_index, v_scroll, h_scroll);
@@ -172,12 +170,14 @@ pub fn handle_android_motion_event(
                 }
             }
 
-            let v_scroll =
-                motion_event.pointer_at_index(pointer_idx).axis_value(ndk::event::Axis::Vscroll)
-                    * WHEEL_SCROLL_MULTIPLIER;
-            let h_scroll =
-                motion_event.pointer_at_index(pointer_idx).axis_value(ndk::event::Axis::Hscroll)
-                    * WHEEL_SCROLL_MULTIPLIER;
+            let v_scroll = motion_event
+                .pointer_at_index(pointer_idx)
+                .axis_value(android_rs::AMOTION_EVENT_AXIS_VSCROLL as i32)
+                * WHEEL_SCROLL_MULTIPLIER;
+            let h_scroll = motion_event
+                .pointer_at_index(pointer_idx)
+                .axis_value(android_rs::AMOTION_EVENT_AXIS_HSCROLL as i32)
+                * WHEEL_SCROLL_MULTIPLIER;
 
             scroll_events.push((h_scroll, v_scroll, time_ms));
 
@@ -200,13 +200,13 @@ pub fn handle_android_key_event(
     key_event: &NdkKeyEvent,
     app_activity_id: u64,
 ) -> Option<AndroidEvent> {
-    let action = key_event.action();
+    let action = key_event.action() as u32;
     // convert nanosec to millisec
     let event_time = (key_event.event_time() / 1_000_000) as u32;
 
     let state = match action {
-        ndk::event::KeyAction::Down => WlHostElementState::Pressed,
-        ndk::event::KeyAction::Up => WlHostElementState::Released,
+        android_rs::AKEY_EVENT_ACTION_DOWN => WlHostElementState::Pressed,
+        android_rs::AKEY_EVENT_ACTION_UP => WlHostElementState::Released,
         // We don't map repeat for now, unless it's needed after testing
         _ => return None,
     };
@@ -228,165 +228,150 @@ pub fn handle_android_key_event(
 }
 
 /// Exhaustive Enum Mapping
-/// Maps `ndk::event::NdkKeyCode` -> `evdev::Key`
-fn map_android_enum_to_linux(code: NdkKeyCode) -> Option<LinuxKeyCode> {
-    match code {
+/// Maps `android_rs::AKEYCODE_*` -> `evdev::Key`
+fn map_android_enum_to_linux(code: i32) -> Option<LinuxKeyCode> {
+    match code as u32 {
         // --- Alphabet ---
-        NdkKeyCode::A => Some(LinuxKeyCode::KEY_A),
-        NdkKeyCode::B => Some(LinuxKeyCode::KEY_B),
-        NdkKeyCode::C => Some(LinuxKeyCode::KEY_C),
-        NdkKeyCode::D => Some(LinuxKeyCode::KEY_D),
-        NdkKeyCode::E => Some(LinuxKeyCode::KEY_E),
-        NdkKeyCode::F => Some(LinuxKeyCode::KEY_F),
-        NdkKeyCode::G => Some(LinuxKeyCode::KEY_G),
-        NdkKeyCode::H => Some(LinuxKeyCode::KEY_H),
-        NdkKeyCode::I => Some(LinuxKeyCode::KEY_I),
-        NdkKeyCode::J => Some(LinuxKeyCode::KEY_J),
-        NdkKeyCode::K => Some(LinuxKeyCode::KEY_K),
-        NdkKeyCode::L => Some(LinuxKeyCode::KEY_L),
-        NdkKeyCode::M => Some(LinuxKeyCode::KEY_M),
-        NdkKeyCode::N => Some(LinuxKeyCode::KEY_N),
-        NdkKeyCode::O => Some(LinuxKeyCode::KEY_O),
-        NdkKeyCode::P => Some(LinuxKeyCode::KEY_P),
-        NdkKeyCode::Q => Some(LinuxKeyCode::KEY_Q),
-        NdkKeyCode::R => Some(LinuxKeyCode::KEY_R),
-        NdkKeyCode::S => Some(LinuxKeyCode::KEY_S),
-        NdkKeyCode::T => Some(LinuxKeyCode::KEY_T),
-        NdkKeyCode::U => Some(LinuxKeyCode::KEY_U),
-        NdkKeyCode::V => Some(LinuxKeyCode::KEY_V),
-        NdkKeyCode::W => Some(LinuxKeyCode::KEY_W),
-        NdkKeyCode::X => Some(LinuxKeyCode::KEY_X),
-        NdkKeyCode::Y => Some(LinuxKeyCode::KEY_Y),
-        NdkKeyCode::Z => Some(LinuxKeyCode::KEY_Z),
+        android_rs::AKEYCODE_A => Some(LinuxKeyCode::KEY_A),
+        android_rs::AKEYCODE_B => Some(LinuxKeyCode::KEY_B),
+        android_rs::AKEYCODE_C => Some(LinuxKeyCode::KEY_C),
+        android_rs::AKEYCODE_D => Some(LinuxKeyCode::KEY_D),
+        android_rs::AKEYCODE_E => Some(LinuxKeyCode::KEY_E),
+        android_rs::AKEYCODE_F => Some(LinuxKeyCode::KEY_F),
+        android_rs::AKEYCODE_G => Some(LinuxKeyCode::KEY_G),
+        android_rs::AKEYCODE_H => Some(LinuxKeyCode::KEY_H),
+        android_rs::AKEYCODE_I => Some(LinuxKeyCode::KEY_I),
+        android_rs::AKEYCODE_J => Some(LinuxKeyCode::KEY_J),
+        android_rs::AKEYCODE_K => Some(LinuxKeyCode::KEY_K),
+        android_rs::AKEYCODE_L => Some(LinuxKeyCode::KEY_L),
+        android_rs::AKEYCODE_M => Some(LinuxKeyCode::KEY_M),
+        android_rs::AKEYCODE_N => Some(LinuxKeyCode::KEY_N),
+        android_rs::AKEYCODE_O => Some(LinuxKeyCode::KEY_O),
+        android_rs::AKEYCODE_P => Some(LinuxKeyCode::KEY_P),
+        android_rs::AKEYCODE_Q => Some(LinuxKeyCode::KEY_Q),
+        android_rs::AKEYCODE_R => Some(LinuxKeyCode::KEY_R),
+        android_rs::AKEYCODE_S => Some(LinuxKeyCode::KEY_S),
+        android_rs::AKEYCODE_T => Some(LinuxKeyCode::KEY_T),
+        android_rs::AKEYCODE_U => Some(LinuxKeyCode::KEY_U),
+        android_rs::AKEYCODE_V => Some(LinuxKeyCode::KEY_V),
+        android_rs::AKEYCODE_W => Some(LinuxKeyCode::KEY_W),
+        android_rs::AKEYCODE_X => Some(LinuxKeyCode::KEY_X),
+        android_rs::AKEYCODE_Y => Some(LinuxKeyCode::KEY_Y),
+        android_rs::AKEYCODE_Z => Some(LinuxKeyCode::KEY_Z),
 
         // --- Numbers ---
-        NdkKeyCode::Keycode0 => Some(LinuxKeyCode::KEY_0),
-        NdkKeyCode::Keycode1 => Some(LinuxKeyCode::KEY_1),
-        NdkKeyCode::Keycode2 => Some(LinuxKeyCode::KEY_2),
-        NdkKeyCode::Keycode3 => Some(LinuxKeyCode::KEY_3),
-        NdkKeyCode::Keycode4 => Some(LinuxKeyCode::KEY_4),
-        NdkKeyCode::Keycode5 => Some(LinuxKeyCode::KEY_5),
-        NdkKeyCode::Keycode6 => Some(LinuxKeyCode::KEY_6),
-        NdkKeyCode::Keycode7 => Some(LinuxKeyCode::KEY_7),
-        NdkKeyCode::Keycode8 => Some(LinuxKeyCode::KEY_8),
-        NdkKeyCode::Keycode9 => Some(LinuxKeyCode::KEY_9),
+        android_rs::AKEYCODE_0 => Some(LinuxKeyCode::KEY_0),
+        android_rs::AKEYCODE_1 => Some(LinuxKeyCode::KEY_1),
+        android_rs::AKEYCODE_2 => Some(LinuxKeyCode::KEY_2),
+        android_rs::AKEYCODE_3 => Some(LinuxKeyCode::KEY_3),
+        android_rs::AKEYCODE_4 => Some(LinuxKeyCode::KEY_4),
+        android_rs::AKEYCODE_5 => Some(LinuxKeyCode::KEY_5),
+        android_rs::AKEYCODE_6 => Some(LinuxKeyCode::KEY_6),
+        android_rs::AKEYCODE_7 => Some(LinuxKeyCode::KEY_7),
+        android_rs::AKEYCODE_8 => Some(LinuxKeyCode::KEY_8),
+        android_rs::AKEYCODE_9 => Some(LinuxKeyCode::KEY_9),
 
         // --- Modifiers ---
-        NdkKeyCode::ShiftLeft => Some(LinuxKeyCode::KEY_LEFTSHIFT),
-        NdkKeyCode::ShiftRight => Some(LinuxKeyCode::KEY_RIGHTSHIFT),
-        NdkKeyCode::CtrlLeft => Some(LinuxKeyCode::KEY_LEFTCTRL),
-        NdkKeyCode::CtrlRight => Some(LinuxKeyCode::KEY_RIGHTCTRL),
-        NdkKeyCode::AltLeft => Some(LinuxKeyCode::KEY_LEFTALT),
-        NdkKeyCode::AltRight => Some(LinuxKeyCode::KEY_RIGHTALT),
-        NdkKeyCode::MetaLeft => Some(LinuxKeyCode::KEY_LEFTMETA),
-        NdkKeyCode::MetaRight => Some(LinuxKeyCode::KEY_RIGHTMETA),
-        NdkKeyCode::CapsLock => Some(LinuxKeyCode::KEY_CAPSLOCK),
-        NdkKeyCode::Escape => Some(LinuxKeyCode::KEY_ESC),
+        android_rs::AKEYCODE_SHIFT_LEFT => Some(LinuxKeyCode::KEY_LEFTSHIFT),
+        android_rs::AKEYCODE_SHIFT_RIGHT => Some(LinuxKeyCode::KEY_RIGHTSHIFT),
+        android_rs::AKEYCODE_CTRL_LEFT => Some(LinuxKeyCode::KEY_LEFTCTRL),
+        android_rs::AKEYCODE_CTRL_RIGHT => Some(LinuxKeyCode::KEY_RIGHTCTRL),
+        android_rs::AKEYCODE_ALT_LEFT => Some(LinuxKeyCode::KEY_LEFTALT),
+        android_rs::AKEYCODE_ALT_RIGHT => Some(LinuxKeyCode::KEY_RIGHTALT),
+        android_rs::AKEYCODE_META_LEFT => Some(LinuxKeyCode::KEY_LEFTMETA),
+        android_rs::AKEYCODE_META_RIGHT => Some(LinuxKeyCode::KEY_RIGHTMETA),
+        android_rs::AKEYCODE_CAPS_LOCK => Some(LinuxKeyCode::KEY_CAPSLOCK),
+        android_rs::AKEYCODE_ESCAPE => Some(LinuxKeyCode::KEY_ESC),
 
         // --- Navigation & Editing ---
-        NdkKeyCode::Enter => Some(LinuxKeyCode::KEY_ENTER),
-        NdkKeyCode::Del => Some(LinuxKeyCode::KEY_BACKSPACE), /* unverified ai out: "Del" in */
-        // Android is Backspace
-        NdkKeyCode::ForwardDel => Some(LinuxKeyCode::KEY_DELETE), /* unverified ai out: */
-        // "ForwardDel" is Delete
-        NdkKeyCode::Tab => Some(LinuxKeyCode::KEY_TAB),
-        NdkKeyCode::Space => Some(LinuxKeyCode::KEY_SPACE),
-        NdkKeyCode::DpadUp => Some(LinuxKeyCode::KEY_UP),
-        NdkKeyCode::DpadDown => Some(LinuxKeyCode::KEY_DOWN),
-        NdkKeyCode::DpadLeft => Some(LinuxKeyCode::KEY_LEFT),
-        NdkKeyCode::DpadRight => Some(LinuxKeyCode::KEY_RIGHT),
-        NdkKeyCode::MoveHome => Some(LinuxKeyCode::KEY_HOME),
-        NdkKeyCode::MoveEnd => Some(LinuxKeyCode::KEY_END),
-        NdkKeyCode::PageUp => Some(LinuxKeyCode::KEY_PAGEUP),
-        NdkKeyCode::PageDown => Some(LinuxKeyCode::KEY_PAGEDOWN),
-        NdkKeyCode::Insert => Some(LinuxKeyCode::KEY_INSERT),
+        android_rs::AKEYCODE_ENTER => Some(LinuxKeyCode::KEY_ENTER),
+        android_rs::AKEYCODE_DEL => Some(LinuxKeyCode::KEY_BACKSPACE),
+        android_rs::AKEYCODE_FORWARD_DEL => Some(LinuxKeyCode::KEY_DELETE),
+        android_rs::AKEYCODE_TAB => Some(LinuxKeyCode::KEY_TAB),
+        android_rs::AKEYCODE_SPACE => Some(LinuxKeyCode::KEY_SPACE),
+        android_rs::AKEYCODE_DPAD_UP => Some(LinuxKeyCode::KEY_UP),
+        android_rs::AKEYCODE_DPAD_DOWN => Some(LinuxKeyCode::KEY_DOWN),
+        android_rs::AKEYCODE_DPAD_LEFT => Some(LinuxKeyCode::KEY_LEFT),
+        android_rs::AKEYCODE_DPAD_RIGHT => Some(LinuxKeyCode::KEY_RIGHT),
+        android_rs::AKEYCODE_MOVE_HOME => Some(LinuxKeyCode::KEY_HOME),
+        android_rs::AKEYCODE_MOVE_END => Some(LinuxKeyCode::KEY_END),
+        android_rs::AKEYCODE_PAGE_UP => Some(LinuxKeyCode::KEY_PAGEUP),
+        android_rs::AKEYCODE_PAGE_DOWN => Some(LinuxKeyCode::KEY_PAGEDOWN),
+        android_rs::AKEYCODE_INSERT => Some(LinuxKeyCode::KEY_INSERT),
 
         // --- Function Keys ---
-        NdkKeyCode::F1 => Some(LinuxKeyCode::KEY_F1),
-        NdkKeyCode::F2 => Some(LinuxKeyCode::KEY_F2),
-        NdkKeyCode::F3 => Some(LinuxKeyCode::KEY_F3),
-        NdkKeyCode::F4 => Some(LinuxKeyCode::KEY_F4),
-        NdkKeyCode::F5 => Some(LinuxKeyCode::KEY_F5),
-        NdkKeyCode::F6 => Some(LinuxKeyCode::KEY_F6),
-        NdkKeyCode::F7 => Some(LinuxKeyCode::KEY_F7),
-        NdkKeyCode::F8 => Some(LinuxKeyCode::KEY_F8),
-        NdkKeyCode::F9 => Some(LinuxKeyCode::KEY_F9),
-        NdkKeyCode::F10 => Some(LinuxKeyCode::KEY_F10),
-        NdkKeyCode::F11 => Some(LinuxKeyCode::KEY_F11),
-        NdkKeyCode::F12 => Some(LinuxKeyCode::KEY_F12),
+        android_rs::AKEYCODE_F1 => Some(LinuxKeyCode::KEY_F1),
+        android_rs::AKEYCODE_F2 => Some(LinuxKeyCode::KEY_F2),
+        android_rs::AKEYCODE_F3 => Some(LinuxKeyCode::KEY_F3),
+        android_rs::AKEYCODE_F4 => Some(LinuxKeyCode::KEY_F4),
+        android_rs::AKEYCODE_F5 => Some(LinuxKeyCode::KEY_F5),
+        android_rs::AKEYCODE_F6 => Some(LinuxKeyCode::KEY_F6),
+        android_rs::AKEYCODE_F7 => Some(LinuxKeyCode::KEY_F7),
+        android_rs::AKEYCODE_F8 => Some(LinuxKeyCode::KEY_F8),
+        android_rs::AKEYCODE_F9 => Some(LinuxKeyCode::KEY_F9),
+        android_rs::AKEYCODE_F10 => Some(LinuxKeyCode::KEY_F10),
+        android_rs::AKEYCODE_F11 => Some(LinuxKeyCode::KEY_F11),
+        android_rs::AKEYCODE_F12 => Some(LinuxKeyCode::KEY_F12),
 
         // --- Punctuation ---
-        NdkKeyCode::Minus => Some(LinuxKeyCode::KEY_MINUS),
-        NdkKeyCode::Equals => Some(LinuxKeyCode::KEY_EQUAL),
-        NdkKeyCode::LeftBracket => Some(LinuxKeyCode::KEY_LEFTBRACE),
-        NdkKeyCode::RightBracket => Some(LinuxKeyCode::KEY_RIGHTBRACE),
-        NdkKeyCode::Backslash => Some(LinuxKeyCode::KEY_BACKSLASH),
-        NdkKeyCode::Semicolon => Some(LinuxKeyCode::KEY_SEMICOLON),
-        NdkKeyCode::Apostrophe => Some(LinuxKeyCode::KEY_APOSTROPHE),
-        NdkKeyCode::Slash => Some(LinuxKeyCode::KEY_SLASH),
-        NdkKeyCode::Comma => Some(LinuxKeyCode::KEY_COMMA),
-        NdkKeyCode::Period => Some(LinuxKeyCode::KEY_DOT),
-        NdkKeyCode::Grave => Some(LinuxKeyCode::KEY_GRAVE),
+        android_rs::AKEYCODE_MINUS => Some(LinuxKeyCode::KEY_MINUS),
+        android_rs::AKEYCODE_EQUALS => Some(LinuxKeyCode::KEY_EQUAL),
+        android_rs::AKEYCODE_LEFT_BRACKET => Some(LinuxKeyCode::KEY_LEFTBRACE),
+        android_rs::AKEYCODE_RIGHT_BRACKET => Some(LinuxKeyCode::KEY_RIGHTBRACE),
+        android_rs::AKEYCODE_BACKSLASH => Some(LinuxKeyCode::KEY_BACKSLASH),
+        android_rs::AKEYCODE_SEMICOLON => Some(LinuxKeyCode::KEY_SEMICOLON),
+        android_rs::AKEYCODE_APOSTROPHE => Some(LinuxKeyCode::KEY_APOSTROPHE),
+        android_rs::AKEYCODE_SLASH => Some(LinuxKeyCode::KEY_SLASH),
+        android_rs::AKEYCODE_COMMA => Some(LinuxKeyCode::KEY_COMMA),
+        android_rs::AKEYCODE_PERIOD => Some(LinuxKeyCode::KEY_DOT),
+        android_rs::AKEYCODE_GRAVE => Some(LinuxKeyCode::KEY_GRAVE),
 
         // --- Numpad ---
-        NdkKeyCode::Numpad0 => Some(LinuxKeyCode::KEY_KP0),
-        NdkKeyCode::Numpad1 => Some(LinuxKeyCode::KEY_KP1),
-        NdkKeyCode::Numpad2 => Some(LinuxKeyCode::KEY_KP2),
-        NdkKeyCode::Numpad3 => Some(LinuxKeyCode::KEY_KP3),
-        NdkKeyCode::Numpad4 => Some(LinuxKeyCode::KEY_KP4),
-        NdkKeyCode::Numpad5 => Some(LinuxKeyCode::KEY_KP5),
-        NdkKeyCode::Numpad6 => Some(LinuxKeyCode::KEY_KP6),
-        NdkKeyCode::Numpad7 => Some(LinuxKeyCode::KEY_KP7),
-        NdkKeyCode::Numpad8 => Some(LinuxKeyCode::KEY_KP8),
-        NdkKeyCode::Numpad9 => Some(LinuxKeyCode::KEY_KP9),
-        NdkKeyCode::NumpadDivide => Some(LinuxKeyCode::KEY_KPSLASH),
-        NdkKeyCode::NumpadMultiply => Some(LinuxKeyCode::KEY_KPASTERISK),
-        NdkKeyCode::NumpadSubtract => Some(LinuxKeyCode::KEY_KPMINUS),
-        NdkKeyCode::NumpadAdd => Some(LinuxKeyCode::KEY_KPPLUS),
-        NdkKeyCode::NumpadDot => Some(LinuxKeyCode::KEY_KPDOT),
-        NdkKeyCode::NumpadEnter => Some(LinuxKeyCode::KEY_KPENTER),
-        NdkKeyCode::NumLock => Some(LinuxKeyCode::KEY_NUMLOCK),
+        android_rs::AKEYCODE_NUMPAD_0 => Some(LinuxKeyCode::KEY_KP0),
+        android_rs::AKEYCODE_NUMPAD_1 => Some(LinuxKeyCode::KEY_KP1),
+        android_rs::AKEYCODE_NUMPAD_2 => Some(LinuxKeyCode::KEY_KP2),
+        android_rs::AKEYCODE_NUMPAD_3 => Some(LinuxKeyCode::KEY_KP3),
+        android_rs::AKEYCODE_NUMPAD_4 => Some(LinuxKeyCode::KEY_KP4),
+        android_rs::AKEYCODE_NUMPAD_5 => Some(LinuxKeyCode::KEY_KP5),
+        android_rs::AKEYCODE_NUMPAD_6 => Some(LinuxKeyCode::KEY_KP6),
+        android_rs::AKEYCODE_NUMPAD_7 => Some(LinuxKeyCode::KEY_KP7),
+        android_rs::AKEYCODE_NUMPAD_8 => Some(LinuxKeyCode::KEY_KP8),
+        android_rs::AKEYCODE_NUMPAD_9 => Some(LinuxKeyCode::KEY_KP9),
+        android_rs::AKEYCODE_NUMPAD_DIVIDE => Some(LinuxKeyCode::KEY_KPSLASH),
+        android_rs::AKEYCODE_NUMPAD_MULTIPLY => Some(LinuxKeyCode::KEY_KPASTERISK),
+        android_rs::AKEYCODE_NUMPAD_SUBTRACT => Some(LinuxKeyCode::KEY_KPMINUS),
+        android_rs::AKEYCODE_NUMPAD_ADD => Some(LinuxKeyCode::KEY_KPPLUS),
+        android_rs::AKEYCODE_NUMPAD_DOT => Some(LinuxKeyCode::KEY_KPDOT),
+        android_rs::AKEYCODE_NUMPAD_ENTER => Some(LinuxKeyCode::KEY_KPENTER),
+        android_rs::AKEYCODE_NUM_LOCK => Some(LinuxKeyCode::KEY_NUMLOCK),
 
         // --- Android Specials mapped to Linux Standards ---
-        NdkKeyCode::Back => Some(LinuxKeyCode::KEY_BACK),
-        NdkKeyCode::Home => Some(LinuxKeyCode::KEY_HOMEPAGE),
-        NdkKeyCode::Menu => Some(LinuxKeyCode::KEY_MENU),
-        NdkKeyCode::Search => Some(LinuxKeyCode::KEY_SEARCH),
-        NdkKeyCode::AppSwitch => None, // Map 'Recents' to a programmable key
+        android_rs::AKEYCODE_BACK => Some(LinuxKeyCode::KEY_BACK),
+        android_rs::AKEYCODE_HOME => Some(LinuxKeyCode::KEY_HOMEPAGE),
+        android_rs::AKEYCODE_MENU => Some(LinuxKeyCode::KEY_MENU),
+        android_rs::AKEYCODE_SEARCH => Some(LinuxKeyCode::KEY_SEARCH),
+        android_rs::AKEYCODE_APP_SWITCH => None, // Map 'Recents' to a programmable key
 
         // --- Media Keys ---
-        NdkKeyCode::VolumeUp => Some(LinuxKeyCode::KEY_VOLUMEUP),
-        NdkKeyCode::VolumeDown => Some(LinuxKeyCode::KEY_VOLUMEDOWN),
-        NdkKeyCode::VolumeMute => Some(LinuxKeyCode::KEY_MUTE),
-        NdkKeyCode::MediaPlayPause => Some(LinuxKeyCode::KEY_PLAYPAUSE),
-        NdkKeyCode::MediaStop => Some(LinuxKeyCode::KEY_STOP),
-        NdkKeyCode::MediaNext => Some(LinuxKeyCode::KEY_NEXTSONG),
-        NdkKeyCode::MediaPrevious => Some(LinuxKeyCode::KEY_PREVIOUSSONG),
+        android_rs::AKEYCODE_VOLUME_UP => Some(LinuxKeyCode::KEY_VOLUMEUP),
+        android_rs::AKEYCODE_VOLUME_DOWN => Some(LinuxKeyCode::KEY_VOLUMEDOWN),
+        android_rs::AKEYCODE_VOLUME_MUTE => Some(LinuxKeyCode::KEY_MUTE),
+        android_rs::AKEYCODE_MEDIA_PLAY_PAUSE => Some(LinuxKeyCode::KEY_PLAYPAUSE),
+        android_rs::AKEYCODE_MEDIA_STOP => Some(LinuxKeyCode::KEY_STOP),
+        android_rs::AKEYCODE_MEDIA_NEXT => Some(LinuxKeyCode::KEY_NEXTSONG),
+        android_rs::AKEYCODE_MEDIA_PREVIOUS => Some(LinuxKeyCode::KEY_PREVIOUSSONG),
 
         // Catch-all
         _ => None,
     }
 }
 
-fn is_modifier_key(key: NdkKeyCode) -> bool {
-    return key == NdkKeyCode::ShiftLeft
-        || key == NdkKeyCode::ShiftRight
-        || key == NdkKeyCode::CtrlLeft
-        || key == NdkKeyCode::CtrlRight
-        || key == NdkKeyCode::AltLeft
-        || key == NdkKeyCode::AltRight
-        || key == NdkKeyCode::MetaLeft
-        || key == NdkKeyCode::MetaRight
-        || key == NdkKeyCode::CapsLock
-        || key == NdkKeyCode::Escape;
-}
-
 pub fn mouse_symbol_map() -> Vec<BitToValue<WlHostMouseButton>> {
-    let primary = ndk_sys::AMOTION_EVENT_BUTTON_PRIMARY.trailing_zeros();
-    let secondary = ndk_sys::AMOTION_EVENT_BUTTON_SECONDARY.trailing_zeros();
-    let tertiary = ndk_sys::AMOTION_EVENT_BUTTON_TERTIARY.trailing_zeros();
-    let back = ndk_sys::AMOTION_EVENT_BUTTON_BACK.trailing_zeros();
-    let forward = ndk_sys::AMOTION_EVENT_BUTTON_FORWARD.trailing_zeros();
+    let primary = (android_rs::AMOTION_EVENT_BUTTON_PRIMARY as u32).trailing_zeros();
+    let secondary = (android_rs::AMOTION_EVENT_BUTTON_SECONDARY as u32).trailing_zeros();
+    let tertiary = (android_rs::AMOTION_EVENT_BUTTON_TERTIARY as u32).trailing_zeros();
+    let back = (android_rs::AMOTION_EVENT_BUTTON_BACK as u32).trailing_zeros();
+    let forward = (android_rs::AMOTION_EVENT_BUTTON_FORWARD as u32).trailing_zeros();
 
     // Build the bitmask mapper for the mouse buttons
     vec![
