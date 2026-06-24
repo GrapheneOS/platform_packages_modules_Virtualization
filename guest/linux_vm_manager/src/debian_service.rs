@@ -26,7 +26,6 @@ use debian_aidl_interface::{
 };
 use log::{debug, error, info, warn};
 use std::future::Future;
-use std::io::{BufRead, BufReader};
 use tokio::runtime::Runtime;
 
 const VMADDR_PORT_ANY: u32 = u32::MAX;
@@ -55,18 +54,42 @@ fn constant_time_compare(a: &str, b: &str) -> bool {
     result == 0
 }
 
-fn verify_sftp_token<R: BufRead>(reader: &mut R, expected_token: &str) -> bool {
-    let mut incoming_token = String::new();
-    if let Err(e) = reader.read_line(&mut incoming_token) {
-        error!("Failed to read SFTP token: {e:?}");
-        return false;
+fn verify_sftp_token<R: std::io::Read>(reader: &mut R, expected_token: &str) -> bool {
+    let mut buf = Vec::new();
+    let mut byte = [0u8; 1];
+    // Simple security check to prevent a malicious OOM attack by sending an infinite stream
+    // of bytes without a newline. Standard UUID token is 36 bytes.
+    const MAX_TOKEN_LEN: usize = 128;
+    // We must read the token byte-by-byte to avoid over-reading data from the socket.
+    // Since the socket is passed to the SFTP server process afterwards, any buffered
+    // bytes in a user-space buffer (like BufReader) would be lost to the SFTP server.
+    loop {
+        match reader.read_exact(&mut byte) {
+            Ok(_) => {
+                if byte[0] == b'\n' {
+                    break;
+                }
+                if buf.len() >= MAX_TOKEN_LEN {
+                    error!("SFTP token exceeded maximum length of {MAX_TOKEN_LEN} bytes");
+                    return false;
+                }
+                buf.push(byte[0]);
+            }
+            Err(e) => {
+                error!("Failed to read SFTP token byte: {e:?}");
+                return false;
+            }
+        }
     }
-    let mut token_str = incoming_token.as_str();
-    if let Some(s) = token_str.strip_suffix('\n') {
-        token_str = s;
-    }
-    if let Some(s) = token_str.strip_suffix('\r') {
-        token_str = s;
+    let mut token_str = match String::from_utf8(buf) {
+        Ok(s) => s,
+        Err(e) => {
+            error!("Failed to parse token as UTF-8: {e:?}");
+            return false;
+        }
+    };
+    if token_str.ends_with('\r') {
+        token_str.pop();
     }
 
     if token_str.len() != expected_token.len() {
@@ -74,7 +97,7 @@ fn verify_sftp_token<R: BufRead>(reader: &mut R, expected_token: &str) -> bool {
         return false;
     }
 
-    constant_time_compare(token_str, expected_token)
+    constant_time_compare(&token_str, expected_token)
 }
 
 pub struct DebianService {
@@ -399,7 +422,7 @@ impl IDebianService for DebianService {
                         }
 
                         // Only allow clients that know the predetermined sftp token.
-                        let mut reader = BufReader::new(&s);
+                        let mut reader = &s;
                         if !verify_sftp_token(&mut reader, &sftp_token) {
                             warn!("Rejected SFTP connection: Invalid authentication token");
                             continue; // Drops socket, waits for next connection

@@ -79,6 +79,7 @@ android_app {
     static_libs: ["VmTerminalApp.impl"],
     jni_libs: [
         "libforwarder_host_jni",
+        "libsftp_client_jni",
     ] + select(release_flag("RELEASE_AVF_ENABLE_WAYLAND_BRIDGE"), {
         true: ["libwayland_android_bridge"],
         default: [],
@@ -139,6 +140,7 @@ android_test {
     ],
     jni_libs: [
         "libforwarder_host_jni",
+        "libsftp_client_jni",
     ],
     optimize: {
         // Resources reachable from AndroidManifest.xml are also shrunk for tests.

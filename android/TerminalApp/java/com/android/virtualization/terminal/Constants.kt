@@ -21,6 +21,7 @@ import android.os.SystemProperties
 public object Constants {
     const val TAG: String = "VmTerminalApp"
     const val PREFIX: String = "com.android.virtualization.terminal."
+    const val GUEST_DOCUMENTS_PROVIDER_AUTHORITY: String = "${PREFIX}guestdocuments"
 
     val IS_EMULATOR: Boolean =
         {
