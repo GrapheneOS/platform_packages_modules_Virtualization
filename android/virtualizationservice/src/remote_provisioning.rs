@@ -19,21 +19,17 @@ use android_hardware_security_rkp::aidl::android::hardware::security::keymint::{
     DeviceInfo::DeviceInfo,
     IRemotelyProvisionedComponent::{
         BnRemotelyProvisionedComponent, IRemotelyProvisionedComponent, STATUS_FAILED,
-        STATUS_INVALID_MAC, STATUS_REMOVED,
+        STATUS_REMOVED,
     },
     MacedPublicKey::MacedPublicKey,
     ProtectedData::ProtectedData,
     RpcHardwareInfo::{CURVE_NONE, MIN_SUPPORTED_NUM_KEYS_IN_CSR, RpcHardwareInfo},
 };
-use anyhow::Context;
 use avflog::LogResult;
-use binder::{
-    BinderFeatures, ExceptionCode, Interface, IntoBinderResult, Result as BinderResult, Status,
-    Strong,
-};
+use binder::{BinderFeatures, ExceptionCode, Interface, Result as BinderResult, Status, Strong};
 use hypervisor_props::is_protected_vm_supported;
 use rustutils::android::system_properties;
-use service_vm_comm::{RequestProcessingError, Response};
+use service_vm_comm::Response;
 
 /// Constructs a binder object that implements `IRemotelyProvisionedComponent`.
 pub(crate) fn new_binder() -> Strong<dyn IRemotelyProvisionedComponent> {
@@ -76,9 +72,15 @@ impl IRemotelyProvisionedComponent for AvfRemotelyProvisionedComponent {
             .with_log();
         }
         let res = rkpvm::generate_ecdsa_p256_key_pair()
-            .context("Failed to generate ECDSA P-256 key pair")
-            .with_log()
-            .or_service_specific_exception(STATUS_FAILED)?;
+            .map_err(|err| {
+                err.downcast::<Status>().unwrap_or_else(|err| {
+                    Status::new_service_specific_error_str(
+                        STATUS_FAILED,
+                        Some(format!("Failed to generate ECDSA P-256 key pair: {err:?}")),
+                    )
+                })
+            })
+            .with_log()?;
         match res {
             Response::GenerateEcdsaP256KeyPair(key_pair) => {
                 macedPublicKey.macedKey = key_pair.maced_public_key;
@@ -123,9 +125,15 @@ impl IRemotelyProvisionedComponent for AvfRemotelyProvisionedComponent {
                 .with_log();
         }
         let res = rkpvm::generate_certificate_request(keysToSign, challenge)
-            .context("Failed to generate certificate request")
-            .with_log()
-            .or_service_specific_exception(STATUS_FAILED)?;
+            .map_err(|err| {
+                err.downcast::<Status>().unwrap_or_else(|err| {
+                    Status::new_service_specific_error_str(
+                        STATUS_FAILED,
+                        Some(format!("Failed to generate certificate request: {err:?}")),
+                    )
+                })
+            })
+            .with_log()?;
         match res {
             Response::GenerateCertificateRequest(res) => Ok(res),
             _ => Err(to_service_specific_error(res)),
@@ -159,15 +167,10 @@ pub(crate) fn is_remote_attestation_supported() -> bool {
 
 pub(crate) fn to_service_specific_error(response: Response) -> Status {
     match response {
-        Response::Err(e) => match e {
-            RequestProcessingError::InvalidMac => {
-                Status::new_service_specific_error_str(STATUS_INVALID_MAC, Some(format!("{e}")))
-            }
-            _ => Status::new_service_specific_error_str(
-                STATUS_FAILED,
-                Some(format!("Failed to process request: {e}.")),
-            ),
-        },
+        Response::Err(e) => Status::new_service_specific_error_str(
+            e.to_rkp_service_specific_error_code(),
+            Some(format!("Failed to process request: {e}.")),
+        ),
         other => Status::new_service_specific_error_str(
             STATUS_FAILED,
             Some(format!("Incorrect response type: {other:?}")),

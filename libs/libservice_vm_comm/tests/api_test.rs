@@ -47,3 +47,23 @@ fn csr_cbor_serialization() {
 
     assert_eq!(expected_csr, deserialized_csr);
 }
+
+#[cfg(feature = "std")]
+#[test]
+fn test_to_rkp_service_specific_error_code() {
+    use android_hardware_security_rkp::aidl::android::hardware::security::keymint::IRemotelyProvisionedComponent;
+    use service_vm_comm::RequestProcessingError;
+
+    assert_eq!(
+        RequestProcessingError::InvalidMac.to_rkp_service_specific_error_code(),
+        IRemotelyProvisionedComponent::STATUS_INVALID_MAC
+    );
+    assert_eq!(
+        RequestProcessingError::InternalError.to_rkp_service_specific_error_code(),
+        IRemotelyProvisionedComponent::STATUS_FAILED
+    );
+    assert_eq!(
+        RequestProcessingError::CosetError.to_rkp_service_specific_error_code(),
+        IRemotelyProvisionedComponent::STATUS_FAILED
+    );
+}
