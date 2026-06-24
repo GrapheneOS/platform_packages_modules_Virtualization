@@ -19,10 +19,9 @@ use crate::renderer::vulkan::surface::resources::HostRendererSurfaceResources;
 use smithay::backend::renderer::Renderer;
 use vulkano::buffer::Subbuffer;
 use vulkano::command_buffer::{
-    AutoCommandBufferBuilder, CommandBufferSubmitInfo, PrimaryAutoCommandBuffer,
-    SemaphoreSubmitInfo, SubmitInfo,
+    AutoCommandBufferBuilder, PrimaryAutoCommandBuffer, SemaphoreSubmitInfo, SubmitInfo,
 };
-use vulkano::swapchain::{PresentInfo, SemaphorePresentInfo, Swapchain, SwapchainPresentInfo};
+use vulkano::swapchain::{PresentInfo, Swapchain, SwapchainPresentInfo};
 use vulkano::sync::{fence::Fence, semaphore::Semaphore};
 
 use std::sync::Arc;
@@ -83,17 +82,15 @@ impl HostRenderer {
             sem = Some(created.into());
         }
 
-        let cmd_submit_info = CommandBufferSubmitInfo::new(cmd_buffer.clone());
-
         let submit_info = SubmitInfo {
             wait_semaphores: sem_waits
                 .iter()
-                .map(|current_sem| SemaphoreSubmitInfo::new(current_sem.clone()))
+                .map(|current_sem| SemaphoreSubmitInfo::semaphore(current_sem.clone()))
                 .collect(),
-            command_buffers: vec![cmd_submit_info],
+            command_buffers: vec![cmd_buffer.clone()],
             signal_semaphores: match completion_sem {
                 true => {
-                    vec![SemaphoreSubmitInfo::new(sem.clone().unwrap())]
+                    vec![SemaphoreSubmitInfo::semaphore(sem.clone().unwrap())]
                 }
                 false => {
                     vec![]
@@ -107,17 +104,17 @@ impl HostRenderer {
         // Submit the command buffer
         unsafe {
             self.vk_queue.with(|mut guard| {
-                let submission_result = guard.submit(
-                    &submits,
+                let submission_result = guard.submit_unchecked(
+                    submits,
                     match completion_fence {
-                        true => fence.as_ref(),
+                        true => fence.clone(),
                         false => None,
                     },
                 );
 
                 match submission_result {
-                    Ok(value) => Ok((sem.clone(), fence.clone())),
-                    Err(err) => Err(RendererError::VulkanValidatedError(err)),
+                    Ok(()) => Ok((sem.clone(), fence.clone())),
+                    Err(err) => Err(RendererError::VulkanError(err)),
                 }
             })
         }
@@ -142,15 +139,14 @@ impl HostRenderer {
         self.vk_queue.with(|mut guard| {
             let swapchain_present =
                 SwapchainPresentInfo::swapchain_image_index(swapchain.clone(), image_index);
-            let semaphore_present = SemaphorePresentInfo::new(wait_semaphore.clone());
 
             let present_info = PresentInfo {
-                wait_semaphores: vec![semaphore_present],
+                wait_semaphores: vec![wait_semaphore.clone()],
                 swapchain_infos: vec![swapchain_present],
                 ..Default::default()
             };
 
-            let present_result = unsafe { guard.present(&present_info) }?;
+            let present_result = unsafe { guard.present_unchecked(present_info) }?;
 
             let first = present_result.last();
             if let Some(actual_present_result) = first {
@@ -198,7 +194,7 @@ impl HostRenderer {
     ) -> Result<Arc<PrimaryAutoCommandBuffer>, RendererError> {
         // We have some updates to issue, use this command buffer to do so
         let mut cmd_builder = AutoCommandBufferBuilder::primary(
-            self.vk_cmd_buffer_allocator.clone(),
+            &*self.vk_cmd_buffer_allocator,
             self.present_queue_family(),
             vulkano::command_buffer::CommandBufferUsage::OneTimeSubmit,
         )?;
@@ -229,8 +225,8 @@ impl HostRenderer {
 
         // Build the command buffer for updates and submit
         match cmd_builder.build() {
-            Ok(cmd_buffer) => Ok(cmd_buffer),
-            Err(err) => Err(RendererError::VulkanValidatedError(err)),
+            Ok(cmd_buffer) => Ok(Arc::new(cmd_buffer)),
+            Err(err) => Err(RendererError::VulkanValidationError(err.to_string())),
         }
     }
 }

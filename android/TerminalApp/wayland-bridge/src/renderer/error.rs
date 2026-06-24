@@ -12,9 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 use thiserror::Error;
-use vulkano::ValidationError;
-use vulkano::buffer::AllocateBufferError;
-use vulkano::image::AllocateImageError;
 
 #[derive(Error, Debug)]
 pub enum RendererError {
@@ -24,14 +21,20 @@ pub enum RendererError {
     LibraryLoadError(#[from] vulkano::LoadingError),
     #[error("Vulkan error: {0}")]
     VulkanError(#[from] vulkano::VulkanError),
-    #[error("Vulkan error: {0}")]
-    VulkanValidatedError(#[from] vulkano::Validated<vulkano::VulkanError>),
     #[error("Vulkan validation error: {0}")]
-    VulkanValidationError(#[from] Box<ValidationError>),
-    #[error("Buffer allocation error: {0}")]
-    BufferAllocationError(#[from] vulkano::Validated<AllocateBufferError>),
-    #[error("Image allocation error: {0}")]
-    ImageAllocationError(#[from] vulkano::Validated<AllocateImageError>),
+    VulkanValidationError(String),
+    #[error("Vulkan image error: {0}")]
+    Image(#[from] vulkano::image::ImageError),
+    #[error("Vulkan fence error: {0}")]
+    Fence(#[from] vulkano::sync::fence::FenceError),
+    #[error("Vulkan semaphore error: {0}")]
+    Semaphore(#[from] vulkano::sync::semaphore::SemaphoreError),
+    #[error("Vulkan command buffer begin error: {0}")]
+    CommandBufferBegin(#[from] vulkano::command_buffer::CommandBufferBeginError),
+    #[error("Vulkan clear error: {0}")]
+    Clear(#[from] vulkano::command_buffer::ClearError),
+    #[error("Vulkan allocation creation error: {0}")]
+    AllocationCreation(#[from] vulkano::memory::allocator::AllocationCreationError),
     #[error("GPU Device Lost")]
     DeviceLost,
     #[error("Out of Graphics Memory")]

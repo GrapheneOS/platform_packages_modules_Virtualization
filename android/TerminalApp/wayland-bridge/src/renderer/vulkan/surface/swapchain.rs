@@ -19,17 +19,12 @@ use vulkano::command_buffer::{AutoCommandBufferBuilder, PrimaryAutoCommandBuffer
 use vulkano::device::{Device, physical::PhysicalDevice};
 use vulkano::format::Format;
 use vulkano::image::{
-    Image, ImageUsage,
+    ImageUsage, SwapchainImage,
     view::{ImageView, ImageViewCreateInfo},
 };
 use vulkano::pipeline::graphics::viewport::Viewport;
-use vulkano::render_pass::{
-    Framebuffer, FramebufferCreateFlags, FramebufferCreateInfo, RenderPass,
-};
-use vulkano::swapchain::{
-    AcquireNextImageInfo, ColorSpace, Surface, SurfaceInfo, Swapchain, SwapchainCreateFlags,
-    SwapchainCreateInfo,
-};
+use vulkano::render_pass::{Framebuffer, FramebufferCreateInfo, RenderPass};
+use vulkano::swapchain::{ColorSpace, Surface, SurfaceInfo, Swapchain, SwapchainCreateInfo};
 use vulkano::sync::fence::Fence;
 
 use crate::renderer::error::RendererError;
@@ -67,8 +62,8 @@ pub struct HostRendererSwapchain {
     vk_logical_device: Arc<Device>,
     vk_surface: Option<Arc<Surface>>,
     vk_swapchain: Option<Arc<Swapchain>>,
-    vk_swapchain_images: Option<Vec<Arc<Image>>>,
-    vk_swapchain_image_views: Option<Vec<Arc<ImageView>>>,
+    vk_swapchain_images: Option<Vec<Arc<SwapchainImage>>>,
+    vk_swapchain_image_views: Option<Vec<Arc<ImageView<SwapchainImage>>>>,
     vk_swapchain_framebuffers: Option<Vec<Arc<Framebuffer>>>,
     swapchain_format_colorspace: (Format, ColorSpace),
     render_pass: Option<Arc<RenderPass>>,
@@ -114,7 +109,9 @@ impl HostRendererSwapchain {
         log::trace!("New Swapchain: surface: {:?} fmt/colorspace: {:?}", surface, selected_format);
 
         // Ensure that we can meet the max_present_queue_depth constraint
-        let capabilities = device.surface_capabilities(&surface.clone(), SurfaceInfo::default())?;
+        let capabilities = device
+            .surface_capabilities(&surface.clone(), SurfaceInfo::default())
+            .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
 
         let min_image_count = capabilities.min_image_count;
         let max_image_count = capabilities.max_image_count.unwrap_or(128);
@@ -197,12 +194,13 @@ impl HostRendererSwapchain {
     ) -> Result<(), RendererError> {
         let swapchain_extent = self.vk_swapchain.as_ref().unwrap().image_extent();
         let viewport = Viewport {
-            extent: [swapchain_extent[0] as f32, swapchain_extent[1] as f32],
-            ..Default::default()
+            origin: [0.0, 0.0],
+            dimensions: [swapchain_extent[0] as f32, swapchain_extent[1] as f32],
+            depth_range: 0.0..1.0,
         };
 
         // Set the viewport to the swapchain extent on the supplied command buffer
-        let _result = cmd_builder.set_viewport(0, smallvec![viewport])?;
+        cmd_builder.set_viewport(0, [viewport]);
         Ok(())
     }
 
@@ -245,7 +243,7 @@ impl HostRendererSwapchain {
     pub fn get_swapchain_image_at_index(
         &self,
         index: u32,
-    ) -> (Arc<Image>, Arc<Framebuffer>, Arc<Fence>) {
+    ) -> (Arc<SwapchainImage>, Arc<Framebuffer>, Arc<Fence>) {
         let image_index = index as usize;
 
         let image = self.vk_swapchain_images.as_ref().unwrap().get(image_index).unwrap();
@@ -345,17 +343,18 @@ impl HostRendererSwapchain {
 
             unsafe {
                 // Try to acquire the image
-                let acquired = self.vk_swapchain.as_ref().unwrap().acquire_next_image(
-                    &AcquireNextImageInfo {
-                        timeout: Some(Duration::from_secs(0)),
-                        semaphore: None,
-                        fence: Some(wrapped_fence.clone()),
-                        ..Default::default()
-                    },
-                )?;
+                let acquired = vulkano::swapchain::acquire_next_image_raw(
+                    self.vk_swapchain.as_ref().unwrap().as_ref(),
+                    Some(Duration::from_secs(0)),
+                    None,
+                    Some(wrapped_fence.as_ref()),
+                )
+                .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
 
                 // Wait for the fence (a small amount of time)
-                let _wait = wrapped_fence.wait(Some(Duration::from_millis(2)))?;
+                let _wait = wrapped_fence
+                    .wait(Some(Duration::from_millis(2)))
+                    .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
 
                 // Add the image index + fence pair to the vectors
                 self.vk_images_queue.push_back(acquired.image_index);
@@ -374,11 +373,12 @@ impl HostRendererSwapchain {
     fn create_image_views(&mut self) -> Result<(), RendererError> {
         // Creates the image views for the images
         let images = self.vk_swapchain_images.as_ref().unwrap();
-        let mut views: Vec<Arc<ImageView>> = vec![];
+        let mut views: Vec<Arc<ImageView<SwapchainImage>>> = vec![];
 
         for image in images {
             let img_view_create_info = ImageViewCreateInfo::from_image(image.as_ref());
-            let view = ImageView::new(image.clone(), img_view_create_info)?;
+            let view = ImageView::new(image.clone(), img_view_create_info)
+                .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
 
             views.push(view);
         }
@@ -406,7 +406,6 @@ impl HostRendererSwapchain {
         if fb_recreate {
             for view in views {
                 let fb_create_info = FramebufferCreateInfo {
-                    flags: FramebufferCreateFlags::empty(),
                     attachments: vec![view.clone()],
                     // Grab it from the image view
                     extent: [0, 0],
@@ -414,7 +413,8 @@ impl HostRendererSwapchain {
                     ..Default::default()
                 };
 
-                let framebuffer = Framebuffer::new(render_pass.clone(), fb_create_info)?;
+                let framebuffer = Framebuffer::new(render_pass.clone(), fb_create_info)
+                    .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
 
                 framebuffers.push(framebuffer);
             }
@@ -430,8 +430,9 @@ impl HostRendererSwapchain {
         physical_device: Arc<PhysicalDevice>,
         surface: Arc<Surface>,
     ) -> Result<(Format, ColorSpace), RendererError> {
-        let swapchain_format_list =
-            physical_device.surface_formats(&surface, SurfaceInfo::default())?;
+        let swapchain_format_list = physical_device
+            .surface_formats(&surface, SurfaceInfo::default())
+            .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
 
         let position = swapchain_format_list.iter().position(|swapchain_format| {
             swapchain_format.1 == ColorSpace::SrgbNonLinear
@@ -441,8 +442,9 @@ impl HostRendererSwapchain {
         let index = position.ok_or(RendererError::GenericFailure(
             "Could not find suitable swapchain format".into(),
         ))?;
-        let capabilities =
-            physical_device.surface_capabilities(&surface, SurfaceInfo::default())?;
+        let capabilities = physical_device
+            .surface_capabilities(&surface, SurfaceInfo::default())
+            .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
 
         log::trace!("swapchain capabilities: {:?}", capabilities);
 
@@ -512,9 +514,8 @@ impl HostRendererSwapchain {
 
     fn create_info_for_swapchain(&self, width: i32, height: i32) -> SwapchainCreateInfo {
         SwapchainCreateInfo {
-            flags: SwapchainCreateFlags::empty(),
             min_image_count: self.vk_max_present_queue_depth,
-            image_format: self.swapchain_format_colorspace.0,
+            image_format: Some(self.swapchain_format_colorspace.0),
             image_array_layers: 1,
             image_color_space: self.swapchain_format_colorspace.1,
             image_extent: [width.try_into().unwrap(), height.try_into().unwrap()],
@@ -535,7 +536,9 @@ impl HostRendererSwapchain {
 
         match &self.vk_swapchain {
             Some(swapchain) => {
-                let recreate_info = swapchain.recreate(create_info)?;
+                let recreate_info = swapchain
+                    .recreate(create_info)
+                    .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
 
                 self.vk_swapchain = Some(recreate_info.0);
                 self.vk_swapchain_images = Some(recreate_info.1);
@@ -549,7 +552,8 @@ impl HostRendererSwapchain {
                     self.vk_logical_device.clone(),
                     self.vk_surface.clone().unwrap(),
                     create_info,
-                )?;
+                )
+                .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
 
                 self.vk_swapchain = Some(new_swapchain.0);
                 self.vk_swapchain_images = Some(new_swapchain.1);

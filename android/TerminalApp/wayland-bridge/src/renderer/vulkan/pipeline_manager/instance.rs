@@ -11,10 +11,8 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-use vulkano::buffer::BufferContents;
-
 #[repr(C)]
-#[derive(Debug, BufferContents, Clone, Copy)]
+#[derive(Debug, Clone, Copy, bytemuck::Zeroable, bytemuck::Pod)]
 pub struct RendererVkInstance {
     // ivec4 0
     pub position_x: i32, // x

@@ -15,9 +15,9 @@ use crate::messages::HostSurfaceId;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use vulkano::swapchain::{AcquireNextImageInfo, Swapchain};
+use vulkano::VulkanError;
+use vulkano::swapchain::Swapchain;
 use vulkano::sync::fence::Fence;
-use vulkano::{Validated, VulkanError};
 
 use crate::messages::{WlHostFenceCompletion, WlHostPollRequest};
 
@@ -254,7 +254,7 @@ where
                         false
                     }
                     Err(err) => {
-                        if err != VulkanError::Timeout {
+                        if err != vulkano::sync::fence::FenceError::Timeout {
                             panic!("Unknown error from fence poll pass {}", err);
                         }
                         true
@@ -275,20 +275,21 @@ where
     ) -> bool {
         if swapchain_list.len() > 0 {
             swapchain_list.retain(|swapchain_poll| {
-                let acquire_info = AcquireNextImageInfo {
-                    timeout: Some(Duration::from_secs(0)),
-                    semaphore: None,
-                    fence: Some(swapchain_poll.fence()),
-                    ..Default::default()
-                };
-
                 unsafe {
-                    let swapchain_result =
-                        swapchain_poll.swapchain().acquire_next_image(&acquire_info);
+                    let swapchain_result = vulkano::swapchain::acquire_next_image_raw(
+                        &swapchain_poll.swapchain(),
+                        Some(Duration::from_secs(0)),
+                        None,
+                        Some(swapchain_poll.fence().as_ref()),
+                    );
                     match swapchain_result {
                         Ok(acquired_image) => {
                             let image_index = acquired_image.image_index;
-                            log::trace!("Image acquired: {:?}", acquired_image);
+                            log::trace!(
+                                "Image acquired: index={}, suboptimal={}",
+                                acquired_image.image_index,
+                                acquired_image.suboptimal
+                            );
                             // Now that we have acquired a new image from the swapchain, move it to
                             // the fence list so it can be polled for actual release
                             fence_list.push_back(WlHostFencePoll::from_swapchain_poll(
@@ -308,39 +309,22 @@ where
                                 swapchain_poll.surface_id(),
                             );
                             match err {
-                                Validated::Error(vk_error) => {
-                                    if vk_error == VulkanError::OutOfDate {
-                                        log::error!("swapchain out of date!");
-                                        return false;
-                                    } else if vk_error != VulkanError::Timeout
-                                        && vk_error != VulkanError::NotReady
-                                    {
-                                        log::error!(
-                                            "Unknown error from swapchain poll pass {}",
-                                            vk_error
-                                        );
+                                vulkano::swapchain::AcquireError::OutOfDate => {
+                                    log::error!("swapchain out of date!");
+                                    return false;
+                                }
+                                vulkano::swapchain::AcquireError::Timeout => {
+                                    if swapchain_poll.has_timed_out() {
+                                        log::error!("Swapchain time out!");
+                                        // If we have timed out, we need to send an error as well
                                         self.proxy.completion(err_completion);
                                         return false;
-                                    } else {
-                                        if swapchain_poll.has_timed_out() {
-                                            log::error!("Swapchain time out!");
-                                            // If we have timed out, we need to send an error as
-                                            // well
-                                            self.proxy.completion(err_completion);
-                                            return false;
-                                        }
-                                        return true;
                                     }
+                                    return true;
                                 }
-                                Validated::ValidationError(validation_error) => {
-                                    log::error!("validation error:");
-                                    log::error!("context: {}", validation_error.context);
-                                    log::error!("problem: {}", validation_error.problem);
-                                    let completion = WlHostFenceCompletion::SwapchainImageReleased(
-                                        u32::MAX,
-                                        swapchain_poll.surface_id(),
-                                    );
-                                    self.proxy.completion(completion);
+                                _ => {
+                                    log::error!("Unknown error from swapchain poll pass {}", err);
+                                    self.proxy.completion(err_completion);
                                     return false;
                                 }
                             }

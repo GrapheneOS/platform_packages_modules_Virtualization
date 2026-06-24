@@ -15,6 +15,7 @@ use super::super::renderer::HostRenderer;
 use crate::renderer::error::RendererError;
 use crate::renderer::vulkan::surface::resources::HostRendererSurfaceResources;
 use crate::renderer::vulkan::toplevel_context::DelegateRendererToplevelContext;
+use vulkano::descriptor_set::DescriptorSetWithOffsets;
 
 impl HostRenderer {
     pub fn surface_draw(
@@ -34,27 +35,29 @@ impl HostRenderer {
         builder.bind_vertex_buffers(
             0,
             vec![self.vb_unit_square_as_bytes.clone(), instance.as_bytes().clone()],
-        )?;
+        );
 
         // Bind the descriptor set and the graphics pipeline
         builder.bind_descriptor_sets(
             vulkano::pipeline::PipelineBindPoint::Graphics,
             render_pass.gfx_pipeline_layout.clone(),
             0,
-            vec![descriptor_set.clone()],
-        )?;
+            DescriptorSetWithOffsets::new(descriptor_set, None),
+        );
 
         // We may also need to fix the swapchain surfaces to have an alpha channel
         // as well.
         if !surface_alpha {
-            builder.bind_pipeline_graphics(render_pass.gfx_pipeline.clone())?;
+            builder.bind_pipeline_graphics(render_pass.gfx_pipeline.clone());
         } else {
-            builder.bind_pipeline_graphics(render_pass.alpha_gfx_pipeline.clone())?;
+            builder.bind_pipeline_graphics(render_pass.alpha_gfx_pipeline.clone());
         }
 
         // Record the draw, a single instance
         unsafe {
-            builder.draw(self.vb_unit_square.len().try_into()?, 1, 0, 0)?;
+            builder
+                .draw(self.vb_unit_square.len().try_into()?, 1, 0, 0)
+                .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
         }
 
         // Acquire the surface dependencies IF requested

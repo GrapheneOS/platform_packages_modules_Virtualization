@@ -134,16 +134,18 @@ impl WlHostApplication {
         };
 
         let children = renderer_child_surfaces;
-        let parent_renderer_resources = {
+        let parent_uniform_buffer = {
             let parent = self.surface_id_map.get(&id).unwrap();
 
-            &parent.surface_resources
+            parent.surface_resources.uniform_buffer()
         };
 
         for child in children {
             log::trace!("renderer_reparent of {} onto {}", child, id);
-            if let Some(child_surface) = self.surface_id_map.get(&child) {
-                child_surface.surface_resources.set_as_toplevel_surface(parent_renderer_resources);
+            if let Some(child_surface) = self.surface_id_map.get_mut(&child) {
+                child_surface
+                    .surface_resources
+                    .set_as_toplevel_surface(parent_uniform_buffer.clone());
             } else {
                 // This can happen in the case of popups, so we need to gracefully handle this case
             }

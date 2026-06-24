@@ -11,17 +11,19 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-use vulkano::buffer::BufferContents;
+use bytemuck::{AnyBitPattern, Zeroable};
 
 // These need to be tightly packed
 #[repr(C)]
-#[derive(Debug, BufferContents)]
+#[derive(Debug, Clone, Copy, AnyBitPattern, Default)]
 pub struct RendererVertex {
     position_x: f32,
     position_y: f32,
     u_index: u32,
     v_index: u32,
 }
+
+vulkano::impl_vertex!(RendererVertex, position_x, position_y, u_index, v_index);
 
 // Unit square geometry, a triangle fan that covers the entire normalized device coordinate space
 // It is scaled and translated by the vertex shader based on input parameters, see the pipeline

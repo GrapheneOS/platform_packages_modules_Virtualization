@@ -11,17 +11,28 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+use parking_lot::Mutex;
 use vulkano::buffer::{Buffer, BufferCreateFlags, BufferCreateInfo, BufferUsage, Subbuffer};
 use vulkano::command_buffer::PrimaryAutoCommandBuffer;
-use vulkano::descriptor_set::DescriptorSet;
+use vulkano::descriptor_set::allocator::StandardDescriptorSetAllocator;
+use vulkano::descriptor_set::layout::DescriptorSetLayout;
+use vulkano::descriptor_set::{DescriptorSet, WriteDescriptorSet};
+use vulkano::image::{
+    ImageAccess,
+    view::{ImageView, ImageViewAbstract},
+};
 use vulkano::memory::allocator::AllocationCreateInfo;
+use vulkano::sampler::Sampler;
 use vulkano::sync::{fence::Fence, semaphore::Semaphore};
 
 use std::fmt::Debug;
 use std::sync::Arc;
 
 use crate::renderer::error::RendererError;
-use crate::renderer::vulkan::pipeline_manager::descriptor_set::RendererDescriptorUpdate;
+use crate::renderer::vulkan::pipeline_manager::pipeline_manager::{
+    DESCRIPTOR_SET_INDEX_RENDERER_UNIFORM, DESCRIPTOR_SET_INDEX_RENDERER_WINDOW_IMAGE,
+    DESCRIPTOR_SET_INDEX_RENDERER_WINDOW_IMAGE_SAMPLER,
+};
 use crate::renderer::vulkan::renderer::HostRenderer;
 use crate::renderer::vulkan::surface::backing_store::DelegateRendererBackingStore;
 use crate::renderer::vulkan::toplevel_context::DelegateRendererToplevelContext;
@@ -31,9 +42,18 @@ use super::super::pipeline_manager::instance::RendererVkInstance;
 use super::super::pipeline_manager::uniform::RendererVkUniform;
 
 pub struct HostRendererSurfaceResources {
-    pub(in crate::renderer) vk_descriptor: Arc<DescriptorSet>,
+    pub(in crate::renderer) vk_descriptor: Arc<dyn DescriptorSet>,
     pub(in crate::renderer) vk_instance_buffer: Subbuffer<RendererVkInstance>,
     pub(in crate::renderer) vk_uniform_buffer: Subbuffer<RendererVkUniform>,
+
+    // Active resources currently bound in vk_descriptor
+    pub(in crate::renderer) current_uniform_buffer: Mutex<Subbuffer<RendererVkUniform>>,
+    pub(in crate::renderer) current_window_image: Mutex<Option<Arc<dyn ImageViewAbstract>>>,
+
+    // Allocator references to recreate descriptor sets
+    pub(in crate::renderer) descriptor_set_allocator: Arc<StandardDescriptorSetAllocator>,
+    pub(in crate::renderer) main_descriptor_set_layout: Arc<DescriptorSetLayout>,
+    pub(in crate::renderer) main_sampler: Arc<Sampler>,
 
     // A helper class for managing uniform/instance buffer updates
     // during the operation of the Wayland bridge
@@ -75,7 +95,7 @@ impl Debug for HostRendererSurfaceResources {
 }
 
 impl HostRendererSurfaceResources {
-    pub fn descriptor_set(&self) -> Arc<DescriptorSet> {
+    pub fn descriptor_set(&self) -> Arc<dyn DescriptorSet> {
         self.vk_descriptor.clone()
     }
 
@@ -103,20 +123,57 @@ impl HostRendererSurfaceResources {
         self.vk_uniform_host_updatable.get()
     }
 
-    pub fn set_as_toplevel_surface(&self, toplevel_resources: &HostRendererSurfaceResources) {
-        let toplevel_uniform = toplevel_resources.uniform_buffer();
-        let update = RendererDescriptorUpdate::new(None, Some(toplevel_uniform));
+    fn update_descriptor_set(
+        &mut self,
+        image_update: Option<Arc<dyn ImageViewAbstract>>,
+        uniform_update: Option<Subbuffer<RendererVkUniform>>,
+    ) {
+        let mut current_image = self.current_window_image.lock();
+        let mut current_uniform = self.current_uniform_buffer.lock();
 
-        // Update the toplevel pointer of the descriptor set, the toplevel parent
-        RendererDescriptorUpdate::update_descriptor_set(self.vk_descriptor.clone(), update);
+        if let Some(image) = image_update {
+            *current_image = Some(image);
+        }
+        if let Some(uniform) = uniform_update {
+            *current_uniform = uniform;
+        }
+
+        let mut writes = vec![
+            WriteDescriptorSet::sampler(
+                DESCRIPTOR_SET_INDEX_RENDERER_WINDOW_IMAGE_SAMPLER,
+                self.main_sampler.clone(),
+            ),
+            WriteDescriptorSet::buffer(
+                DESCRIPTOR_SET_INDEX_RENDERER_UNIFORM,
+                current_uniform.clone(),
+            ),
+        ];
+
+        if let Some(image) = &*current_image {
+            writes.push(WriteDescriptorSet::image_view(
+                DESCRIPTOR_SET_INDEX_RENDERER_WINDOW_IMAGE,
+                image.clone(),
+            ));
+        }
+
+        let new_set = vulkano::descriptor_set::PersistentDescriptorSet::new(
+            &*self.descriptor_set_allocator,
+            self.main_descriptor_set_layout.clone(),
+            writes,
+        )
+        .expect("Failed to recreate descriptor set");
+
+        self.vk_descriptor = new_set;
     }
 
-    pub fn set_backing_store_image(&self, backing_store: &DelegateRendererBackingStore) {
-        let image = backing_store.image().0.clone();
-        let update = RendererDescriptorUpdate::new(Some(image), None);
+    pub fn set_as_toplevel_surface(&mut self, toplevel_uniform: Subbuffer<RendererVkUniform>) {
+        self.update_descriptor_set(None, Some(toplevel_uniform));
+    }
 
-        // Update the backing store image view in the descriptor set
-        RendererDescriptorUpdate::update_descriptor_set(self.vk_descriptor.clone(), update);
+    pub fn set_backing_store_image(&mut self, backing_store: &DelegateRendererBackingStore) {
+        let image = backing_store.image().0.clone();
+        let image_dyn: Arc<dyn ImageViewAbstract> = image;
+        self.update_descriptor_set(Some(image_dyn), None);
     }
 
     pub fn add_dependency(
@@ -179,10 +236,11 @@ impl HostRenderer {
         let instance_allocation_info = AllocationCreateInfo { ..Default::default() };
 
         let instance_buffer = Buffer::new_sized::<RendererVkInstance>(
-            self.vk_allocator.clone(),
+            &*self.vk_allocator,
             instance_buffer_create_info,
             instance_allocation_info,
-        )?;
+        )
+        .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
 
         let uniform_buffer_create_info = BufferCreateInfo {
             flags: BufferCreateFlags::empty(),
@@ -194,23 +252,24 @@ impl HostRenderer {
         let uniform_allocation_info = AllocationCreateInfo { ..Default::default() };
 
         let uniform_buffer = Buffer::new_sized::<RendererVkUniform>(
-            self.vk_allocator.clone(),
+            &*self.vk_allocator,
             uniform_buffer_create_info,
             uniform_allocation_info,
-        )?;
+        )
+        .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
 
-        // The sampler has already been written to the descriptor set
-        let descriptor_set = self.pipeline_manager.create_descriptor_set_for_surface()?;
-
-        // By default, put OUR uniform buffer in. However, these are dynamic and will point
-        // to the uniform buffer of the toplevel we are to be rendered into.
-        let descriptor_update = RendererDescriptorUpdate::new(None, Some(uniform_buffer.clone()));
-        RendererDescriptorUpdate::update_descriptor_set(descriptor_set.clone(), descriptor_update);
+        let descriptor_set =
+            self.pipeline_manager.create_descriptor_set(None, Some(uniform_buffer.clone()))?;
 
         Ok(HostRendererSurfaceResources {
             vk_descriptor: descriptor_set,
             vk_instance_buffer: instance_buffer,
-            vk_uniform_buffer: uniform_buffer,
+            vk_uniform_buffer: uniform_buffer.clone(),
+            current_uniform_buffer: Mutex::new(uniform_buffer),
+            current_window_image: Mutex::new(None),
+            descriptor_set_allocator: self.pipeline_manager.descriptor_set_allocator.clone(),
+            main_descriptor_set_layout: self.pipeline_manager.main_descriptor_set_layout.clone(),
+            main_sampler: self.pipeline_manager.main_sampler.clone(),
             vk_current_dependencies: vec![],
             vk_inflight_dependencies: vec![],
             vk_last_composite_buffer: None,

@@ -18,17 +18,15 @@ use vulkano::buffer::{Buffer, BufferCreateFlags, BufferCreateInfo, BufferUsage, 
 use vulkano::command_buffer::allocator::{
     StandardCommandBufferAllocator, StandardCommandBufferAllocatorCreateInfo,
 };
-use vulkano::command_buffer::{AutoCommandBufferBuilder, CommandBufferSubmitInfo, SubmitInfo};
-use vulkano::descriptor_set::allocator::{
-    StandardDescriptorSetAllocator, StandardDescriptorSetAllocatorCreateInfo,
-};
+use vulkano::command_buffer::{AutoCommandBufferBuilder, SubmitInfo};
+use vulkano::descriptor_set::allocator::StandardDescriptorSetAllocator;
 use vulkano::device::{
-    Device, DeviceCreateInfo, DeviceExtensions, DeviceFeatures, Queue, QueueCreateFlags,
-    QueueCreateInfo, QueueFlags, physical::PhysicalDevice, physical::PhysicalDeviceType,
+    Device, DeviceCreateInfo, DeviceExtensions, Features, Queue, QueueCreateFlags, QueueCreateInfo,
+    QueueFlags, physical::PhysicalDevice, physical::PhysicalDeviceType,
 };
 use vulkano::instance::{Instance, InstanceCreateInfo, InstanceExtensions};
 use vulkano::memory::allocator::{
-    AllocationCreateInfo, FreeListAllocator, GenericMemoryAllocator, MemoryTypeFilter,
+    AllocationCreateInfo, MemoryAllocatePreference, MemoryUsage, StandardMemoryAllocator,
 };
 
 use smithay::reexports::wayland_server::protocol::wl_shm::Format;
@@ -45,7 +43,7 @@ pub struct HostRenderer {
     vk_physical_device: Arc<PhysicalDevice>,
     pub(super) vk_logical_device: Arc<Device>,
     vk_queue_family: u32,
-    pub(super) vk_allocator: Arc<GenericMemoryAllocator<FreeListAllocator>>,
+    pub(super) vk_allocator: Arc<StandardMemoryAllocator>,
     pub(super) vk_cmd_buffer_allocator: Arc<StandardCommandBufferAllocator>,
     vk_descriptor_set_allocator: Arc<StandardDescriptorSetAllocator>,
     pub(super) pipeline_manager: HostRendererPipelineManager,
@@ -79,7 +77,8 @@ impl HostRenderer {
             instance_create_info.enabled_layers.push("VK_LAYER_KHRONOS_validation".to_string());
         }
 
-        let instance = Instance::new(library.clone(), instance_create_info)?;
+        let instance = Instance::new(library.clone(), instance_create_info)
+            .map_err(|err| RendererError::Initialization(err.to_string()))?;
 
         // We will choose either an integrated GPU or a discrete GPU
         let physical_devices = instance.enumerate_physical_devices()?;
@@ -130,27 +129,23 @@ impl HostRenderer {
         let enabled_device_extensions =
             DeviceExtensions { khr_swapchain: true, ..Default::default() };
 
-        let enabled_device_features = DeviceFeatures { ..Default::default() };
+        let enabled_device_features = Features { ..Default::default() };
 
         let vk_device_create_info = DeviceCreateInfo {
             queue_create_infos: [queue_create_info].to_vec(),
             enabled_extensions: enabled_device_extensions,
             enabled_features: enabled_device_features,
-            physical_devices: smallvec![selected_device.clone()],
             ..Default::default()
         };
 
         // Create the Vulkan Device
-        let (vk_device, vk_queues) = Device::new(selected_device.clone(), vk_device_create_info)?;
+        let (vk_device, vk_queues) = Device::new(selected_device.clone(), vk_device_create_info)
+            .map_err(|err| RendererError::Initialization(err.to_string()))?;
 
-        let generic_allocator: Arc<GenericMemoryAllocator<FreeListAllocator>> =
-            GenericMemoryAllocator::new_default(vk_device.clone()).into();
+        let generic_allocator: Arc<StandardMemoryAllocator> =
+            StandardMemoryAllocator::new_default(vk_device.clone()).into();
         let generic_descriptor_allocator: Arc<StandardDescriptorSetAllocator> =
-            StandardDescriptorSetAllocator::new(
-                vk_device.clone(),
-                StandardDescriptorSetAllocatorCreateInfo::default(),
-            )
-            .into();
+            StandardDescriptorSetAllocator::new(vk_device.clone()).into();
 
         let vertex_buffer_create_info = BufferCreateInfo {
             flags: BufferCreateFlags::empty(),
@@ -161,16 +156,16 @@ impl HostRenderer {
 
         // The unit square vertex buffer is placed in device memory
         let vertex_buffer = Buffer::new_slice::<RendererVertex>(
-            generic_allocator.clone(),
+            &*generic_allocator,
             vertex_buffer_create_info,
             AllocationCreateInfo {
-                memory_type_filter: MemoryTypeFilter::PREFER_DEVICE,
-                allocate_preference:
-                    vulkano::memory::allocator::MemoryAllocatePreference::AlwaysAllocate,
+                usage: MemoryUsage::DeviceOnly,
+                allocate_preference: MemoryAllocatePreference::AlwaysAllocate,
                 ..Default::default()
             },
             UNIT_SQUARE_BUFFER.len().try_into()?,
-        )?;
+        )
+        .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
 
         // Use this to allocate command buffers for submission to GPU
         let cmd_buffer_allocator: Arc<StandardCommandBufferAllocator> =
@@ -180,9 +175,8 @@ impl HostRenderer {
             )
             .into();
 
-        // Create a command buffer for our vertex buffer initialization and submit it
         let mut upload_cmd_builder = AutoCommandBufferBuilder::primary(
-            cmd_buffer_allocator.clone(),
+            &*cmd_buffer_allocator,
             graphics_queue_family.try_into()?,
             vulkano::command_buffer::CommandBufferUsage::OneTimeSubmit,
         )?;
@@ -190,26 +184,27 @@ impl HostRenderer {
         // We're using an inline write as it is easier than maintaining a staging buffer
         // and the data we are uploading is pretty small
         upload_cmd_builder.update_buffer(vertex_buffer.clone(), UNIT_SQUARE_BUFFER)?;
-        let update_cmd_buffer = upload_cmd_builder.build()?;
+        let update_cmd_buffer = upload_cmd_builder
+            .build()
+            .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
 
         let queue = vk_queues.collect::<Vec<_>>()[0].clone();
 
         // Submit the command buffer to upload global vertex buffer
         queue.with(|mut guard| -> Result<(), RendererError> {
-            let cmd_submit_info = CommandBufferSubmitInfo::new(update_cmd_buffer);
             let submit_info = [SubmitInfo {
                 wait_semaphores: vec![],
-                command_buffers: vec![cmd_submit_info],
+                command_buffers: vec![Arc::new(update_cmd_buffer)],
                 signal_semaphores: vec![],
                 ..Default::default()
             }];
 
             unsafe {
-                guard.submit(&submit_info, None)?;
+                guard.submit_unchecked(submit_info, None)?;
             }
 
             // Wait for the device to finish the copy
-            guard.wait_idle().map_err(|err| RendererError::VulkanError(err))
+            guard.wait_idle().map_err(|err| RendererError::VulkanValidationError(err.to_string()))
         })?;
 
         // Create our pipeline manager
@@ -239,7 +234,7 @@ impl HostRenderer {
         self.vk_queue_family
     }
 
-    pub fn allocator(&self) -> Arc<GenericMemoryAllocator<FreeListAllocator>> {
+    pub fn allocator(&self) -> Arc<StandardMemoryAllocator> {
         self.vk_allocator.clone()
     }
 

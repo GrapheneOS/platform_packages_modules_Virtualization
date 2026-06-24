@@ -78,7 +78,7 @@ impl HostRenderer {
     ) -> Result<DelegateRendererToplevelContext, RendererError> {
         // Allocate a command buffer, this command buffer is a one time submit only
         let mut builder = AutoCommandBufferBuilder::primary(
-            self.vk_cmd_buffer_allocator.clone(),
+            &*self.vk_cmd_buffer_allocator,
             self.present_queue_family(),
             vulkano::command_buffer::CommandBufferUsage::OneTimeSubmit,
         )?;
@@ -118,7 +118,14 @@ impl HostRenderer {
         resources: &mut HostRendererSurfaceResources,
     ) -> Result<(), RendererError> {
         self.pipeline_manager.cmd_postamble(context.vk_cmd_buffer_builder.as_mut().unwrap())?;
-        let cmd = context.vk_cmd_buffer_builder.take().unwrap().build()?;
+        let cmd = Arc::new(
+            context
+                .vk_cmd_buffer_builder
+                .take()
+                .unwrap()
+                .build()
+                .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?,
+        );
 
         let merged_dependency = resources.get_merged_dependency_list(context);
 

@@ -11,25 +11,21 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-use foldhash::{HashMap, HashMapExt, HashSet, HashSetExt};
-use vulkano::descriptor_set::allocator::{
-    StandardDescriptorSetAllocator, StandardDescriptorSetAllocatorCreateInfo,
-};
-use vulkano::image::sampler::{Sampler, SamplerCreateInfo};
+use ahash::{HashMap, HashMapExt};
+use vulkano::descriptor_set::allocator::StandardDescriptorSetAllocator;
+use vulkano::sampler::{Sampler, SamplerCreateInfo};
 
 use smallvec::smallvec;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use vulkano::descriptor_set::layout::{
-    DescriptorBindingFlags, DescriptorSetLayout, DescriptorSetLayoutBinding,
-    DescriptorSetLayoutCreateFlags, DescriptorSetLayoutCreateInfo,
+    DescriptorSetLayout, DescriptorSetLayoutBinding, DescriptorSetLayoutCreateInfo,
 };
 use vulkano::device::Device;
 use vulkano::device::physical::PhysicalDevice;
 use vulkano::format::Format;
-use vulkano::pipeline::graphics::GraphicsPipelineCreateInfo;
 use vulkano::pipeline::graphics::color_blend::{
-    AttachmentBlend, ColorBlendAttachmentState, ColorBlendState, ColorBlendStateFlags,
+    AttachmentBlend, ColorBlendAttachmentState, ColorBlendState, ColorComponents,
 };
 use vulkano::pipeline::graphics::input_assembly::InputAssemblyState;
 use vulkano::pipeline::graphics::multisample::MultisampleState;
@@ -38,10 +34,9 @@ use vulkano::pipeline::graphics::vertex_input::{
     VertexInputAttributeDescription, VertexInputBindingDescription, VertexInputState,
 };
 use vulkano::pipeline::graphics::viewport::ViewportState;
-use vulkano::pipeline::layout::{PipelineLayoutCreateFlags, PipelineLayoutCreateInfo};
+use vulkano::pipeline::layout::PipelineLayoutCreateInfo;
 use vulkano::pipeline::{
-    DynamicState, GraphicsPipeline, PipelineCreateFlags, PipelineLayout,
-    PipelineShaderStageCreateInfo,
+    DynamicState, GraphicsPipeline, PartialStateMode, PipelineLayout, StateMode,
 };
 use vulkano::render_pass::{RenderPass, Subpass};
 use vulkano::shader::ShaderStages;
@@ -78,10 +73,10 @@ pub struct HostRendererPipelineManager {
     pub(super) format_to_pipe: HashMap<Format, RenderPassForFormat>,
     pub(super) device: Arc<Device>,
 
-    pub(super) main_pipeline_layout: Arc<PipelineLayout>,
-    pub(super) main_descriptor_set_layout: Arc<DescriptorSetLayout>,
-    pub(super) main_sampler: Arc<Sampler>,
-    pub(super) descriptor_set_allocator: Arc<StandardDescriptorSetAllocator>,
+    pub(crate) main_pipeline_layout: Arc<PipelineLayout>,
+    pub(crate) main_descriptor_set_layout: Arc<DescriptorSetLayout>,
+    pub(crate) main_sampler: Arc<Sampler>,
+    pub(crate) descriptor_set_allocator: Arc<StandardDescriptorSetAllocator>,
 }
 
 impl HostRendererPipelineManager {
@@ -92,7 +87,6 @@ impl HostRendererPipelineManager {
         let mut binding = DescriptorSetLayoutBinding::descriptor_type(
             vulkano::descriptor_set::layout::DescriptorType::UniformBuffer,
         );
-        binding.binding_flags = DescriptorBindingFlags::empty();
         binding.descriptor_count = 1;
         binding.stages = ShaderStages::VERTEX;
 
@@ -104,7 +98,6 @@ impl HostRendererPipelineManager {
             vulkano::descriptor_set::layout::DescriptorType::SampledImage,
         );
 
-        binding_texture.binding_flags = DescriptorBindingFlags::empty();
         binding_texture.descriptor_count = 1;
         binding_texture.stages = ShaderStages::FRAGMENT;
 
@@ -116,38 +109,31 @@ impl HostRendererPipelineManager {
         );
         binding_sampler.descriptor_count = 1;
         binding_sampler.stages = ShaderStages::FRAGMENT;
-        binding_sampler.binding_flags = DescriptorBindingFlags::empty();
 
         // Descriptor set 0, binding 2 is the sampler that is to be used to sample window contents
         descriptor_bindings
             .insert(DESCRIPTOR_SET_INDEX_RENDERER_WINDOW_IMAGE_SAMPLER, binding_sampler);
 
         // Create pipeline layout and associated layout information
-        let descriptor_layout_info = DescriptorSetLayoutCreateInfo {
-            flags: DescriptorSetLayoutCreateFlags::empty(),
-            bindings: descriptor_bindings,
-            ..Default::default()
-        };
+        let descriptor_layout_info =
+            DescriptorSetLayoutCreateInfo { bindings: descriptor_bindings, ..Default::default() };
 
         let descriptor_set_layout: Arc<DescriptorSetLayout> =
-            DescriptorSetLayout::new(device.clone(), descriptor_layout_info)?;
+            DescriptorSetLayout::new(device.clone(), descriptor_layout_info)
+                .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
 
         let pipeline_layout_info = PipelineLayoutCreateInfo {
-            flags: PipelineLayoutCreateFlags::empty(),
             set_layouts: vec![descriptor_set_layout.clone()],
             push_constant_ranges: vec![],
             ..Default::default()
         };
 
-        let pipeline_layout = PipelineLayout::new(device.clone(), pipeline_layout_info)?;
+        let pipeline_layout = PipelineLayout::new(device.clone(), pipeline_layout_info)
+            .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
 
         // Create our descriptor set allocator
-        let generic_descriptor_allocator: Arc<StandardDescriptorSetAllocator> =
-            StandardDescriptorSetAllocator::new(
-                device.clone(),
-                StandardDescriptorSetAllocatorCreateInfo::default(),
-            )
-            .into();
+        let generic_descriptor_allocator =
+            Arc::new(StandardDescriptorSetAllocator::new(device.clone()));
 
         // Check if the physical device supports linear filtering on linear-tiled B8G8R8A8_SRGB
         // images. The backing store is created as a linear-tiled image of this format (from
@@ -172,7 +158,8 @@ impl HostRendererPipelineManager {
             // bilinear-on-linear-tiling is not supported by the chipset.
             SamplerCreateInfo::default()
         };
-        let sampler = Sampler::new(device.clone(), sampler_create_info)?;
+        let sampler = Sampler::new(device.clone(), sampler_create_info)
+            .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
 
         Ok(HostRendererPipelineManager {
             format_to_pipe: HashMap::default(),
@@ -203,7 +190,6 @@ impl HostRendererPipelineManager {
                 binding: VERTEX_BUFFER_INDEX,
                 format: vulkano::format::Format::R32G32_SFLOAT,
                 offset: 0,
-                ..Default::default()
             },
         );
 
@@ -214,7 +200,6 @@ impl HostRendererPipelineManager {
                 binding: VERTEX_BUFFER_INDEX,
                 format: vulkano::format::Format::R32G32_UINT,
                 offset: 8,
-                ..Default::default()
             },
         );
 
@@ -226,7 +211,6 @@ impl HostRendererPipelineManager {
                 binding: INSTANCE_BUFFER_INDEX,
                 format: vulkano::format::Format::R32G32B32A32_SINT,
                 offset: 0,
-                ..Default::default()
             },
         );
 
@@ -237,7 +221,6 @@ impl HostRendererPipelineManager {
                 binding: INSTANCE_BUFFER_INDEX,
                 format: vulkano::format::Format::R32G32B32A32_SFLOAT,
                 offset: 16,
-                ..Default::default()
             },
         );
 
@@ -247,7 +230,6 @@ impl HostRendererPipelineManager {
             VertexInputBindingDescription {
                 stride: 16,
                 input_rate: vulkano::pipeline::graphics::vertex_input::VertexInputRate::Vertex,
-                ..Default::default()
             },
         );
 
@@ -259,76 +241,59 @@ impl HostRendererPipelineManager {
                 input_rate: vulkano::pipeline::graphics::vertex_input::VertexInputRate::Instance {
                     divisor: 1,
                 },
-                ..Default::default()
             },
         );
 
         (binding_hash, attribute_hash)
     }
 
-    fn base_surface_render_pipeline_create_info(
+    fn build_pipeline_for_format(
         &self,
         _format: Format,
         render_pass: Arc<RenderPass>,
-    ) -> Result<GraphicsPipelineCreateInfo, RendererError> {
-        let mut gfx_pipeline_state =
-            GraphicsPipelineCreateInfo::layout(self.main_pipeline_layout.clone());
+        color_blend: ColorBlendState,
+    ) -> Result<Arc<GraphicsPipeline>, RendererError> {
         let vertex_bindings = self.vertex_bindings_for_main_pipeline();
-        let mut dynamic_state = HashSet::with_capacity(1);
 
-        // Viewports are modified on a per-window basis
-        dynamic_state.insert(DynamicState::Viewport);
+        let input_assembly = InputAssemblyState {
+            topology: PartialStateMode::Fixed(
+                vulkano::pipeline::graphics::input_assembly::PrimitiveTopology::TriangleFan,
+            ),
+            primitive_restart_enable: StateMode::Fixed(false),
+            ..Default::default()
+        };
 
-        gfx_pipeline_state.flags = PipelineCreateFlags::empty();
-        gfx_pipeline_state.color_blend_state = Some(ColorBlendState {
-            flags: ColorBlendStateFlags::empty(),
-            logic_op: None,
-            attachments: vec![ColorBlendAttachmentState::default()],
-            blend_constants: [0.0; 4],
-            ..Default::default()
-        });
-        gfx_pipeline_state.depth_stencil_state = None;
-        gfx_pipeline_state.input_assembly_state = Some(InputAssemblyState {
-            topology: vulkano::pipeline::graphics::input_assembly::PrimitiveTopology::TriangleFan,
-            primitive_restart_enable: false,
-            ..Default::default()
-        });
-        gfx_pipeline_state.dynamic_state = dynamic_state;
-        gfx_pipeline_state.viewport_state = Some(ViewportState { ..Default::default() });
-        gfx_pipeline_state.vertex_input_state = Some(VertexInputState {
+        let vertex_input_state = VertexInputState {
             bindings: vertex_bindings.0,
             attributes: vertex_bindings.1,
             ..Default::default()
-        });
+        };
 
-        gfx_pipeline_state.rasterization_state = Some(RasterizationState {
+        let rasterization_state = RasterizationState {
             depth_clamp_enable: false,
-            rasterizer_discard_enable: false,
+            rasterizer_discard_enable: StateMode::Fixed(false),
             polygon_mode: vulkano::pipeline::graphics::rasterization::PolygonMode::Fill,
-            cull_mode: vulkano::pipeline::graphics::rasterization::CullMode::None,
-            front_face: vulkano::pipeline::graphics::rasterization::FrontFace::Clockwise,
+            cull_mode: StateMode::Fixed(vulkano::pipeline::graphics::rasterization::CullMode::None),
+            front_face: StateMode::Fixed(
+                vulkano::pipeline::graphics::rasterization::FrontFace::Clockwise,
+            ),
             depth_bias: None,
-            line_width: 1.0,
+            line_width: StateMode::Fixed(1.0),
             line_rasterization_mode:
                 vulkano::pipeline::graphics::rasterization::LineRasterizationMode::Default,
             line_stipple: None,
-            conservative: None,
             ..Default::default()
-        });
-        gfx_pipeline_state.multisample_state = Some(MultisampleState {
+        };
+
+        let multisample_state = MultisampleState {
             rasterization_samples: vulkano::image::SampleCount::Sample1,
             ..Default::default()
-        });
+        };
 
         let subpass = Subpass::from(render_pass.clone(), 0)
             .ok_or(RendererError::GenericFailure("Failed subpass definition".into()))?;
-        let begin_render_pass =
-            vulkano::pipeline::graphics::subpass::PipelineSubpassType::BeginRenderPass(subpass);
-
-        gfx_pipeline_state.subpass = Some(begin_render_pass);
 
         // Create our shaders
-        // TODO: These can be precached, but makes no practical difference in this implementation
         let vertex_module = self.create_shader_module(VERTEX_SHADER_SPV)?;
         let fragment_module = self.create_shader_module(FRAGMENT_SHADER_SPV)?;
 
@@ -339,12 +304,18 @@ impl HostRendererPipelineManager {
             RendererError::GenericFailure("Failed fragment shader entry point lookup".into()),
         )?;
 
-        let vertex_shader_stage_info = PipelineShaderStageCreateInfo::new(vertex_entry);
-        let fragment_shader_stage_info = PipelineShaderStageCreateInfo::new(fragment_entry);
-
-        gfx_pipeline_state.stages = smallvec![vertex_shader_stage_info, fragment_shader_stage_info];
-
-        Ok(gfx_pipeline_state)
+        GraphicsPipeline::start()
+            .vertex_shader(vertex_entry, ())
+            .fragment_shader(fragment_entry, ())
+            .vertex_input_state(vertex_input_state)
+            .input_assembly_state(input_assembly)
+            .viewport_state(ViewportState::viewport_dynamic_scissor_irrelevant())
+            .rasterization_state(rasterization_state)
+            .multisample_state(multisample_state)
+            .color_blend_state(color_blend)
+            .render_pass(subpass)
+            .with_pipeline_layout(self.device.clone(), self.main_pipeline_layout.clone())
+            .map_err(|err| RendererError::VulkanValidationError(err.to_string()))
     }
 
     fn build_main_pipeline_for_format(
@@ -352,11 +323,17 @@ impl HostRendererPipelineManager {
         format: Format,
         render_pass: Arc<RenderPass>,
     ) -> Result<Arc<GraphicsPipeline>, RendererError> {
-        let create_info = self.base_surface_render_pipeline_create_info(format, render_pass)?;
-
-        // Try and create the pipeline
-        GraphicsPipeline::new(self.device.clone(), None, create_info)
-            .map_err(|err| RendererError::VulkanValidatedError(err))
+        let color_blend = ColorBlendState {
+            logic_op: None,
+            attachments: vec![ColorBlendAttachmentState {
+                blend: None,
+                color_write_mask: ColorComponents::all(),
+                color_write_enable: StateMode::Fixed(true),
+            }],
+            blend_constants: StateMode::Fixed([0.0; 4]),
+            ..Default::default()
+        };
+        self.build_pipeline_for_format(format, render_pass, color_blend)
     }
 
     fn build_alpha_pipeline_for_format(
@@ -364,39 +341,31 @@ impl HostRendererPipelineManager {
         format: Format,
         render_pass: Arc<RenderPass>,
     ) -> Result<Arc<GraphicsPipeline>, RendererError> {
-        let mut create_info = self.base_surface_render_pipeline_create_info(format, render_pass)?;
-
-        // Adjust the create_info, we want SRC_OVER for alpha based rendering
+        // Adjust the color blend, we want SRC_OVER for alpha based rendering
         // Aout = Asrc + (1 - Asrc)Adst
         // Cout = Csrc + (1 - Asrc)Cdst
         // This assumes that the source pixels have been premultiplied, for Wayland this is
         // expected, so we are OK for input formats with an alpha channel
-
-        create_info.color_blend_state = Some(ColorBlendState {
-            flags: ColorBlendStateFlags::empty(),
+        let color_blend = ColorBlendState {
             logic_op: None,
             attachments: vec![ColorBlendAttachmentState {
                 blend: Some(AttachmentBlend {
-                    src_alpha_blend_factor:
-                        vulkano::pipeline::graphics::color_blend::BlendFactor::One,
-                    dst_alpha_blend_factor:
+                    color_op: vulkano::pipeline::graphics::color_blend::BlendOp::Add,
+                    color_source: vulkano::pipeline::graphics::color_blend::BlendFactor::One,
+                    color_destination:
                         vulkano::pipeline::graphics::color_blend::BlendFactor::OneMinusSrcAlpha,
-                    src_color_blend_factor:
-                        vulkano::pipeline::graphics::color_blend::BlendFactor::One,
-                    dst_color_blend_factor:
+                    alpha_op: vulkano::pipeline::graphics::color_blend::BlendOp::Add,
+                    alpha_source: vulkano::pipeline::graphics::color_blend::BlendFactor::One,
+                    alpha_destination:
                         vulkano::pipeline::graphics::color_blend::BlendFactor::OneMinusSrcAlpha,
-                    color_blend_op: vulkano::pipeline::graphics::color_blend::BlendOp::Add,
-                    alpha_blend_op: vulkano::pipeline::graphics::color_blend::BlendOp::Add,
                 }),
-                ..Default::default()
+                color_write_mask: ColorComponents::all(),
+                color_write_enable: StateMode::Fixed(true),
             }],
-            blend_constants: [0.0; 4],
+            blend_constants: StateMode::Fixed([0.0; 4]),
             ..Default::default()
-        });
-
-        // Create the graphics pipeline
-        GraphicsPipeline::new(self.device.clone(), None, create_info)
-            .map_err(|err| RendererError::VulkanValidatedError(err))
+        };
+        self.build_pipeline_for_format(format, render_pass, color_blend)
     }
 
     pub fn create_all_for_format(&mut self, format: Format) -> Result<(), RendererError> {
