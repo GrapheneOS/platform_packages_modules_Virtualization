@@ -209,8 +209,7 @@
     <string name="shortcut_custom_dialog_title" msgid="2349428615776385797">"Definir o atallo personalizado"</string>
     <string name="shortcut_custom_dialog_hint" msgid="6769389438732303195">"Preme a combinación de teclas que queiras asignar"</string>
     <string name="shortcut_collision_dialog_title" msgid="5305552668319603026">"Conflito cun atallo"</string>
-    <!-- no translation found for shortcut_collision_dialog_message (3338023947837797582) -->
-    <skip />
+    <string name="shortcut_collision_dialog_message" msgid="3338023947837797582">"Este atallo xa está asignado a <xliff:g id="CONFLICTING_SHORTCUT_ACTION">%1$s</xliff:g>. Queres sobrescribilo?"</string>
     <string name="shortcut_collision_btn_overwrite" msgid="3526713731029511284">"Sobrescribir"</string>
     <string name="shortcut_reserved_dialog_title" msgid="6914009279430254026">"Atallo reservado"</string>
     <string name="shortcut_reserved_dialog_message" msgid="5637880121524532355">"Este atallo adoita usarse en aplicacións de terminal. A asignación pode interferir coas aplicacións do sistema operativo convidado. Queres continuar?"</string>
@@ -223,4 +222,27 @@
     <string name="terminal_dlg_message_exit_vm" msgid="6509252656548106641">"Se pechas o terminal, deteranse todos os procesos de Linux que se estean executando en segundo plano."</string>
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"Pechar"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"Non preguntar de novo"</string>
+    <string name="guest_documents_root_title" msgid="112179466280911446">"Máquina virtual Linux"</string>
+    <string name="guest_documents_root_summary" msgid="1495081090290329316">"Ficheiros"</string>
+    <string name="guest_documents_unavailable" msgid="4010049223287701145">"Os ficheiros non están dispoñibles neste momento"</string>
+    <!-- no translation found for settings_shared_folders_title (2208769396038352992) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_empty (6729858241042526843) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_btn_add (4724804571183779268) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_btn_remove (5922679550390032293) -->
+    <skip />
+    <!-- no translation found for settings_shared_folders_note (7510380782208138867) -->
+    <skip />
+    <!-- no translation found for failed_to_share_folder (2384138763436692465) -->
+    <skip />
+    <!-- no translation found for failed_to_share_folder_permission_error (47615796566003092) -->
+    <skip />
+    <!-- no translation found for failed_to_grant_permission (950470332992930007) -->
+    <skip />
+    <!-- no translation found for failed_to_unshare_folder (991303987501358128) -->
+    <skip />
+    <!-- no translation found for internal_storage (6815599111644659319) -->
+    <skip />
 </resources>
