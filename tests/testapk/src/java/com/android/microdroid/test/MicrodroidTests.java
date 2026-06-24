@@ -1243,6 +1243,9 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     @Test
     public void testVirtCpufreq() throws Exception {
         assumeSupportedDevice();
+        assumeTrue(
+                "virtio-cpufreq is only supported on arm64",
+                android.os.Build.SUPPORTED_ABIS[0].startsWith("arm64"));
         assume().withMessage("Skip on CF. virt-cpufreq not supported")
                 .that(isCuttlefish())
                 .isFalse();
