@@ -33,6 +33,9 @@ const VMADDR_CID_HOST: u32 = 2;
 const SFTP_SERVER_PRIMARY_PATH: &str = "/usr/lib/openssh/sftp-server";
 const SFTP_SERVER_FALLBACK_PATH: &str = "/usr/libexec/openssh/sftp-server";
 
+const DROID_UID: u32 = 1000;
+const DROID_GID: u32 = 1000;
+
 /// Compares two string slices in constant time.
 ///
 /// "Constant-time" does not mean "fastest"; instead, it means the execution duration is
@@ -339,10 +342,7 @@ impl IDebianService for DebianService {
         sftp_token: &str,
         callback: &Strong<dyn ISftpServerCallback>,
     ) -> BinderResult<()> {
-        use std::fs::File;
-        use std::os::fd::{FromRawFd, IntoRawFd};
         use std::path::Path;
-        use std::process::{Command, Stdio};
         use vsock::VsockListener;
 
         debug!("startSftpServer called");
@@ -388,96 +388,127 @@ impl IDebianService for DebianService {
         }
 
         let sftp_token = sftp_token.to_string();
+        let callback_clone = callback.clone();
 
-        // Spawn accept loop
-        std::thread::spawn(move || {
-            let socket = loop {
-                match listener.accept() {
-                    Ok((s, _addr)) => {
-                        debug!("Accepted SFTP connection");
+        // Spawn accept loop in a named thread for better profiling and debugging
+        let handle =
+            std::thread::Builder::new().name("sftp-server-handler".to_string()).spawn(move || {
+                let socket = accept_authenticated_client(&listener, &sftp_token);
+                // Explicitly drop the listener now. This closes the vsock port immediately
+                // so no more connections can be initiated while sftp-server is running.
+                drop(listener);
+                run_sftp_server(socket, sftp_server_path, callback_clone);
+            });
 
-                        // Set a read timeout to prevent the thread from hanging indefinitely
-                        // if the client connects but does not send the token.
-                        if let Err(e) = s.set_read_timeout(Some(std::time::Duration::from_secs(5)))
-                        {
-                            error!("Failed to set read timeout on SFTP socket: {e:?}");
-                            continue; // Drops socket, waits for next connection
-                        }
-
-                        // Only accept connections from the host CID.
-                        match s.peer_addr() {
-                            Ok(addr) => {
-                                if addr.cid() != VMADDR_CID_HOST {
-                                    warn!(
-                                        "Rejected SFTP connection from unauthorized CID: {}",
-                                        addr.cid()
-                                    );
-                                    continue; // Drops socket, waits for next connection
-                                }
-                            }
-                            Err(e) => {
-                                error!("Failed to get peer address: {e:?}");
-                                continue;
-                            }
-                        }
-
-                        // Only allow clients that know the predetermined sftp token.
-                        let mut reader = &s;
-                        if !verify_sftp_token(&mut reader, &sftp_token) {
-                            warn!("Rejected SFTP connection: Invalid authentication token");
-                            continue; // Drops socket, waits for next connection
-                        }
-
-                        debug!("SFTP connection authenticated successfully");
-                        break s; // Found our one valid connection, exit loop with the socket
-                    }
-                    Err(e) => {
-                        error!("Failed to accept SFTP connection: {e:?}");
-                    }
-                }
-            };
-
-            // Explicitly drop the listener now. This closes the vsock port immediately
-            // so no more connections can be initiated while sftp-server is running.
-            drop(listener);
-
-            // We only accept a single active SFTP session per VM to maintain strict
-            // privilege isolation and prevent token reuse. Execute the sftp-server
-            // attached directly to the socket.
-            //
-            // Reset the read timeout back to None before passing it to sftp-server.
-            if let Err(e) = socket.set_read_timeout(None) {
-                error!("Failed to clear read timeout on SFTP socket: {e:?}");
-                return;
-            }
-
-            let fd = socket.into_raw_fd();
-            // SAFETY: We take ownership of the FD returned by accept().
-            let file = unsafe { File::from_raw_fd(fd) };
-            let file_out = match file.try_clone() {
-                Ok(f) => f,
-                Err(e) => {
-                    error!("Failed to clone socket FD: {e:?}");
-                    return;
-                }
-            };
-
-            let stdio_in = Stdio::from(file);
-            let stdio_out = Stdio::from(file_out);
-
-            match Command::new(sftp_server_path).stdin(stdio_in).stdout(stdio_out).spawn() {
-                Ok(mut child) => {
-                    debug!("Spawned sftp-server");
-                    let _ = child.wait();
-                    debug!("sftp-server exited");
-                }
-                Err(e) => {
-                    error!("Failed to spawn sftp-server: {e:?}");
-                }
-            }
-        });
+        if let Err(e) = handle {
+            error!("Failed to spawn SFTP handler thread: {e:?}");
+            let _ = callback.onSftpServerFailed(&format!("Failed to spawn thread: {e:?}"));
+            return Err(Status::new_service_specific_error(-1, None));
+        }
 
         Ok(())
+    }
+}
+
+fn accept_authenticated_client(
+    listener: &vsock::VsockListener,
+    sftp_token: &str,
+) -> vsock::VsockStream {
+    loop {
+        match listener.accept() {
+            Ok((s, _addr)) => {
+                debug!("Accepted SFTP connection");
+
+                // Set a read timeout to prevent the thread from hanging indefinitely
+                // if the client connects but does not send the token.
+                if let Err(e) = s.set_read_timeout(Some(std::time::Duration::from_secs(5))) {
+                    error!("Failed to set read timeout on SFTP socket: {e:?}");
+                    continue;
+                }
+
+                // Only accept connections from the host CID.
+                match s.peer_addr() {
+                    Ok(addr) => {
+                        if addr.cid() != VMADDR_CID_HOST {
+                            warn!("Rejected SFTP connection from unauthorized CID: {}", addr.cid());
+                            continue;
+                        }
+                    }
+                    Err(e) => {
+                        error!("Failed to get peer address: {e:?}");
+                        continue;
+                    }
+                }
+
+                // Only allow clients that know the predetermined sftp token.
+                let mut reader = &s;
+                if !verify_sftp_token(&mut reader, sftp_token) {
+                    warn!("Rejected SFTP connection: Invalid authentication token");
+                    continue;
+                }
+
+                debug!("SFTP connection authenticated successfully");
+                return s;
+            }
+            Err(e) => {
+                error!("Failed to accept SFTP connection: {e:?}");
+            }
+        }
+    }
+}
+
+fn run_sftp_server(
+    socket: vsock::VsockStream,
+    sftp_server_path: &str,
+    callback: Strong<dyn ISftpServerCallback>,
+) {
+    use std::fs::File;
+    use std::os::fd::{FromRawFd, IntoRawFd};
+    use std::os::unix::process::CommandExt;
+    use std::process::{Command, Stdio};
+
+    // Reset the read timeout back to None before passing it to sftp-server.
+    if let Err(e) = socket.set_read_timeout(None) {
+        error!("Failed to clear read timeout on SFTP socket: {e:?}");
+        let _ = callback
+            .onSftpServerFailed(&format!("Failed to clear read timeout on SFTP socket: {e:?}"));
+        return;
+    }
+
+    let fd = socket.into_raw_fd();
+    // SAFETY: We take ownership of the FD returned by accept().
+    let file = unsafe { File::from_raw_fd(fd) };
+    let file_out = match file.try_clone() {
+        Ok(f) => f,
+        Err(e) => {
+            error!("Failed to clone socket FD: {e:?}");
+            let _ = callback.onSftpServerFailed(&format!("Failed to clone socket FD: {e:?}"));
+            return;
+        }
+    };
+
+    let stdio_in = Stdio::from(file);
+    let stdio_out = Stdio::from(file_out);
+
+    let mut cmd = Command::new(sftp_server_path);
+    cmd.stdin(stdio_in).stdout(stdio_out);
+
+    // Drop privileges to droid user
+    cmd.uid(DROID_UID);
+    cmd.gid(DROID_GID);
+
+    match cmd.spawn() {
+        Ok(mut child) => {
+            debug!(
+                "Spawned sftp-server with dropped privileges (UID {DROID_UID}, GID {DROID_GID})"
+            );
+            let _ = child.wait();
+            debug!("sftp-server exited");
+        }
+        Err(e) => {
+            error!("Failed to spawn sftp-server: {e:?}");
+            let _ = callback.onSftpServerFailed(&format!("Failed to spawn sftp-server: {e:?}"));
+        }
     }
 }
 
