@@ -134,6 +134,21 @@ class SftpClient(pfd: ParcelFileDescriptor, token: String) : AutoCloseable {
         }
     }
 
+    /**
+     * Asynchronously reads the contents of the remote file at [path] into the write end of the
+     * [pfd] pipe.
+     *
+     * TODO(b/512201480): Currently only supports reading (guest to host).
+     */
+    @Throws(IOException::class, SecurityException::class)
+    fun readFile(path: String, pfd: ParcelFileDescriptor) {
+        closeLock.readLock().withLock {
+            val ptr = getNativePtrOrThrow()
+            val fd = pfd.detachFd()
+            nativeReadFile(ptr, path, fd)
+        }
+    }
+
     private fun getNativePtrOrThrow(): Long {
         val ptr = nativePtr.get()
         if (ptr == 0L) {
@@ -145,6 +160,8 @@ class SftpClient(pfd: ParcelFileDescriptor, token: String) : AutoCloseable {
     private external fun nativeListDir(ptr: Long, path: String): ByteArray?
 
     private external fun nativeStat(ptr: Long, path: String): ByteArray?
+
+    private external fun nativeReadFile(ptr: Long, path: String, fd: Int)
 
     companion object {
         private const val TAG = "SftpClient"

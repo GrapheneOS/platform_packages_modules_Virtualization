@@ -28,6 +28,7 @@ import android.webkit.MimeTypeMap
 import com.android.system.virtualmachine.flags.Flags
 import com.android.virtualization.terminal.new2.core.VmController
 import java.io.FileNotFoundException
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -212,15 +213,90 @@ class GuestDocumentsProvider : DocumentsProvider() {
         return "application/octet-stream"
     }
 
+    /**
+     * Encapsulates the lifecycle of a Linux pipe used for file reading. Automatically handles
+     * cancellation, ensures the write end is closed, and cleans up the read end on JNI initiation
+     * failures.
+     */
+    private inline fun openReadPipe(
+        signal: CancellationSignal?,
+        streamBlock: (writeEnd: ParcelFileDescriptor) -> Unit,
+    ): ParcelFileDescriptor {
+        val pipe =
+            try {
+                ParcelFileDescriptor.createPipe()
+            } catch (e: IOException) {
+                throw FileNotFoundException("Failed to create read pipe: ${e.message}")
+            }
+
+        val (readEnd, writeEnd) = pipe
+
+        signal?.setOnCancelListener {
+            Log.i(TAG, "Cancellation signal received. Aborting read.")
+            try {
+                readEnd.close()
+            } catch (e: IOException) {
+                Log.w(TAG, "Failed to close readEnd on cancellation", e)
+            }
+        }
+
+        try {
+            streamBlock(writeEnd)
+        } catch (e: Exception) {
+            // If initiation fails, clean up the readEnd to prevent leaks
+            try {
+                readEnd.close()
+            } catch (closeException: IOException) {
+                Log.w(TAG, "Failed to close readEnd on read failure", closeException)
+            }
+            throw e // Re-throw the original exception
+        } finally {
+            // Clear the listener to prevent strong reference memory leaks
+            signal?.setOnCancelListener(null)
+
+            // Always close our local wrapper reference to writeEnd
+            try {
+                writeEnd.close()
+            } catch (e: IOException) {
+                Log.w(TAG, "Failed to close local writeEnd", e)
+            }
+        }
+
+        return readEnd
+    }
+
     override fun openDocument(
         documentId: String,
         mode: String,
         signal: CancellationSignal?,
     ): ParcelFileDescriptor {
-        // TODO(b/512201480): Integrate with SftpClient to open and stream actual document content.
+        Log.d(TAG, "openDocument with mode: $mode")
+        signal?.throwIfCanceled()
+
+        // TODO(b/512201480): Currently we only support read-only ("r") mode.
+        if (mode != "r") {
+            throw IllegalArgumentException(
+                "Unsupported mode: $mode. Only read-only ('r') is supported."
+            )
+        }
+
         val ctx = context ?: throw FileNotFoundException("Context is null")
-        val msg = ctx.getString(R.string.guest_documents_unavailable)
-        throw FileNotFoundException(msg)
+        val client =
+            getSftpClient()
+                ?: throw FileNotFoundException(ctx.getString(R.string.guest_documents_unavailable))
+
+        val resolvedPath = getCanonicalPath(documentId)
+
+        return openReadPipe(signal) { writeEnd ->
+            try {
+                client.readFile(resolvedPath, writeEnd)
+            } catch (e: SecurityException) {
+                throw e // Re-throw SecurityException directly to inform the OS / DocumentsUI
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to initiate file reading", e)
+                throw FileNotFoundException("Failed to read file: ${e.message}")
+            }
+        }
     }
 
     companion object {

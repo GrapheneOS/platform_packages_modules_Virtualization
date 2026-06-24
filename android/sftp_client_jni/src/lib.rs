@@ -28,7 +28,7 @@
 use futures::stream::StreamExt;
 use jni::JNIEnv;
 use jni::objects::{JClass, JObject, JString};
-use jni::sys::{jbyteArray, jlong};
+use jni::sys::{jbyteArray, jint, jlong};
 use openssh_sftp_client::{Sftp, SftpOptions};
 use std::os::fd::{FromRawFd, OwnedFd};
 use std::sync::{Arc, OnceLock};
@@ -75,14 +75,16 @@ impl From<openssh_sftp_client::Error> for SftpClientError {
     }
 }
 
-fn get_runtime() -> Result<&'static Runtime, std::io::Error> {
+fn get_runtime() -> &'static Runtime {
     static RUNTIME: OnceLock<Runtime> = OnceLock::new();
-    if let Some(r) = RUNTIME.get() {
-        return Ok(r);
-    }
-    let r = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
-    let _ = RUNTIME.set(r);
-    Ok(RUNTIME.get().unwrap())
+    RUNTIME.get_or_init(|| {
+        tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(4)
+            .thread_name("sftp-worker")
+            .enable_all()
+            .build()
+            .expect("Failed to build Tokio multi-threaded runtime")
+    })
 }
 
 fn throw_io_exception(env: &mut JNIEnv, msg: String) {
@@ -91,6 +93,13 @@ fn throw_io_exception(env: &mut JNIEnv, msg: String) {
     }
 }
 
+/// Helper to extract the native state, path string, and Tokio runtime.
+///
+/// # Safety
+/// * `ptr` must be a valid, non-null pointer pointing to an initialized `SftpState` that is valid
+///   for reads.
+/// * The caller must ensure that the memory pointed to by `ptr` remains allocated and is not
+///   concurrently freed (e.g., by a concurrent call to `nativeClose`) during this execution.
 fn setup_jni_context(
     env: &mut JNIEnv<'_>,
     ptr: jlong,
@@ -101,7 +110,8 @@ fn setup_jni_context(
         return None;
     }
     let raw = ptr as *const SftpState;
-    // SAFETY: The pointer was generated using Arc::into_raw in nativeInit.
+    // SAFETY: The caller guarantees `ptr` points to an initialized `SftpState` valid for reads
+    // (complying with the function's safety preconditions).
     let state = unsafe { &*raw };
 
     let path_str: String = match env.get_string(path) {
@@ -112,14 +122,7 @@ fn setup_jni_context(
         }
     };
 
-    let runtime = match get_runtime() {
-        Ok(r) => r,
-        Err(e) => {
-            log::error!("Failed to get Tokio runtime: {:?}", e);
-            throw_io_exception(env, format!("Failed to get Tokio runtime: {:?}", e));
-            return None;
-        }
-    };
+    let runtime = get_runtime();
 
     Some((state, path_str, runtime))
 }
@@ -229,14 +232,7 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
         return 0; // std_stream is dropped and closed here
     }
 
-    let runtime = match get_runtime() {
-        Ok(r) => r,
-        Err(e) => {
-            log::error!("Failed to create Tokio runtime: {:?}", e);
-            throw_io_exception(&mut env, format!("Failed to create Tokio runtime: {:?}", e));
-            return 0; // std_stream is dropped and closed here
-        }
-    };
+    let runtime = get_runtime();
 
     enum InitError {
         Io(std::io::Error),
@@ -294,6 +290,14 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
 }
 
 /// Closes the SFTP client and releases all associated native resources.
+///
+/// # Safety
+/// * `ptr` must be a valid pointer pointing to an initialized `SftpState` that is valid for reads.
+/// * `ptr` must have been originally allocated by `nativeInit` (as a raw `Arc<SftpState>` pointer)
+///   because this function reconstructs the `Arc` to drop and deallocate it.
+/// * This function must only be called **once** per pointer to prevent a double-free of the `Arc`.
+/// * The caller must ensure no other threads are concurrently invoking JNI methods with this
+///   pointer when it is closed.
 #[no_mangle]
 pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativeClose(
     _env: JNIEnv,
@@ -302,12 +306,11 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
 ) {
     if ptr != 0 {
         log::info!("Closing SFTP client (ptr={})", ptr);
-        // SAFETY: The pointer was generated using Arc::into_raw in nativeInit.
-        // Reconstruct the Arc and let it drop.
+        // SAFETY: Reconstructs the Arc from the raw pointer to decrement the reference count
+        // and deallocate it if it was the last reference. Safe because the caller guarantees
+        // `ptr` was originally allocated as an Arc by `nativeInit` and this is called only once.
         unsafe {
             let _state = Arc::from_raw(ptr as *const SftpState);
-            // _state is dropped here, which decrements the Arc reference count.
-            // If this was the last reference, SftpState will be dropped, closing the connection.
         }
     }
 }
@@ -328,6 +331,10 @@ async fn canonicalize_and_validate_path(
 }
 /// Lists the contents of the directory at the given path, returning a serialized FileInfoList
 /// FlatBuffer byte array.
+///
+/// # Safety
+/// * `ptr` must be a valid, non-null pointer pointing to an initialized `SftpState` that is valid
+///   for reads.
 #[no_mangle]
 pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativeListDir(
     mut env: JNIEnv,
@@ -390,6 +397,10 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
 }
 
 /// Stats the file at the given path, returning a serialized FileInfo FlatBuffer byte array.
+///
+/// # Safety
+/// * `ptr` must be a valid, non-null pointer pointing to an initialized `SftpState` that is valid
+///   for reads.
 #[no_mangle]
 pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativeStat(
     mut env: JNIEnv,
@@ -441,4 +452,139 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
     }
 
     handle_jni_result(&mut env, result, "stat file")
+}
+
+/// Temporarily reconstructs the Arc<SftpState> from the raw JNI pointer, performs a safe
+/// clone for async usage, and converts the original Arc back into a raw pointer to preserve
+/// Java's ownership.
+///
+/// # Safety
+/// * `ptr` must be a valid, non-null pointer pointing to an initialized `SftpState` that is valid
+///   for reads.
+/// * `ptr` must have been originally allocated by `nativeInit` (as a raw `Arc<SftpState>` pointer)
+///   because this function temporarily reconstructs the `Arc` to perform a safe clone.
+unsafe fn clone_sftp_state(ptr: jlong) -> Arc<SftpState> {
+    let raw = ptr as *const SftpState;
+    // SAFETY: Reconstructs the `Arc` to perform a safe clone and immediately leaks the original
+    // back to preserve Java's ownership. Safe because the caller guarantees `ptr` was originally
+    // allocated as an Arc by `nativeInit` (complying with the safety preconditions).
+    unsafe {
+        let original = Arc::from_raw(raw);
+        let cloned = original.clone();
+        let _ = Arc::into_raw(original); // Leak back to Java to preserve ownership
+        cloned
+    }
+}
+
+/// Validates the raw file descriptor and wraps it in an OwnedFd.
+/// Throws a Java IOException and returns None if the file descriptor is invalid.
+fn validate_and_wrap_fd(env: &mut JNIEnv, fd: jint) -> Option<OwnedFd> {
+    if fd < 0 {
+        throw_io_exception(env, format!("Invalid file descriptor: {}", fd));
+        None
+    } else {
+        // SAFETY: The caller (Kotlin) must guarantee that `fd` is a valid, open file descriptor
+        // and that exclusive ownership has been transferred to us (e.g. by calling detachFd()).
+        unsafe { Some(OwnedFd::from_raw_fd(fd)) }
+    }
+}
+
+/// Synchronously validates the path and opens the remote file, throwing appropriate Java exceptions
+/// on failure. On success, spawns a background Tokio task to read the file into the pipe PFD.
+///
+/// # Safety
+/// * `ptr` must be a valid, non-null pointer pointing to an initialized `SftpState` that is valid
+///   for reads.
+/// * `ptr` must have been originally allocated by `nativeInit` (as a raw `Arc<SftpState>` pointer)
+///   because this function internally clones the `Arc` for asynchronous background streaming.
+/// * `fd` must be a valid, open file descriptor.
+/// * The caller must transfer exclusive ownership of `fd` to this function (e.g., by calling
+///   `detachFd()` in Java/Kotlin). The caller must not close or use `fd` after this call.
+#[no_mangle]
+pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativeReadFile(
+    mut env: JNIEnv,
+    _this: JObject,
+    ptr: jlong,
+    path: JString,
+    fd: jint,
+) {
+    let owned_fd = match validate_and_wrap_fd(&mut env, fd) {
+        Some(fd) => fd,
+        None => return,
+    };
+
+    let (_state, path_str, runtime) = match setup_jni_context(&mut env, ptr, &path) {
+        Some(ctx) => ctx,
+        None => return,
+    };
+
+    // SAFETY: The caller guarantees `ptr` was originally allocated as an Arc by `nativeInit`
+    // (complying with the function's safety preconditions), which is required to safely clone the
+    // state.
+    let state_arc = unsafe { clone_sftp_state(ptr) };
+
+    // Synchronously validate and open the file on the JNI thread with a 5s timeout
+    let sftp_file = match runtime.block_on(async {
+        tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            let mut fs = state_arc.sftp.fs();
+            let canonical = canonicalize_and_validate_path(&mut fs, &path_str).await?;
+            state_arc.sftp.open(canonical).await.map_err(SftpClientError::from)
+        })
+        .await
+    }) {
+        Ok(Ok(file)) => file,
+        Ok(Err(e)) => {
+            log::error!("Failed to validate/open file: {:?}", e);
+            // Map SFTP/Security errors to appropriate Java Exceptions
+            match e {
+                SftpClientError::Security(msg) => {
+                    let _ = env.throw_new("java/lang/SecurityException", msg);
+                }
+                SftpClientError::Sftp(openssh_sftp_client::error::Error::SftpError(
+                    openssh_sftp_client::error::SftpErrorKind::NoSuchFile,
+                    _,
+                )) => {
+                    let _ = env.throw_new(
+                        "java/io/FileNotFoundException",
+                        format!("File not found: {}", path_str),
+                    );
+                }
+                _ => {
+                    throw_io_exception(&mut env, format!("Failed to open file: {}", e));
+                }
+            }
+            return; // owned_fd drops and closes automatically!
+        }
+        Err(_) => {
+            log::error!("Timeout opening remote file");
+            throw_io_exception(&mut env, "Timeout opening remote file".to_string());
+            return;
+        }
+    };
+
+    // Spawn the async copy task on the Tokio multi-threaded runtime
+    runtime.spawn(async move {
+        // Keep state_arc alive by moving it into the task
+        let _keep_alive = state_arc;
+
+        // Wrap the SFTP file in TokioCompatFile (AsyncRead) and pin it inside the task
+        let compat_file = openssh_sftp_client::file::TokioCompatFile::new(sftp_file);
+        tokio::pin!(compat_file);
+
+        let mut dest = tokio::fs::File::from_std(std::fs::File::from(owned_fd));
+
+        // Stream using tokio::io::copy
+        match tokio::io::copy(&mut compat_file, &mut dest).await {
+            Ok(bytes) => {
+                log::info!("Successfully read {} bytes", bytes);
+            }
+            Err(e) => {
+                if e.kind() == std::io::ErrorKind::BrokenPipe {
+                    log::info!("Reading pipe closed by reader: {:?}", e);
+                } else {
+                    log::error!("Error reading file: {:?}", e);
+                }
+            }
+        }
+    });
 }
