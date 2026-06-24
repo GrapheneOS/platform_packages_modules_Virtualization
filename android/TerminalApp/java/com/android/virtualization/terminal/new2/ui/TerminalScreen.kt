@@ -580,8 +580,6 @@ private fun TerminalTab(
                             else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                     )
                 }
-            } else {
-                Spacer(modifier = Modifier.size(closeButtonSize).padding(start = 2.dp))
             }
         }
     }
