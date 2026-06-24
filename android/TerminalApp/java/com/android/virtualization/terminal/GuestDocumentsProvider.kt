@@ -16,10 +16,14 @@
 
 package com.android.virtualization.terminal
 
+import android.content.Context
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.os.Bundle
 import android.os.CancellationSignal
+import android.os.Handler
+import android.os.Looper
+import android.os.OperationCanceledException
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsProvider
@@ -27,12 +31,22 @@ import android.util.Log
 import android.webkit.MimeTypeMap
 import com.android.system.virtualmachine.flags.Flags
 import com.android.virtualization.terminal.new2.core.VmController
+import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Implements the [DocumentsProvider] to serve the guest VM's filesystem to the DocumentsUI.
@@ -48,10 +62,24 @@ import kotlinx.coroutines.launch
 class GuestDocumentsProvider : DocumentsProvider() {
 
     private val providerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val activeWrites = ConcurrentHashMap<String, Job>()
+    private lateinit var cleanupJob: Job
 
     override fun onCreate(): Boolean {
         Log.d(TAG, "GuestDocumentsProvider onCreate")
         val ctx = context ?: return true
+        // Clean up any leftover shared_tmp directory from previous crashed sessions in the
+        // background. Deleting the entire directory guarantees that if the SELinux label was reset
+        // by restorecon, it'll be recreated with the correct vmlauncher_app_shared_tmp_file label.
+        cleanupJob =
+            providerScope.launch(Dispatchers.IO) {
+                val sharedTmp = File(ctx.cacheDir, SHARED_TMP_DIR_NAME)
+                if (sharedTmp.exists()) {
+                    if (!sharedTmp.deleteRecursively()) {
+                        Log.w(TAG, "Failed to delete leftover shared_tmp directory")
+                    }
+                }
+            }
 
         // Observe the SFTP client changes and notify the system that the roots have changed.
         providerScope.launch {
@@ -133,11 +161,14 @@ class GuestDocumentsProvider : DocumentsProvider() {
                 )
                 add(DocumentsContract.Document.COLUMN_FLAGS, 0)
                 add(DocumentsContract.Document.COLUMN_SIZE, if (file.isDir) null else file.size)
-                add(DocumentsContract.Document.COLUMN_LAST_MODIFIED, file.lastModified * 1000)
+                add(
+                    DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                    file.lastModified * MILLIS_PER_SECOND,
+                )
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to query document", e)
-            throw FileNotFoundException("Failed to query document: ${e.message}")
+            Log.e(TAG, "Failed to query document: " + e.javaClass.simpleName)
+            throw FileNotFoundException("Failed to query document: " + e.javaClass.simpleName)
         }
         return cursor
     }
@@ -182,13 +213,19 @@ class GuestDocumentsProvider : DocumentsProvider() {
                     )
                     add(DocumentsContract.Document.COLUMN_FLAGS, 0)
                     add(DocumentsContract.Document.COLUMN_SIZE, if (file.isDir) null else file.size)
-                    add(DocumentsContract.Document.COLUMN_LAST_MODIFIED, file.lastModified * 1000)
+                    add(
+                        DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                        file.lastModified * MILLIS_PER_SECOND,
+                    )
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to query child documents", e)
+            Log.e(TAG, "Failed to query child documents: " + e.javaClass.simpleName)
             val extras = Bundle()
-            extras.putString(DocumentsContract.EXTRA_INFO, "Failed to load files: ${e.message}")
+            extras.putString(
+                DocumentsContract.EXTRA_INFO,
+                "Failed to load files: " + e.javaClass.simpleName,
+            )
             cursor.setExtras(extras)
         }
         return cursor
@@ -213,58 +250,6 @@ class GuestDocumentsProvider : DocumentsProvider() {
         return "application/octet-stream"
     }
 
-    /**
-     * Encapsulates the lifecycle of a Linux pipe used for file reading. Automatically handles
-     * cancellation, ensures the write end is closed, and cleans up the read end on JNI initiation
-     * failures.
-     */
-    private inline fun openReadPipe(
-        signal: CancellationSignal?,
-        streamBlock: (writeEnd: ParcelFileDescriptor) -> Unit,
-    ): ParcelFileDescriptor {
-        val pipe =
-            try {
-                ParcelFileDescriptor.createPipe()
-            } catch (e: IOException) {
-                throw FileNotFoundException("Failed to create read pipe: ${e.message}")
-            }
-
-        val (readEnd, writeEnd) = pipe
-
-        signal?.setOnCancelListener {
-            Log.i(TAG, "Cancellation signal received. Aborting read.")
-            try {
-                readEnd.close()
-            } catch (e: IOException) {
-                Log.w(TAG, "Failed to close readEnd on cancellation", e)
-            }
-        }
-
-        try {
-            streamBlock(writeEnd)
-        } catch (e: Exception) {
-            // If initiation fails, clean up the readEnd to prevent leaks
-            try {
-                readEnd.close()
-            } catch (closeException: IOException) {
-                Log.w(TAG, "Failed to close readEnd on read failure", closeException)
-            }
-            throw e // Re-throw the original exception
-        } finally {
-            // Clear the listener to prevent strong reference memory leaks
-            signal?.setOnCancelListener(null)
-
-            // Always close our local wrapper reference to writeEnd
-            try {
-                writeEnd.close()
-            } catch (e: IOException) {
-                Log.w(TAG, "Failed to close local writeEnd", e)
-            }
-        }
-
-        return readEnd
-    }
-
     override fun openDocument(
         documentId: String,
         mode: String,
@@ -273,13 +258,6 @@ class GuestDocumentsProvider : DocumentsProvider() {
         Log.d(TAG, "openDocument with mode: $mode")
         signal?.throwIfCanceled()
 
-        // TODO(b/512201480): Currently we only support read-only ("r") mode.
-        if (mode != "r") {
-            throw IllegalArgumentException(
-                "Unsupported mode: $mode. Only read-only ('r') is supported."
-            )
-        }
-
         val ctx = context ?: throw FileNotFoundException("Context is null")
         val client =
             getSftpClient()
@@ -287,16 +265,284 @@ class GuestDocumentsProvider : DocumentsProvider() {
 
         val resolvedPath = getCanonicalPath(documentId)
 
-        return openReadPipe(signal) { writeEnd ->
+        val flags = ParcelFileDescriptor.parseMode(mode)
+        val accessMode = flags and ParcelFileDescriptor.MODE_READ_WRITE
+        val isWrite =
+            accessMode == ParcelFileDescriptor.MODE_WRITE_ONLY ||
+                accessMode == ParcelFileDescriptor.MODE_READ_WRITE
+        val isRead =
+            accessMode == ParcelFileDescriptor.MODE_READ_ONLY ||
+                accessMode == ParcelFileDescriptor.MODE_READ_WRITE
+
+        return if (isRead && !isWrite) {
+            readFile(resolvedPath, client, signal)
+        } else if (isWrite) {
+            // STRICT INVARIANT: Reject other write modes ("w", "rw", "wa") to prevent
+            // silent remote truncation data corruption as sftp.create always truncates.
+            if (mode != "wt") {
+                throw IllegalArgumentException(
+                    "Unsupported write mode: $mode. Only write-truncate ('wt') is supported."
+                )
+            }
+            writeFile(resolvedPath, mode, client)
+        } else {
+            throw IllegalArgumentException("Invalid mode: $mode")
+        }
+    }
+
+    /**
+     * Synchronizes with any active background writes, downloads the VM file to a local temp file
+     * synchronously, unlinks the file path, and returns a read-only seekable File Descriptor.
+     */
+    @Throws(FileNotFoundException::class, SecurityException::class)
+    private fun readFile(
+        resolvedPath: String,
+        client: SftpClient,
+        signal: CancellationSignal?,
+    ): ParcelFileDescriptor {
+        waitForActiveWrite(resolvedPath, signal)
+
+        val ctx = context ?: throw FileNotFoundException("Context is null")
+        val tmpFile = createTmpFile(ctx, READ_TMP_FILE_PREFIX)
+
+        try {
+            saveTmpVmFile(client, resolvedPath, tmpFile, signal)
+            return openAndUnlinkTmpFile(tmpFile)
+        } catch (e: Exception) {
+            // Clean up if download or open failed
+            if (tmpFile.exists() && !tmpFile.delete()) {
+                Log.w(TAG, "Failed to delete tmp file")
+            }
+            throw e
+        }
+    }
+
+    @Throws(FileNotFoundException::class, OperationCanceledException::class)
+    private fun saveTmpVmFile(
+        client: SftpClient,
+        resolvedPath: String,
+        tmpFile: File,
+        signal: CancellationSignal?,
+    ) {
+        var pfdWrite: ParcelFileDescriptor? = null
+        try {
+            pfdWrite =
+                ParcelFileDescriptor.open(
+                    tmpFile,
+                    ParcelFileDescriptor.MODE_WRITE_ONLY or
+                        ParcelFileDescriptor.MODE_CREATE or
+                        ParcelFileDescriptor.MODE_TRUNCATE,
+                )
+
+            val transferId = client.generateTransferId()
+            // Register cancellation: trigger native JNI abort and close the descriptor
+            signal?.setOnCancelListener {
+                client.cancelTransfer(transferId)
+                try {
+                    pfdWrite?.close()
+                } catch (e: IOException) {
+                    // Ignore
+                }
+            }
+            signal?.throwIfCanceled()
+
+            // Blocks synchronously. Aborted immediately if signal triggers cancelTransfer.
+            client.readFile(resolvedPath, pfdWrite, transferId)
+
+            signal?.throwIfCanceled()
+        } catch (e: Exception) {
+            if (signal?.isCanceled == true) {
+                throw OperationCanceledException("Read aborted by caller")
+            }
+            throw FileNotFoundException("Save failed or timed out: ${e.message}")
+        } finally {
+            signal?.setOnCancelListener(null)
             try {
-                client.readFile(resolvedPath, writeEnd)
-            } catch (e: SecurityException) {
-                throw e // Re-throw SecurityException directly to inform the OS / DocumentsUI
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to initiate file reading", e)
-                throw FileNotFoundException("Failed to read file: ${e.message}")
+                pfdWrite?.close()
+            } catch (e: IOException) {
+                // Ignore
             }
         }
+    }
+
+    /**
+     * Blocks the calling thread (with a defensive timeout) if there is an active background write
+     * for the given [resolvedPath], ensuring read-after-write consistency.
+     */
+    @Throws(FileNotFoundException::class, OperationCanceledException::class)
+    private fun waitForActiveWrite(resolvedPath: String, signal: CancellationSignal?) {
+        while (true) {
+            signal?.throwIfCanceled()
+            val job = activeWrites[resolvedPath] ?: break
+            Log.i(TAG, "Waiting for active write to complete before reading")
+            runBlocking {
+                val currentJob = coroutineContext[Job]!!
+                signal?.setOnCancelListener {
+                    currentJob.cancel(CancellationException("Read cancelled by signal"))
+                }
+                try {
+                    val completed =
+                        withTimeoutOrNull(WRITE_COMPLETION_WAIT_TIMEOUT_MS) {
+                            job.join()
+                            true
+                        }
+                    if (completed == null) {
+                        Log.e(TAG, "Timed out waiting for active write to complete; aborting read")
+                        throw FileNotFoundException("Timeout waiting for active write to complete")
+                    }
+                } catch (e: CancellationException) {
+                    throw OperationCanceledException("Read aborted by caller")
+                } finally {
+                    signal?.setOnCancelListener(null)
+                }
+            }
+        }
+    }
+
+    @Throws(FileNotFoundException::class)
+    private fun openAndUnlinkTmpFile(tmpFile: File): ParcelFileDescriptor {
+        val pfdRead =
+            try {
+                ParcelFileDescriptor.open(tmpFile, ParcelFileDescriptor.MODE_READ_ONLY)
+            } catch (e: FileNotFoundException) {
+                throw FileNotFoundException("Failed to open read tmp: ${e.message}")
+            }
+        // Unlink the file immediately. The descriptor remains readable/seekable.
+        if (!tmpFile.delete()) {
+            Log.w(TAG, "Failed to delete tmp file")
+        }
+        return pfdRead
+    }
+
+    private fun writeFile(
+        resolvedPath: String,
+        mode: String,
+        client: SftpClient,
+    ): ParcelFileDescriptor {
+        val ctx = context ?: throw FileNotFoundException("Context is unavailable")
+        val tmpFile = createTmpFile(ctx, WRITE_TMP_FILE_PREFIX)
+
+        var success = false
+        try {
+            val flags = ParcelFileDescriptor.parseMode(mode)
+            val handler = Handler(Looper.getMainLooper())
+
+            val listener =
+                ParcelFileDescriptor.OnCloseListener { e ->
+                    if (e != null) {
+                        Log.e(
+                            TAG,
+                            "File closed with error; aborting write: " + e.javaClass.simpleName,
+                        )
+                        providerScope.launch(Dispatchers.IO) {
+                            if (!tmpFile.delete()) {
+                                Log.w(TAG, "Failed to delete tmp file on abort")
+                            }
+                        }
+                        return@OnCloseListener
+                    }
+
+                    val previousJob = activeWrites[resolvedPath]
+                    val job = writeFileAsync(resolvedPath, tmpFile, client, previousJob)
+                    activeWrites[resolvedPath] = job
+                    job.start()
+                }
+
+            val pfd = ParcelFileDescriptor.open(tmpFile, flags, handler, listener)
+            success = true
+            return pfd
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to open document for write: " + e.javaClass.simpleName)
+            throw FileNotFoundException(
+                "Failed to open document for write: " + e.javaClass.simpleName
+            )
+        } finally {
+            if (!success) {
+                tmpFile.delete()
+            }
+        }
+    }
+
+    /**
+     * Spawns a background coroutine to write the cached [tmpFile] back to the guest VM.
+     *
+     * We use [CoroutineStart.LAZY] to guarantee that the [Job] is registered in the [activeWrites]
+     * map *before* the coroutine starts executing, preventing a race condition where a very fast
+     * write completes and clears itself from the map before the main thread can register it.
+     */
+    private fun writeFileAsync(
+        resolvedPath: String,
+        tmpFile: File,
+        client: SftpClient,
+        previousJob: Job?,
+    ): Job {
+        return providerScope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+            // Coalesce writes sequentially. JNI writes are blocking and cannot be
+            // immediately cancelled without closing the client, so we cancel the previous
+            // job but join it under NonCancellable to ensure it finishes its current write.
+            if (previousJob != null) {
+                Log.i(TAG, "Queuing write: waiting for previous write to complete")
+                previousJob.cancel()
+                withContext(NonCancellable) { previousJob.join() }
+            }
+
+            // If a newer write request cancelled us while we were waiting, abort now
+            // before initiating another expensive and redundant JNI write.
+            ensureActive()
+
+            val transferId = client.generateTransferId()
+            // If the coroutine is cancelled during execution, trigger JNI cancellation
+            coroutineContext[Job]?.invokeOnCompletion { cause ->
+                if (cause is CancellationException) {
+                    client.cancelTransfer(transferId)
+                }
+            }
+
+            try {
+                Log.d(TAG, "Starting write")
+                ParcelFileDescriptor.open(tmpFile, ParcelFileDescriptor.MODE_READ_ONLY).use {
+                    readPfd ->
+                    client.writeFile(resolvedPath, readPfd, transferId)
+                }
+                ensureActive()
+                Log.d(TAG, "Successfully written")
+            } catch (e: CancellationException) {
+                Log.d(TAG, "Write cancelled cleanly")
+                throw e
+            } catch (writeEx: Exception) {
+                Log.e(TAG, "Failed to write: " + writeEx.javaClass.simpleName)
+            } finally {
+                // Only remove ourselves if we are still the active job
+                activeWrites.remove(resolvedPath, coroutineContext[Job])
+                if (!tmpFile.delete()) {
+                    Log.w(TAG, "Failed to delete tmp file")
+                }
+            }
+        }
+    }
+
+    @Throws(FileNotFoundException::class)
+    private fun createTmpFile(ctx: Context, prefix: String): File {
+        runBlocking { cleanupJob.join() }
+        return try {
+            File.createTempFile(prefix, TMP_FILE_SUFFIX, getSharedTmpDir(ctx))
+        } catch (e: IOException) {
+            throw FileNotFoundException("Failed to create tmp file: ${e.message}")
+        }
+    }
+
+    private fun getSharedTmpDir(ctx: Context): File {
+        val sharedTmpDir = File(ctx.cacheDir, SHARED_TMP_DIR_NAME)
+        if (sharedTmpDir.exists() && !sharedTmpDir.isDirectory) {
+            sharedTmpDir.delete()
+        }
+        if (!sharedTmpDir.exists()) {
+            sharedTmpDir.mkdir()
+            sharedTmpDir.setReadable(true, true)
+            sharedTmpDir.setWritable(true, true)
+            sharedTmpDir.setExecutable(true, true)
+        }
+        return sharedTmpDir
     }
 
     companion object {
@@ -304,6 +550,12 @@ class GuestDocumentsProvider : DocumentsProvider() {
         private const val ROOT_ID = "guest_root"
         private const val ROOT_DOCUMENT_ID = "root"
         private const val HOME_DIR = "/home/droid"
+        private const val WRITE_COMPLETION_WAIT_TIMEOUT_MS = 15_000L
+        private const val SHARED_TMP_DIR_NAME = "shared_tmp"
+        private const val WRITE_TMP_FILE_PREFIX = "write_"
+        private const val READ_TMP_FILE_PREFIX = "read_"
+        private const val TMP_FILE_SUFFIX = ".tmp"
+        private const val MILLIS_PER_SECOND = 1000L
 
         private fun getSftpClient(): SftpClient? = VmController.getSftpClient()
 

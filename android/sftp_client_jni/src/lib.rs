@@ -36,6 +36,11 @@ use tokio::io::AsyncWriteExt;
 use tokio::net::UnixStream;
 use tokio::runtime::Runtime;
 
+const SFTP_OP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
+const TOKIO_WORKER_THREADS: usize = 4;
+const FLATBUFFER_DEFAULT_CAPACITY: usize = 1024;
+
 // The following lints are allowed for the FlatBuffer compiler (flatc) auto-generated code,
 // which is included at build time. We cannot modify the generated code, so style, clippy,
 // and toolchain-compatibility warnings/errors are silenced here.
@@ -47,15 +52,17 @@ mod file_info_generated {
     include!(concat!(env!("OUT_DIR"), "/file_info_generated.rs"));
 }
 use file_info_generated::com::android::virtualization::terminal as fb;
-#[allow(dead_code)]
 struct SftpState {
     sftp: Sftp,
+    active_transfers:
+        std::sync::Mutex<std::collections::HashMap<u64, tokio::sync::oneshot::Sender<()>>>,
 }
 
 #[derive(Debug)]
 enum SftpClientError {
     Sftp(openssh_sftp_client::Error),
     Security(String),
+    Timeout(String),
 }
 
 impl std::fmt::Display for SftpClientError {
@@ -63,6 +70,7 @@ impl std::fmt::Display for SftpClientError {
         match self {
             SftpClientError::Sftp(e) => write!(f, "SFTP error: {}", e),
             SftpClientError::Security(msg) => write!(f, "SecurityException: {}", msg),
+            SftpClientError::Timeout(msg) => write!(f, "Timeout: {}", msg),
         }
     }
 }
@@ -79,7 +87,7 @@ fn get_runtime() -> &'static Runtime {
     static RUNTIME: OnceLock<Runtime> = OnceLock::new();
     RUNTIME.get_or_init(|| {
         tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(4)
+            .worker_threads(TOKIO_WORKER_THREADS)
             .thread_name("sftp-worker")
             .enable_all()
             .build()
@@ -90,6 +98,163 @@ fn get_runtime() -> &'static Runtime {
 fn throw_io_exception(env: &mut JNIEnv, msg: String) {
     if let Err(e) = env.throw_new("java/io/IOException", msg) {
         log::error!("Failed to throw IOException: {:?}", e);
+    }
+}
+
+/// TransferGuard is an RAII guard that manages the registration of an active transfer's
+/// cancellation channel. Upon creation, it registers the oneshot sender in the client's active
+/// transfers map. When dropped (even during panics or early returns), it automatically removes the
+/// registration, ensuring safe, leak-free cleanup of the cancellation channel.
+struct TransferGuard<'a> {
+    state: &'a SftpState,
+    transfer_id: u64,
+}
+
+impl<'a> TransferGuard<'a> {
+    fn register(
+        state: &'a SftpState,
+        transfer_id: u64,
+        tx: tokio::sync::oneshot::Sender<()>,
+    ) -> Self {
+        let mut transfers = state.active_transfers.lock().unwrap();
+        transfers.insert(transfer_id, tx);
+        Self { state, transfer_id }
+    }
+}
+
+impl<'a> Drop for TransferGuard<'a> {
+    fn drop(&mut self) {
+        let mut transfers = self.state.active_transfers.lock().unwrap();
+        transfers.remove(&self.transfer_id);
+    }
+}
+
+/// Duplicates the provided raw file descriptor and wraps it in a Tokio File.
+///
+/// # Safety
+/// * `fd` must be a valid, open file descriptor. The caller retains ownership of `fd` and must
+///   ensure it remains open and valid for the duration of this function call.
+fn duplicate_and_wrap_fd(env: &mut JNIEnv, fd: jint) -> Option<tokio::fs::File> {
+    if fd < 0 {
+        let _ = env.throw_new("java/lang/IllegalArgumentException", "Invalid file descriptor");
+        return None;
+    }
+    // Duplicate FD to prevent double-close and recycling races, setting close-on-exec flag.
+    // SAFETY: Calling fcntl with a validated fd and F_DUPFD_CLOEXEC is safe and returns
+    // a new file descriptor with close-on-exec set.
+    let dup_fd = unsafe { libc::fcntl(fd, libc::F_DUPFD_CLOEXEC, 0) };
+    if dup_fd < 0 {
+        throw_io_exception(
+            env,
+            format!("Failed to duplicate fd: {}", std::io::Error::last_os_error()),
+        );
+        return None;
+    }
+    // SAFETY: dup_fd is a valid, unique file descriptor newly created by fcntl,
+    // transferring exclusive ownership of this descriptor copy to us. OwnedFd
+    // takes responsibility to close it when dropped.
+    let owned_fd = unsafe { OwnedFd::from_raw_fd(dup_fd) };
+    let std_file = std::fs::File::from(owned_fd);
+    Some(tokio::fs::File::from_std(std_file))
+}
+
+async fn run_cancellable_copy<R, W>(
+    reader: R,
+    writer: W,
+    rx: tokio::sync::oneshot::Receiver<()>,
+) -> std::io::Result<u64>
+where
+    R: tokio::io::AsyncRead,
+    W: tokio::io::AsyncWrite,
+{
+    tokio::pin!(reader);
+    tokio::pin!(writer);
+    let copy_future = tokio::io::copy(&mut reader, &mut writer);
+
+    let res = tokio::select! {
+        r = copy_future => r,
+        _ = rx => {
+            Err(std::io::Error::new(std::io::ErrorKind::Interrupted, "Transfer cancelled"))
+        }
+    };
+
+    if res.is_ok() {
+        writer.shutdown().await?;
+    }
+    res
+}
+
+fn open_vm_file(
+    env: &mut JNIEnv<'_>,
+    state: &SftpState,
+    runtime: &tokio::runtime::Runtime,
+    path_str: &str,
+    is_write: bool,
+) -> Option<openssh_sftp_client::file::File> {
+    runtime
+        .block_on(async {
+            tokio::time::timeout(SFTP_OP_TIMEOUT, async {
+                let mut fs = state.sftp.fs();
+                let canonical = canonicalize_and_validate_path(&mut fs, path_str).await?;
+                if is_write {
+                    state.sftp.create(canonical).await.map_err(SftpClientError::from)
+                } else {
+                    state.sftp.open(canonical).await.map_err(SftpClientError::from)
+                }
+            })
+            .await
+            .map_err(|_| SftpClientError::Timeout("Timeout opening file".to_string()))
+            .and_then(|res| res)
+        })
+        .map_err(|e| {
+            log::error!("Failed to validate/open file: {:?}", e);
+            match e {
+                SftpClientError::Security(msg) => {
+                    let _ = env.throw_new("java/lang/SecurityException", msg);
+                }
+                SftpClientError::Sftp(openssh_sftp_client::error::Error::SftpError(
+                    openssh_sftp_client::error::SftpErrorKind::NoSuchFile,
+                    _,
+                )) => {
+                    let _ = env.throw_new("java/io/FileNotFoundException", "File not found");
+                }
+                _ => {
+                    throw_io_exception(env, format!("Failed to open file: {}", e));
+                }
+            }
+        })
+        .ok()
+}
+
+fn execute_copy<R, W>(
+    env: &mut JNIEnv<'_>,
+    state: &SftpState,
+    runtime: &tokio::runtime::Runtime,
+    transfer_id: jlong,
+    reader: R,
+    writer: W,
+    op_name: &str,
+) where
+    R: tokio::io::AsyncRead,
+    W: tokio::io::AsyncWrite,
+{
+    // Register cancellation channel using RAII Guard
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let _guard = TransferGuard::register(state, transfer_id as u64, tx);
+
+    let copy_result = runtime.block_on(async { run_cancellable_copy(reader, writer, rx).await });
+
+    match copy_result {
+        Ok(bytes) => {
+            log::info!("Successfully executed {} of {} bytes", op_name, bytes);
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {
+            log::info!("{} transfer cancelled cleanly", op_name);
+        }
+        Err(e) => {
+            log::error!("Error executing {}: {:?}", op_name, e);
+            throw_io_exception(env, format!("Failed to {} file", op_name));
+        }
     }
 }
 
@@ -135,22 +300,28 @@ fn handle_jni_result(
     match result {
         Ok(bytes) => match env.byte_array_from_slice(&bytes) {
             Ok(arr) => arr.into_raw(),
-            Err(e) => {
-                throw_io_exception(
-                    env,
-                    format!("Failed to create JNI byte array for {}: {:?}", op_name, e),
-                );
+            Err(_) => {
+                throw_io_exception(env, format!("Failed to create JNI byte array for {}", op_name));
                 std::ptr::null_mut()
             }
         },
         Err(e) => {
-            log::error!("Failed to {}: {:?}", op_name, e);
+            match &e {
+                SftpClientError::Security(_) => {
+                    log::error!("Failed to {}: Security exception", op_name)
+                }
+                SftpClientError::Timeout(_) => log::error!("Failed to {}: Timeout", op_name),
+                SftpClientError::Sftp(_) => log::error!("Failed to {}: SFTP error", op_name),
+            }
             match e {
                 SftpClientError::Security(msg) => {
                     let _ = env.throw_new("java/lang/SecurityException", msg);
                 }
+                SftpClientError::Timeout(msg) => {
+                    throw_io_exception(env, msg);
+                }
                 _ => {
-                    throw_io_exception(env, format!("Failed to {}: {}", op_name, e));
+                    throw_io_exception(env, format!("Failed to {}", op_name));
                 }
             }
             std::ptr::null_mut()
@@ -168,6 +339,12 @@ fn init_logger() {
 
 /// Initializes the SFTP client by detaching the file descriptor from the provided
 /// ParcelFileDescriptor and performing the token-based handshake.
+///
+/// # Safety
+/// * `pfd` must be a valid, non-null Java `ParcelFileDescriptor` object that is active and open.
+/// * `token` must be a valid, non-null Java `String`.
+/// * Ownership of the underlying file descriptor is transferred to the native layer. The caller
+///   must not close or access the descriptor after calling this function.
 #[no_mangle]
 pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativeInit(
     mut env: JNIEnv,
@@ -255,7 +432,7 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
             Sftp::new(writer, reader, SftpOptions::default()).await
         };
 
-        match tokio::time::timeout(std::time::Duration::from_secs(5), handshake_future).await {
+        match tokio::time::timeout(SFTP_OP_TIMEOUT, handshake_future).await {
             Ok(Ok(s)) => Ok(s),
             Ok(Err(e)) => Err(InitError::Sftp(e)),
             Err(e) => Err(InitError::Timeout(e)),
@@ -265,7 +442,10 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
     match sftp {
         Ok(s) => {
             log::info!("SFTP client connected successfully");
-            let state = Arc::new(SftpState { sftp: s });
+            let state = Arc::new(SftpState {
+                sftp: s,
+                active_transfers: std::sync::Mutex::new(std::collections::HashMap::new()),
+            });
             Arc::into_raw(state) as jlong
         }
         Err(InitError::Io(e)) => {
@@ -282,7 +462,7 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
             0
         }
         Err(InitError::Timeout(_)) => {
-            log::error!("SFTP client handshake timed out after 5 seconds");
+            log::error!("SFTP client handshake timed out");
             throw_io_exception(&mut env, "SFTP client handshake timed out".to_string());
             0
         }
@@ -322,10 +502,7 @@ async fn canonicalize_and_validate_path(
     let canonical = fs.canonicalize(path).await?;
     let home_dir = std::path::Path::new("/home/droid");
     if !canonical.starts_with(home_dir) {
-        return Err(SftpClientError::Security(format!(
-            "Path traversal attempt detected via symlink: {}",
-            canonical.display()
-        )));
+        return Err(SftpClientError::Security("Path traversal attempt detected".to_string()));
     }
     Ok(canonical)
 }
@@ -338,7 +515,7 @@ async fn canonicalize_and_validate_path(
 #[no_mangle]
 pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativeListDir(
     mut env: JNIEnv,
-    _class: JClass,
+    _this: JObject,
     ptr: jlong,
     path: JString,
 ) -> jbyteArray {
@@ -348,49 +525,55 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
     };
 
     let result = runtime.block_on(async {
-        let sftp = &state.sftp;
-        let mut fs = sftp.fs();
+        tokio::time::timeout(SFTP_OP_TIMEOUT, async {
+            let sftp = &state.sftp;
+            let mut fs = sftp.fs();
 
-        // Resolve and validate the path using our helper
-        let canonical = canonicalize_and_validate_path(&mut fs, &path_str).await?;
+            // Resolve and validate the path using our helper
+            let canonical = canonicalize_and_validate_path(&mut fs, &path_str).await?;
 
-        let entries = fs.open_dir(canonical).await?.read_dir();
-        tokio::pin!(entries);
+            let entries = fs.open_dir(canonical).await?.read_dir();
+            tokio::pin!(entries);
 
-        let mut builder = flatbuffers::FlatBufferBuilder::with_capacity(1024);
-        let mut file_info_offsets = Vec::new();
+            let mut builder =
+                flatbuffers::FlatBufferBuilder::with_capacity(FLATBUFFER_DEFAULT_CAPACITY);
+            let mut file_info_offsets = Vec::new();
 
-        while let Some(entry) = entries.next().await {
-            let entry = entry?;
-            let filename = entry.filename().to_string_lossy().into_owned();
+            while let Some(entry) = entries.next().await {
+                let entry = entry?;
+                let filename = entry.filename().to_string_lossy().into_owned();
 
-            // Skip "." and ".." to keep the listing clean for DocumentsProvider
-            if filename == "." || filename == ".." {
-                continue;
+                // Skip "." and ".." to keep the listing clean for DocumentsProvider
+                if filename == "." || filename == ".." {
+                    continue;
+                }
+
+                let metadata = entry.metadata();
+                let size = metadata.len().unwrap_or(0);
+                let is_dir = metadata.file_type().map(|t| t.is_dir()).unwrap_or(false);
+                // Modified time might be None in some SFTP servers, default to 0
+                let last_modified = metadata.modified().map(|t| t.into_raw() as u64).unwrap_or(0);
+
+                let name_offset = builder.create_string(&filename);
+                let file_info = fb::FileInfo::create(
+                    &mut builder,
+                    &fb::FileInfoArgs { name: Some(name_offset), size, is_dir, last_modified },
+                );
+                file_info_offsets.push(file_info);
             }
 
-            let metadata = entry.metadata();
-            let size = metadata.len().unwrap_or(0);
-            let is_dir = metadata.file_type().map(|t| t.is_dir()).unwrap_or(false);
-            // Modified time might be None in some SFTP servers, default to 0
-            let last_modified = metadata.modified().map(|t| t.into_raw() as u64).unwrap_or(0);
-
-            let name_offset = builder.create_string(&filename);
-            let file_info = fb::FileInfo::create(
+            let entries_offset = builder.create_vector(&file_info_offsets);
+            let list_offset = fb::FileInfoList::create(
                 &mut builder,
-                &fb::FileInfoArgs { name: Some(name_offset), size, is_dir, last_modified },
+                &fb::FileInfoListArgs { entries: Some(entries_offset) },
             );
-            file_info_offsets.push(file_info);
-        }
 
-        let entries_offset = builder.create_vector(&file_info_offsets);
-        let list_offset = fb::FileInfoList::create(
-            &mut builder,
-            &fb::FileInfoListArgs { entries: Some(entries_offset) },
-        );
-
-        builder.finish(list_offset, None);
-        Ok::<Vec<u8>, SftpClientError>(builder.finished_data().to_vec())
+            builder.finish(list_offset, None);
+            Ok::<Vec<u8>, SftpClientError>(builder.finished_data().to_vec())
+        })
+        .await
+        .map_err(|_| SftpClientError::Timeout("Timeout listing directory".to_string()))
+        .and_then(|res| res)
     });
 
     handle_jni_result(&mut env, result, "list directory")
@@ -404,7 +587,7 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
 #[no_mangle]
 pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativeStat(
     mut env: JNIEnv,
-    _class: JClass,
+    _this: JObject,
     ptr: jlong,
     path: JString,
 ) -> jbyteArray {
@@ -414,32 +597,38 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
     };
 
     let result = runtime.block_on(async {
-        let sftp = &state.sftp;
-        let mut fs = sftp.fs();
+        tokio::time::timeout(SFTP_OP_TIMEOUT, async {
+            let sftp = &state.sftp;
+            let mut fs = sftp.fs();
 
-        // Resolve and validate the path using our helper
-        let canonical = canonicalize_and_validate_path(&mut fs, &path_str).await?;
+            // Resolve and validate the path using our helper
+            let canonical = canonicalize_and_validate_path(&mut fs, &path_str).await?;
 
-        let metadata = fs.metadata(canonical).await?;
-        let size = metadata.len().unwrap_or(0);
-        let is_dir = metadata.file_type().map(|t| t.is_dir()).unwrap_or(false);
-        let last_modified = metadata.modified().map(|t| t.into_raw() as u64).unwrap_or(0);
+            let metadata = fs.metadata(canonical).await?;
+            let size = metadata.len().unwrap_or(0);
+            let is_dir = metadata.file_type().map(|t| t.is_dir()).unwrap_or(false);
+            let last_modified = metadata.modified().map(|t| t.into_raw() as u64).unwrap_or(0);
 
-        // Extract the filename from the path
-        let filename = std::path::Path::new(&path_str)
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("")
-            .to_string();
+            // Extract the filename from the path
+            let filename = std::path::Path::new(&path_str)
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("")
+                .to_string();
 
-        let mut builder = flatbuffers::FlatBufferBuilder::with_capacity(1024);
-        let name_offset = builder.create_string(&filename);
-        let file_info = fb::FileInfo::create(
-            &mut builder,
-            &fb::FileInfoArgs { name: Some(name_offset), size, is_dir, last_modified },
-        );
-        builder.finish(file_info, None);
-        Ok::<Vec<u8>, SftpClientError>(builder.finished_data().to_vec())
+            let mut builder =
+                flatbuffers::FlatBufferBuilder::with_capacity(FLATBUFFER_DEFAULT_CAPACITY);
+            let name_offset = builder.create_string(&filename);
+            let file_info = fb::FileInfo::create(
+                &mut builder,
+                &fb::FileInfoArgs { name: Some(name_offset), size, is_dir, last_modified },
+            );
+            builder.finish(file_info, None);
+            Ok::<Vec<u8>, SftpClientError>(builder.finished_data().to_vec())
+        })
+        .await
+        .map_err(|_| SftpClientError::Timeout("Timeout stating file".to_string()))
+        .and_then(|res| res)
     });
 
     // Guard: Intercept and handle the special 'NoSuchFile' case locally
@@ -454,52 +643,18 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
     handle_jni_result(&mut env, result, "stat file")
 }
 
-/// Temporarily reconstructs the Arc<SftpState> from the raw JNI pointer, performs a safe
-/// clone for async usage, and converts the original Arc back into a raw pointer to preserve
-/// Java's ownership.
+/// Synchronously reads the contents of the remote file at `path` into the write end of the
+/// `fd` descriptor. This method blocks until the read is complete.
 ///
 /// # Safety
 /// * `ptr` must be a valid, non-null pointer pointing to an initialized `SftpState` that is valid
 ///   for reads.
-/// * `ptr` must have been originally allocated by `nativeInit` (as a raw `Arc<SftpState>` pointer)
-///   because this function temporarily reconstructs the `Arc` to perform a safe clone.
-unsafe fn clone_sftp_state(ptr: jlong) -> Arc<SftpState> {
-    let raw = ptr as *const SftpState;
-    // SAFETY: Reconstructs the `Arc` to perform a safe clone and immediately leaks the original
-    // back to preserve Java's ownership. Safe because the caller guarantees `ptr` was originally
-    // allocated as an Arc by `nativeInit` (complying with the safety preconditions).
-    unsafe {
-        let original = Arc::from_raw(raw);
-        let cloned = original.clone();
-        let _ = Arc::into_raw(original); // Leak back to Java to preserve ownership
-        cloned
-    }
-}
-
-/// Validates the raw file descriptor and wraps it in an OwnedFd.
-/// Throws a Java IOException and returns None if the file descriptor is invalid.
-fn validate_and_wrap_fd(env: &mut JNIEnv, fd: jint) -> Option<OwnedFd> {
-    if fd < 0 {
-        throw_io_exception(env, format!("Invalid file descriptor: {}", fd));
-        None
-    } else {
-        // SAFETY: The caller (Kotlin) must guarantee that `fd` is a valid, open file descriptor
-        // and that exclusive ownership has been transferred to us (e.g. by calling detachFd()).
-        unsafe { Some(OwnedFd::from_raw_fd(fd)) }
-    }
-}
-
-/// Synchronously validates the path and opens the remote file, throwing appropriate Java exceptions
-/// on failure. On success, spawns a background Tokio task to read the file into the pipe PFD.
-///
-/// # Safety
-/// * `ptr` must be a valid, non-null pointer pointing to an initialized `SftpState` that is valid
-///   for reads.
-/// * `ptr` must have been originally allocated by `nativeInit` (as a raw `Arc<SftpState>` pointer)
-///   because this function internally clones the `Arc` for asynchronous background streaming.
 /// * `fd` must be a valid, open file descriptor.
-/// * The caller must transfer exclusive ownership of `fd` to this function (e.g., by calling
-///   `detachFd()` in Java/Kotlin). The caller must not close or use `fd` after this call.
+/// * The caller retains ownership of `fd` and is responsible for closing it after this function
+///   returns. The caller must ensure that `fd` remains open and valid during the entire execution
+///   of this function.
+/// * `transfer_id` must be a unique ID managed by the Java/Kotlin side to identify this active
+///   transfer for cancellation.
 #[no_mangle]
 pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativeReadFile(
     mut env: JNIEnv,
@@ -507,84 +662,80 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
     ptr: jlong,
     path: JString,
     fd: jint,
+    transfer_id: jlong,
 ) {
-    let owned_fd = match validate_and_wrap_fd(&mut env, fd) {
-        Some(fd) => fd,
+    let dest = match duplicate_and_wrap_fd(&mut env, fd) {
+        Some(file) => file,
         None => return,
     };
-
-    let (_state, path_str, runtime) = match setup_jni_context(&mut env, ptr, &path) {
+    let (state, path_str, runtime) = match setup_jni_context(&mut env, ptr, &path) {
         Some(ctx) => ctx,
         None => return,
     };
-
-    // SAFETY: The caller guarantees `ptr` was originally allocated as an Arc by `nativeInit`
-    // (complying with the function's safety preconditions), which is required to safely clone the
-    // state.
-    let state_arc = unsafe { clone_sftp_state(ptr) };
-
-    // Synchronously validate and open the file on the JNI thread with a 5s timeout
-    let sftp_file = match runtime.block_on(async {
-        tokio::time::timeout(std::time::Duration::from_secs(5), async {
-            let mut fs = state_arc.sftp.fs();
-            let canonical = canonicalize_and_validate_path(&mut fs, &path_str).await?;
-            state_arc.sftp.open(canonical).await.map_err(SftpClientError::from)
-        })
-        .await
-    }) {
-        Ok(Ok(file)) => file,
-        Ok(Err(e)) => {
-            log::error!("Failed to validate/open file: {:?}", e);
-            // Map SFTP/Security errors to appropriate Java Exceptions
-            match e {
-                SftpClientError::Security(msg) => {
-                    let _ = env.throw_new("java/lang/SecurityException", msg);
-                }
-                SftpClientError::Sftp(openssh_sftp_client::error::Error::SftpError(
-                    openssh_sftp_client::error::SftpErrorKind::NoSuchFile,
-                    _,
-                )) => {
-                    let _ = env.throw_new(
-                        "java/io/FileNotFoundException",
-                        format!("File not found: {}", path_str),
-                    );
-                }
-                _ => {
-                    throw_io_exception(&mut env, format!("Failed to open file: {}", e));
-                }
-            }
-            return; // owned_fd drops and closes automatically!
-        }
-        Err(_) => {
-            log::error!("Timeout opening remote file");
-            throw_io_exception(&mut env, "Timeout opening remote file".to_string());
-            return;
-        }
+    let sftp_file = match open_vm_file(&mut env, state, runtime, &path_str, false) {
+        Some(file) => file,
+        None => return,
     };
+    let compat_file = openssh_sftp_client::file::TokioCompatFile::new(sftp_file);
+    execute_copy(&mut env, state, runtime, transfer_id, compat_file, dest, "read");
+}
 
-    // Spawn the async copy task on the Tokio multi-threaded runtime
-    runtime.spawn(async move {
-        // Keep state_arc alive by moving it into the task
-        let _keep_alive = state_arc;
+/// Synchronously validates the path and opens/creates the remote file, then streams the local file
+/// to it.
+///
+/// # Safety
+/// * `ptr` must be a valid, non-null pointer pointing to an initialized `SftpState` that is valid
+///   for reads.
+/// * `fd` must be a valid, open file descriptor.
+/// * The caller retains ownership of `fd` and is responsible for closing it after this function
+///   returns. The caller must ensure that `fd` remains open and valid during the entire execution
+///   of this function.
+/// * `transfer_id` must be a unique ID managed by the Java/Kotlin side to identify this active
+///   transfer for cancellation.
+#[no_mangle]
+pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativeWriteFile(
+    mut env: JNIEnv,
+    _this: JObject,
+    ptr: jlong,
+    path: JString,
+    fd: jint,
+    transfer_id: jlong,
+) {
+    let src = match duplicate_and_wrap_fd(&mut env, fd) {
+        Some(file) => file,
+        None => return,
+    };
+    let (state, path_str, runtime) = match setup_jni_context(&mut env, ptr, &path) {
+        Some(ctx) => ctx,
+        None => return,
+    };
+    let sftp_file = match open_vm_file(&mut env, state, runtime, &path_str, true) {
+        Some(file) => file,
+        None => return,
+    };
+    let compat_file = openssh_sftp_client::file::TokioCompatFile::new(sftp_file);
+    execute_copy(&mut env, state, runtime, transfer_id, src, compat_file, "write");
+}
 
-        // Wrap the SFTP file in TokioCompatFile (AsyncRead) and pin it inside the task
-        let compat_file = openssh_sftp_client::file::TokioCompatFile::new(sftp_file);
-        tokio::pin!(compat_file);
-
-        let mut dest = tokio::fs::File::from_std(std::fs::File::from(owned_fd));
-
-        // Stream using tokio::io::copy
-        match tokio::io::copy(&mut compat_file, &mut dest).await {
-            Ok(bytes) => {
-                log::info!("Successfully read {} bytes", bytes);
-            }
-            Err(e) => {
-                if e.kind() == std::io::ErrorKind::BrokenPipe {
-                    log::info!("Reading pipe closed by reader: {:?}", e);
-                } else {
-                    log::error!("Error reading file: {:?}", e);
-                }
-            }
-        }
-    });
+/// Cancels an active read or write transfer.
+///
+/// # Safety
+/// * If `ptr` is non-null, it must be a valid pointer pointing to an initialized `SftpState` that
+///   is valid for reads.
+#[no_mangle]
+pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativeCancelTransfer(
+    _env: JNIEnv,
+    _this: JObject,
+    ptr: jlong,
+    transfer_id: jlong,
+) {
+    if ptr == 0 {
+        return;
+    }
+    // SAFETY: The caller guarantees `ptr` points to a valid `SftpState`.
+    let state = unsafe { &*(ptr as *const SftpState) };
+    let mut transfers = state.active_transfers.lock().unwrap();
+    if let Some(tx) = transfers.remove(&(transfer_id as u64)) {
+        let _ = tx.send(());
+    }
 }

@@ -39,6 +39,7 @@ rust_ffi_shared {
         "libtokio",
         "libflatbuffers",
         "libfutures",
+        "liblibc",
     ],
     apex_available: [
         "//apex_available:platform",
