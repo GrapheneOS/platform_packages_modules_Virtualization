@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+use smoltcp::wire::EthernetAddress;
 use std::os::unix::io::AsRawFd;
 use std::sync::{Arc, RwLock};
 
@@ -172,7 +173,7 @@ impl AsMut<[u8]> for VirtioNetFrame {
 /// the guest memory. After the required I/O is done, it will notify the ProxyManager to release
 /// the descriptors.
 pub struct VhostWorker {
-    pub(crate) mac_address: smoltcp::wire::EthernetAddress,
+    pub(crate) mac_address: EthernetAddress,
     pub(crate) proxy_tx: mpsc::UnboundedSender<ManageTask>,
     pub(crate) vhost_user_worker_rx: std::sync::Mutex<mpsc::UnboundedReceiver<VhostWorkerTask>>,
     pub(crate) mem: Option<GuestMemoryAtomic<GuestMemoryMmap<()>>>,
@@ -182,7 +183,7 @@ pub struct VhostWorker {
 impl VhostWorker {
     /// Creates a new `VhostWorker`.
     pub fn new(
-        mac_address: smoltcp::wire::EthernetAddress,
+        mac_address: EthernetAddress,
         proxy_tx: mpsc::UnboundedSender<ManageTask>,
         vhost_user_worker_rx: mpsc::UnboundedReceiver<VhostWorkerTask>,
     ) -> Self {
