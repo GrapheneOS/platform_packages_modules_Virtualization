@@ -205,6 +205,18 @@ impl fmt::Display for RequestProcessingError {
     }
 }
 
+#[cfg(any(feature = "std", target_os = "trusty"))]
+impl RequestProcessingError {
+    /// Returns the RKP service-specific error code corresponding to the error.
+    pub fn to_rkp_service_specific_error_code(&self) -> i32 {
+        use android_hardware_security_rkp::aidl::android::hardware::security::keymint::IRemotelyProvisionedComponent;
+        match self {
+            Self::InvalidMac => IRemotelyProvisionedComponent::STATUS_INVALID_MAC,
+            _ => IRemotelyProvisionedComponent::STATUS_FAILED,
+        }
+    }
+}
+
 impl From<coset::CoseError> for RequestProcessingError {
     fn from(e: coset::CoseError) -> Self {
         error!("Coset error: {e}");

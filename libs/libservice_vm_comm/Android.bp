@@ -23,6 +23,7 @@ rust_library {
         "libder",
         "liblog_rust",
         "libserde",
+        "android.hardware.security.rkp-V3-rust",
     ],
     features: [
         "std",
@@ -30,6 +31,14 @@ rust_library {
     vendor_available: true,
     no_std: {
         features: [],
+        rustlibs: [
+            "libciborium",
+            "libcbor_util",
+            "libcoset",
+            "libder",
+            "liblog_rust",
+            "libserde",
+        ],
         enabled: true,
     },
 }
@@ -49,8 +58,12 @@ rust_defaults {
 rust_test {
     name: "libservice_vm_comm.test",
     defaults: ["libservice_vm_comm_test_defaults"],
+    features: [
+        "std",
+    ],
     rustlibs: [
         "libservice_vm_comm",
+        "android.hardware.security.rkp-V3-rust",
     ],
 }
 

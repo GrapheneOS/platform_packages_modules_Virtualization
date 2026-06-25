@@ -45,6 +45,7 @@ public class TrustyVmBenchmarks {
     // Matches to patterns starting with "[anon:" and ending with "]"
     private static final Pattern VMM_HEAP_PATTERN = Pattern.compile("^\\[anon:.*\\]$");
     private static final String VMM_EXECUTABLE_NAME = "/apex/com.android.virt/bin/crosvm_minimal";
+    private static final String VIRTMGR_NAME = "virtmgr_y.vm.benchmarks";
     private static final int ITERATIONS = 5;
     private static final long PVMFW_OFFSET = 0x0L;
     private static final long GUEST_VM_OFFSET = 0x400000L;
@@ -65,6 +66,7 @@ public class TrustyVmBenchmarks {
         List<Double> dirtyGuestVmValues = new ArrayList<>();
         List<Double> dirtyPvmfwValues = new ArrayList<>();
         List<Double> dirtyVmmValues = new ArrayList<>();
+        List<Double> dirtyVirtMgrValues = new ArrayList<>();
 
         for (int iter = 0; iter < ITERATIONS; iter++) {
             boolean booted =
@@ -84,6 +86,7 @@ public class TrustyVmBenchmarks {
             dirtyPvmfwValues.add(stats[2]);
             dirtyGuestVmValues.add(stats[3]);
             dirtyVmmValues.add(stats[4]);
+            dirtyVirtMgrValues.add(stats[5]);
         }
 
         double medianRss = calculateMedian(rssValues);
@@ -91,6 +94,7 @@ public class TrustyVmBenchmarks {
         double medianDirtyPvmfw = calculateMedian(dirtyPvmfwValues);
         double medianDirtyGuestVm = calculateMedian(dirtyGuestVmValues);
         double medianDirtyVmm = calculateMedian(dirtyVmmValues);
+        double medianDirtyVirtMgr = calculateMedian(dirtyVirtMgrValues);
 
         Bundle status = new Bundle();
         status.putDouble(config.vmName + "/memory/rss_mb", medianRss);
@@ -98,25 +102,35 @@ public class TrustyVmBenchmarks {
         status.putDouble(config.vmName + "/memory/pvmfw_dirty_mb", medianDirtyPvmfw);
         status.putDouble(config.vmName + "/memory/guest_vm_dirty_mb", medianDirtyGuestVm);
         status.putDouble(config.vmName + "/memory/vmm_dirty_mb", medianDirtyVmm);
+        status.putDouble(config.vmName + "/memory/virtmgr_dirty_mb", medianDirtyVirtMgr);
 
         getInstrumentation().sendStatus(0, status);
     }
 
     private double[] getMemoryStats(String vmName) throws Exception {
         String pidStr = SystemUtil.runShellCommand("pidof -s crosvm_" + vmName).trim();
+        String pidVirtMgr = SystemUtil.runShellCommand("pidof -s " + VIRTMGR_NAME).trim();
+
         assertWithMessage("crosvm_" + vmName + " process not found").that(pidStr).isNotEmpty();
+        assertWithMessage(VIRTMGR_NAME + " process not found").that(pidVirtMgr).isNotEmpty();
 
         int pid = Integer.parseInt(pidStr);
 
-        Map<String, Long> smaps =
-                ProcessUtil.getProcessSmapsRollup(pid, SystemUtil::runShellCommand);
-
-        long rssKb = smaps.getOrDefault("Rss", 0L);
-        long sharedDirtyKb = smaps.getOrDefault("Shared_Dirty", 0L);
-        long privateDirtyKb = smaps.getOrDefault("Private_Dirty", 0L);
+        long[] smaps = getProcessSmapsRollup(pid);
+        long rssKb = smaps[0];
+        long sharedDirtyKb = smaps[1];
+        long privateDirtyKb = smaps[2];
 
         double rssMb = rssKb / 1024.0;
         double dirtyMb = (sharedDirtyKb + privateDirtyKb) / 1024.0;
+
+        int virtMgrPid = Integer.parseInt(pidVirtMgr);
+
+        long[] smapsVirtMgr = getProcessSmapsRollup(virtMgrPid);
+        long sharedDirtyVirtMgrKb = smapsVirtMgr[1];
+        long privateDirtyVirtMgrKb = smapsVirtMgr[2];
+
+        double dirtyVirtMgrMb = (sharedDirtyVirtMgrKb + privateDirtyVirtMgrKb) / 1024.0;
 
         List<ProcessUtil.SMapEntry> memoryEntries =
                 ProcessUtil.getProcessSmaps(pid, SystemUtil::runShellCommand);
@@ -144,7 +158,9 @@ public class TrustyVmBenchmarks {
         double dirtyGuestVmMb = dirtyGuestVmKb / 1024.0;
         double dirtyVmmMb = dirtyVmmKb / 1024.0;
 
-        return new double[] {rssMb, dirtyMb, dirtyPvmfwMb, dirtyGuestVmMb, dirtyVmmMb};
+        return new double[] {
+            rssMb, dirtyMb, dirtyPvmfwMb, dirtyGuestVmMb, dirtyVmmMb, dirtyVirtMgrMb
+        };
     }
 
     private double calculateMedian(List<Double> values) {
@@ -155,5 +171,15 @@ public class TrustyVmBenchmarks {
         } else {
             return values.get(size / 2);
         }
+    }
+
+    private long[] getProcessSmapsRollup(int pid) throws Exception {
+        Map<String, Long> smaps =
+                ProcessUtil.getProcessSmapsRollup(pid, SystemUtil::runShellCommand);
+        return new long[] {
+            smaps.getOrDefault("Rss", 0L),
+            smaps.getOrDefault("Shared_Dirty", 0L),
+            smaps.getOrDefault("Private_Dirty", 0L)
+        };
     }
 }
