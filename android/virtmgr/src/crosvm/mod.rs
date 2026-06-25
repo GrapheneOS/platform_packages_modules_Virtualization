@@ -1516,7 +1516,17 @@ pub fn get_ramdump_mib(config: &I::VirtualMachineRawConfig, debug_config: &Debug
     let using_gki =
         if !cfg!(vendor_module) { false } else { config.osName.starts_with("microdroid_gki-") };
     if debug_config.is_ramdump_needed() && !using_gki {
-        let base = if cfg!(microdroid_kernel_618) { 19 } else { 17 };
+        // x86_64 requires a larger crashkernel reservation than arm64. The crash kernel
+        // uses SPARSEMEM_VMEMMAP which requires 2MB of physically-contiguous memory per
+        // 128MB memory section at crash-kernel boot time. For a 256MB VM there are two
+        // sections (4MB vmemmap) plus the uncompressed kernel image (~10MB) and early
+        // allocations, so 17M is insufficient. 32M provides enough headroom for VMs up
+        // to ~1GB without significantly impacting guest-visible memory.
+        let base = if cfg!(target_arch = "x86_64") {
+            if cfg!(microdroid_kernel_618) { 34 } else { 32 }
+        } else {
+            if cfg!(microdroid_kernel_618) { 19 } else { 17 }
+        };
         base + get_swiotlb_mib(config)
     } else {
         0
