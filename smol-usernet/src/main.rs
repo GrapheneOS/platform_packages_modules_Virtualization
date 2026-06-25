@@ -14,14 +14,42 @@
 
 //! Smoltcp-based transparent proxy for Android Virtualization Framework.
 
-fn main() {
-    todo!();
+use anyhow::Result;
+use clap::Parser;
+use smoltcp::wire::EthernetAddress;
+
+mod proxy_manager;
+mod worker;
+
+#[derive(Parser, Debug)]
+struct Args {
+    /// Socket path for vhost-user connection
+    #[arg(short, long, default_value = "/data/local/tmp/smol-usernet.sock")]
+    socket_path: String,
+
+    /// MAC address in hex format (e.g., 01:23:45:67:89:ab)
+    #[arg(short, long, default_value = "02:00:00:00:00:01")]
+    mac_address: String,
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn test_basic() {
-        assert_eq!(1, 1);
-    }
+fn main() -> Result<()> {
+    env_logger::init();
+
+    let args = Args::parse();
+    let mac: EthernetAddress =
+        args.mac_address.parse().map_err(|_| anyhow::anyhow!("Invalid MAC address format"))?;
+
+    // Start proxy manager
+    let proxy_manager = proxy_manager::ProxyManager::new(mac)?;
+
+    let rt = tokio::runtime::Runtime::new()?;
+    rt.block_on(async move {
+        tokio::spawn(async move {
+            proxy_manager.run(args.socket_path).await.expect("ProxyManager::run failed: {:#}");
+        })
+        .await
+        .expect("ProxyManager::run task cancelled: {:#}");
+    });
+
+    Ok(())
 }

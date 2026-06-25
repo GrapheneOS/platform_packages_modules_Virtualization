@@ -9,13 +9,13 @@ anyhow = "1.0"
 log = "0.4"
 env_logger = "0.10"
 smoltcp = { version = "0.13.1", default-features = false, features = ["std", "log", "medium-ethernet", "proto-ipv4", "socket-tcp", "socket-udp", "socket-raw", "socket-icmp"] }
-vhost = { version = "=0.12.1", features = ["vhost-user"] }
-vhost-user-backend = "=0.16.1"
-vm-memory = { version = "=0.15.0", features = ["backend-atomic", "backend-mmap"] }
+vhost = { version = "=0.15.0", features = ["vhost-user"] }
+vhost-user-backend = "=0.21.0"
+vm-memory = { version = "=0.17.1", features = ["backend-atomic", "backend-mmap"] }
 libc = "0.2"
 virtio-bindings = "=0.2.7"
-vmm-sys-util = "=0.12.1"
-virtio-queue = { version = "=0.13.0", features = ["test-utils"] }
+vmm-sys-util = "=0.15.0"
+virtio-queue = { version = "=0.17.0", features = ["test-utils"] }
 bytes = "1.11.1"
 socket2 = "0.6.4"
 clap = { version = "4.6.1", features = ["derive"] }
