@@ -86,18 +86,14 @@ const VM_REFERENCE_DT_ON_HOST_PATH: &str = "/proc/device-tree/avf/reference";
 
 const VM_DEBUG_POLICY_OVERLAY_FILE_NAME: &str = "debug_policy.dtbo";
 
-const ROOT_OF_TRUST_PROPS: [&str; 4] = [
-    "ro.boot.vbmeta.device_state",
-    "ro.boot.vbmeta.digest",
-    "ro.boot.vbmeta.public_key_digest",
-    "ro.boot.verifiedbootstate",
-];
-
 const ROOT_OF_TRUST_PROP_PREFIX: &str = "ro.boot.";
 const ROOT_OF_TRUST_PROP_HOST_PREFIX: &str = "host.";
 
 const SECURITY_VM_INSTANCE_ID: &[u8; 64] =
     include_bytes!(concat!(env!("OUT_DIR"), "/security_vm_instance_id"));
+
+const DESKTOP_SECURITY_VM_INSTANCE_ID: &[u8; 64] =
+    include_bytes!(concat!(env!("OUT_DIR"), "/desktop_security_vm_instance_id"));
 
 /// Socket that will be created to communicate between a vhost-user audio backend process and the
 /// main crosvm process. Does not need to be a full path.
@@ -641,6 +637,49 @@ fn register_to_global_service(vm: &Strong<dyn I::IVirtualMachine>) -> binder::Re
     Ok(())
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SecurityVmKind {
+    Common,
+    Desktop,
+}
+
+impl SecurityVmKind {
+    fn root_of_trust_props(&self) -> &'static [&'static str] {
+        match self {
+            SecurityVmKind::Desktop => &[
+                "ro.boot.vbmeta.device_state",
+                "ro.boot.vbmeta.digest",
+                "ro.boot.verifiedbootstate",
+            ],
+            SecurityVmKind::Common => &[
+                "ro.boot.vbmeta.device_state",
+                "ro.boot.vbmeta.digest",
+                "ro.boot.vbmeta.public_key_digest",
+                "ro.boot.verifiedbootstate",
+            ],
+        }
+    }
+}
+
+fn get_security_vm_kind(config: &I::VirtualMachineConfig) -> Option<SecurityVmKind> {
+    let instance_id = extract_instance_id(config);
+
+    let name = match config {
+        I::VirtualMachineConfig::RawConfig(cfg) => &cfg.name,
+        I::VirtualMachineConfig::AppConfig(cfg) => &cfg.name,
+    };
+
+    // Desktop security VM uses the default instance ID, so check the name as
+    // well to prevent sending to other VMs using that.
+    if instance_id == *DESKTOP_SECURITY_VM_INSTANCE_ID && name == "security_vm" {
+        Some(SecurityVmKind::Desktop)
+    } else if instance_id == *SECURITY_VM_INSTANCE_ID {
+        Some(SecurityVmKind::Common)
+    } else {
+        None
+    }
+}
+
 fn maybe_create_reference_dt_overlay(
     config: &I::VirtualMachineConfig,
     instance_id: &[u8; 64],
@@ -679,8 +718,9 @@ fn maybe_create_reference_dt_overlay(
     let mut android_firmware_props_owned = Vec::new();
 
     // Populate the root of trust properties for Keymint.
-    if cfg!(forward_rot) && extract_instance_id(config) == *SECURITY_VM_INSTANCE_ID {
-        for prop_name in ROOT_OF_TRUST_PROPS {
+    let vm_kind = cfg!(forward_rot).then(|| get_security_vm_kind(config)).flatten();
+    if let Some(kind) = vm_kind {
+        for prop_name in kind.root_of_trust_props() {
             if let Some(prop_value) = system_properties::read(prop_name)
                 .map_err(|e| anyhow!("Failed to read system property, {e:?}"))
                 .or_service_specific_exception(-1)?
@@ -1437,5 +1477,105 @@ mod tests {
                 use_virtfreq: false
             }
         );
+    }
+
+    #[test]
+    fn test_security_vm_kind_root_of_trust_props() {
+        assert_eq!(
+            SecurityVmKind::Desktop.root_of_trust_props(),
+            &["ro.boot.vbmeta.device_state", "ro.boot.vbmeta.digest", "ro.boot.verifiedbootstate",]
+        );
+        assert_eq!(
+            SecurityVmKind::Common.root_of_trust_props(),
+            &[
+                "ro.boot.vbmeta.device_state",
+                "ro.boot.vbmeta.digest",
+                "ro.boot.vbmeta.public_key_digest",
+                "ro.boot.verifiedbootstate",
+            ]
+        );
+    }
+
+    #[test]
+    fn test_root_of_trust_prop_names_have_prefix() {
+        for kind in [SecurityVmKind::Desktop, SecurityVmKind::Common] {
+            for prop in kind.root_of_trust_props() {
+                assert!(
+                    prop.starts_with(ROOT_OF_TRUST_PROP_PREFIX),
+                    "Property {prop} must start with {ROOT_OF_TRUST_PROP_PREFIX}"
+                );
+                let stripped = prop.strip_prefix(ROOT_OF_TRUST_PROP_PREFIX).unwrap();
+                let host_prop = format!("{ROOT_OF_TRUST_PROP_HOST_PREFIX}{stripped}");
+                assert!(host_prop.starts_with("host."));
+            }
+        }
+    }
+
+    #[test]
+    fn test_get_security_vm_kind_desktop() {
+        let raw_config = I::VirtualMachineConfig::RawConfig(I::VirtualMachineRawConfig {
+            name: "security_vm".to_string(),
+            instanceId: *DESKTOP_SECURITY_VM_INSTANCE_ID,
+            ..Default::default()
+        });
+        assert_eq!(get_security_vm_kind(&raw_config), Some(SecurityVmKind::Desktop));
+
+        let app_config = I::VirtualMachineConfig::AppConfig(I::VirtualMachineAppConfig {
+            name: "security_vm".to_string(),
+            instanceId: *DESKTOP_SECURITY_VM_INSTANCE_ID,
+            ..Default::default()
+        });
+        assert_eq!(get_security_vm_kind(&app_config), Some(SecurityVmKind::Desktop));
+    }
+
+    #[test]
+    fn test_get_security_vm_kind_desktop_wrong_name() {
+        let raw_config = I::VirtualMachineConfig::RawConfig(I::VirtualMachineRawConfig {
+            name: "other_vm".to_string(),
+            instanceId: *DESKTOP_SECURITY_VM_INSTANCE_ID,
+            ..Default::default()
+        });
+        assert_eq!(get_security_vm_kind(&raw_config), None);
+
+        let app_config = I::VirtualMachineConfig::AppConfig(I::VirtualMachineAppConfig {
+            name: "other_vm".to_string(),
+            instanceId: *DESKTOP_SECURITY_VM_INSTANCE_ID,
+            ..Default::default()
+        });
+        assert_eq!(get_security_vm_kind(&app_config), None);
+    }
+
+    #[test]
+    fn test_get_security_vm_kind_common() {
+        let raw_config = I::VirtualMachineConfig::RawConfig(I::VirtualMachineRawConfig {
+            name: "security_vm".to_string(),
+            instanceId: *SECURITY_VM_INSTANCE_ID,
+            ..Default::default()
+        });
+        assert_eq!(get_security_vm_kind(&raw_config), Some(SecurityVmKind::Common));
+
+        let app_config = I::VirtualMachineConfig::AppConfig(I::VirtualMachineAppConfig {
+            name: "custom_name".to_string(),
+            instanceId: *SECURITY_VM_INSTANCE_ID,
+            ..Default::default()
+        });
+        assert_eq!(get_security_vm_kind(&app_config), Some(SecurityVmKind::Common));
+    }
+
+    #[test]
+    fn test_get_security_vm_kind_unknown_instance_id() {
+        let raw_config = I::VirtualMachineConfig::RawConfig(I::VirtualMachineRawConfig {
+            name: "security_vm".to_string(),
+            instanceId: [0x42; 64],
+            ..Default::default()
+        });
+        assert_eq!(get_security_vm_kind(&raw_config), None);
+
+        let app_config = I::VirtualMachineConfig::AppConfig(I::VirtualMachineAppConfig {
+            name: "security_vm".to_string(),
+            instanceId: [0x42; 64],
+            ..Default::default()
+        });
+        assert_eq!(get_security_vm_kind(&app_config), None);
     }
 }
