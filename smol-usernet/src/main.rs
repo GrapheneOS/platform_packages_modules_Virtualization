@@ -14,11 +14,14 @@
 
 //! Smoltcp-based transparent proxy for Android Virtualization Framework.
 
+use std::net::Ipv4Addr;
+
 use anyhow::Result;
 use clap::Parser;
 use smoltcp::wire::EthernetAddress;
 
 mod proxy_manager;
+mod smoltcp_device;
 mod worker;
 
 #[derive(Parser, Debug)]
@@ -27,20 +30,46 @@ struct Args {
     #[arg(short, long, default_value = "/data/local/tmp/smol-usernet.sock")]
     socket_path: String,
 
-    /// MAC address in hex format (e.g., 01:23:45:67:89:ab)
+    /// Client MAC address in hex format (e.g., 01:23:45:67:89:ab)
     #[arg(short, long, default_value = "02:00:00:00:00:01")]
-    mac_address: String,
+    client_mac: String,
+
+    /// Router IP address
+    #[arg(long)]
+    router_ip: String,
+
+    /// Router MAC address in hex format (e.g., 01:23:45:67:89:ab)
+    #[arg(long, default_value = "02:00:00:00:00:02")]
+    router_mac: String,
+
+    /// Prefix length
+    #[arg(long, default_value = "32")]
+    prefix_len: u8,
+}
+
+struct RouterConfig {
+    router_ip: Ipv4Addr,
+    prefix_len: u8,
+    router_mac: EthernetAddress,
 }
 
 fn main() -> Result<()> {
     env_logger::init();
 
     let args = Args::parse();
-    let mac: EthernetAddress =
-        args.mac_address.parse().map_err(|_| anyhow::anyhow!("Invalid MAC address format"))?;
+    let client_mac: EthernetAddress =
+        args.client_mac.parse().map_err(|_| anyhow::anyhow!("Invalid client mac address"))?;
 
     // Start proxy manager
-    let proxy_manager = proxy_manager::ProxyManager::new(mac)?;
+    let router_config = RouterConfig {
+        router_ip: args.router_ip.parse()?,
+        prefix_len: args.prefix_len,
+        router_mac: args
+            .router_mac
+            .parse()
+            .map_err(|_| anyhow::anyhow!("Invalid router mac address"))?,
+    };
+    let proxy_manager = proxy_manager::ProxyManager::new(client_mac, router_config)?;
 
     let rt = tokio::runtime::Runtime::new()?;
     rt.block_on(async move {

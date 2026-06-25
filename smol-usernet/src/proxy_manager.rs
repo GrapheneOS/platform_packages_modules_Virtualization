@@ -16,11 +16,16 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use log::{debug, error, info};
+use smoltcp::iface::{Config, Interface, SocketSet};
+use smoltcp::time::Instant;
+use smoltcp::wire::{EthernetAddress, HardwareAddress, IpCidr};
 use tokio::sync::mpsc;
-use vm_memory::{GuestAddressSpace, GuestMemoryAtomic, GuestMemoryMmap};
+use vm_memory::GuestAddressSpace;
 use vmm_sys_util::eventfd::EventFd;
 
-use crate::worker::vhost::{VhostTask, VhostWorker, VhostWorkerTask};
+use crate::RouterConfig;
+use crate::smoltcp_device::SmoltcpPhyDevice;
+use crate::worker::vhost::{VhostTask, VhostWorker, VhostWorkerTask, VirtioNetFrame};
 
 /// The management task the ProxyManager receives from its workers.
 pub enum ManageTask {
@@ -34,29 +39,59 @@ impl From<VhostTask> for ManageTask {
     }
 }
 
+#[allow(dead_code)]
 pub struct ProxyManager {
     manage_task_rx: mpsc::UnboundedReceiver<ManageTask>,
+    manage_task_tx: mpsc::UnboundedSender<ManageTask>,
     vhost_worker: Option<VhostWorker>,
     vhost_user_worker_tx: mpsc::UnboundedSender<VhostWorkerTask>,
     worker_task_event_fd: Arc<EventFd>,
-    guest_memory: Option<GuestMemoryAtomic<GuestMemoryMmap<()>>>,
+    device: SmoltcpPhyDevice,
+    iface: Interface,
+    sockets: SocketSet<'static>,
 }
 
 impl ProxyManager {
-    pub fn new(mac_address: smoltcp::wire::EthernetAddress) -> Result<Self> {
+    pub fn new(client_mac: EthernetAddress, router_config: RouterConfig) -> Result<Self> {
         let (manage_task_tx, manage_task_rx) = mpsc::unbounded_channel();
         let (vhost_user_worker_tx, vhost_user_worker_rx) = mpsc::unbounded_channel();
 
         let worker_task_event_fd = Arc::new(EventFd::new(0)?);
 
-        let vhost_worker = VhostWorker::new(mac_address, manage_task_tx, vhost_user_worker_rx);
+        let vhost_worker =
+            VhostWorker::new(client_mac, manage_task_tx.clone(), vhost_user_worker_rx);
+
+        let config = Config::new(HardwareAddress::Ethernet(router_config.router_mac));
+
+        let mut device =
+            SmoltcpPhyDevice::new(vhost_user_worker_tx.clone(), worker_task_event_fd.clone());
+        let mut iface = Interface::new(config, &mut device, Instant::now());
+        let sockets = SocketSet::new(vec![]);
+
+        let mut push_result = Ok(());
+        iface.update_ip_addrs(|ip_addrs| {
+            if let Err(cidr) =
+                ip_addrs.push(IpCidr::new(router_config.router_ip.into(), router_config.prefix_len))
+            {
+                push_result = Err(anyhow::anyhow!(
+                    "Failed to add IP address {:?} to interface: list is full",
+                    cidr
+                ));
+            }
+        });
+        push_result?;
+        iface.routes_mut().add_default_ipv4_route(router_config.router_ip)?;
+        iface.set_any_ip(true);
 
         let manager = Self {
             manage_task_rx,
+            manage_task_tx,
             vhost_worker: Some(vhost_worker),
             vhost_user_worker_tx,
-            worker_task_event_fd,
-            guest_memory: None,
+            worker_task_event_fd: worker_task_event_fd.clone(),
+            device,
+            iface,
+            sockets,
         };
 
         Ok(manager)
@@ -81,7 +116,25 @@ impl ProxyManager {
 
     /// Run one iteration of the ProxyManager event loop.
     async fn run_once(&mut self) -> Result<bool> {
+        let mut delay = self.iface.poll_delay(Instant::now(), &self.sockets);
+
+        // If we have no guest RX buffers but want to transmit, do not spin
+        if self.device.inbound_destinations_empty() {
+            delay = None;
+        } else if delay.is_none() {
+            delay = Some(smoltcp::time::Duration::from_millis(10));
+        }
+
+        let mut sleep_fut = std::pin::pin!(async {
+            if let Some(d) = delay {
+                tokio::time::sleep(tokio::time::Duration::from_millis(d.total_millis())).await;
+            } else {
+                std::future::pending::<()>().await;
+            }
+        });
+
         tokio::select! {
+            _ = &mut sleep_fut => {}
             task_opt = self.manage_task_rx.recv() => {
                 match task_opt {
                     Some(task) => {
@@ -99,6 +152,9 @@ impl ProxyManager {
             }
         }
 
+        // After handling events, poll the smoltcp interface
+        let timestamp = Instant::now();
+        let _ = self.iface.poll(timestamp, &mut self.device, &mut self.sockets);
         Ok(true)
     }
 
@@ -112,28 +168,31 @@ impl ProxyManager {
         match task {
             VhostTask::UpdateMemory(mem) => {
                 debug!("Guest memory map updated.");
-                self.guest_memory = Some(mem);
+                self.device.set_guest_memory(mem);
             }
-            VhostTask::TxFrameAvailable { head_index, descriptors: _ } => {
-                let Some(mem_atomic) = self.guest_memory.as_mut() else {
+            VhostTask::TxFrameAvailable { head_index, descriptors } => {
+                let Some(mem_atomic) = self.device.get_guest_memory() else {
                     anyhow::bail!("Received TxFrameAvailable but guest_memory is not set");
                 };
-                let _mem = mem_atomic.memory();
-                // TODO: memory read operations.
+                let mem = mem_atomic.memory();
+                match VirtioNetFrame::from_guest(&mem, &descriptors) {
+                    Ok(frame) => self.device.receive_guest_frame(frame),
+                    Err(e) => {
+                        error!("Dropping invalid TX frame: {}", e);
+                    }
+                };
 
                 // Immediately signal the descriptor is done (but length 0 since TX doesn't write
                 // back)
-                let _ = self.vhost_user_worker_tx.send(VhostWorkerTask::TxFinished { head_index });
-                let _ = self.worker_task_event_fd.write(1);
+                self.vhost_user_worker_tx
+                    .send(crate::worker::vhost::VhostWorkerTask::TxFinished { head_index })?;
+                self.worker_task_event_fd.write(1)?;
             }
-            VhostTask::RxBufferAvailable { head_index, descriptors: _ } => {
+            VhostTask::RxBufferAvailable { head_index, descriptors } => {
                 debug!("ProxyManager: RxBufferAvailable head_index={}", head_index);
                 // TODO(b/511902487): `descriptors` can represent fragmented buffers in guest
                 // memory, and defragmentation shall be implemented.
-                let _ = self
-                    .vhost_user_worker_tx
-                    .send(VhostWorkerTask::RxFinished { head_index, written_len: 0 });
-                let _ = self.worker_task_event_fd.write(1);
+                self.device.add_inbound_destination(head_index, descriptors);
             }
         }
 

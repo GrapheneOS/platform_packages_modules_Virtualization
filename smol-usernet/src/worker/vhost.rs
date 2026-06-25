@@ -21,7 +21,7 @@ use tokio::sync::mpsc;
 use vhost::vhost_user::message::VhostUserProtocolFeatures;
 use vhost_user_backend::{VhostUserBackendMut, VringMutex, VringT};
 use virtio_queue::QueueT;
-use vm_memory::{GuestAddressSpace, GuestMemoryAtomic, GuestMemoryMmap};
+use vm_memory::{Bytes, GuestAddress, GuestAddressSpace, GuestMemoryAtomic, GuestMemoryMmap};
 use vmm_sys_util::epoll::EventSet;
 use vmm_sys_util::event::{EventConsumer, EventNotifier};
 use vmm_sys_util::eventfd::EventFd;
@@ -35,7 +35,6 @@ pub enum VhostWorkerTask {
 
 /// A descriptor of a packet buffer in guest memory.
 #[derive(Clone, Debug)]
-#[allow(unused)]
 pub struct DescriptorInfo {
     /// The offset of the packet buffer from the start of the guest memory.
     pub offset: u64,
@@ -57,6 +56,114 @@ pub const VHOST_USER_QUEUE_CAPACITY: usize = 64;
 const RX_QUEUE_INDEX: u16 = 0;
 const TX_QUEUE_INDEX: u16 = 1;
 const CUSTOM_EVENT_WORKER_TASK: u16 = 3;
+
+pub const VIRTIO_NET_HDR_LEN: usize = 12;
+pub const MAX_FRAME_SIZE: usize = 1514;
+
+/// A frame structure containing an Ethernet frame plus a Virtio-net header.
+#[derive(Clone)]
+pub struct VirtioNetFrame {
+    buf: [u8; VIRTIO_NET_HDR_LEN + MAX_FRAME_SIZE],
+    len: usize,
+}
+
+impl VirtioNetFrame {
+    /// Creates a new VirtioNetFrame. The length includes the VIRTIO_NET_HDR_LEN.
+    pub fn new(len_with_hdr: usize) -> Result<Self> {
+        if len_with_hdr <= VIRTIO_NET_HDR_LEN {
+            anyhow::bail!("Frame too short ({} <= {})", len_with_hdr, VIRTIO_NET_HDR_LEN);
+        }
+        let ethernet_len = len_with_hdr - VIRTIO_NET_HDR_LEN;
+        if ethernet_len > MAX_FRAME_SIZE {
+            anyhow::bail!(
+                "Ethernet frame exceeds MAX_FRAME_SIZE ({} > {})",
+                ethernet_len,
+                MAX_FRAME_SIZE
+            );
+        }
+        Ok(Self { buf: [0u8; VIRTIO_NET_HDR_LEN + MAX_FRAME_SIZE], len: len_with_hdr })
+    }
+
+    /// Reads guest descriptors and constructs a VirtioNetFrame.
+    pub fn from_guest(mem: &GuestMemoryMmap<()>, descriptors: &[DescriptorInfo]) -> Result<Self> {
+        let total_len: u64 = descriptors
+            .iter()
+            .map(|d| d.len)
+            .try_fold(0u64, |acc, x| acc.checked_add(x))
+            .context("Total length exceeds u64 max")?;
+        let mut frame = Self::new(total_len as usize)?;
+
+        let mut guest_offset = 0;
+        let mut frame_offset = 0;
+
+        for desc in descriptors {
+            let desc_len = desc.len as usize;
+            let desc_start = guest_offset;
+            let desc_end = guest_offset + desc_len;
+
+            if desc_end <= VIRTIO_NET_HDR_LEN {
+                // entirely header, write zeros
+                // Since buf is zero-initialized, we don't need to write anything
+            } else if desc_start < VIRTIO_NET_HDR_LEN {
+                let skip = VIRTIO_NET_HDR_LEN - desc_start;
+                let copy_len = desc_len - skip;
+                mem.read_slice(
+                    &mut frame.buf[VIRTIO_NET_HDR_LEN + frame_offset
+                        ..VIRTIO_NET_HDR_LEN + frame_offset + copy_len],
+                    GuestAddress(desc.offset + skip as u64),
+                )?;
+                frame_offset += copy_len;
+            } else {
+                mem.read_slice(
+                    &mut frame.buf[VIRTIO_NET_HDR_LEN + frame_offset
+                        ..VIRTIO_NET_HDR_LEN + frame_offset + desc_len],
+                    GuestAddress(desc.offset),
+                )?;
+                frame_offset += desc_len;
+            }
+            guest_offset += desc_len;
+        }
+
+        Ok(frame)
+    }
+
+    /// Access the full buffer including the virtio-net header.
+    pub fn full_slice(&self) -> &[u8] {
+        &self.buf[..self.len]
+    }
+
+    /// The ethernet frame length
+    #[allow(unused)]
+    pub fn ethernet_frame_len(&self) -> usize {
+        self.len - VIRTIO_NET_HDR_LEN
+    }
+
+    /// Read the length of the packet including the virtio-net header.
+    #[allow(unused)]
+    pub fn len(&self) -> usize {
+        self.len
+    }
+
+    /// Write 1 to num_buffers in the virtio-net header (see Section 2.4)
+    pub fn write_virtio_net_hdr(&mut self, num_buffers: u16) {
+        let buf = &mut self.buf[..VIRTIO_NET_HDR_LEN];
+        buf[..10].fill(0);
+        buf[10..12].copy_from_slice(&num_buffers.to_le_bytes());
+    }
+}
+
+/// AsRef<[u8]> yields the ethernet frame, this is required for EthernetFrame<VirtioNetFrame>.
+impl AsRef<[u8]> for VirtioNetFrame {
+    fn as_ref(&self) -> &[u8] {
+        &self.buf[VIRTIO_NET_HDR_LEN..self.len]
+    }
+}
+
+impl AsMut<[u8]> for VirtioNetFrame {
+    fn as_mut(&mut self) -> &mut [u8] {
+        &mut self.buf[VIRTIO_NET_HDR_LEN..self.len]
+    }
+}
 
 /// VhostWorker handles the events from vhost-user protocol, and notify the ProxyManager.
 ///
