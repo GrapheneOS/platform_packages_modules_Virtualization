@@ -16,6 +16,7 @@
 package com.android.virtualization.terminal.new2.core
 
 import android.util.Log
+import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,6 +30,27 @@ object TerminalSessionRepository {
     val sessions: StateFlow<List<TerminalSession>> = _sessions.asStateFlow()
 
     private val _windowTabCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
+    private val _pendingCommands = MutableStateFlow<Map<String, String>>(emptyMap())
+    val pendingCommands: StateFlow<Map<String, String>> = _pendingCommands.asStateFlow()
+
+    private val _globalPendingCommand = MutableStateFlow<String?>(null)
+    val globalPendingCommand: StateFlow<String?> = _globalPendingCommand.asStateFlow()
+
+    fun setPendingCommand(tabId: String, command: String) {
+        val current = _pendingCommands.value.toMutableMap()
+        current[tabId] = command
+        _pendingCommands.value = current
+    }
+
+    fun clearPendingCommand(tabId: String) {
+        val current = _pendingCommands.value.toMutableMap()
+        current.remove(tabId)
+        _pendingCommands.value = current
+    }
+
+    fun setGlobalPendingCommand(command: String?) {
+        _globalPendingCommand.value = command
+    }
 
     fun updateTabCount(windowId: String, count: Int) {
         Log.d("TerminalSessionRepo", "updateTabCount: windowId=$windowId, count=$count")
@@ -82,5 +104,18 @@ object TerminalSessionRepository {
         currentList.removeAll { it.windowId == windowId }
         currentList.add(newSession)
         _sessions.value = currentList
+    }
+
+    private val approvedTokens = mutableSetOf<String>()
+
+    fun generateAndRegisterToken(): String {
+        val token = UUID.randomUUID().toString()
+        approvedTokens.add(token)
+        return token
+    }
+
+    fun consumeToken(token: String?): Boolean {
+        if (token == null) return false
+        return approvedTokens.remove(token)
     }
 }

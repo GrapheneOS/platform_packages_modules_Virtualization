@@ -38,6 +38,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.virtualization.terminal.new2.core.ShortcutHandler
+import com.android.virtualization.terminal.new2.core.TerminalSessionRepository
 import com.android.virtualization.terminal.new2.ui.main.MainViewModel
 
 class MainActivity : ComponentActivity() {
@@ -77,7 +78,7 @@ class MainActivity : ComponentActivity() {
                 // Handle the initial intent that started the activity.
                 // Wrapped in LaunchedEffect(Unit) to ensure it's only processed once
                 // and not on every recomposition.
-                LaunchedEffect(Unit) { viewModel.handleIntent(intent) }
+                LaunchedEffect(Unit) { viewModel.handleIntent(verifyAndEnrichIntent(intent)) }
                 LaunchedEffect(viewModel) {
                     viewModel.closeWindow.collect { finishAndRemoveTask() }
                 }
@@ -99,9 +100,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
+        val enriched = verifyAndEnrichIntent(intent)
+        setIntent(enriched)
         val viewModel = androidx.lifecycle.ViewModelProvider(this)[MainViewModel::class.java]
-        viewModel.handleIntent(intent)
+        viewModel.handleIntent(enriched)
     }
 
     override fun onResume() {
@@ -120,6 +122,31 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    private fun verifyAndEnrichIntent(intent: Intent): Intent {
+        val referrer = referrer
+        if (referrer != null) {
+            intent.putExtra(EXTRA_REFERRER_APP, referrer.toString())
+        }
+
+        // Note: MainActivity may be launched in a new task (e.g. via FLAG_ACTIVITY_NEW_TASK
+        // or due to taskAffinity differences), which prevents getCallingActivity() from
+        // returning a valid value. To bypass this Android platform limitation, we verify
+        // the intent's validity using a one-time security token issued by TerminalIntentActivity.
+        val token = intent.getStringExtra(EXTRA_COMMAND_TOKEN)
+        val isVerified = TerminalSessionRepository.consumeToken(token)
+
+        if (!isVerified) {
+            if (intent.hasExtra(TerminalIntentActivity.EXTRA_APPROVED_COMMAND)) {
+                Log.w("MainActivity", "Rejected unverified command intent (invalid/missing token)")
+                intent.removeExtra(TerminalIntentActivity.EXTRA_APPROVED_COMMAND)
+            }
+        } else {
+            Log.d("MainActivity", "Successfully verified command intent via security token")
+            intent.removeExtra(EXTRA_COMMAND_TOKEN)
+        }
+        return intent
+    }
+
     companion object {
         const val ACTION_NEW_WINDOW = "android.virtualization.terminal.action.NEW_WINDOW"
         const val ACTION_OPEN_SETTINGS = "android.virtualization.terminal.action.OPEN_SETTINGS"
@@ -130,6 +157,8 @@ class MainActivity : ComponentActivity() {
         const val ACTION_PROMPT_GLOBAL_PORT_FORWARDING =
             "android.virtualization.terminal.action.PROMPT_GLOBAL_PORT_FORWARDING"
         const val EXTRA_CONFIG_PATH = "com.android.virtualization.terminal.EXTRA_CONFIG_PATH"
+        const val EXTRA_REFERRER_APP = "com.android.virtualization.terminal.EXTRA_REFERRER_APP"
+        const val EXTRA_COMMAND_TOKEN = "com.android.virtualization.terminal.EXTRA_COMMAND_TOKEN"
     }
 }
 

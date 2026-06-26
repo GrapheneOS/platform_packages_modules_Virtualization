@@ -578,4 +578,29 @@
     <string name="failed_to_unshare_folder">Failed to unshare <xliff:g id="path" example="/storage/emulated/0/Download">%1$s</xliff:g>: <xliff:g id="reason" example="Permission denied">%2$s</xliff:g></string>
     <!-- Display name for internal storage [CHAR LIMIT=none] -->
     <string name="internal_storage">Internal Storage</string>
+
+    <!-- ================================================================= -->
+    <!-- External Command Intent                                           -->
+    <!-- ================================================================= -->
+
+    <!-- Title of the security warning dialog for custom scheme command execution. [CHAR LIMIT=none] -->
+    <string name="security_warning_title">Security Warning</string>
+    <!-- Message of the security warning dialog explaining that an external app is requesting command execution. [CHAR LIMIT=none] -->
+    <string name="security_warning_message">Below application is requesting to start the terminal and run the following command. Only approve if you trust the source.</string>
+    <!-- Label for the command to be executed in the security warning dialog [CHAR LIMIT=none] -->
+    <string name="security_warning_command_header">Command</string>
+    <!-- Button text to confirm running the command. [CHAR LIMIT=20] -->
+    <string name="security_warning_btn_run">Run</string>
+    <!-- Fallback name for unknown requesting application in the security warning dialog [CHAR LIMIT=30] -->
+    <string name="security_warning_unknown_app">Unknown App</string>
+    <!-- Display name for deep link/web origin requesting application [CHAR LIMIT=30] -->
+    <string name="security_warning_deep_link">Deep Link (Web)</string>
+    <!-- Label indicating the requesting application in the security warning dialog [CHAR LIMIT=30] -->
+    <string name="security_warning_requesting_app">Requesting App:</string>
+    <!-- Content description for warning icons [CHAR LIMIT=none] -->
+    <string name="security_warning_icon_desc">Warning</string>
+    <!-- Content description for copy command button [CHAR LIMIT=none] -->
+    <string name="security_warning_copy_desc">Copy command</string>
+    <!-- Warning message explaining that the action will trigger terminal image installation. [CHAR LIMIT=none] -->
+    <string name="security_warning_install_trigger">This will also trigger the installation of the terminal image.</string>
 </resources>
