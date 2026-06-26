@@ -442,8 +442,14 @@
     <string name="settings_font_family_default">System default</string>
     <!-- Label for importing custom font [CHAR LIMIT=none] -->
     <string name="settings_font_family_import">Import custom font...</string>
+    <!-- Supporting text for importing custom font, explaining limits [CHAR LIMIT=none] -->
+    <string name="settings_font_family_import_guide">Supports TTF, OTF, WOFF, WOFF2 (Max 15MB)</string>
     <!-- Dialog title for font family selection [CHAR LIMIT=none] -->
     <string name="settings_font_family_dialog_title">Select Font Family</string>
+    <!-- Character set for font preview [CHAR LIMIT=none] -->
+    <string name="settings_font_family_preview_text" translatable="false">ABCDEFGHIJKLMNOPQRSTUVWXYZ\nabcdefghijklmnopqrstuvwxyz\n0123456789\n.,:;?!&amp;@#[]{}()</string>
+    <!-- Content description for deleting custom font button [CHAR LIMIT=none] -->
+    <string name="settings_font_family_delete">Delete custom font</string>
 
     <!-- ================================================================= -->
     <!-- Error Screen                                                      -->
