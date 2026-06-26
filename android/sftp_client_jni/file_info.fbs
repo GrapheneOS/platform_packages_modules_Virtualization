@@ -1,0 +1,14 @@
+namespace com.android.virtualization.terminal;
+
+table FileInfo {
+  name: string;
+  size: uint64;
+  is_dir: bool;
+  last_modified: uint64;
+}
+
+table FileInfoList {
+  entries: [FileInfo];
+}
+
+root_type FileInfoList;

@@ -25,6 +25,7 @@ import android.util.Base64
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.android.virtualization.terminal.R
 import com.android.virtualization.terminal.new2.core.Installer
 import com.android.virtualization.terminal.new2.core.VmController
 import java.io.File
@@ -49,19 +50,23 @@ enum class DisplayResolution(val scale: Float) {
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
     private val sharedPref = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val defaultResolution =
+        application.resources.getString(R.string.default_display_resolution)
 
     private val _currentMemoryMb =
         MutableStateFlow(sharedPref.getInt(KEY_MEMORY_MIB, DEFAULT_MEMORY_MIB))
     val currentMemoryMb: StateFlow<Int> = _currentMemoryMb.asStateFlow()
 
     private val _displayResolution =
-        MutableStateFlow(
-            sharedPref.getString(KEY_DISPLAY_RESOLUTION, DisplayResolution.HALF.name)!!
-        )
+        MutableStateFlow(sharedPref.getString(KEY_DISPLAY_RESOLUTION, defaultResolution)!!)
     val displayResolution: StateFlow<DisplayResolution> =
         _displayResolution
             .map { DisplayResolution.valueOf(it) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), DisplayResolution.HALF)
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(),
+                DisplayResolution.valueOf(defaultResolution),
+            )
 
     private val _keepAwakeMinutes = MutableStateFlow(sharedPref.getInt(KEY_KEEP_AWAKE, 0))
     val keepAwakeMinutes: StateFlow<Int> = _keepAwakeMinutes.asStateFlow()
@@ -98,7 +103,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 }
                 KEY_DISPLAY_RESOLUTION -> {
                     _displayResolution.value =
-                        sharedPref.getString(KEY_DISPLAY_RESOLUTION, DisplayResolution.HALF.name)!!
+                        sharedPref.getString(KEY_DISPLAY_RESOLUTION, defaultResolution)!!
                 }
                 KEY_KEEP_AWAKE -> {
                     _keepAwakeMinutes.value = sharedPref.getInt(KEY_KEEP_AWAKE, 0)

@@ -18,6 +18,7 @@
     <bool name="terminal_portrait_only">true</bool>
     <item name="activity_split_ratio" format="float" type="dimen">0.3</item>
     <bool name="gfxstream_supported">false</bool>
+    <string name="default_display_resolution" translatable="false">HALF</string>
     <bool name="soong_generated_cidata">false</bool>
     <bool name="config_terminal_enabled">false</bool>
 </resources>

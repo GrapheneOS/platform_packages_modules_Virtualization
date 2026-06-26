@@ -31,6 +31,7 @@ terminal_android_library {
     srcs: [
         "java/**/*.java",
         "java/**/*.kt",
+        ":vmterminalapp-fbs-java",
     ],
     resource_dirs: ["res"],
     soong_config_variables: {
@@ -57,6 +58,7 @@ terminal_android_library {
         "avf_aconfig_flags_java",
         "com.google.android.material_material",
         "debian_aidl_interface-java",
+        "flatbuffers-java",
         "gson",
         // TODO(b/331708504): will be removed when AVF framework handles surface
         "libcrosvm_android_display_service-java",
@@ -141,6 +143,7 @@ android_test {
     ],
     static_libs: [
         "VmTerminalApp.impl",
+        "flatbuffers-java",
 
         "androidx.test.rules",
         "androidx.test.core",
