@@ -67,7 +67,8 @@ RUN dpkg --add-architecture arm64 && \
     libdrm-dev:arm64
 
 # Install Rust
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
+COPY rustup-init.sh /tmp/rustup-init.sh
+RUN sh /tmp/rustup-init.sh -y --default-toolchain stable && rm /tmp/rustup-init.sh
 ENV PATH="/root/.cargo/bin:${PATH}"
 RUN rustup target add aarch64-unknown-linux-gnu
 
