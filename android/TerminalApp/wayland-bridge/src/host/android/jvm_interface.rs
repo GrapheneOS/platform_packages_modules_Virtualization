@@ -11,13 +11,11 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-use jni::JNIEnv;
-use jni::JavaVM;
-use jni::errors::Error;
+use jni::errors::{Error, Result, ThrowRuntimeExAndDefault};
 use jni::objects::{JClass, JString};
 use jni::sys::{jint, jlong, jobject};
+use jni::{Env, EnvUnowned, JavaVM};
 use std::os::fd::IntoRawFd;
-use std::sync::OnceLock;
 
 use calloop::channel;
 
@@ -27,31 +25,14 @@ use super::android_messages::{AndroidEvent, SurfaceEvent};
 use crate::compositor_native_entry;
 use crate::host::android::android_messages::MouseEvent;
 
-static JAVA_VM: OnceLock<JavaVM> = OnceLock::new();
-
-pub fn call_within_jvm_env<F, T, E>(func: F) -> Result<T, E>
+pub fn call_within_jvm_env<F, T, E>(func: F) -> std::result::Result<T, E>
 where
-    F: FnOnce(&mut JNIEnv<'_>) -> Result<T, E>,
+    F: FnOnce(&mut Env<'_>) -> std::result::Result<T, E>,
     E: From<Error>,
 {
     // TODO: The capacity refers to local references. Figure out
     // the correct number for our use case. 10 was chosen randomly.
-    JAVA_VM.get().unwrap().get_env().unwrap().with_local_frame(10, func)
-}
-
-// Feel free to copy a kotlin function's signature and ask gemini to
-// write the jni call :)
-pub fn send_toast(text: &str) {
-    let mut env = JAVA_VM.get().unwrap().get_env().unwrap();
-    let toast_text_jstring = env.new_string(text).unwrap();
-    let _ = env
-        .call_static_method(
-            "com/android/virtualization/terminal/Application",
-            "sendToast",
-            "(Ljava/lang/String;)V",
-            &[(&toast_text_jstring).into()],
-        )
-        .unwrap();
+    JavaVM::singleton().expect("JavaVM hasn't been initialized").with_local_frame(10, func)
 }
 
 #[unsafe(no_mangle)]
@@ -59,25 +40,30 @@ pub fn send_toast(text: &str) {
 pub extern "system" fn Java_com_android_virtualization_terminal_Application_motionEventHandler<
     'local,
 >(
-    env: JNIEnv<'local>,
+    mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
     app_activity_id: jlong,
     java_motion_event: jobject,
 ) {
-    // SAFETY: The JNIEnv and java_motion_event are valid pointers passed from Java.
-    let ndk_motion_event = unsafe {
-        crate::ffi::events::MotionEvent::from_java(env.get_raw() as *mut _, java_motion_event)
-            .unwrap()
-    };
+    env.with_env(|env| -> Result<()> {
+        // SAFETY: The JNIEnv and java_motion_event are valid pointers passed from Java.
+        let ndk_motion_event = unsafe {
+            crate::ffi::events::MotionEvent::from_java(env.get_raw() as *mut _, java_motion_event)
+                .unwrap()
+        };
 
-    if let Some(event) = handle_android_motion_event(&ndk_motion_event, app_activity_id as u64) {
-        log::info!("activity_id: {}, motion_event: {:?}", app_activity_id, event);
-        let mouse_event = AndroidEvent::Mouse(MouseEvent {
-            activity_id: app_activity_id as u64,
-            mouse_event: event,
-        });
-        android_event_send(mouse_event);
-    }
+        if let Some(event) = handle_android_motion_event(&ndk_motion_event, app_activity_id as u64)
+        {
+            log::info!("activity_id: {}, motion_event: {:?}", app_activity_id, event);
+            let mouse_event = AndroidEvent::Mouse(MouseEvent {
+                activity_id: app_activity_id as u64,
+                mouse_event: event,
+            });
+            android_event_send(mouse_event);
+        }
+        Ok(())
+    })
+    .resolve::<ThrowRuntimeExAndDefault>();
 }
 
 #[unsafe(no_mangle)]
@@ -85,32 +71,40 @@ pub extern "system" fn Java_com_android_virtualization_terminal_Application_moti
 pub extern "system" fn Java_com_android_virtualization_terminal_Application_keyEventHandler<
     'local,
 >(
-    env: JNIEnv<'local>,
+    mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
     app_activity_id: jlong,
     java_key_event: jobject,
 ) {
     log::trace!("rust: KeyEvent received from Android, handling");
 
-    // SAFETY: The JNIEnv and java_key_event are valid pointers passed from Java.
-    let ndk_key_event = unsafe {
-        crate::ffi::events::KeyEvent::from_java(env.get_raw() as *mut _, java_key_event).unwrap()
-    };
-    if let Some(event) = handle_android_key_event(&ndk_key_event, app_activity_id as u64) {
-        log::info!("activity_id: {}, keyevent: {:?}", app_activity_id, event);
-        android_event_send(event);
-    }
+    env.with_env(|env| -> Result<()> {
+        // SAFETY: The JNIEnv and java_key_event are valid pointers passed from Java.
+        let ndk_key_event = unsafe {
+            crate::ffi::events::KeyEvent::from_java(env.get_raw() as *mut _, java_key_event)
+                .unwrap()
+        };
+        if let Some(event) = handle_android_key_event(&ndk_key_event, app_activity_id as u64) {
+            log::info!("activity_id: {}, keyevent: {:?}", app_activity_id, event);
+            android_event_send(event);
+        }
+        Ok(())
+    })
+    .resolve::<ThrowRuntimeExAndDefault>();
 }
 
 // Slim JNI naming wrapper
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_virtualization_terminal_Application_nativeEntry<'local>(
-    env: JNIEnv<'local>,
+    mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
 ) {
-    let jvm = env.get_java_vm().unwrap();
-    JAVA_VM.set(jvm).unwrap();
-    compositor_native_entry();
+    // with_env() initialize JavaVM::singleton()
+    env.with_env(|_env| -> Result<()> {
+        compositor_native_entry();
+        Ok(())
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
 }
 
 #[unsafe(no_mangle)]
@@ -118,31 +112,37 @@ pub extern "system" fn Java_com_android_virtualization_terminal_Application_nati
 pub extern "system" fn Java_com_android_virtualization_terminal_Application_waylandSurfaceCreated<
     'local,
 >(
-    env: JNIEnv<'local>,
+    mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
     app_activity_id: jlong,
     surface: jobject, // android.view.Surface
 ) {
     log::trace!("rust: waylandSurfaceCreated!");
 
-    // SAFETY: The JNIEnv and surface are valid pointers passed from Java.
-    if let Some(surface) =
-        unsafe { crate::ffi::windows::Surface::from_java(env.get_raw() as *mut _, surface) }
-    {
-        android_event_send(AndroidEvent::Surface(SurfaceEvent::Created {
-            app_activity_id: app_activity_id as u64,
-            surface,
-        }));
-    } else {
-        log::error!("Failed to create ANativeWindow from surface");
-    }
+    env.with_env(|env| -> Result<()> {
+        if let Some(surface) =
+            // SAFETY: The JNIEnv and surface are valid pointers passed from Java.
+            unsafe {
+                crate::ffi::windows::Surface::from_java(env.get_raw() as *mut _, surface)
+            }
+        {
+            android_event_send(AndroidEvent::Surface(SurfaceEvent::Created {
+                app_activity_id: app_activity_id as u64,
+                surface,
+            }));
+        } else {
+            log::error!("Failed to create ANativeWindow from surface");
+        }
+        Ok(())
+    })
+    .resolve::<ThrowRuntimeExAndDefault>();
 }
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_virtualization_terminal_Application_waylandSurfaceChanged<
     'local,
 >(
-    mut _env: JNIEnv<'local>,
+    mut _env: EnvUnowned<'local>,
     _class: JClass<'local>,
     app_activity_id: jlong,
     format: jint,
@@ -164,7 +164,7 @@ pub extern "system" fn Java_com_android_virtualization_terminal_Application_wayl
 pub extern "system" fn Java_com_android_virtualization_terminal_Application_waylandSurfaceEventNoArg<
     'local,
 >(
-    mut _env: JNIEnv<'local>,
+    mut _env: EnvUnowned<'local>,
     _class: JClass<'local>,
     app_activity_id: jlong,
     event: jint,
@@ -183,23 +183,19 @@ pub extern "system" fn Java_com_android_virtualization_terminal_Application_wayl
 pub extern "system" fn Java_com_android_virtualization_terminal_Application_openSocketFileOPath<
     'local,
 >(
-    mut env: JNIEnv<'local>,
+    mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
     path: JString<'local>,
 ) -> jint {
-    let path_str: String = match env.get_string(&path) {
-        Ok(s) => s.into(),
-        Err(e) => {
-            log::error!("Failed to get path string: {:?}", e);
-            return -1;
-        }
-    };
+    let path_str: String = env
+        .with_env(|env| -> Result<String> { env.get_string(&path).map(String::from) })
+        .resolve::<ThrowRuntimeExAndDefault>();
 
     let flags = rustix::fs::OFlags::PATH | rustix::fs::OFlags::CLOEXEC;
     match rustix::fs::open(&path_str, flags, rustix::fs::Mode::empty()) {
         Ok(fd) => fd.into_raw_fd(),
         Err(e) => {
-            log::error!("Failed to open {} with O_PATH: {:?}", path_str, e);
+            log::error!("Failed to open {path_str:?} with O_PATH: {e:?}");
             -1
         }
     }

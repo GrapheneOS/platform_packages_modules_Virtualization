@@ -16,6 +16,7 @@ use std::sync::LazyLock;
 
 use jni::objects::JValue;
 use jni::sys::jlong;
+use jni::{jni_sig, jni_str};
 
 use crate::ffi::windows::Surface;
 use crate::host::host_application::{HostToplevelItem, WlHostApplication};
@@ -89,12 +90,12 @@ impl WlHostApplication {
 
 pub fn create_wayland_activity(width_in_pixels: i32, height_in_pixels: i32) -> u64 {
     let window_dims_jni = &[JValue::Int(width_in_pixels), JValue::Int(height_in_pixels)];
-    let result = call_within_jvm_env(|jnienv| {
+    let result = call_within_jvm_env::<_, _, jni::errors::Error>(|jnienv| {
         let call_result = jnienv.call_static_method(
-            "com/android/virtualization/terminal/Application",
-            "createWaylandActivity", // Method name
-            "(II)J",                 // JNI signature: (II) -> long
-            window_dims_jni,         // Window Dimension arguments
+            jni_str!("com/android/virtualization/terminal/Application"),
+            jni_str!("createWaylandActivity"), // Method name
+            jni_sig!("(II)J"),                 // JNI signature: (II) -> long
+            window_dims_jni,                   // Window Dimension arguments
         );
 
         match call_result {
@@ -112,14 +113,14 @@ pub fn create_wayland_activity(width_in_pixels: i32, height_in_pixels: i32) -> u
 
 pub fn close_wayland_activity(app_level_handle: u64) {
     if ANDROID_WINDOWS.contains_key(&app_level_handle) {
-        call_within_jvm_env(|jnienv| {
+        call_within_jvm_env::<_, _, jni::errors::Error>(|jnienv| {
             let _ = jnienv.call_static_method(
-                "com/android/virtualization/terminal/Application",
-                "closeWaylandActivity",
-                "(J)V",
+                jni_str!("com/android/virtualization/terminal/Application"),
+                jni_str!("closeWaylandActivity"),
+                jni_sig!("(J)V"),
                 &[(app_level_handle as jlong).into()],
             );
-            Ok::<(), jni::errors::Error>(())
+            Ok(())
         })
         .unwrap();
 

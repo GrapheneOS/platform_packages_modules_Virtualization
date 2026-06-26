@@ -45,7 +45,6 @@ use crate::host::android::android_messages::{
 };
 use crate::host::android::android_window::{native_window_attach, native_window_detach};
 use crate::host::android::fence_poller_proxy::AndroidFencePollerProxy;
-use crate::host::android::jvm_interface::send_toast;
 
 // Very useful for debugging in logcat
 fn install_panic_hook() {
@@ -81,7 +80,7 @@ pub fn compositor_native_entry() {
                     SurfaceEvent::Created { app_activity_id, surface } => {
                         // Attach the surface (ANativeWindow pointer)
                         let render_data =
-                            RendererWindowSurfaceData::Android(surface.clone().0.as_ptr() as *mut c_void);
+                            RendererWindowSurfaceData::Android(surface.clone().as_raw().as_ptr() as *mut c_void);
 
                         let host_surface_id = app.host_android_surface_id_from_activity_id(app_activity_id);
                         if let Some(host_surface) = host_surface_id {
