@@ -225,24 +225,14 @@
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux VM"</string>
     <string name="guest_documents_root_summary" msgid="1495081090290329316">"Files"</string>
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"Files are currently unavailable"</string>
-    <!-- no translation found for settings_shared_folders_title (2208769396038352992) -->
-    <skip />
-    <!-- no translation found for settings_shared_folders_empty (6729858241042526843) -->
-    <skip />
-    <!-- no translation found for settings_shared_folders_btn_add (4724804571183779268) -->
-    <skip />
-    <!-- no translation found for settings_shared_folders_btn_remove (5922679550390032293) -->
-    <skip />
-    <!-- no translation found for settings_shared_folders_note (7510380782208138867) -->
-    <skip />
-    <!-- no translation found for failed_to_share_folder (2384138763436692465) -->
-    <skip />
-    <!-- no translation found for failed_to_share_folder_permission_error (47615796566003092) -->
-    <skip />
-    <!-- no translation found for failed_to_grant_permission (950470332992930007) -->
-    <skip />
-    <!-- no translation found for failed_to_unshare_folder (991303987501358128) -->
-    <skip />
-    <!-- no translation found for internal_storage (6815599111644659319) -->
-    <skip />
+    <string name="settings_shared_folders_title" msgid="2208769396038352992">"Shared folders"</string>
+    <string name="settings_shared_folders_empty" msgid="6729858241042526843">"No folders are shared with the guest VM."</string>
+    <string name="settings_shared_folders_btn_add" msgid="4724804571183779268">"Share folder"</string>
+    <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"Stop sharing"</string>
+    <string name="settings_shared_folders_note" msgid="7510380782208138867">"Folders added here will be visible within /mnt/shared in the guest."</string>
+    <string name="failed_to_share_folder" msgid="2384138763436692465">"Failed to share <xliff:g id="PATH">%1$s</xliff:g>: <xliff:g id="REASON">%2$s</xliff:g>"</string>
+    <string name="failed_to_share_folder_permission_error" msgid="47615796566003092">"Failed to share folder. Try removing unused shared folders or double checking sharing permissions."</string>
+    <string name="failed_to_grant_permission" msgid="950470332992930007">"Failed to grant permission for <xliff:g id="PATH">%1$s</xliff:g>: <xliff:g id="REASON">%2$s</xliff:g>"</string>
+    <string name="failed_to_unshare_folder" msgid="991303987501358128">"Failed to unshare <xliff:g id="PATH">%1$s</xliff:g>: <xliff:g id="REASON">%2$s</xliff:g>"</string>
+    <string name="internal_storage" msgid="6815599111644659319">"Internal Storage"</string>
 </resources>
