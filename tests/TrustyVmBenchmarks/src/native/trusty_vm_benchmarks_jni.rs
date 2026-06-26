@@ -19,17 +19,18 @@
 use anyhow::{Context, Result, anyhow};
 use jni::JNIEnv;
 use jni::objects::{JClass, JString};
-use jni::sys::jboolean;
+use jni::sys::{jboolean, jlong};
 use log::{debug, error, info};
 use once_cell::sync::Lazy;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::thread::sleep;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use vm_launcher::{
     VmConfig, create_log_writer, parse_rpc_service_configs, register_accessors, run_vm,
 };
 
+const BOOT_VM_ERROR_CODE: jlong = -1;
 const DEFAULT_VM_BOOT_WAIT_SECS: u64 = 5;
 static RUNNING_VM: Lazy<Mutex<Option<vmclient::VmInstance>>> = Lazy::new(|| Mutex::new(None));
 
@@ -54,20 +55,19 @@ pub extern "system" fn Java_com_android_trusty_vm_benchmarks_TrustyJni_bootVm(
     kernel_path: JString,
     rpc_service_config: JString,
     vm_name: JString,
-) -> jboolean {
+) -> jlong {
     let vm_name: String = match env.get_string(&vm_name) {
         Ok(value) => value.into(),
         Err(e) => {
             error!("vm_name value not found {e:?}");
-            return false.into();
+            return BOOT_VM_ERROR_CODE;
         }
     };
 
     try_run_vm(env, kernel_path, rpc_service_config, vm_name.clone())
         .inspect(|_| info!("{vm_name} VM booted successfully."))
-        .inspect_err(|e| error!("Failed to boot {vm_name} VM: {e:?}"))
-        .is_ok()
-        .into()
+        .inspect_err(|e| error!("failed to boot {vm_name} VM: {e:?}"))
+        .unwrap_or(BOOT_VM_ERROR_CODE)
 }
 
 fn try_run_vm(
@@ -75,7 +75,7 @@ fn try_run_vm(
     kernel_path: JString,
     rpc_service_config: JString,
     vm_name: String,
-) -> Result<()> {
+) -> Result<jlong> {
     let kernel_path: String = env.get_string(&kernel_path)?.into();
 
     debug!("Starting {vm_name} VM for benchmark");
@@ -93,7 +93,8 @@ fn try_run_vm(
         log: Some(log_out),
         ..Default::default()
     };
-
+    let start = Instant::now();
+    let mut rpc_binder_latency = 0;
     let vm = run_vm(config).context("failed to boot VM")?;
     let rpc_service_config_str: String = env.get_string(&rpc_service_config)?.into();
 
@@ -101,6 +102,8 @@ fn try_run_vm(
         let rpc_service_config_path = Path::new(&rpc_service_config_str);
         check_vm_connectivity(&vm, rpc_service_config_path)
             .context("failed to check connectivity to vm")?;
+        rpc_binder_latency =
+            start.elapsed().as_millis().try_into().context("duration overflowed jlong range")?;
     } else {
         debug!("rpc_service_config not found. sleeping for {} secs", DEFAULT_VM_BOOT_WAIT_SECS);
         sleep(Duration::from_secs(DEFAULT_VM_BOOT_WAIT_SECS));
@@ -109,7 +112,7 @@ fn try_run_vm(
     let mut guard =
         RUNNING_VM.lock().map_err(|e| anyhow!("RUNNING_VM mutex is poisoned {:?}", e))?;
     *guard = Some(vm);
-    Ok(())
+    Ok(rpc_binder_latency)
 }
 
 fn check_vm_connectivity(vm: &vmclient::VmInstance, rpc_service_config_path: &Path) -> Result<()> {
