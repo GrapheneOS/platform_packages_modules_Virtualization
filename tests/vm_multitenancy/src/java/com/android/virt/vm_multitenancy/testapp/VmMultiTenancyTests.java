@@ -49,8 +49,8 @@ import java.util.concurrent.CompletableFuture;
 @RunWith(Parameterized.class)
 public class VmMultiTenancyTests extends MicrodroidDeviceTestBase {
     private static final String TAG = "VmMultiTenancyTests";
-    private static final String MICRODROID_TEST_APP = "com.android.microdroid.test";
     private static final String TEST_TENANT_APK_NAME = "apk:com.android.microdroid.test";
+    private static final String VM_MULTITENANCY_APP = "com.android.virt.vm_multitenancy.testapp";
     private static final String VM_ATTESTATION_MESSAGE = "Hello RKP from AVF!";
     private static final int ENCRYPTED_STORAGE_BYTES = 4_000_000;
     private static final String ENCRYPTEDSTORE_TENANTS_PATH = "/mnt/encryptedstore/storage_de/";
@@ -146,7 +146,7 @@ public class VmMultiTenancyTests extends MicrodroidDeviceTestBase {
                 forceCreateNewVirtualMachine("attestation_with_multitenant_payload", config);
 
         runAndVerifyVmAttestationSucceeds(
-                vm, TEST_TENANT_APK_NAME, MICRODROID_TEST_APP, VM_ATTESTATION_MESSAGE);
+                vm, TEST_TENANT_APK_NAME, VM_MULTITENANCY_APP, VM_ATTESTATION_MESSAGE);
     }
 
     @Test
