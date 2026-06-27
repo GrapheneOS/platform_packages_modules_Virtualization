@@ -202,32 +202,29 @@
     <string name="shortcut_action_next_tab" msgid="8360964304539674534">"Кийинки өтмөк"</string>
     <string name="shortcut_action_prev_tab" msgid="8220349979538414966">"Мурунку өтмөк"</string>
     <string name="shortcut_action_open_settings" msgid="5057955269853667362">"Параметрлерди ачуу"</string>
-    <string name="shortcut_action_toggle_display" msgid="7477899073562220906">"Виртуалдык дисплейди өчүрүү/күйгүзүү"</string>
+    <string name="shortcut_action_toggle_display" msgid="7477899073562220906">"Виртуалдык экранды өчүрүү/күйгүзүү"</string>
     <string name="shortcut_action_font_zoom_in" msgid="8459476726993752634">"Арип өлчөмүн чоңойтуу"</string>
     <string name="shortcut_action_font_zoom_out" msgid="8372384275688658740">"Арип өлчөмүн кичирейтүү"</string>
     <string name="shortcut_action_font_zoom_reset" msgid="7809033519245479398">"Арип өлчөмүн баштапкы абалга келтирүү"</string>
-    <string name="shortcut_custom_dialog_title" msgid="2349428615776385797">"Жеке ыкчам баскычты тууралоо"</string>
-    <string name="shortcut_custom_dialog_hint" msgid="6769389438732303195">"Дайындагыңыз келген баскычтардын айкалышын басыңыз"</string>
-    <string name="shortcut_collision_dialog_title" msgid="5305552668319603026">"Ыкчам баскычтар дал келди"</string>
+    <string name="shortcut_custom_dialog_title" msgid="2349428615776385797">"Жеке ыкчам баскыч коюу"</string>
+    <string name="shortcut_custom_dialog_hint" msgid="6769389438732303195">"Дайындала турган баскычтар айкалышын басыңыз"</string>
+    <string name="shortcut_collision_dialog_title" msgid="5305552668319603026">"Ыкчам баскычтар дал келип калды"</string>
     <string name="shortcut_collision_dialog_message" msgid="3338023947837797582">"Бул ыкчам баскыч <xliff:g id="CONFLICTING_SHORTCUT_ACTION">%1$s</xliff:g> үчүн мурунтан эле дайындалган. Аны жаңыртасызбы?"</string>
     <string name="shortcut_collision_btn_overwrite" msgid="3526713731029511284">"Өзгөртүү"</string>
-    <string name="shortcut_reserved_dialog_title" msgid="6914009279430254026">"Ээленген ыкчам баскыч"</string>
-    <string name="shortcut_reserved_dialog_message" msgid="5637880121524532355">"Бул ыкчам баскычты терминалдын колдонмолору көп колдонушат. Аны дайындоо конок OS колдонмолоруна тоскоол болушу мүмкүн. Уланта бересизби?"</string>
+    <string name="shortcut_reserved_dialog_title" msgid="6914009279430254026">"Кошумча ыкчам баскыч"</string>
+    <string name="shortcut_reserved_dialog_message" msgid="5637880121524532355">"Бул ыкчам баскыч терминалдын колдонмолорунда көп колдонулат. Бул баскычтар айкалышын өзгөртсөңүз, конок OS колдонмолору талапка ылайык иштебей калышы мүмкүн. Уланта бересизби?"</string>
     <string name="shortcut_new_window" msgid="7708874620847849250">"Жаңы терезе"</string>
     <string name="shortcut_settings" msgid="909191672863862206">"Параметрлер"</string>
-    <string name="shortcut_config_dialog_tip" msgid="8158880489173028084">"Кеңеш: Баскычтардын айкалышын дайындоо үчүн төмөндөгү Жеке параметр сабын таптаңыз."</string>
+    <string name="shortcut_config_dialog_tip" msgid="8158880489173028084">"Кеңеш: Өзүңүздүн баскычтар айкалышын дайындагыңыз келсе, төмөнкү Жеке параметр сабын басыңыз."</string>
     <string name="shortcut_custom_key_change_hint" msgid="6820306376664297893">"(Өзгөртүү үчүн басыңыз)"</string>
-    <string name="shortcut_custom_key_set_hint" msgid="1140765410761447822">"Жеке ыкчам баскычты тууралоо үчүн таптаңыз"</string>
+    <string name="shortcut_custom_key_set_hint" msgid="1140765410761447822">"Жеке ыкчам баскыч коюу үчүн басыңыз"</string>
     <string name="terminal_dlg_title_exit_vm" msgid="5057538523195112154">"Терминалды жабасызбы?"</string>
     <string name="terminal_dlg_message_exit_vm" msgid="6509252656548106641">"Терминалды жабуу менен Linux\'тун фондогу бардык процесстери токтотулат."</string>
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"Жабуу"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"Экинчи суралбасын"</string>
-    <!-- no translation found for guest_documents_root_title (112179466280911446) -->
-    <skip />
-    <!-- no translation found for guest_documents_root_summary (1495081090290329316) -->
-    <skip />
-    <!-- no translation found for guest_documents_unavailable (4010049223287701145) -->
-    <skip />
+    <string name="guest_documents_root_title" msgid="112179466280911446">"Linux виртуалдык машинасы"</string>
+    <string name="guest_documents_root_summary" msgid="1495081090290329316">"Файлдар"</string>
+    <string name="guest_documents_unavailable" msgid="4010049223287701145">"Файлдар учурда жеткиликсиз"</string>
     <!-- no translation found for settings_shared_folders_title (2208769396038352992) -->
     <skip />
     <!-- no translation found for settings_shared_folders_empty (6729858241042526843) -->

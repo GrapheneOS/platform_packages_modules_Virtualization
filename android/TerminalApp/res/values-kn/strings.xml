@@ -222,12 +222,9 @@
     <string name="terminal_dlg_message_exit_vm" msgid="6509252656548106641">"ಟರ್ಮಿನಲ್ ಅನ್ನು ಮುಚ್ಚಿದರೆ, ಹಿನ್ನೆಲೆಯಲ್ಲಿ ರನ್ ಆಗುತ್ತಿರುವ ಎಲ್ಲಾ Linux ಪ್ರಕ್ರಿಯೆಗಳು ನಿಲ್ಲುತ್ತವೆ."</string>
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"ಮುಚ್ಚಿರಿ"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"ಮತ್ತೆ ಕೇಳಬೇಡಿ"</string>
-    <!-- no translation found for guest_documents_root_title (112179466280911446) -->
-    <skip />
-    <!-- no translation found for guest_documents_root_summary (1495081090290329316) -->
-    <skip />
-    <!-- no translation found for guest_documents_unavailable (4010049223287701145) -->
-    <skip />
+    <string name="guest_documents_root_title" msgid="112179466280911446">"Linux VM"</string>
+    <string name="guest_documents_root_summary" msgid="1495081090290329316">"ಫೈಲ್‌ಗಳು"</string>
+    <string name="guest_documents_unavailable" msgid="4010049223287701145">"ಫೈಲ್‌ಗಳು ಪ್ರಸ್ತುತ ಲಭ್ಯವಿಲ್ಲ"</string>
     <!-- no translation found for settings_shared_folders_title (2208769396038352992) -->
     <skip />
     <!-- no translation found for settings_shared_folders_empty (6729858241042526843) -->
