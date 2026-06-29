@@ -21,15 +21,20 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -49,13 +54,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.virtualization.terminal.R
@@ -77,6 +86,17 @@ fun ThemingPage(
     val fontSize by settingsViewModel.fontSize.collectAsStateWithLifecycle()
     val fontFamily by settingsViewModel.fontFamily.collectAsStateWithLifecycle()
     val importedFonts by settingsViewModel.importedFonts.collectAsStateWithLifecycle()
+    val previewFontState by settingsViewModel.previewFontState.collectAsStateWithLifecycle()
+    val previewFontFamily =
+        remember(previewFontState) {
+            if (previewFontState.name == SettingsViewModel.DEFAULT_FONT_FAMILY) {
+                FontFamily.Monospace
+            } else if (previewFontState.typeface != null) {
+                FontFamily(previewFontState.typeface!!)
+            } else {
+                FontFamily.Default
+            }
+        }
 
     val context = LocalContext.current
     val activity =
@@ -93,9 +113,9 @@ fun ThemingPage(
             viewModel(viewModelStoreOwner = it as androidx.lifecycle.ViewModelStoreOwner)
         }
 
-    var showDarkDialog by remember { mutableStateOf(false) }
-    var showLightDialog by remember { mutableStateOf(false) }
-    var showFontDialog by remember { mutableStateOf(false) }
+    var showDarkDialog by rememberSaveable { mutableStateOf(false) }
+    var showLightDialog by rememberSaveable { mutableStateOf(false) }
+    var showFontDialog by rememberSaveable { mutableStateOf(false) }
 
     val fontPickerLauncher =
         rememberLauncherForActivityResult(
@@ -145,6 +165,8 @@ fun ThemingPage(
             title = stringResource(R.string.settings_font_family_dialog_title),
             selectedFont = fontFamily,
             importedFonts = importedFonts,
+            previewFontFamily = previewFontFamily,
+            onFontChoiceChanged = { settingsViewModel.updatePreviewFont(it) },
             onFontSelected = { settingsViewModel.setFontFamily(it) },
             onFontDeleted = { settingsViewModel.deleteFont(it) },
             onDismissRequest = { showFontDialog = false },
@@ -393,13 +415,16 @@ fun FontSelectionDialog(
     title: String,
     selectedFont: String,
     importedFonts: List<String>,
+    previewFontFamily: FontFamily,
+    onFontChoiceChanged: (String) -> Unit,
     onFontSelected: (String) -> Unit,
     onFontDeleted: (String) -> Unit,
     onDismissRequest: () -> Unit,
     onImportFontClick: () -> Unit,
 ) {
-    var tempFont by remember { mutableStateOf(selectedFont) }
-    val predefinedFonts = remember { listOf("monospace") }
+    var fontChoice by rememberSaveable { mutableStateOf(selectedFont) }
+    LaunchedEffect(fontChoice) { onFontChoiceChanged(fontChoice) }
+    val predefinedFonts = remember { listOf(SettingsViewModel.DEFAULT_FONT_FAMILY) }
     val allFonts =
         remember(importedFonts) {
             predefinedFonts + importedFonts.filter { !predefinedFonts.contains(it) }
@@ -409,61 +434,83 @@ fun FontSelectionDialog(
         onDismissRequest = onDismissRequest,
         title = { Text(title) },
         text = {
-            LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
-                items(allFonts) { font ->
-                    ListItem(
-                        headlineContent = {
-                            Text(
-                                if (font == SettingsViewModel.DEFAULT_FONT_FAMILY)
-                                    stringResource(R.string.settings_font_family_default)
-                                else font
-                            )
-                        },
-                        leadingContent = {
-                            RadioButton(selected = tempFont == font, onClick = null)
-                        },
-                        trailingContent =
-                            if (font != "monospace") {
-                                {
-                                    IconButton(
-                                        onClick = {
-                                            if (tempFont == font) {
-                                                tempFont = SettingsViewModel.DEFAULT_FONT_FAMILY
-                                            }
-                                            onFontDeleted(font)
-                                        }
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Delete,
-                                            contentDescription = "Delete custom font",
-                                        )
-                                    }
-                                }
-                            } else null,
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.clickable { tempFont = font },
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .padding(12.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_font_family_preview_text),
+                        fontFamily = previewFontFamily,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
                     )
                 }
-                item {
-                    HorizontalDivider()
-                    ListItem(
-                        headlineContent = {
-                            Text(stringResource(R.string.settings_font_family_import))
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier =
-                            Modifier.clickable {
-                                onImportFontClick()
-                                onDismissRequest()
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
+                    items(allFonts) { font ->
+                        ListItem(
+                            headlineContent = {
+                                Text(
+                                    if (font == SettingsViewModel.DEFAULT_FONT_FAMILY)
+                                        stringResource(R.string.settings_font_family_default)
+                                    else font
+                                )
                             },
-                    )
+                            leadingContent = {
+                                RadioButton(selected = fontChoice == font, onClick = null)
+                            },
+                            trailingContent =
+                                if (font != SettingsViewModel.DEFAULT_FONT_FAMILY) {
+                                    {
+                                        IconButton(
+                                            onClick = {
+                                                if (fontChoice == font) {
+                                                    fontChoice =
+                                                        SettingsViewModel.DEFAULT_FONT_FAMILY
+                                                }
+                                                onFontDeleted(font)
+                                            }
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Delete,
+                                                contentDescription =
+                                                    stringResource(
+                                                        R.string.settings_font_family_delete
+                                                    ),
+                                            )
+                                        }
+                                    }
+                                } else null,
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            modifier = Modifier.clickable { fontChoice = font },
+                        )
+                    }
+                    item {
+                        HorizontalDivider()
+                        ListItem(
+                            headlineContent = {
+                                Text(stringResource(R.string.settings_font_family_import))
+                            },
+                            supportingContent = {
+                                Text(stringResource(R.string.settings_font_family_import_guide))
+                            },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            modifier = Modifier.clickable { onImportFontClick() },
+                        )
+                    }
                 }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
-                    onFontSelected(tempFont)
+                    onFontSelected(fontChoice)
                     onDismissRequest()
                 }
             ) {

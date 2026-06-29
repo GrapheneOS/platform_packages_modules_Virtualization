@@ -361,18 +361,16 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel, isFreefo
                             )
                         }
                     }
+                    val controlsAlignment =
+                        if (isCaptionBarVisible) Alignment.CenterEnd else Alignment.BottomEnd
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         // Ensure slightly elevated bottom padding so miniature standalone
                         // multi-buttons float elegantly above the bottom terminal screen floor
                         // in desktop mode. In mobile mode, connect buttons to the base floor.
                         modifier =
-                            Modifier.align(Alignment.BottomEnd)
-                                .padding(
-                                    end = CONTROLS_EDGE_MARGIN,
-                                    bottom =
-                                        if (isCaptionBarVisible) TOOLBAR_BTN_BOTTOM_MARGIN else 0.dp,
-                                )
+                            Modifier.align(controlsAlignment)
+                                .padding(end = CONTROLS_EDGE_MARGIN, bottom = 0.dp)
                                 .systemGestureExclusion(),
                     ) {
                         DisplayController(viewModel = viewModel)

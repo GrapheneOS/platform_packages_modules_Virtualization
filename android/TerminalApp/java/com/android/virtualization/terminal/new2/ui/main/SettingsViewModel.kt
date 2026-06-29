@@ -19,6 +19,7 @@ import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Typeface
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Base64
@@ -30,6 +31,7 @@ import com.android.virtualization.terminal.new2.core.Installer
 import com.android.virtualization.terminal.new2.core.VmController
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -311,7 +313,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 }
 
                 val fontFamilyName = fileName.substringBeforeLast(".")
-                setFontFamily(fontFamilyName)
                 loadImportedFonts()
                 Log.d(
                     "SettingsViewModel",
@@ -324,20 +325,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun deleteFont(fontFamilyName: String) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch {
             try {
-                val fontsDir = File(getApplication<Application>().filesDir, "fonts")
-                if (fontsDir.exists()) {
-                    val file =
-                        fontsDir.listFiles()?.firstOrNull {
-                            it.name
-                                .substringBeforeLast(".")
-                                .equals(fontFamilyName, ignoreCase = true)
-                        }
-                    if (file != null && file.exists()) {
-                        file.delete()
-                        Log.d("SettingsViewModel", "Deleted font file: ${file.absolutePath}")
-                    }
+                val file = getFontFile(fontFamilyName)
+                if (file != null && file.exists()) {
+                    withContext(Dispatchers.IO) { file.delete() }
+                    Log.d("SettingsViewModel", "Deleted font file: ${file.absolutePath}")
                 }
                 if (_fontFamily.value.equals(fontFamilyName, ignoreCase = true)) {
                     setFontFamily(DEFAULT_FONT_FAMILY)
@@ -349,17 +342,50 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    suspend fun getFontFile(fontFamilyName: String): File? =
+        withContext(Dispatchers.IO) {
+            val fontsDir = File(getApplication<Application>().filesDir, "fonts")
+            if (!fontsDir.exists()) return@withContext null
+            fontsDir.listFiles()?.firstOrNull {
+                it.name.substringBeforeLast(".").equals(fontFamilyName, ignoreCase = true)
+            }
+        }
+
+    data class PreviewFontState(val name: String, val typeface: Typeface? = null)
+
+    private val _previewFontState = MutableStateFlow(PreviewFontState(DEFAULT_FONT_FAMILY))
+    val previewFontState: StateFlow<PreviewFontState> = _previewFontState.asStateFlow()
+
+    private var previewJob: Job? = null
+
+    fun updatePreviewFont(fontFamilyName: String) {
+        previewJob?.cancel()
+        previewJob =
+            viewModelScope.launch {
+                if (fontFamilyName == DEFAULT_FONT_FAMILY) {
+                    _previewFontState.value = PreviewFontState(DEFAULT_FONT_FAMILY)
+                    return@launch
+                }
+                val file = getFontFile(fontFamilyName)
+                if (file != null && file.exists()) {
+                    try {
+                        val typeface = withContext(Dispatchers.IO) { Typeface.createFromFile(file) }
+                        _previewFontState.value = PreviewFontState(fontFamilyName, typeface)
+                    } catch (e: Exception) {
+                        Log.e("SettingsViewModel", "Failed to create Typeface from file", e)
+                        _previewFontState.value = PreviewFontState(fontFamilyName, null)
+                    }
+                } else {
+                    _previewFontState.value = PreviewFontState(fontFamilyName, null)
+                }
+            }
+    }
+
     // TODO: Consider serving font files dynamically (e.g. via WebViewAssetLoader)
     // instead of converting them to Base64 strings and injecting them via Javascript.
     suspend fun getLocalFontBase64(fontFamilyName: String): Pair<String, String>? =
         withContext(Dispatchers.IO) {
-            val fontsDir = File(getApplication<Application>().filesDir, "fonts")
-            if (!fontsDir.exists()) return@withContext null
-
-            val file =
-                fontsDir.listFiles()?.firstOrNull {
-                    it.name.substringBeforeLast(".").equals(fontFamilyName, ignoreCase = true)
-                } ?: return@withContext null
+            val file = getFontFile(fontFamilyName) ?: return@withContext null
 
             val extension = file.extension.lowercase()
             val format =
