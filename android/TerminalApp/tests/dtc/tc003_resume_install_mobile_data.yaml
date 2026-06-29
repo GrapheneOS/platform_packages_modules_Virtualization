@@ -1,0 +1,26 @@
+# Preconditions
+- include: 'preconditions.yaml'
+# Turn off Wi-Fi
+- adb_shell: 'svc wifi disable'
+
+# Steps
+- open: 'Terminal'
+
+# Tap Install
+- click: 'Install'
+
+# Wait for blocked state
+- wait_exist:
+    text_contains: 'Waiting for network reconnection'
+    wait_sec: 20
+
+# Toggle off "Download using Wi-Fi only" to resume
+- click: 'Download using Wi-Fi only'
+
+# Expected: Resume and Complete
+- wait_exist:
+    text_contains: 'droid@debian'
+    wait_sec: 600
+
+# Restore Wi-Fi
+- adb_shell: 'svc wifi enable'
