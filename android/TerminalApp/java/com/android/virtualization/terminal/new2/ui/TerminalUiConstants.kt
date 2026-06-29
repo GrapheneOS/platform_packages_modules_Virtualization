@@ -97,9 +97,6 @@ internal val TOOLBAR_BTN_ICON_SIZE = 20.dp
 /** Horizontal spacing separation distance explicitly disjoining companion toolbar buttons. */
 internal val TOOLBAR_BTN_SPACING = 6.dp
 
-/** Elevation floor bottom allowance maintaining visible float above bottom terminal real-estate. */
-internal val TOOLBAR_BTN_BOTTOM_MARGIN = 8.dp
-
 /** The absolute hit bounding box width for the persistent trailing Add Tab (+) action. */
 @VisibleForTesting internal val DESKTOP_BTN_ADD_WIDTH = DESKTOP_TOOLBAR_BTN_SIZE
 @VisibleForTesting internal val MOBILE_BTN_ADD_WIDTH = MOBILE_TOOLBAR_BTN_SIZE

@@ -3,3 +3,12 @@ name = "Standard Light"
 [colors.primary]
 background = "#ffffff"
 foreground = "#000000"
+
+[colors.cursor]
+cursor = "#000000"
+text = "#ffffff"
+
+[colors.selection]
+background = "#cccccc"
+text = "#000000"
+

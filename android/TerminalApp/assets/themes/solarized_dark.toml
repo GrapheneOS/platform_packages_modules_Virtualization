@@ -23,3 +23,12 @@ blue = "#839496"
 magenta = "#6c71c4"
 cyan = "#93a1a1"
 white = "#fdf6e3"
+
+[colors.cursor]
+cursor = "#839496"
+text = "#002b36"
+
+[colors.selection]
+background = "#073642"
+text = "#93a1a1"
+
