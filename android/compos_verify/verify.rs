@@ -26,7 +26,7 @@ use compos_aidl_interface::aidl::com::android::compos::{
     ICompOsService::ICompOsService, IVerifiedDex2OatService::IVerifiedDex2OatService,
 };
 use compos_common::compos_client::{
-    CompOsService, CompOsType, ComposClient, VmCpuTopology, VmParameters,
+    CompOsService, CompOsType, CompOsVmProfile, ComposClient, VmCpuTopology, VmParameters,
 };
 use compos_common::odrefresh::{
     CURRENT_ARTIFACTS_SUBDIR, ODREFRESH_OUTPUT_ROOT_DIR, PENDING_ARTIFACTS_SUBDIR,
@@ -217,6 +217,7 @@ fn start_vm_and_retrieve_key(args: &Args, instance_dir: &Path) -> Result<Vec<u8>
                 CompOsType::Dex2Oat => Some(compos_memory_mib()?),
             },
             prefer_staged: bool::default(),
+            vm_profile: CompOsVmProfile::Verify,
         },
     )?;
 

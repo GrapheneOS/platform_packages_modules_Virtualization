@@ -34,7 +34,7 @@ use compos_bindgen::{
     ACompOs_KeyCache_Status_ACOMPOS_KEY_CACHE_STATUS_UNABLE_TO_START_VM as KEY_CACHE_STATUS_UNABLE_TO_START_VM,
 };
 
-use compos_common::compos_client::{CompOsType, VmCpuTopology, VmParameters};
+use compos_common::compos_client::{CompOsType, CompOsVmProfile, VmCpuTopology, VmParameters};
 use compos_common::get_vm_config_path;
 use compos_manifest_proto::compos_key_cache::{CompOSKeyDetails, ComposKeyCache};
 #[cfg(not(test))]
@@ -209,6 +209,7 @@ fn find_vm_config_in_apk() -> Result<(String, String), ACompOs_KeyCache_Status> 
         compos_type: CompOsType::Dex2Oat,
         memory_mib: None,
         prefer_staged: false,
+        vm_profile: CompOsVmProfile::Verify,
     };
     let config_path =
         get_vm_config_path(&vm_parameters, has_system_ext).map_err(|_| KEY_CACHE_STATUS_FAILURE)?;
@@ -542,6 +543,7 @@ mod tests {
                 compos_type: CompOsType::Dex2Oat,
                 memory_mib: None,
                 prefer_staged: false,
+                vm_profile: CompOsVmProfile::Verify,
             },
             false,
         )
@@ -609,11 +611,7 @@ mod tests {
         ) -> ACompOs_KeyCache_Status {
             // SAFETY: Caller ensures sig is valid for sig_len bytes.
             let signature = unsafe { std::slice::from_raw_parts(sig, sig_len) };
-            if signature == [1u8; 64] {
-                KEY_CACHE_STATUS_SUCCESS
-            } else {
-                KEY_CACHE_STATUS_FAILURE
-            }
+            if signature == [1u8; 64] { KEY_CACHE_STATUS_SUCCESS } else { KEY_CACHE_STATUS_FAILURE }
         }
 
         // SAFETY: Callback is valid and user_data is null.

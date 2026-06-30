@@ -40,14 +40,14 @@
   }
 },
 {
-  "name": "CompOS_Dex2Oat",
+  "name": "CompOS_Compile",
   "sched": {
     "use_virtfreq": true,
     "cpu_topology": "MatchHost"
   }
 },
 {
-  "name": "CompOs_OdRefresh",
+  "name": "CompOs_Verify",
   "sched": {
     "use_virtfreq": false,
     "cpu_topology": {
