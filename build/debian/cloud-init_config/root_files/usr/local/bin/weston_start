@@ -7,4 +7,10 @@ if grep -q "gfxstream_enabled" /proc/cmdline; then
     export XWAYLAND_NO_GLAMOR=1
 fi
 
-exec /usr/bin/weston --modules=systemd-notify.so --xwayland --continue-without-input
+ARGS=("--modules=systemd-notify.so" "--xwayland" "--continue-without-input")
+
+if grep -q -w "weston_force_pixman" /proc/cmdline; then
+    ARGS+=("--use-pixman")
+fi
+
+exec /usr/bin/weston "${ARGS[@]}"

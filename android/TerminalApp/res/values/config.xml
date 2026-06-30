@@ -18,6 +18,10 @@
     <bool name="terminal_portrait_only">true</bool>
     <item name="activity_split_ratio" format="float" type="dimen">0.3</item>
     <bool name="gfxstream_supported">false</bool>
+    <!-- Force Weston's software (pixman) renderer instead of the default GL renderer. Needed on
+         devices where the GL renderer (zink-on-gfxstream) crashes. Set via RRO on affected
+         devices only; non-affected gfxstream devices keep the default GL renderer. -->
+    <bool name="weston_force_pixman">false</bool>
     <string name="default_display_resolution" translatable="false">HALF</string>
     <bool name="soong_generated_cidata">false</bool>
     <bool name="config_terminal_enabled">false</bool>

@@ -481,6 +481,11 @@ object VmController {
     private fun setGpuConfig(context: Context, builder: VirtualMachineCustomImageConfig.Builder) {
         if (GraphicsManager.getInstance(context).isGfxstreamEnabled()) {
             builder.addParam("gfxstream_enabled")
+            // Force Weston's pixman renderer on devices where the GL renderer crashes.
+            // Scoped per-device via RRO (weston_force_pixman); weston_start reads this from the cmdline.
+            if (GraphicsManager.getInstance(context).isWestonForcePixman) {
+                builder.addParam("weston_force_pixman")
+            }
             val gpuConfigBuilder =
                 VirtualMachineCustomImageConfig.GpuConfig.Builder()
                     .setBackend("gfxstream")
