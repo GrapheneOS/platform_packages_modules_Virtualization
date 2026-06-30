@@ -111,6 +111,7 @@ public final class VirtualMachineConfig {
     private static final String KEY_SHOULD_USE_HUGEPAGES = "shouldUseHugepages";
     private static final String KEY_ENCRYPTED_STORE_MODE = "encryptedStoreMode";
     private static final String KEY_IS_RAMDUMP_ENABLED = "isRamdumpEnabled";
+    private static final String KEY_PROFILE_NAME = "profileName";
 
     @Hide
     @Retention(RetentionPolicy.SOURCE)
@@ -215,6 +216,8 @@ public final class VirtualMachineConfig {
 
     private final boolean mRamdumpEnabled;
 
+    @Nullable private final String mProfileName;
+
     /**
      * Name of the {@code <property>} of the {@code AndroidManifest.xml} to specify which encrypted
      * store mode is used for the VM. If the property is not specified in the {@code
@@ -289,7 +292,8 @@ public final class VirtualMachineConfig {
             boolean shouldUseHugepages,
             @EncryptedStoreMode int encryptedStoreMode,
             boolean disableUpdatability,
-            boolean shouldRamdump) {
+            boolean shouldRamdump,
+            @Nullable String profileName) {
         // This is only called from Builder.build(); the builder handles parameter validation.
         mPackageName = packageName;
         mApkPath = apkPath;
@@ -317,6 +321,7 @@ public final class VirtualMachineConfig {
         mEncryptedStoreMode = encryptedStoreMode;
         mDisableUpdatability = disableUpdatability;
         mRamdumpEnabled = shouldRamdump;
+        mProfileName = profileName;
     }
 
     /** Loads a config from a file. */
@@ -435,6 +440,7 @@ public final class VirtualMachineConfig {
         builder.setEncryptedStoreMode(
                 b.getInt(KEY_ENCRYPTED_STORE_MODE, ENCRYPTED_STORE_MODE_DEFAULT));
         builder.setEnableRamdump(b.getBoolean(KEY_IS_RAMDUMP_ENABLED, true));
+        builder.setProfileName(b.getString(KEY_PROFILE_NAME));
 
         return builder.build();
     }
@@ -503,6 +509,9 @@ public final class VirtualMachineConfig {
         b.putBoolean(KEY_SHOULD_USE_HUGEPAGES, mShouldUseHugepages);
         b.putInt(KEY_ENCRYPTED_STORE_MODE, mEncryptedStoreMode);
         b.putBoolean(KEY_IS_RAMDUMP_ENABLED, mRamdumpEnabled);
+        if (mProfileName != null) {
+            b.putString(KEY_PROFILE_NAME, mProfileName);
+        }
         b.writeToStream(output);
     }
 
@@ -670,6 +679,18 @@ public final class VirtualMachineConfig {
     @FlaggedApi(Flags.FLAG_PROMOTE_SET_SHOULD_USE_HUGEPAGES_TO_SYSTEM_API)
     public boolean shouldUseHugepages() {
         return mShouldUseHugepages;
+    }
+
+    /**
+     * Returns name of the profile for this VM.
+     *
+     * @see Builder#setProfileName
+     */
+    @SystemApi
+    @Nullable
+    @FlaggedApi(Flags.FLAG_ADD_VM_PROFILES_API)
+    public String getProfileName() {
+        return mProfileName;
     }
 
     /**
@@ -1061,6 +1082,7 @@ public final class VirtualMachineConfig {
         private int mEncryptedStoreMode = ENCRYPTED_STORE_MODE_DEFAULT;
         private boolean mDisableUpdatability = false;
         private boolean mRamdumpEnabled = true;
+        @Nullable private String mProfileName;
 
         /**
          * Creates a builder for the given context.
@@ -1158,7 +1180,8 @@ public final class VirtualMachineConfig {
                     mShouldUseHugepages,
                     mEncryptedStoreMode,
                     mDisableUpdatability,
-                    mRamdumpEnabled);
+                    mRamdumpEnabled,
+                    mProfileName);
         }
 
         /**
@@ -1498,6 +1521,15 @@ public final class VirtualMachineConfig {
         @NonNull
         public Builder setShouldUseHugepages(boolean shouldUseHugepages) {
             mShouldUseHugepages = shouldUseHugepages;
+            return this;
+        }
+
+        /** Sets profile name for this VM. */
+        @SystemApi
+        @FlaggedApi(Flags.FLAG_ADD_VM_PROFILES_API)
+        @NonNull
+        public Builder setProfileName(@Nullable String profileName) {
+            mProfileName = profileName;
             return this;
         }
 
