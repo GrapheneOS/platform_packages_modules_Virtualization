@@ -1,0 +1,40 @@
+# Preconditions
+- include: 'preconditions.yaml'
+- adb_shell: 'pm disable com.android.virtualization.terminal'
+
+# Steps
+# Open Developer Options
+- adb_shell: 'am force-stop com.android.settings'
+- adb_shell: 'am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS'
+- wait_sec: 3
+
+# Navigate to Linux dev env
+- scroll_to_find:
+    text: 'Linux development environment'
+- click: 'Linux development environment'
+
+# Enable "Run Linux terminal"
+- click:
+    text_contains: 'Run Linux terminal'
+
+# Verify Launcher has Terminal icon
+- press_home
+- open_app_drawer_from_home
+- assert_exist:
+    text: 'Terminal'
+
+# Disable "Run Linux terminal"
+- adb_shell: 'am force-stop com.android.settings'
+- adb_shell: 'am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS'
+- wait_sec: 3
+- scroll_to_find:
+    text: 'Linux development environment'
+- click: 'Linux development environment'
+- click:
+    text_contains: 'Run Linux terminal'
+
+# Verify Launcher does NOT have Terminal icon
+- press_home
+- open_app_drawer_from_home
+- wait_gone:
+    text: 'Terminal'

@@ -1,0 +1,21 @@
+# Preconditions
+- include: 'preconditions.yaml'
+# Prepare custom image directory and push image
+# 'images.tar.gz' is expected to be prepared on host by build rule custom_files
+- adb_shell: 'mkdir -p /sdcard/linux'
+- adb: 'push /tmp/images.tar.gz /sdcard/linux/images.tar.gz'
+
+# Steps
+- open: 'Terminal'
+
+# Expected: Auto install from local storage
+- assert_exist:
+    text: 'Auto installing from /sdcard/linux'
+
+# Wait for boot completion
+- wait_exist:
+    text_contains: 'droid@debian'
+    wait_sec: 900
+
+# Cleanup
+- adb_shell: 'rm -rf /sdcard/linux/images.tar.gz'

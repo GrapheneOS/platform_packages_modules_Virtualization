@@ -1,0 +1,19 @@
+# Preconditions
+- include: 'preconditions.yaml'
+
+# Steps
+- open: 'Terminal'
+
+# Verify installation screen
+- assert_exist:
+    text_contains: 'To launch Linux terminal, you need to download'
+- assert_exist:
+    text: 'Download using Wi-Fi only'
+
+# Tap Install
+- click: 'Install'
+
+# Wait for boot completion (Wait for shell prompt)
+- wait_exist:
+    text_contains: 'droid@debian'
+    wait_sec: 600
