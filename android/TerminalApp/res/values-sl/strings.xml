@@ -183,7 +183,11 @@
     <string name="settings_font_family_title" msgid="1649756910991514281">"Družina pisav"</string>
     <string name="settings_font_family_default" msgid="1119292588010069454">"Sistemsko privzeta"</string>
     <string name="settings_font_family_import" msgid="3883634207406886713">"Uvozi pisavo po meri …"</string>
+    <!-- no translation found for settings_font_family_import_guide (3592123087192072844) -->
+    <skip />
     <string name="settings_font_family_dialog_title" msgid="8255760172423681075">"Izbira družine pisav"</string>
+    <!-- no translation found for settings_font_family_delete (2033492229340613454) -->
+    <skip />
     <string name="error_title" msgid="405150657301906598">"Nepopravljiva napaka"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"Prijavi napako"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"Nastavitve"</string>
@@ -244,5 +248,25 @@
     <!-- no translation found for failed_to_unshare_folder (991303987501358128) -->
     <skip />
     <!-- no translation found for internal_storage (6815599111644659319) -->
+    <skip />
+    <!-- no translation found for security_warning_title (8028763016214366653) -->
+    <skip />
+    <!-- no translation found for security_warning_message (6003949088261602005) -->
+    <skip />
+    <!-- no translation found for security_warning_command_header (6929633093534392231) -->
+    <skip />
+    <!-- no translation found for security_warning_btn_run (6668894865709598289) -->
+    <skip />
+    <!-- no translation found for security_warning_unknown_app (4063186493437858316) -->
+    <skip />
+    <!-- no translation found for security_warning_deep_link (1432082905106184139) -->
+    <skip />
+    <!-- no translation found for security_warning_requesting_app (499376106729227731) -->
+    <skip />
+    <!-- no translation found for security_warning_icon_desc (5352067315945224915) -->
+    <skip />
+    <!-- no translation found for security_warning_copy_desc (2348426325523208441) -->
+    <skip />
+    <!-- no translation found for security_warning_install_trigger (2901143124289087596) -->
     <skip />
 </resources>
