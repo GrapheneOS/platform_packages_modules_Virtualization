@@ -104,6 +104,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -4029,6 +4031,8 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         }
     }
 
+    private static final Duration VM_KILL_TIMEOUT = Duration.ofSeconds(10);
+
     @Test
     public void vmListDoesNotShowDeadVirtualMachines() throws Exception {
         UiAutomation uia = InstrumentationRegistry.getInstrumentation().getUiAutomation();
@@ -4058,17 +4062,36 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         for (VirtualMachine vm : vms) {
             kill(TAG, "crosvm_" + vm.getName());
         }
+        Instant startTimestamp = Instant.now();
         // It may take some time for the crosvm processes to get the SIGKILL signal
-        Thread.sleep(5000);
-
-        String vmList = runInShell(TAG, uia, "vm list").trim();
-        for (VirtualMachine vm : vms) {
-            assertThat(vmList).doesNotContain("name: \"" + vm.getName() + "\"");
+        while (Duration.between(startTimestamp, Instant.now()).compareTo(VM_KILL_TIMEOUT) <= 0) {
+            List<String> stillRunningVms = getStillRunningVms(uia, vms);
+            if (stillRunningVms.isEmpty()) {
+                break;
+            }
+            Log.i(
+                    TAG,
+                    "Following VMs are still running: [" + String.join(",", stillRunningVms) + "]");
+            Thread.sleep(200);
         }
+
+        List<String> stillRunningVms = getStillRunningVms(uia, vms);
+        assertWithMessage("Following VMs are still running").that(stillRunningVms).isEmpty();
 
         for (VirtualMachine vm : vms) {
             vm.close();
         }
+    }
+
+    private List<String> getStillRunningVms(UiAutomation uia, List<VirtualMachine> killedVms) {
+        List<String> ret = new ArrayList<>();
+        String vmList = runInShell(TAG, uia, "vm list").trim();
+        for (VirtualMachine vm : killedVms) {
+            if (vmList.contains("name: \"" + vm.getName() + "\"")) {
+                ret.add(vm.getName());
+            }
+        }
+        return ret;
     }
 
     @Test
