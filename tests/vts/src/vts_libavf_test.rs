@@ -23,6 +23,7 @@ use std::fmt;
 use std::fs::File;
 use std::io::{self, BufWriter, Write};
 use std::os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd, RawFd};
+use std::path::Path;
 use std::sync::mpsc::{self, Sender};
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
@@ -102,6 +103,10 @@ unsafe extern "C" fn on_stopped(
     ON_STOPPED_EVENT.lock().unwrap().send((vm as usize, reason, data)).unwrap();
 }
 
+fn is_running_on_gsi() -> bool {
+    Path::new("/system/system_ext/etc/init/init.gsi.rc").exists()
+}
+
 #[derive(Debug)]
 enum VmType {
     Protected,
@@ -132,6 +137,11 @@ where
 {
     if !vm_type.is_supported()? {
         info!("{vm_type} VMs are not supported. skipping test");
+        return Ok(());
+    }
+
+    if matches!(vm_type, VmType::Protected) && !is_running_on_gsi() {
+        info!("{vm_type} VMs are supported only on GSI. skipping test");
         return Ok(());
     }
 
