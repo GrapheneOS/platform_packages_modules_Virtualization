@@ -283,7 +283,10 @@ mod test {
     };
     use compos_common_with_mocks::{
         binder::to_binder_result,
-        compos_client::{CompOsService, CompOsType, MockComposClient, VmCpuTopology, VmParameters},
+        compos_client::{
+            CompOsService, CompOsType, CompOsVmProfile, MockComposClient, VmCpuTopology,
+            VmParameters,
+        },
     };
     use compos_wrappers_with_mocks::mock_paths;
     use mockall::predicate::{always as any, eq, function as func, gt};
@@ -308,6 +311,7 @@ mod test {
             prefer_staged: false,
             compos_type: CompOsType::OdRefresh,
             debug_mode: false,
+            vm_profile: CompOsVmProfile::Compile,
         };
         const INSTANCE_NAME: &str = "INSTANCE_NAME";
         const IMAGE_CONTENT: &[u8] = b"ODREFRESH_INSTANCE_IMAGE";
@@ -394,6 +398,7 @@ mod test {
             prefer_staged: false,
             compos_type: CompOsType::Dex2Oat,
             debug_mode: false,
+            vm_profile: CompOsVmProfile::Compile,
         };
         const INSTANCE_NAME: &str = "DEX2OAT_INSTANCE_NEW";
         const IMAGE_CONTENT: &[u8] = b"DEX2OAT_INSTANCE_IMAGE";
@@ -477,6 +482,7 @@ mod test {
             prefer_staged: false,
             compos_type: CompOsType::Dex2Oat,
             debug_mode: false,
+            vm_profile: CompOsVmProfile::Compile,
         };
         const INSTANCE_NAME: &str = "DEX2OAT_INSTANCE_EXISTING";
         const IMAGE_CONTENT: &[u8] = b"EXISTING_IMAGE";

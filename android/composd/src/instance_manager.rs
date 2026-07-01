@@ -31,7 +31,7 @@ use binder::Strong;
 
 use compos_common_injection::{
     CURRENT_INSTANCE_DIR, DEX2OAT_INSTANCE_DIR, TEST_INSTANCE_DIR,
-    compos_client::{CompOsType, VmCpuTopology, VmParameters},
+    compos_client::{CompOsType, CompOsVmProfile, VmCpuTopology, VmParameters},
     compos_memory_mib,
 };
 use std::sync::{Arc, Mutex, Weak};
@@ -148,6 +148,7 @@ fn new_vm_parameters(name: String, compos_type: CompOsType, base_os: &str) -> Re
         },
         compos_type,
         debug_mode: bool::default(),
+        vm_profile: CompOsVmProfile::Compile,
     };
     Ok(vm_param)
 }
@@ -211,7 +212,7 @@ mod test {
         wrappers::binder::MockLazyServiceGuard,
     };
     use compos_common_with_mocks::{
-        compos_client::{CompOsService, CompOsType, MockComposClient, VmCpuTopology, VmParameters},
+        compos_client::{CompOsService, CompOsType, MockComposClient, VmCpuTopology, VmParameters, CompOsVmProfile},
         CURRENT_INSTANCE_DIR,
     };
     use compos_wrappers_with_mocks::mock_system_properties;
@@ -237,6 +238,7 @@ mod test {
             memory_mib: Some(800),
             prefer_staged: true,
             compos_type: CompOsType::OdRefresh,
+            vm_profile: CompOsVmProfile::Compile,
         };
 
         let virt_svc_binder = {

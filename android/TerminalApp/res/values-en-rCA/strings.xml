@@ -183,7 +183,9 @@
     <string name="settings_font_family_title" msgid="1649756910991514281">"Font family"</string>
     <string name="settings_font_family_default" msgid="1119292588010069454">"System default"</string>
     <string name="settings_font_family_import" msgid="3883634207406886713">"Import custom font..."</string>
+    <string name="settings_font_family_import_guide" msgid="3592123087192072844">"Supports TTF, OTF, WOFF, WOFF2 (Max 15MB)"</string>
     <string name="settings_font_family_dialog_title" msgid="8255760172423681075">"Select Font Family"</string>
+    <string name="settings_font_family_delete" msgid="2033492229340613454">"Delete custom font"</string>
     <string name="error_title" msgid="405150657301906598">"Unrecoverable error"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"Report bug"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"Settings"</string>
@@ -235,4 +237,14 @@
     <string name="failed_to_grant_permission" msgid="950470332992930007">"Failed to grant permission for <xliff:g id="PATH">%1$s</xliff:g>: <xliff:g id="REASON">%2$s</xliff:g>"</string>
     <string name="failed_to_unshare_folder" msgid="991303987501358128">"Failed to unshare <xliff:g id="PATH">%1$s</xliff:g>: <xliff:g id="REASON">%2$s</xliff:g>"</string>
     <string name="internal_storage" msgid="6815599111644659319">"Internal Storage"</string>
+    <string name="security_warning_title" msgid="8028763016214366653">"Security Warning"</string>
+    <string name="security_warning_message" msgid="6003949088261602005">"Below application is requesting to start the terminal and run the following command. Only approve if you trust the source."</string>
+    <string name="security_warning_command_header" msgid="6929633093534392231">"Command"</string>
+    <string name="security_warning_btn_run" msgid="6668894865709598289">"Run"</string>
+    <string name="security_warning_unknown_app" msgid="4063186493437858316">"Unknown App"</string>
+    <string name="security_warning_deep_link" msgid="1432082905106184139">"Deep Link (Web)"</string>
+    <string name="security_warning_requesting_app" msgid="499376106729227731">"Requesting App:"</string>
+    <string name="security_warning_icon_desc" msgid="5352067315945224915">"Warning"</string>
+    <string name="security_warning_copy_desc" msgid="2348426325523208441">"Copy command"</string>
+    <string name="security_warning_install_trigger" msgid="2901143124289087596">"This will also trigger the installation of the terminal image."</string>
 </resources>

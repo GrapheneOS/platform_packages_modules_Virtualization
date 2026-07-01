@@ -66,6 +66,27 @@ pub enum VmCpuTopology {
     MatchHost,
 }
 
+/// Supported CompOs VM profiles.
+/// These are a subset of all the supported VM profiles. For explanation on what VM profile is see
+/// packages/modules/Virtualization/android/virtmgr/src/vm_profiles.rs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CompOsVmProfile {
+    /// This VM will be used to compile artifacts, hence it will likely run with more than one vCPU.
+    Compile,
+    /// This VM will be used to retrieve the key for verification on the Android side, hence it
+    /// will likely run with one vCPU.
+    Verify,
+}
+
+impl CompOsVmProfile {
+    fn as_str(&self) -> &'static str {
+        match self {
+            Self::Compile => "CompOS_Compile",
+            Self::Verify => "CompOs_Verify",
+        }
+    }
+}
+
 /// What the CompOS VM will be used for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CompOsType {
@@ -73,15 +94,6 @@ pub enum CompOsType {
     Dex2Oat,
     /// VM provides interfaces for verified odrefresh.
     OdRefresh,
-}
-
-impl CompOsType {
-    fn vm_profile_name(&self) -> String {
-        match self {
-            Self::Dex2Oat => "CompOS_Dex2Oat".to_string(),
-            Self::OdRefresh => "CompOs_OdRefresh".to_string(),
-        }
-    }
 }
 
 /// Parameters to be used when creating a virtual machine instance.
@@ -101,6 +113,8 @@ pub struct VmParameters {
     pub prefer_staged: bool,
     /// What the VM ll be used for.
     pub compos_type: CompOsType,
+    /// VM profile to use when starting the VM.
+    pub vm_profile: CompOsVmProfile,
 }
 
 #[cfg_attr(test, mockall::automock)]
@@ -179,7 +193,7 @@ impl ComposClient {
             memoryMib: parameters.memory_mib.unwrap_or(0), // 0 means use the default
             cpuOptions: cpu_options,
             customConfig: custom_config,
-            profileName: Some(parameters.compos_type.vm_profile_name()),
+            profileName: Some(String::from(parameters.vm_profile.as_str())),
             ..Default::default()
         });
 

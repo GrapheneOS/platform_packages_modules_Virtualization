@@ -183,7 +183,11 @@
     <string name="settings_font_family_title" msgid="1649756910991514281">"Fontu saime"</string>
     <string name="settings_font_family_default" msgid="1119292588010069454">"Sistēmas noklusējums"</string>
     <string name="settings_font_family_import" msgid="3883634207406886713">"Importēt pielāgotu fontu…"</string>
+    <!-- no translation found for settings_font_family_import_guide (3592123087192072844) -->
+    <skip />
     <string name="settings_font_family_dialog_title" msgid="8255760172423681075">"Fontu saimes atlase"</string>
+    <!-- no translation found for settings_font_family_delete (2033492229340613454) -->
+    <skip />
     <string name="error_title" msgid="405150657301906598">"Neatkopjama kļūda"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"Ziņot par kļūdu"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"Iestatījumi"</string>
@@ -225,24 +229,34 @@
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux virtuālā mašīna"</string>
     <string name="guest_documents_root_summary" msgid="1495081090290329316">"Faili"</string>
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"Faili pašlaik nav pieejami"</string>
-    <!-- no translation found for settings_shared_folders_title (2208769396038352992) -->
+    <string name="settings_shared_folders_title" msgid="2208769396038352992">"Kopīgotās mapes"</string>
+    <string name="settings_shared_folders_empty" msgid="6729858241042526843">"Ar viesa virtuālo mašīnu nav kopīgota neviena mape."</string>
+    <string name="settings_shared_folders_btn_add" msgid="4724804571183779268">"Kopīgot mapi"</string>
+    <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"Apturēt kopīgošanu"</string>
+    <string name="settings_shared_folders_note" msgid="7510380782208138867">"Šeit pievienotās mapes būs redzamas mapē /mnt/shared viesa virtuālajā mašīnā."</string>
+    <string name="failed_to_share_folder" msgid="2384138763436692465">"Neizdevās kopīgot mapi <xliff:g id="PATH">%1$s</xliff:g>: <xliff:g id="REASON">%2$s</xliff:g>"</string>
+    <string name="failed_to_share_folder_permission_error" msgid="47615796566003092">"Neizdevās kopīgot mapi. Mēģiniet noņemt neizmantotās kopīgotās mapes vai pārbaudiet kopīgošanas atļaujas."</string>
+    <string name="failed_to_grant_permission" msgid="950470332992930007">"Neizdevās piešķirt atļauju mapei <xliff:g id="PATH">%1$s</xliff:g>: <xliff:g id="REASON">%2$s</xliff:g>"</string>
+    <string name="failed_to_unshare_folder" msgid="991303987501358128">"Neizdevās apturēt mapes <xliff:g id="PATH">%1$s</xliff:g> kopīgošanu: <xliff:g id="REASON">%2$s</xliff:g>"</string>
+    <string name="internal_storage" msgid="6815599111644659319">"Iekšējā atmiņa"</string>
+    <!-- no translation found for security_warning_title (8028763016214366653) -->
     <skip />
-    <!-- no translation found for settings_shared_folders_empty (6729858241042526843) -->
+    <!-- no translation found for security_warning_message (6003949088261602005) -->
     <skip />
-    <!-- no translation found for settings_shared_folders_btn_add (4724804571183779268) -->
+    <!-- no translation found for security_warning_command_header (6929633093534392231) -->
     <skip />
-    <!-- no translation found for settings_shared_folders_btn_remove (5922679550390032293) -->
+    <!-- no translation found for security_warning_btn_run (6668894865709598289) -->
     <skip />
-    <!-- no translation found for settings_shared_folders_note (7510380782208138867) -->
+    <!-- no translation found for security_warning_unknown_app (4063186493437858316) -->
     <skip />
-    <!-- no translation found for failed_to_share_folder (2384138763436692465) -->
+    <!-- no translation found for security_warning_deep_link (1432082905106184139) -->
     <skip />
-    <!-- no translation found for failed_to_share_folder_permission_error (47615796566003092) -->
+    <!-- no translation found for security_warning_requesting_app (499376106729227731) -->
     <skip />
-    <!-- no translation found for failed_to_grant_permission (950470332992930007) -->
+    <!-- no translation found for security_warning_icon_desc (5352067315945224915) -->
     <skip />
-    <!-- no translation found for failed_to_unshare_folder (991303987501358128) -->
+    <!-- no translation found for security_warning_copy_desc (2348426325523208441) -->
     <skip />
-    <!-- no translation found for internal_storage (6815599111644659319) -->
+    <!-- no translation found for security_warning_install_trigger (2901143124289087596) -->
     <skip />
 </resources>
