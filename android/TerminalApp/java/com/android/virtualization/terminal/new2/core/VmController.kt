@@ -138,6 +138,8 @@ object VmController {
     var virtualMachine: VirtualMachine? = null
         private set
 
+    private lateinit var usbDenylist: UsbDenylist
+
     // Active reference to the network discovery countdown coroutine.
     // Explicitly cancelled on clean VM teardown or successful boot to prevent trailing timeout
     // errors.
@@ -145,6 +147,7 @@ object VmController {
 
     fun initialize(context: Context) {
         this.context = context.applicationContext
+        this.usbDenylist = UsbDenylist(this.context)
         val key = CertificateUtils.createOrGetKey()
         CertificateUtils.writeCertificateToFile(this.context, key.certificate)
         loadSharedFolders()
@@ -678,6 +681,10 @@ object VmController {
         val deviceList = usbManager.deviceList
         Log.i(TAG, "Scanning for USB devices... Found ${deviceList.size} devices")
         for (device in deviceList.values) {
+            if (usbDenylist.isDenylisted(device)) {
+                Log.i(TAG, "Skipping denylisted USB device: ${device.deviceName}")
+                continue
+            }
             if (!usbManager.hasPermission(device)) {
                 Log.i(TAG, "Requesting permission for USB device: ${device.deviceName}")
                 requestUsbPermission(usbManager, device)
@@ -783,6 +790,13 @@ object VmController {
                                         TAG,
                                         "USB Device Attached: ${dev.deviceName} (VID=${dev.vendorId}, PID=${dev.productId})",
                                     )
+                                    if (usbDenylist.isDenylisted(dev)) {
+                                        Log.i(
+                                            TAG,
+                                            "Skipping denylisted USB device: ${dev.deviceName}",
+                                        )
+                                        return@launch
+                                    }
                                     if (!usbManager.hasPermission(dev)) {
                                         Log.i(
                                             TAG,
