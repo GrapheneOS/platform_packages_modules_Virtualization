@@ -15,6 +15,7 @@
  */
 package com.android.virtualization.terminal.new2.core
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -85,6 +86,7 @@ import kotlinx.coroutines.withContext
  * <li>Re-verify instance pointers after resuming from an offloaded IO coroutine.
  * </ul>
  */
+@SuppressLint("StaticFieldLeak")
 object VmController {
     private const val TAG = Constants.TAG
 
@@ -322,19 +324,30 @@ object VmController {
                 _guestAgentController.value =
                     GuestAgentController(context, image.isAidlGuestAgent(), repositoryScope)
 
-                if (customConfigPath == null) {
-                    val sharedPref =
-                        context.getSharedPreferences(
-                            SettingsViewModel.PREFS_NAME,
-                            Context.MODE_PRIVATE,
-                        )
-                    val memoryMib =
-                        sharedPref.getInt(
-                            SettingsViewModel.KEY_MEMORY_MIB,
-                            SettingsViewModel.DEFAULT_MEMORY_MIB,
-                        )
-                    configBuilder.setMemoryBytes(memoryMib.toLong() * 1024 * 1024)
+                // Order of priority for setting VM memory size:
+                //  1. shared pref (set by user)
+                //  2: config setting (either vm_config.json or from custom path)
+                //     `json` object is read from the appropriate config path already
+                //  3: fallback calculation of min(1/2 host memory, 4gb)
+                val sharedPrefMemoryMiB = sharedPref.getInt(SettingsViewModel.KEY_MEMORY_MIB, 0)
 
+                val memoryMib =
+                    json.getMemoryMiB().let {
+                        if (sharedPrefMemoryMiB == 0) {
+                            if (it != 0) it
+                            else SettingsViewModel.calculateDefaultMemoryMiB(context)
+                        } else {
+                            sharedPrefMemoryMiB
+                        }
+                    }
+                // If there was no shared pref value, set it. This avoids redundant calculations on
+                // subsequent boots, and also propagates the value to e.g. UI
+                if (sharedPrefMemoryMiB == 0) {
+                    sharedPref.edit().putInt(SettingsViewModel.KEY_MEMORY_MIB, memoryMib).apply()
+                }
+                configBuilder.setMemoryBytes(memoryMib.toLong() * 1024 * 1024)
+
+                if (customConfigPath == null) {
                     // Convert rootfs disk into a sparse file for storage ballooning.
                     withContext(Dispatchers.IO) { truncateDiskIfNecessary(image) }
 
@@ -354,10 +367,7 @@ object VmController {
                             .build()
                     )
                 } else {
-                    Log.i(
-                        TAG,
-                        "Custom config provided; skipping default memory, disk, and UI overrides.",
-                    )
+                    Log.i(TAG, "Custom config provided; skipping disk, and UI overrides.")
                     // Ensure console logging is enabled even if not in JSON
                     configBuilder.setVmOutputCaptured(true)
                     val currentParams = json.params
@@ -439,7 +449,7 @@ object VmController {
                     }
                 }
 
-                val timeoutSec = adjustTimeout(json.getBootTimeoutSecs()?.toLong() ?: 60L)
+                val timeoutSec = adjustTimeout(json.getBootTimeoutSecs().toLong())
 
                 if (_vmState.value !is VmState.Running) {
                     if (context.resources.getBoolean(R.bool.soong_generated_cidata)) {

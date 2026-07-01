@@ -23,13 +23,6 @@ import android.system.virtualmachine.VirtualMachineCustomImageConfig
 import android.util.DisplayMetrics
 import android.util.Log
 import android.view.WindowManager
-import com.android.virtualization.terminal.ConfigJson.AudioJson
-import com.android.virtualization.terminal.ConfigJson.DiskJson
-import com.android.virtualization.terminal.ConfigJson.DisplayJson
-import com.android.virtualization.terminal.ConfigJson.GpuJson
-import com.android.virtualization.terminal.ConfigJson.InputJson
-import com.android.virtualization.terminal.ConfigJson.PartitionJson
-import com.android.virtualization.terminal.ConfigJson.SharedPathJson
 import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
 import java.io.BufferedReader
@@ -92,11 +85,15 @@ internal data class ConfigJson(
         return this.copy(hugepages = false)
     }
 
+    fun getMemoryMiB(): Int {
+        return memory_mib ?: 0
+    }
+
     /** Converts this parsed JSON into VirtualMachineConfig Builder */
     fun toConfigBuilder(context: Context): VirtualMachineConfig.Builder {
         return VirtualMachineConfig.Builder(context)
             .setProtectedVm(isProtected)
-            .setMemoryBytes(memory_mib)
+            .setMemoryBytesFromMiB(memory_mib)
             .setShouldUseHugepages(hugepages)
             .setConsoleInputDevice(console_input_device)
             .setCpuTopology(getCpuTopology())
@@ -376,7 +373,7 @@ internal data class ConfigJson(
     }
 }
 
-private fun VirtualMachineConfig.Builder.setMemoryBytes(
+private fun VirtualMachineConfig.Builder.setMemoryBytesFromMiB(
     memoryMib: Int?
 ): VirtualMachineConfig.Builder {
     val mib = memoryMib ?: ConfigJson.DEFAULT_MEMORY_MIB
