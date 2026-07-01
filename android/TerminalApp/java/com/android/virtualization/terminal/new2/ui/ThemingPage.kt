@@ -31,14 +31,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -123,6 +126,12 @@ fun ThemingPage(
             onResult = { uri -> uri?.let { settingsViewModel.importFont(it) } },
         )
 
+    val themePickerLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocument(),
+            onResult = { uri -> uri?.let { themeViewModel.importTheme(it) } },
+        )
+
     LaunchedEffect(Unit) {
         launch {
             themeViewModel.errorEvent.collect { message -> snackbarHostState.showSnackbar(message) }
@@ -144,6 +153,11 @@ fun ThemingPage(
             onDeleteTheme = { themeViewModel.deleteImportedTheme(it) },
             followOption = ThemeViewModel.FOLLOW_LIGHT,
             followLabel = stringResource(R.string.settings_theming_follow_light),
+            onImportThemeClick = {
+                themePickerLauncher.launch(
+                    arrayOf("text/plain", "application/octet-stream", "application/toml")
+                )
+            },
         )
     }
 
@@ -157,6 +171,11 @@ fun ThemingPage(
             onDeleteTheme = { themeViewModel.deleteImportedTheme(it) },
             followOption = ThemeViewModel.FOLLOW_DARK,
             followLabel = stringResource(R.string.settings_theming_follow_dark),
+            onImportThemeClick = {
+                themePickerLauncher.launch(
+                    arrayOf("text/plain", "application/octet-stream", "application/toml")
+                )
+            },
         )
     }
 
@@ -288,6 +307,7 @@ fun ThemeSelectionDialog(
     onDeleteTheme: (TerminalTheme) -> Unit,
     followOption: TerminalTheme,
     followLabel: String,
+    onImportThemeClick: () -> Unit,
 ) {
     var tempTheme by remember { mutableStateOf(selectedTheme) }
     var themeToDelete by remember { mutableStateOf<TerminalTheme?>(null) }
@@ -374,6 +394,18 @@ fun ThemeSelectionDialog(
                         modifier =
                             if (isInvalid) Modifier else Modifier.clickable { tempTheme = theme },
                     )
+                }
+
+                item {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    Button(
+                        onClick = onImportThemeClick,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
+                        Icon(imageVector = Icons.Default.Add, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.settings_theming_import))
+                    }
                 }
             }
         },
