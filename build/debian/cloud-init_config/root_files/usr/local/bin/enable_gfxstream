@@ -1,11 +1,5 @@
 #!/bin/bash
-cat << EOF > /home/droid/weston.env
-MESA_LOADER_DRIVER_OVERRIDE=zink
-VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/gfxstream_vk_icd.json
-VK_DRIVER_FILES=/usr/share/vulkan/icd.d/gfxstream_vk_icd.json
-MESA_VK_WSI_DEBUG=sw
-XWAYLAND_NO_GLAMOR=1
-EOF
+
 sudo systemd-run --quiet --collect -E XDG_SESSION_TYPE=wayland --uid=1000 -p PAMName=login -p TTYPath=/dev/tty1 sleep 1d
 (sleep 3s; systemctl --user start weston)& disown
 export DISPLAY=:0

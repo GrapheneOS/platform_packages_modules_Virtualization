@@ -1,0 +1,10 @@
+#!/bin/bash
+if grep -q "gfxstream_enabled" /proc/cmdline; then
+    export MESA_LOADER_DRIVER_OVERRIDE=zink
+    export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/gfxstream_vk_icd.json
+    export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/gfxstream_vk_icd.json
+    export MESA_VK_WSI_DEBUG=sw
+    export XWAYLAND_NO_GLAMOR=1
+fi
+
+exec /usr/bin/weston --modules=systemd-notify.so --xwayland --continue-without-input
