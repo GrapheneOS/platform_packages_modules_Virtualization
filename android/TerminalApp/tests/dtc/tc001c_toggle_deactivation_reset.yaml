@@ -1,0 +1,37 @@
+# Preconditions
+- include: 'preconditions.yaml'
+- adb_shell: 'mkdir -p /sdcard/linux'
+- adb: 'push /tmp/images.tar.gz /sdcard/linux/images.tar.gz'
+
+# Steps
+# 1. Install VM first (detects local image auto install)
+- open: 'Terminal'
+- wait_exist:
+    text_contains: 'droid@debian'
+    wait_sec: 900
+
+# 2. Toggle off and on in Developer Options
+- adb_shell: 'am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS'
+- wait_sec: 3
+- scroll_to_find:
+    text: 'Linux development environment'
+- click: 'Linux development environment'
+- click:
+    text_contains: 'Run Linux terminal'
+- wait_sec: 2
+- click:
+    text_contains: 'Run Linux terminal'
+- wait_sec: 2
+
+# 3. Launch again, should reset to Install screen
+- adb_shell: 'rm -f /sdcard/linux/images.tar.gz'
+- adb_shell: 'pm grant com.android.virtualization.terminal android.permission.RECORD_AUDIO'
+- adb_shell: 'pm grant com.android.virtualization.terminal android.permission.ACCESS_LOCAL_NETWORK'
+- adb_shell: 'pm grant com.android.virtualization.terminal android.permission.POST_NOTIFICATIONS'
+- clear_all_recent_apps
+- open: 'Terminal'
+- assert_exist:
+    text_contains: 'To launch Linux terminal, you need to download'
+
+# Cleanup
+- adb_shell: 'rm -rf /sdcard/linux/images.tar.gz'

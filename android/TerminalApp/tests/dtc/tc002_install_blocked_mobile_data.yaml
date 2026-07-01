@@ -1,0 +1,22 @@
+# Preconditions
+- include: 'preconditions.yaml'
+# Turn off Wi-Fi (Use mobile data only)
+- adb_shell: 'svc wifi disable'
+
+# Steps
+- open: 'Terminal'
+
+# Verify Wi-Fi only is enabled (default)
+- assert_exist:
+    text: 'Download using Wi-Fi only'
+
+# Tap Install
+- click: 'Install'
+
+# Expected: Blocked and showing warning
+- wait_exist:
+    text_contains: 'Waiting for network reconnection'
+    wait_sec: 30
+
+# Restore Wi-Fi
+- adb_shell: 'svc wifi enable'

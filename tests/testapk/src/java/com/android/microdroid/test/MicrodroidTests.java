@@ -81,6 +81,7 @@ import com.google.common.base.Strings;
 import com.google.common.truth.BooleanSubject;
 
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -1444,7 +1445,12 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         try {
             VirtualMachine vm = vmm.create("vm-name", config);
             vm.close();
-            vmm.testOnlyClearCache();
+            try {
+                vmm.testOnlyClearCache();
+            } catch (NoSuchMethodError e) {
+                Assume.assumeNoException(
+                        "testOnlyClearCache is not available on this APEX module", e);
+            }
             assertThat(vmm.get("vm-name")).isNotNull();
         } finally {
             vmm.delete("vm-name");
