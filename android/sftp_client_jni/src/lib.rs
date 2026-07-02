@@ -361,7 +361,7 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
         let mut file_info_offsets = Vec::new();
 
         while let Some(entry) = entries.next().await {
-            let entry = entry.map_err(openssh_sftp_client::Error::from)?;
+            let entry = entry?;
             let filename = entry.filename().to_string_lossy().into_owned();
 
             // Skip "." and ".." to keep the listing clean for DocumentsProvider

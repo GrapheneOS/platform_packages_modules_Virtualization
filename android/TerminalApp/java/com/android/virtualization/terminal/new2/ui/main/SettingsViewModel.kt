@@ -56,7 +56,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         application.resources.getString(R.string.default_display_resolution)
 
     private val _currentMemoryMb =
-        MutableStateFlow(sharedPref.getInt(KEY_MEMORY_MIB, DEFAULT_MEMORY_MIB))
+        MutableStateFlow(sharedPref.getInt(KEY_MEMORY_MIB, calculateDefaultMemoryMiB(application)))
     val currentMemoryMb: StateFlow<Int> = _currentMemoryMb.asStateFlow()
 
     private val _displayResolution =
@@ -101,7 +101,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             when (key) {
                 KEY_MEMORY_MIB -> {
-                    _currentMemoryMb.value = sharedPref.getInt(KEY_MEMORY_MIB, DEFAULT_MEMORY_MIB)
+                    _currentMemoryMb.value =
+                        sharedPref.getInt(KEY_MEMORY_MIB, calculateDefaultMemoryMiB(application))
                 }
                 KEY_DISPLAY_RESOLUTION -> {
                     _displayResolution.value =
@@ -423,7 +424,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         internal const val KEY_IS_MANUAL_ZOOM = "is_manual_zoom"
         internal const val KEY_AUTO_FORWARD_ALL_PORTS = "auto_forward_all_ports"
         internal const val KEY_FONT_FAMILY = "font_family"
-        const val DEFAULT_MEMORY_MIB = 1024
         const val MIN_MEMORY_MIB = 200
         const val DEFAULT_CONSOLE_TYPE = "ttyd"
         const val CONSOLE_TYPE_VIRTIO_CONSOLE = "virtio_console"
@@ -432,5 +432,17 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         const val MAX_FONT_SIZE = 50
         const val DEFAULT_FONT_FAMILY = "monospace"
         const val MAX_FONT_FILE_SIZE_BYTES = 15 * 1024 * 1024
+
+        fun calculateDefaultMemoryMiB(context: Context): Int {
+            val activityManager =
+                context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val memoryInfo = ActivityManager.MemoryInfo()
+            activityManager.getMemoryInfo(memoryInfo)
+            // Set default to min(1/2 host memory, 4096mb)
+            return maxOf(
+                minOf((memoryInfo.totalMem / (1024 * 1024) / 2).toInt(), 4096),
+                MIN_MEMORY_MIB,
+            )
+        }
     }
 }

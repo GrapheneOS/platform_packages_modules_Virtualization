@@ -429,6 +429,9 @@
     <!-- Label for the intent filter that imports terminal themes [CHAR LIMIT=none] -->
     <string name="settings_theming_intent_label">Import terminal theme</string>
 
+    <!-- Label for importing custom theme [CHAR LIMIT=none] -->
+    <string name="settings_theming_import">Import custom theme</string>
+
     <!-- Header title for font options [CHAR LIMIT=none] -->
     <string name="settings_font_title">Font</string>
     <!-- Settings menu title for font size [CHAR LIMIT=none] -->
