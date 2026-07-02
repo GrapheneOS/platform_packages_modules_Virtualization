@@ -36,12 +36,14 @@ pub struct DelegateRendererImage {
     pub layout_initialized: std::sync::atomic::AtomicBool,
 }
 
+// SAFETY: DelegateRendererImage delegates device ownership to its inner Image.
 unsafe impl DeviceOwned for DelegateRendererImage {
     fn device(&self) -> &Arc<Device> {
         self.inner.device()
     }
 }
 
+// SAFETY: DelegateRendererImage delegates image access to its inner Image.
 unsafe impl ImageAccess for DelegateRendererImage {
     fn inner(&self) -> ImageInner<'_> {
         ImageInner {
@@ -81,7 +83,7 @@ unsafe impl ImageAccess for DelegateRendererImage {
 
 #[derive(Debug)]
 pub struct DelegateRendererBackingStore {
-    vk_physical_device: Arc<PhysicalDevice>,
+    _vk_physical_device: Arc<PhysicalDevice>,
     vk_logical_device: Arc<Device>,
     vk_allocator: Arc<StandardMemoryAllocator>,
     image_size: [i32; 2],
@@ -140,12 +142,12 @@ impl DelegateRendererBackingStore {
             .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
 
         Ok(Self {
-            vk_physical_device: device.clone(),
+            _vk_physical_device: device.clone(),
             vk_logical_device: logical_device.clone(),
             vk_allocator: allocator.clone(),
             image_size: [width, height],
             image: image.clone(),
-            image_view: image_view,
+            image_view,
             format: fmt,
         })
     }

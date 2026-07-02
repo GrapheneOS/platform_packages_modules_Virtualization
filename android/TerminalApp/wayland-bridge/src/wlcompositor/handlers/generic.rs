@@ -97,14 +97,14 @@ impl ServerDndGrabHandler for Compositor {}
 // the host side to clean up any resources
 // associated with the client (both buffers and surfaces)
 impl ClientData for DelegateClientState {
-    fn initialized(&self, _client_id: ClientId) {
-        log::info!("connected: {:?}", _client_id);
-        let _ = self.connection_sender.send(CompositorThreadMessage::ClientConnect(_client_id));
+    fn initialized(&self, client_id: ClientId) {
+        log::info!("connected: {:?}", client_id);
+        let _ = self.connection_sender.send(CompositorThreadMessage::ClientConnect(client_id));
     }
 
-    fn disconnected(&self, _client_id: ClientId, _reason: DisconnectReason) {
-        log::info!("disconnected: {:?} {:?}", _client_id, _reason);
-        let _ = self.connection_sender.send(CompositorThreadMessage::ClientDisconnect(_client_id));
+    fn disconnected(&self, client_id: ClientId, reason: DisconnectReason) {
+        log::info!("disconnected: {:?} {:?}", client_id, reason);
+        let _ = self.connection_sender.send(CompositorThreadMessage::ClientDisconnect(client_id));
     }
 }
 

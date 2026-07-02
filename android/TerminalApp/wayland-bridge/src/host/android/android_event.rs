@@ -22,5 +22,5 @@ pub fn android_event_set_tx(sender: channel::Sender<AndroidEvent>) {
 }
 
 pub fn android_event_send(event: AndroidEvent) {
-    EVENT_SENDER.get().unwrap().send(event);
+    let _ = EVENT_SENDER.get().unwrap().send(event);
 }

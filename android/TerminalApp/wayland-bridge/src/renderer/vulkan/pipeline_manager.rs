@@ -13,7 +13,8 @@
 // limitations under the License.
 pub mod descriptor_set;
 pub mod instance;
-pub mod pipeline_manager;
+pub mod manager;
+pub use manager::HostRendererPipelineManager;
 pub mod render_pass;
 pub mod shaders;
 pub mod uniform;

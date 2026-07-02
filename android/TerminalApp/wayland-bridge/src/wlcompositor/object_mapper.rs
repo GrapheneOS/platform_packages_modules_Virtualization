@@ -79,20 +79,14 @@ impl WlDelegateObjectMapper {
     ) {
         let vec = self.client_to_ids_map.get_mut(&client);
 
-        match vec {
-            Some(vec) => {
-                let mut x = vec.iter().enumerate();
+        if let Some(vec) = vec {
+            let mut x = vec.iter().enumerate();
 
-                let index = x.find(|a| resource == *a.1);
+            let index = x.find(|a| resource == *a.1);
 
-                match index {
-                    Some(idx) => {
-                        vec.swap_remove(idx.0);
-                    }
-                    None => {}
-                }
+            if let Some(idx) = index {
+                vec.swap_remove(idx.0);
             }
-            _ => {}
         }
     }
 
@@ -141,15 +135,12 @@ impl WlDelegateObjectMapper {
         }
     }
 
-    pub fn delegate_buffer_id_exists(&mut self, client: ClientId, object_id: ObjectId) -> bool {
+    pub fn delegate_buffer_id_exists(&mut self, _client: ClientId, object_id: ObjectId) -> bool {
         let mut iterator = self.buffer_to_id_map.iter().enumerate();
 
         let index = iterator.find(|object| *object.1.0 == object_id);
 
-        match index {
-            Some(_) => true,
-            None => false,
-        }
+        index.is_some()
     }
 
     // We return the vector so we can instruct the delegate to perform any necessary
@@ -217,7 +208,7 @@ impl WlDelegateObjectMapper {
         }
     }
 
-    pub fn get_shm_blob(&self, client: ClientId, object_id: ObjectId) -> Option<&ShmPixelBlob> {
+    pub fn _get_shm_blob(&self, _client: ClientId, object_id: ObjectId) -> Option<&ShmPixelBlob> {
         if let Some(buffer_mapper_data) = self.buffer_to_id_map.get(&object_id) {
             // Return the id as is
             Some(&buffer_mapper_data.shm_blob)
@@ -228,7 +219,7 @@ impl WlDelegateObjectMapper {
 
     pub fn get_shm_blob_mut(
         &mut self,
-        client: ClientId,
+        _client: ClientId,
         object_id: ObjectId,
     ) -> Option<&mut ShmPixelBlob> {
         if let Some(buffer_mapper_data) = self.buffer_to_id_map.get_mut(&object_id) {
@@ -328,7 +319,7 @@ impl WlDelegateObjectMapper {
             }
 
             surface_info.assigned_role = Some((role, role_object_id.clone()));
-            return Some(());
+            Some(())
         } else {
             panic!(
                 "Attempting to assign role of {:?} to an non-existent object id {:?}",
@@ -337,20 +328,19 @@ impl WlDelegateObjectMapper {
         }
     }
 
-    pub fn remove_surface_role(&mut self, surface_object_id: ObjectId) {
+    pub fn _remove_surface_role(&mut self, surface_object_id: ObjectId) {
         if let Some(surface_info) = self.surface_to_id_map.get_mut(&surface_object_id) {
             surface_info.assigned_role = None;
         }
     }
 
-    pub fn get_role_for_surface(
+    pub fn _get_role_for_surface(
         &mut self,
         surface_object_id: ObjectId,
     ) -> Option<(WlSurfaceRole, ObjectId)> {
         if let Some(surface_info) = self.surface_to_id_map.get_mut(&surface_object_id) {
-            match &surface_info.assigned_role {
-                Some(tuple) => return Some((tuple.0, tuple.1.clone())),
-                _ => {}
+            if let Some(tuple) = &surface_info.assigned_role {
+                return Some((tuple.0, tuple.1.clone()));
             }
         }
 

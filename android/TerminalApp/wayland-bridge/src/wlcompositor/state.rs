@@ -11,7 +11,7 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-use smithay::input::keyboard::{XkbConfig, xkb};
+use smithay::input::keyboard::XkbConfig;
 use smithay::wayland::compositor::{
     BufferAssignment, CompositorClientState, CompositorState, SUBSURFACE_ROLE,
     SubsurfaceCachedState, SurfaceAttributes, TraversalAction, get_parent, get_role, with_states,
@@ -86,16 +86,16 @@ pub struct Compositor {
     // Smithay components
     pub state: CompositorState,
     pub xdg_state: XdgShellState,
-    pub decoration_state: XdgDecorationState,
+    pub _decoration_state: XdgDecorationState,
     pub data_device_state: DataDeviceState,
     pub main_output: smithay::output::Output,
-    pub main_output_global: GlobalId,
-    pub output_manager: OutputManagerState,
+    pub _main_output_global: GlobalId,
+    pub _output_manager: OutputManagerState,
     pub shm_state: ShmState,
     pub seat_state: SeatState<Compositor>,
     pub main_seat: Seat<Self>,
     pub popup_manager: PopupManager,
-    pub socket_name: OsString,
+    pub _socket_name: OsString,
     pub event_serial: SerialCounter,
     pub monolithic_sender: Option<calloop::channel::Sender<WlCompositorToHostMessage>>,
     pub display_handle: DisplayHandle,
@@ -160,7 +160,7 @@ impl Compositor {
         let mode = Mode { size: Size::from((1920, 1080)), refresh: 60000 };
 
         // Add a 1920x1080 default mode
-        output.set_preferred(mode.clone());
+        output.set_preferred(mode);
 
         output.change_current_state(
             Some(mode),
@@ -168,7 +168,7 @@ impl Compositor {
             Some(Scale::Integer(1)),
             Some(Point::from((0, 0))),
         );
-        output.set_preferred(mode.clone());
+        output.set_preferred(mode);
 
         // XDG output manager
         let output_manager = OutputManagerState::new_with_xdg_output::<Self>(&display_hnd);
@@ -177,6 +177,7 @@ impl Compositor {
         // long term, but it should work for now. search order appears to be:
         // XDG_CONFIG_HOME, $HOME/.config/xkb, $XKB_CONFIG_EXTRA_PATH, XKB_CONFIG_ROOT, then
         // data dir of xkeyboard-config package
+        // SAFETY: Setting environment variable for xkb config.
         unsafe {
             set_var(
                 "XKB_CONFIG_ROOT",
@@ -197,6 +198,7 @@ impl Compositor {
 
         // Preparing the Wayland socket requires XDG_RUNTIME_DIR to be set, as a quick hack set it
         // here: This function is not MT-safe (this variable should be set an upper level)
+        // SAFETY: Setting environment variable for Wayland socket runtime directory.
         unsafe {
             set_var("XDG_RUNTIME_DIR", "/data/user/0/com.android.virtualization.terminal/files");
         }
@@ -232,21 +234,14 @@ impl Compositor {
                             }
                             CompositorThreadMessage::CompositorMessage(compositor_msg) => {
                                 trace!("compositor msg: {:?}", compositor_msg.compositor_message);
-                                match compositor_msg.monolithic_sender {
-                                    Some(mono_sender) => {
-                                        state.compositor.monolithic_sender = Some(mono_sender);
-                                        let _ = state
-                                            .compositor
-                                            .monolithic_sender
-                                            .as_ref()
-                                            .unwrap()
-                                            .send(
-                                                WlCompositorToHostMessage::CompositorConnectionInfo(
-                                                    id(),
-                                                ),
-                                            );
-                                    }
-                                    _ => {}
+                                if let Some(mono_sender) = compositor_msg.monolithic_sender {
+                                    state.compositor.monolithic_sender = Some(mono_sender);
+                                    let _ =
+                                        state.compositor.monolithic_sender.as_ref().unwrap().send(
+                                            WlCompositorToHostMessage::CompositorConnectionInfo(
+                                                id(),
+                                            ),
+                                        );
                                 }
 
                                 // Here is where we intercept messages from the delegate and
@@ -338,16 +333,13 @@ impl Compositor {
                                             .host_object_mapper
                                             .get_buffer_info_from_id(buffer_id);
 
-                                        match buffer {
-                                            Some(object) => {
-                                                let wl_buffer = WlBuffer::from_id(
-                                                    &state.display_handle,
-                                                    object.clone(),
-                                                )
-                                                .unwrap();
-                                                wl_buffer.release();
-                                            }
-                                            None => {}
+                                        if let Some(object) = buffer {
+                                            let wl_buffer = WlBuffer::from_id(
+                                                &state.display_handle,
+                                                object.clone(),
+                                            )
+                                            .unwrap();
+                                            wl_buffer.release();
                                         }
                                     }
                                     _ => {}
@@ -382,6 +374,7 @@ impl Compositor {
             .insert_source(
                 Generic::new(display, Interest::READ, CallloopMode::Level),
                 |_, display, state| {
+                    // SAFETY: dispatch_clients is safe as display is valid.
                     unsafe {
                         display.get_mut().dispatch_clients(&mut state.compositor).unwrap();
 
@@ -400,19 +393,19 @@ impl Compositor {
         Self {
             state: compositor_state,
             xdg_state,
-            decoration_state,
+            _decoration_state: decoration_state,
             shm_state,
             seat_state,
             main_seat,
-            socket_name,
+            _socket_name: socket_name,
             main_output: output,
-            main_output_global: output_global,
-            output_manager,
+            _main_output_global: output_global,
+            _output_manager: output_manager,
             popup_manager: PopupManager::default(),
             event_serial: SerialCounter::new(),
             monolithic_sender: None,
             display_handle: display_hnd,
-            data_device_state: data_device_state,
+            data_device_state,
             host_object_mapper: WlDelegateObjectMapper::new(),
             instant_at_start: Instant::now(),
         }
@@ -435,8 +428,6 @@ impl Compositor {
             surface.with_pending_state(|state| {
                 state.geometry = state.positioner.get_unconstrained_geometry(toplevel_geometry);
             });
-        } else {
-            let err = toplevel.unwrap_err();
         }
     }
 
@@ -547,6 +538,7 @@ impl Compositor {
                     let buffer_info = with_buffer_contents(buffer, |pixel_data, _, data| {
                         shm_blob
                             .pack_pixels(
+                                // SAFETY: pixel_data and data.offset are valid.
                                 unsafe { pixel_data.byte_add(data.offset as usize) },
                                 data.width.try_into().unwrap(),
                                 data.height.try_into().unwrap(),
@@ -701,9 +693,7 @@ impl Compositor {
         // Compute relative Z-order of the surface
         let subsurface_position_i32: i32 = subsurface_z.try_into().unwrap();
         let parent_position_i32: i32 = parent_z.try_into().unwrap();
-        let relative_z = subsurface_position_i32 - parent_position_i32;
-
-        relative_z
+        subsurface_position_i32 - parent_position_i32
     }
 
     // Retrieve host layer information for a particular surface, it must be a popup
@@ -758,30 +748,6 @@ impl Compositor {
             //
             //
 
-            // while let Some(parent_surface) = get_parent(&parent) {
-            //     match DelegateCompositor::get_delegate_role_for_surface(&parent_surface) {
-            //         WlDelegateSurfaceRole::Popup => {
-            //             // TODO: Need an appropriate strategy to handle popups in the stack
-            //             println!("Encountered a popup in stack during Subsurface processing");
-            //         },
-            //         WlDelegateSurfaceRole::Subsurface => {
-            //             // Will popups always be above the subsurfaces?
-            //             // May need to account for this
-
-            //             // Calculate the relative offsets as well
-            //             toplevel_coords +=
-            // DelegateCompositor::get_subsurface_coords(&parent_surface);
-            // z_index += 1;             parent = parent_surface;
-            //         },
-            //         WlDelegateSurfaceRole::TopLevel => {
-            //             parent = parent_surface;
-            //             break;
-            //         },
-            //         _ => {
-            //         }
-            //     }
-            // }
-
             // Find the Id of the parent surface
             let toplevel_id = self.host_object_mapper.get_surface_id_from_surface(&toplevel_parent);
             let relative_z = Self::get_subsurface_z_order(&parent, surface);
@@ -791,7 +757,6 @@ impl Compositor {
             // coordinates to render the layers on.
 
             // parent_surface will contain the surface we must render on to
-        } else {
         }
 
         None
@@ -815,12 +780,9 @@ impl Compositor {
             let buffer_assignment = &current.buffer;
 
             if let Some(buffer) = buffer_assignment {
-                match buffer {
-                    BufferAssignment::NewBuffer(wl_buffer) => {
-                        // Issue the release
-                        wl_buffer.release();
-                    }
-                    _ => {}
+                if let BufferAssignment::NewBuffer(wl_buffer) = buffer {
+                    // Issue the release
+                    wl_buffer.release();
                 }
             }
             let buffer_attachment = self.get_buffer_attachment_for_buffer(buffer_assignment);
@@ -849,10 +811,10 @@ impl Compositor {
             buffer: buffer_desc.0,
             transform: buffer_desc.2,
             role_for_surface: role,
-            host_surface_type: WlHostSurfaceType::HostLayer,
+            host_surface_type: WlHostSurfaceType::Layer,
             toplevel_parent: layer_info_data.0,
             // TODO: Add the appropriate surface id Option here
-            immediate_parent: immediate_parent,
+            immediate_parent,
             z_relative_to_parent: Some(layer_info_data.1),
         }
     }
@@ -870,10 +832,8 @@ impl Compositor {
 
             // Grab the current window geometry from the XDG surface to find the offset
             // we need to render the toplevel image at.
-            let surface_offset = match current_cached_state.geometry {
-                Some(rectangle) => Some((-rectangle.loc.x, -rectangle.loc.y)),
-                None => None,
-            };
+            let surface_offset =
+                current_cached_state.geometry.map(|rectangle| (-rectangle.loc.x, -rectangle.loc.y));
 
             // We default to pixels (or physical) for these units
             let buffer_offset = current.buffer_delta.unwrap_or_default().to_physical(1);
@@ -886,11 +846,11 @@ impl Compositor {
             WlHostCommitInfo {
                 buffer_offset_x: buffer_offset.x,
                 buffer_offset_y: buffer_offset.y,
-                surface_offset: surface_offset,
+                surface_offset,
                 buffer: buffer_attachment,
-                transform: transform,
+                transform,
                 role_for_surface: role,
-                host_surface_type: WlHostSurfaceType::HostWindow,
+                host_surface_type: WlHostSurfaceType::Window,
                 toplevel_parent: None,
                 immediate_parent: None,
                 z_relative_to_parent: None,
@@ -901,15 +861,11 @@ impl Compositor {
     pub fn xdg_send_initial_configure(&self, surface: &WlSurface) {
         // Popup surface
         if let Some(popup) = self.popup_manager.find_popup(surface) {
-            if let PopupKind::InputMethod(input) = popup {
+            if let PopupKind::InputMethod(_) = popup {
                 // TODO: Do we need an initial configure in this case?
             } else if let PopupKind::Xdg(xdg_popup) = popup {
                 if !xdg_popup.is_initial_configure_sent() {
-                    let popup_error = xdg_popup.send_configure();
-                    match popup_error {
-                        Ok(serial) => {}
-                        Err(error) => {}
-                    };
+                    let _ = xdg_popup.send_configure();
                 }
             }
         }
@@ -941,16 +897,13 @@ pub fn compositor_entry() -> Sender<CompositorThreadMessage> {
         let mut event_loop: EventLoop<CallloopData> = EventLoop::try_new().unwrap();
 
         let state = Compositor::new(&mut event_loop, display, channel);
-        let mut data = CallloopData {
-            compositor: state.into(),
-            display_handle: display_handle,
-            sender: sender.clone(),
-        };
+        let mut data =
+            CallloopData { compositor: state.into(), display_handle, sender: sender.clone() };
 
         event_loop
             .run(None, &mut data, move |call_data| {
                 // Our event loop
-                let _ = call_data.display_handle.flush_clients().unwrap();
+                call_data.display_handle.flush_clients().unwrap();
             })
             .unwrap();
     });

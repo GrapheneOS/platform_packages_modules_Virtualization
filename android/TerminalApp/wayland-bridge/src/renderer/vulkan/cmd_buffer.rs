@@ -16,7 +16,7 @@ use crate::renderer::error::RendererError;
 use crate::renderer::vulkan::pipeline_manager::instance::RendererVkInstance;
 use crate::renderer::vulkan::pipeline_manager::uniform::RendererVkUniform;
 use crate::renderer::vulkan::surface::resources::HostRendererSurfaceResources;
-use smithay::backend::renderer::Renderer;
+// use smithay::backend::renderer::;
 use vulkano::buffer::Subbuffer;
 use vulkano::command_buffer::{
     AutoCommandBufferBuilder, PrimaryAutoCommandBuffer, SemaphoreSubmitInfo, SubmitInfo,
@@ -102,6 +102,7 @@ impl HostRenderer {
         let submits = [submit_info];
 
         // Submit the command buffer
+        // SAFETY: submit_unchecked is safe when submits and fence are valid.
         unsafe {
             self.vk_queue.with(|mut guard| {
                 let submission_result = guard.submit_unchecked(
@@ -146,6 +147,7 @@ impl HostRenderer {
                 ..Default::default()
             };
 
+            // SAFETY: present_unchecked is safe when present_info is valid.
             let present_result = unsafe { guard.present_unchecked(present_info) }?;
 
             let first = present_result.last();
@@ -154,11 +156,11 @@ impl HostRenderer {
                     Ok(_present_flag) => {
                         // assert!(present_flag);
                         log::trace!("Presented image {} to {:?}", image_index, swapchain);
-                        return Ok(());
+                        Ok(())
                     }
                     Err(error) => {
                         log::error!("Present error: {}", error);
-                        return Err(RendererError::VulkanError(error));
+                        Err(RendererError::VulkanError(error))
                     }
                 }
             } else {
@@ -170,15 +172,13 @@ impl HostRenderer {
 
     fn are_instance_uniform_updates_needed(
         &mut self,
-        uniform_updates: &Vec<Option<RendererVkUniform>>,
-        uniform_buffers: &Vec<Subbuffer<RendererVkUniform>>,
-        instance_updates: &Vec<Option<RendererVkInstance>>,
-        instance_buffers: &Vec<Subbuffer<RendererVkInstance>>,
+        uniform_updates: &[Option<RendererVkUniform>],
+        _uniform_buffers: &[Subbuffer<RendererVkUniform>],
+        instance_updates: &[Option<RendererVkInstance>],
+        _instance_buffers: &[Subbuffer<RendererVkInstance>],
     ) -> bool {
-        let instance_dirty_updates =
-            instance_updates.iter().filter(|x| x.is_some()).collect::<Vec<_>>().len() != 0;
-        let uniform_dirty_updates =
-            uniform_updates.iter().filter(|x| x.is_some()).collect::<Vec<_>>().len() != 0;
+        let instance_dirty_updates = instance_updates.iter().any(|x| x.is_some());
+        let uniform_dirty_updates = uniform_updates.iter().any(|x| x.is_some());
 
         instance_dirty_updates || uniform_dirty_updates
     }

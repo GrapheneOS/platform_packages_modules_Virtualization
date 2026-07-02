@@ -54,7 +54,8 @@ impl HostRenderer {
         }
 
         // Record the draw, a single instance
-        unsafe {
+
+        {
             builder
                 .draw(self.vb_unit_square.len().try_into()?, 1, 0, 0)
                 .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;

@@ -32,17 +32,23 @@ pub enum RendererError {
     #[error("Vulkan command buffer begin error: {0}")]
     CommandBufferBegin(#[from] vulkano::command_buffer::CommandBufferBeginError),
     #[error("Vulkan clear error: {0}")]
-    Clear(#[from] vulkano::command_buffer::ClearError),
+    Clear(Box<vulkano::command_buffer::ClearError>),
     #[error("Vulkan allocation creation error: {0}")]
     AllocationCreation(#[from] vulkano::memory::allocator::AllocationCreationError),
     #[error("GPU Device Lost")]
-    DeviceLost,
+    _DeviceLost,
     #[error("Out of Graphics Memory")]
-    OutOfMemory,
+    _OutOfMemory,
     #[error("Swapchain error: {0}")]
-    Swapchain(String),
+    _Swapchain(String),
     #[error("Number conversion error")]
     NumberConversionError(#[from] std::num::TryFromIntError),
     #[error("Generic renderer failure: {0}")]
     GenericFailure(String),
+}
+
+impl From<vulkano::command_buffer::ClearError> for RendererError {
+    fn from(err: vulkano::command_buffer::ClearError) -> Self {
+        RendererError::Clear(Box::new(err))
+    }
 }

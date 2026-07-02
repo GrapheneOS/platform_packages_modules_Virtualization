@@ -18,7 +18,7 @@ use evdev::KeyCode as LinuxKeyCode;
 use crate::host::android::android_messages::{AndroidButtonMask, AndroidEvent, KeyEvent};
 use crate::host::android::android_messages::{AndroidMouseEvent, InputPoint};
 use crate::host::bit_to_symbol_map::BitToValue;
-use crate::host::host_application::WlHostApplication;
+
 use crate::messages::{WlHostElementState, WlHostMouseButton};
 
 const WHEEL_SCROLL_MULTIPLIER: f32 = 15.0;
@@ -111,8 +111,8 @@ pub fn handle_android_motion_event(
             Some(AndroidMouseEvent::Move(events))
         }
         android_rs::AMOTION_EVENT_ACTION_DOWN | android_rs::AMOTION_EVENT_ACTION_BUTTON_PRESS => {
-            // per gemini, android will often send down for first button press and button_press for
-            // subsequent ones
+            // Android will often send down for first button press and button_press for
+            // subsequent ones.
             let button_mask = if source == android_rs::AINPUT_SOURCE_MOUSE
                 || source == android_rs::AINPUT_SOURCE_TOUCHPAD
             {
@@ -218,11 +218,11 @@ pub fn handle_android_key_event(
     };
 
     Some(AndroidEvent::Key(KeyEvent::Key {
-        app_activity_id: app_activity_id,
+        app_activity_id,
         time: event_time,
         // evdev is 8 off from xkb
         key: u32::from(linux_key.code()) + 8,
-        state: state,
+        state,
         meta_state: key_event.meta_state().into(),
     }))
 }

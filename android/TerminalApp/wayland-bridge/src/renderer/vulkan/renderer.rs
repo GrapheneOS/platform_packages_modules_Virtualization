@@ -11,7 +11,7 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-use smallvec::smallvec;
+
 use std::sync::Arc;
 use vulkano::VulkanLibrary;
 use vulkano::buffer::{Buffer, BufferCreateFlags, BufferCreateInfo, BufferUsage, Subbuffer};
@@ -31,21 +31,21 @@ use vulkano::memory::allocator::{
 
 use smithay::reexports::wayland_server::protocol::wl_shm::Format;
 
-use super::pipeline_manager::pipeline_manager::HostRendererPipelineManager;
+use super::pipeline_manager::HostRendererPipelineManager;
 use super::render_vertex::{RendererVertex, UNIT_SQUARE_BUFFER};
 
 use super::super::error::RendererError;
 
 #[derive(Debug)]
 pub struct HostRenderer {
-    vk_library: Arc<VulkanLibrary>,
-    vk_instance: Arc<Instance>,
-    vk_physical_device: Arc<PhysicalDevice>,
+    _vk_library: Arc<VulkanLibrary>,
+    _vk_instance: Arc<Instance>,
+    _vk_physical_device: Arc<PhysicalDevice>,
     pub(super) vk_logical_device: Arc<Device>,
     vk_queue_family: u32,
     pub(super) vk_allocator: Arc<StandardMemoryAllocator>,
     pub(super) vk_cmd_buffer_allocator: Arc<StandardCommandBufferAllocator>,
-    vk_descriptor_set_allocator: Arc<StandardDescriptorSetAllocator>,
+    _vk_descriptor_set_allocator: Arc<StandardDescriptorSetAllocator>,
     pub(super) pipeline_manager: HostRendererPipelineManager,
     pub(super) vb_unit_square: Subbuffer<[RendererVertex]>,
     pub(super) vb_unit_square_as_bytes: Subbuffer<[u8]>,
@@ -91,7 +91,7 @@ impl HostRenderer {
             })
             .collect();
 
-        if capable_devices.len() == 0 {
+        if capable_devices.is_empty() {
             return Err(RendererError::Initialization(
                 "Could not locate a suitable Vulkan device.".to_string(),
             ));
@@ -199,6 +199,7 @@ impl HostRenderer {
                 ..Default::default()
             }];
 
+            // SAFETY: submit_unchecked is safe as submit_info is valid.
             unsafe {
                 guard.submit_unchecked(submit_info, None)?;
             }
@@ -211,16 +212,16 @@ impl HostRenderer {
         let pipeline_manager = HostRendererPipelineManager::new(vk_device.clone())?;
 
         Ok(HostRenderer {
-            vk_library: library.clone(),
-            vk_instance: instance.clone(),
-            vk_physical_device: selected_device.clone(),
+            _vk_library: library.clone(),
+            _vk_instance: instance.clone(),
+            _vk_physical_device: selected_device.clone(),
             vk_queue_family: graphics_queue_family.try_into()?,
             vk_logical_device: vk_device.clone(),
             vk_queue: queue.clone(),
             vk_allocator: generic_allocator.into(),
             vk_cmd_buffer_allocator: cmd_buffer_allocator.clone(),
-            vk_descriptor_set_allocator: generic_descriptor_allocator.clone(),
-            pipeline_manager: pipeline_manager,
+            _vk_descriptor_set_allocator: generic_descriptor_allocator.clone(),
+            pipeline_manager,
             vb_unit_square: vertex_buffer.clone().into(),
             vb_unit_square_as_bytes: vertex_buffer.clone().into_bytes(),
         })

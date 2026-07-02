@@ -11,7 +11,7 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-use smallvec::smallvec;
+
 use smithay::reexports::ash::vk::ANativeWindow;
 use std::collections::VecDeque;
 use std::{sync::Arc, time::Duration};
@@ -29,7 +29,7 @@ use vulkano::sync::fence::Fence;
 
 use crate::renderer::error::RendererError;
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct DelegateRendererPollInfo {
     pub issue_frame_cb: bool,
     pub issue_swapchain_poll: bool,
@@ -40,25 +40,19 @@ pub struct DelegateRendererSwapchainPoll {
     pub swapchain: Arc<Swapchain>,
 }
 
-impl Default for DelegateRendererPollInfo {
-    fn default() -> Self {
-        Self { issue_frame_cb: false, issue_swapchain_poll: false }
-    }
-}
-
 impl DelegateRendererPollInfo {
-    pub fn frame_cb_only() -> Self {
+    pub fn _frame_cb_only() -> Self {
         DelegateRendererPollInfo { issue_frame_cb: true, issue_swapchain_poll: false }
     }
 
-    pub fn swapchain_poll_only() -> Self {
+    pub fn _swapchain_poll_only() -> Self {
         DelegateRendererPollInfo { issue_frame_cb: false, issue_swapchain_poll: true }
     }
 }
 
 #[derive(Debug)]
 pub struct HostRendererSwapchain {
-    vk_physical_device: Arc<PhysicalDevice>,
+    _vk_physical_device: Arc<PhysicalDevice>,
     vk_logical_device: Arc<Device>,
     vk_surface: Option<Arc<Surface>>,
     vk_swapchain: Option<Arc<Swapchain>>,
@@ -116,9 +110,7 @@ impl HostRendererSwapchain {
         let min_image_count = capabilities.min_image_count;
         let max_image_count = capabilities.max_image_count.unwrap_or(128);
         let image_count_range = min_image_count..=max_image_count;
-        let mut selected_image_count: u32 = 0;
-
-        if max_present_queue_depth != 0 {
+        let selected_image_count = if max_present_queue_depth != 0 {
             assert!(present_image_hold_count <= max_present_queue_depth);
             // The max_present_queue_depth MUST be within the range of min_image_count and
             // max_image_count
@@ -131,7 +123,7 @@ impl HostRendererSwapchain {
             }
 
             // Use it directly as the queue depth
-            selected_image_count = max_present_queue_depth;
+            max_present_queue_depth
         } else {
             // max_present_queue_depth is 0, so choose a swapchain image size count
             // that meets the following constraints:
@@ -139,21 +131,17 @@ impl HostRendererSwapchain {
             // 2) Greater than or equal to present_image_hold_count if non zero
 
             if present_image_hold_count == 0 {
-                selected_image_count = 2.max(min_image_count);
+                2.max(min_image_count)
             } else {
                 let min_queue_depth = present_image_hold_count + 1;
 
-                if min_queue_depth < min_image_count {
-                    selected_image_count = min_image_count;
-                } else {
-                    selected_image_count = min_queue_depth;
-                }
+                if min_queue_depth < min_image_count { min_image_count } else { min_queue_depth }
             }
-        }
+        };
 
         Ok(Self {
             vk_logical_device: logical_device,
-            vk_physical_device: device,
+            _vk_physical_device: device,
             vk_swapchain: None,
             vk_swapchain_images: None,
             vk_swapchain_image_views: None,
@@ -181,7 +169,7 @@ impl HostRendererSwapchain {
         self.swapchain_format_colorspace.1
     }
 
-    pub fn swapchain_dimensions(&self) -> [u32; 2] {
+    pub fn _swapchain_dimensions(&self) -> [u32; 2] {
         match self.vk_swapchain.as_ref() {
             Some(swapchain) => swapchain.image_extent(),
             None => [0, 0],
@@ -204,7 +192,7 @@ impl HostRendererSwapchain {
         Ok(())
     }
 
-    pub fn on_surface_fence_completion(&mut self, token: u32) -> DelegateRendererPollInfo {
+    pub fn on_surface_fence_completion(&mut self, _token: u32) -> DelegateRendererPollInfo {
         let mut polling = DelegateRendererPollInfo::default();
 
         self.vk_present_queue_count += 1;
@@ -300,11 +288,8 @@ impl HostRendererSwapchain {
                 //
                 // This should be fixable by probing the swapchain once again
                 // before issuing the swapchain resize.
-                match self.internal_resize(resize[0], resize[1]) {
-                    _ => {}
-                    Err(error) => {
-                        log::error!("Deferred resize error: {}", error);
-                    }
+                if let Err(error) = self.internal_resize(resize[0], resize[1]) {
+                    log::error!("Deferred resize error: {}", error);
                 }
 
                 self.pending_resize = None;
@@ -330,7 +315,7 @@ impl HostRendererSwapchain {
         self.vk_current_fence_index = 0;
         self.vk_present_queue_count = 0;
 
-        if self.vk_pending_images_queue.len() > 0 {
+        if !self.vk_pending_images_queue.is_empty() {
             log::warn!("Pending images are still in flight from old swapchain!");
         }
         self.vk_pending_images_queue.clear();
@@ -341,6 +326,7 @@ impl HostRendererSwapchain {
             let fence = Fence::from_pool(self.vk_logical_device.clone())?;
             let wrapped_fence: Arc<Fence> = fence.into();
 
+            // SAFETY: acquire_next_image_raw is safe when swapchain and fence are valid.
             unsafe {
                 // Try to acquire the image
                 let acquired = vulkano::swapchain::acquire_next_image_raw(
@@ -352,7 +338,7 @@ impl HostRendererSwapchain {
                 .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
 
                 // Wait for the fence (a small amount of time)
-                let _wait = wrapped_fence
+                wrapped_fence
                     .wait(Some(Duration::from_millis(2)))
                     .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
 
@@ -393,13 +379,11 @@ impl HostRendererSwapchain {
     ) -> Result<(), RendererError> {
         let views = self.vk_swapchain_image_views.as_ref().unwrap();
         let mut framebuffers: Vec<Arc<Framebuffer>> = vec![];
-        let mut fb_recreate = false;
-
-        if self.vk_swapchain_framebuffers.is_some() && self.render_pass.is_some() {
-            fb_recreate = !(*self.render_pass.as_ref().unwrap() == render_pass);
+        let fb_recreate = if self.vk_swapchain_framebuffers.is_some() {
+            self.render_pass.as_ref().is_none_or(|rp| *rp != render_pass)
         } else {
-            fb_recreate = true;
-        }
+            true
+        };
 
         log::trace!("fb_recreate = {}", fb_recreate);
 
@@ -460,9 +444,6 @@ impl HostRendererSwapchain {
             RendererWindowSurfaceData::Android(native_window) => {
                 Self::surface_for_android(physical_device, present_queue_family, native_window)
             }
-            _ => {
-                panic!("Unknown window type provided for surface creation {:?}", window_data);
-            }
         }
     }
 
@@ -471,6 +452,7 @@ impl HostRendererSwapchain {
         _present_queue_family: u32,
         native_window: *mut ANativeWindow,
     ) -> Option<Arc<Surface>> {
+        // SAFETY: Surface::from_android is safe when native_window is a valid pointer.
         let surface = unsafe {
             Surface::from_android(physical_device.instance().clone(), native_window, None)
                 .unwrap_or_else(|err| {

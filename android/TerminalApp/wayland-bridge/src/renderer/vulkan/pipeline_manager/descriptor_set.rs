@@ -17,8 +17,8 @@ use vulkano::descriptor_set::{DescriptorSet, PersistentDescriptorSet, WriteDescr
 use vulkano::image::{ImageAccess, view::ImageView};
 
 use crate::renderer::error::RendererError;
-use crate::renderer::vulkan::pipeline_manager::pipeline_manager::HostRendererPipelineManager;
-use crate::renderer::vulkan::pipeline_manager::pipeline_manager::{
+use crate::renderer::vulkan::pipeline_manager::HostRendererPipelineManager;
+use crate::renderer::vulkan::pipeline_manager::manager::{
     DESCRIPTOR_SET_INDEX_RENDERER_UNIFORM, DESCRIPTOR_SET_INDEX_RENDERER_WINDOW_IMAGE,
     DESCRIPTOR_SET_INDEX_RENDERER_WINDOW_IMAGE_SAMPLER,
 };

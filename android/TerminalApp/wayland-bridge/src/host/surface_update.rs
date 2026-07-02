@@ -47,13 +47,13 @@ impl WlHostApplication {
         }
 
         for drawn_surface in &draw_order {
-            let surface = self.surface_id_map.get_mut(&drawn_surface).unwrap();
+            let surface = self.surface_id_map.get_mut(drawn_surface).unwrap();
 
             let instance_update = surface.instance_update_requested();
 
             instance_updates.push(instance_update);
             instance_buffers
-                .push(self.surface_id_map.get_mut(&drawn_surface).unwrap().instance_buffer());
+                .push(self.surface_id_map.get_mut(drawn_surface).unwrap().instance_buffer());
         }
 
         // Capture a toplevel context here
@@ -79,7 +79,7 @@ impl WlHostApplication {
 
         // Draw the surfaces in the order they appear in the list
         for surface in &draw_order {
-            let draw_surface = self.surface_id_map.get_mut(&surface).unwrap();
+            let draw_surface = self.surface_id_map.get_mut(surface).unwrap();
             let backing_store = draw_surface.backing_store.as_ref().unwrap();
             let backing_store_has_alpha = backing_store.has_alpha();
 
@@ -95,7 +95,7 @@ impl WlHostApplication {
                 &mut draw_surface.surface_resources,
                 backing_store_has_alpha,
                 *surface != id,
-            );
+            )?;
         }
 
         let toplevel_surface = self

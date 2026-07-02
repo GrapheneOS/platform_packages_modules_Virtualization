@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+//! Wayland Android Bridge.
+
 mod ffi;
 mod host;
 mod messages;
@@ -19,24 +21,16 @@ mod pixel_blob;
 mod renderer;
 mod wlcompositor;
 
-use nix::unistd::sleep;
-
 use android_logger::Config;
 use calloop::{EventLoop, channel};
 use core::ffi::c_void;
 use host::host_application::WlHostApplication;
 use host::vk_fence_swapchain_poll::{FencePollProxy, VkFencePoller};
 use log::LevelFilter;
-use std::time::Duration;
 use wlcompositor::state::compositor_entry;
 
-use crate::host::bit_to_symbol_map::{BitToSymbolMap, BitToValue};
 use crate::host::host_application::HostToplevelItem;
-use crate::messages::{
-    WlHostBufferInfo, WlHostCommitInfo, WlHostElementState, WlHostPhysicalSize,
-    WlHostToCompositorMessage,
-};
-use crate::pixel_blob::ShmPixelBlob;
+use crate::messages::{WlHostElementState, WlHostPhysicalSize, WlHostToCompositorMessage};
 use crate::renderer::vulkan::surface::swapchain::RendererWindowSurfaceData;
 use crate::wlcompositor::state::CompositorMessage;
 
@@ -55,6 +49,7 @@ fn install_panic_hook() {
     }));
 }
 
+/// Entry point for the compositor native code.
 pub fn compositor_native_entry() {
     android_logger::init_once(Config::default().with_max_level(LevelFilter::Debug));
     install_panic_hook();
@@ -96,9 +91,9 @@ pub fn compositor_native_entry() {
                                     }
                                 };
 
-                                if create_info.is_some() {
+                                if let Some(info) = create_info {
                                     // Attach the swapchain using the ANativeWindow
-                                    app.host_os_req_attach_swapchain(render_data, create_info.unwrap());
+                                    app.host_os_req_attach_swapchain(render_data, info);
                                     native_window_attach(app_activity_id, surface);
                                 } else {
                                     // TODO: Panics are here for debugging purposes only
@@ -117,15 +112,15 @@ pub fn compositor_native_entry() {
                         // If no swapchain is attached, updates will be allowed but be ignored
                         native_window_detach(app_activity_id);
                     },
-                    SurfaceEvent::Changed { app_activity_id, format, width, height, tx: _ } => {
+                    SurfaceEvent::Changed { app_activity_id, format, width, height } => {
                         let surface_id = app.host_android_surface_id_from_activity_id(app_activity_id);
 
-                        if surface_id.is_some() {
+                        if let Some(id) = surface_id {
                             // Resizes the local swapchain for the window
-                            app.host_resize_window_swapchain(surface_id.unwrap(), width, height);
+                            app.host_resize_window_swapchain(id, width, height);
 
                             // Sends the notification to the client that the window has been resized
-                            app.host_req_resize(surface_id.unwrap(), WlHostPhysicalSize {
+                            app.host_req_resize(id, WlHostPhysicalSize {
                                 width: width.try_into().unwrap(), height: height.try_into().unwrap() });
                         }
 
@@ -147,9 +142,6 @@ pub fn compositor_native_entry() {
                         }
                         app.host_req_keyboard_input(key, Some(time), state, meta_state);
                     },
-                    _ => {
-                        log::warn!("Not sure if we ever get these from android? [{:#?}]", event)
-                    }
                 }
                 AndroidEvent::Mouse(event) => {
                     let activity_id = event.activity_id;
@@ -157,11 +149,11 @@ pub fn compositor_native_entry() {
 
                     match event.mouse_event {
                         AndroidMouseEvent::Move(point) => {
-                            if surface.is_some() {
+                            if let Some(surf) = surface {
                                 for current in point {
                                     // Pass each event as is
                                     app.host_req_cursor_moved(
-                                        surface.unwrap(),
+                                        surf,
                                         current.px,
                                         current.py,
                                         current.time
@@ -194,12 +186,12 @@ pub fn compositor_native_entry() {
 
                             app.host_req_mouse_frame();
                         },
-                        AndroidMouseEvent::Enter(point) => {
+                        AndroidMouseEvent::Enter(_point) => {
                             if let Some(surface_id) = surface {
                                 app.host_req_cursor_enter(surface_id);
                             }
                         },
-                        AndroidMouseEvent::Exit(point) => {
+                        AndroidMouseEvent::Exit(_point) => {
                             if let Some(surface_id) = surface {
                                 app.host_req_cursor_leave(surface_id);
                             }
@@ -217,7 +209,6 @@ pub fn compositor_native_entry() {
                                 app.host_req_mouse_frame();
                             }
                         },
-                        _ => {}
                     }
                 }
             },
@@ -286,133 +277,20 @@ pub fn compositor_native_entry() {
         })
         .unwrap();
 
-    if true {
-        // Normal mode
-        log::info!("Entering normal compositor mode");
+    // Normal mode
+    log::info!("Entering normal compositor mode");
 
-        // Send the message over to establish our link with the compositor thread
-        // (This scheme can be cleaned up as well)
-        let _ = compositor_sender.send(
-            wlcompositor::state::CompositorThreadMessage::CompositorMessage(link_establish_message),
-        );
+    // Send the message over to establish our link with the compositor thread
+    // (This scheme can be cleaned up as well)
+    let _ = compositor_sender.send(
+        wlcompositor::state::CompositorThreadMessage::CompositorMessage(link_establish_message),
+    );
 
-        host_app.host_os_req_attach_compositor_sender(compositor_sender);
-        let _ = event_loop.run(None, &mut host_app, |_app| {});
-    } else {
-        // Test mode to verify that Window creation/SHM passing works correctly.
-        // compositor_to_host_rx: can be used to send messages directly to the host loop
-        //
-        log::info!("Entering test mode");
-
-        std::thread::spawn(move || {
-            sleep(10);
-            let _ =
-                compositor_to_host_tx.send(messages::WlCompositorToHostMessage::SurfaceCreated(1));
-            sleep(1);
-
-            // Make a few pixel blobs here and fill with some solid colors
-            let mut solid_0: ShmPixelBlob = ShmPixelBlob::default();
-            let mut solid_1: ShmPixelBlob = ShmPixelBlob::default();
-
-            // solid_0.dummy_resize(640, 480, 2560);
-            solid_0.pack_fill_pixels(0xFF00FF00, 640, 480, 2560).unwrap();
-            // solid_1.dummy_resize(640, 480, 2560);
-            solid_1.pack_fill_pixels(0xFF0000FF, 640, 480, 2560).unwrap();
-
-            let _ = compositor_to_host_tx.send(
-                messages::WlCompositorToHostMessage::BufferDefinitionDirect(
-                    1,
-                    WlHostBufferInfo {
-                        buffer_fd: solid_0.blob_raw_fd(),
-                        width: 640,
-                        height: 480,
-                        stride: 2560,
-                        offset: 0,
-                        format: 1, // Fixed XRGB8888
-                    },
-                ),
-            );
-
-            sleep(2);
-
-            // Define our other buffer
-            let _ = compositor_to_host_tx.send(
-                messages::WlCompositorToHostMessage::BufferDefinitionDirect(
-                    2,
-                    WlHostBufferInfo {
-                        buffer_fd: solid_1.blob_raw_fd(),
-                        width: 640,
-                        height: 480,
-                        stride: 2560,
-                        offset: 0,
-                        format: 1, // Fixed XRGB8888
-                    },
-                ),
-            );
-            // compositor_to_host_tx.send()
-            // Window should be created and popped up now
-            let _ = compositor_to_host_tx.send(messages::WlCompositorToHostMessage::SurfaceCommit(
-                1,
-                WlHostCommitInfo {
-                    buffer_offset_x: 0,
-                    buffer_offset_y: 0,
-                    surface_offset: None,
-                    buffer: Some(messages::HostBufferReference::Buffer(1)),
-                    transform: messages::WlBufferTransform::Normal,
-                    role_for_surface: messages::WlSurfaceRole::TopLevel,
-                    host_surface_type: messages::WlHostSurfaceType::HostWindow,
-                    toplevel_parent: None,
-                    immediate_parent: None,
-                    z_relative_to_parent: None,
-                },
-            ));
-
-            let delay = Duration::from_millis(5);
-            loop {
-                // Push a second update to the window in case the first one does not show up
-                let _ =
-                    compositor_to_host_tx.send(messages::WlCompositorToHostMessage::SurfaceCommit(
-                        1,
-                        WlHostCommitInfo {
-                            buffer_offset_x: 0,
-                            buffer_offset_y: 0,
-                            surface_offset: None,
-                            buffer: Some(messages::HostBufferReference::Buffer(1)),
-                            transform: messages::WlBufferTransform::Normal,
-                            role_for_surface: messages::WlSurfaceRole::TopLevel,
-                            host_surface_type: messages::WlHostSurfaceType::HostWindow,
-                            toplevel_parent: None,
-                            immediate_parent: None,
-                            z_relative_to_parent: None,
-                        },
-                    ));
-
-                std::thread::sleep(delay);
-                let _ =
-                    compositor_to_host_tx.send(messages::WlCompositorToHostMessage::SurfaceCommit(
-                        1,
-                        WlHostCommitInfo {
-                            buffer_offset_x: 0,
-                            buffer_offset_y: 0,
-                            surface_offset: None,
-                            buffer: Some(messages::HostBufferReference::Buffer(2)),
-                            transform: messages::WlBufferTransform::Normal,
-                            role_for_surface: messages::WlSurfaceRole::TopLevel,
-                            host_surface_type: messages::WlHostSurfaceType::HostWindow,
-                            toplevel_parent: None,
-                            immediate_parent: None,
-                            z_relative_to_parent: None,
-                        },
-                    ));
-                // sleep(5);
-                std::thread::sleep(delay);
-            }
-        });
-
-        let _ = event_loop.run(None, &mut host_app, |_app| {});
-    }
+    host_app.host_os_req_attach_compositor_sender(compositor_sender);
+    let _ = event_loop.run(None, &mut host_app, |_app| {});
 }
 
 #[unsafe(no_mangle)]
 // Dummy function to satisfy the linking requirement for android_main
+/// Android main entry point.
 pub extern "C" fn android_main(_dummy: *mut c_void) {}

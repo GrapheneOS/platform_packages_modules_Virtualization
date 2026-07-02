@@ -76,9 +76,10 @@ impl WlHostApplication {
         let info = msg.buffer_info();
 
         // We should not receive a buffer definition that already exists, check for this
-        assert!(self.buffer_id_map.contains_key(&id) == false);
+        assert!(!self.buffer_id_map.contains_key(&id));
 
         if direct {
+            // SAFETY: info.buffer_fd is a valid file descriptor.
             let borrowed = unsafe { BorrowedFd::borrow_raw(info.buffer_fd) };
             let fd = borrowed.try_clone_to_owned();
             match fd {
@@ -114,16 +115,13 @@ impl WlHostApplication {
         // The surface has been destroyed, free any resources associated with it
         let host_surface = self.surface_id_map.get_mut(&surface_id);
 
-        match host_surface {
-            Some(surface) => {
-                // Remove the association and destroy the host window (only for surfaces which
-                // aren't a layer)
-                self.host_destroy_window(surface_id);
+        if let Some(_surface) = host_surface {
+            // Remove the association and destroy the host window (only for surfaces which
+            // aren't a layer)
+            self.host_destroy_window(surface_id);
 
-                // Remove the surface from the map (this will unmap and destroy it)
-                let _ = self.surface_id_map.remove(&surface_id).unwrap();
-            }
-            _ => {}
+            // Remove the surface from the map (this will unmap and destroy it)
+            let _ = self.surface_id_map.remove(&surface_id).unwrap();
         }
 
         // Transfer the surface over to the destroyed map
@@ -181,7 +179,7 @@ impl WlHostApplication {
         // The surface id should already be defined at this point. It is a fatal error
         // if we get a commit for an id that has not been defined just yet.
 
-        let urgent_update = self.commit_state_update(surface_id, &surface_commit_info);
+        let urgent_update = self.commit_state_update(surface_id, surface_commit_info);
         self.dump_surface_tree(surface_id);
 
         // We may need to create windows, do so here
@@ -306,13 +304,7 @@ impl WlHostApplication {
         surface_id: HostSurfaceId,
     ) -> WlHostPollRequest {
         let swap_poll_info = surface.get_swapchain_poll_info();
-        let poll_req = WlHostPollRequest::SwapchainPoll(
-            swap_poll_info.fence,
-            swap_poll_info.swapchain,
-            surface_id,
-        );
-
-        poll_req
+        WlHostPollRequest::SwapchainPoll(swap_poll_info.fence, swap_poll_info.swapchain, surface_id)
     }
 
     pub fn host_req_fence_completion(&mut self, completion: WlHostFenceCompletion) {
@@ -327,7 +319,7 @@ impl WlHostApplication {
                     if poll_info.issue_swapchain_poll {
                         let poll =
                             WlHostApplication::swapchain_poll_request(host_surface, surface_id);
-                        self.fence_poll_sender.as_ref().unwrap().send(poll);
+                        let _ = self.fence_poll_sender.as_ref().unwrap().send(poll);
                     }
 
                     let issue_frame_cb = poll_info.issue_frame_cb;
@@ -370,7 +362,7 @@ impl WlHostApplication {
                     if poll_info.issue_swapchain_poll {
                         let poll =
                             WlHostApplication::swapchain_poll_request(host_surface, surface_id);
-                        self.fence_poll_sender.as_ref().unwrap().send(poll);
+                        let _ = self.fence_poll_sender.as_ref().unwrap().send(poll);
                     }
 
                     let issue_frame_cb = poll_info.issue_frame_cb;
@@ -399,13 +391,7 @@ impl WlHostApplication {
                     self.toplevel_update(surface_id);
                 }
             }
-            _ => {}
         }
-    }
-
-    pub fn host_req_close(&self, surface: HostSurfaceId) {
-        let msg = WlHostToCompositorMessage::CloseRequested(surface);
-        self.message_to_compositor(msg);
     }
 
     pub fn host_req_resize(&self, surface: HostSurfaceId, size: WlHostPhysicalSize) {
@@ -420,11 +406,6 @@ impl WlHostApplication {
 
     pub fn host_req_keyboard_enter(&self, surface: HostSurfaceId) {
         let msg = WlHostToCompositorMessage::KeyboardEnter(surface);
-        self.message_to_compositor(msg);
-    }
-
-    pub fn host_req_keyboard_leave(&self, surface: HostSurfaceId) {
-        let msg = WlHostToCompositorMessage::KeyboardLeave(surface);
         self.message_to_compositor(msg);
     }
 
@@ -501,7 +482,7 @@ impl WlHostApplication {
         let present_queue_family = self.renderer.as_ref().unwrap().present_queue_family();
         let surface_id = info.surface_id;
 
-        let mut window_swapchain = HostRendererSwapchain::new(
+        let window_swapchain = HostRendererSwapchain::new(
             logical_device.physical_device().clone(),
             logical_device,
             present_queue_family,
@@ -515,15 +496,12 @@ impl WlHostApplication {
                 let host_surface = self.surface_id_map.get_mut(&surface_id).unwrap();
 
                 // Size the swapchain for the current window
-                match swapchain.resize(width, height) {
-                    Err(renderer_error) => {
-                        log::error!(
-                            "Failed to perform initial swapchain resize for surface {}: {}",
-                            surface_id,
-                            renderer_error
-                        );
-                    }
-                    _ => {}
+                if let Err(renderer_error) = swapchain.resize(width, height) {
+                    log::error!(
+                        "Failed to perform initial swapchain resize for surface {}: {}",
+                        surface_id,
+                        renderer_error
+                    );
                 }
                 host_surface.swapchain = Some(swapchain);
                 if host_surface.backing_store.is_some() && host_surface.can_do_update() {
@@ -568,8 +546,8 @@ impl WlHostApplication {
         height: i32,
     ) {
         if let Some(host_surface) = self.surface_id_map.get_mut(&surface_id) {
-            if host_surface.swapchain.is_some() {
-                host_surface.swapchain.as_mut().unwrap().resize(width, height);
+            if let Some(swapchain) = &mut host_surface.swapchain {
+                let _ = swapchain.resize(width, height);
             }
         }
     }

@@ -24,7 +24,7 @@ use vulkano::render_pass::{
 };
 
 use crate::renderer::error::RendererError;
-use crate::renderer::vulkan::pipeline_manager::pipeline_manager::HostRendererPipelineManager;
+use crate::renderer::vulkan::pipeline_manager::HostRendererPipelineManager;
 use crate::renderer::vulkan::surface::swapchain::HostRendererSwapchain;
 
 #[derive(Debug, Clone)]

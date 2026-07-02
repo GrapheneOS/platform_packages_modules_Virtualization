@@ -15,7 +15,7 @@ use crate::messages::HostSurfaceId;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use vulkano::VulkanError;
+// use vulkano::;
 use vulkano::swapchain::Swapchain;
 use vulkano::sync::fence::Fence;
 
@@ -35,9 +35,6 @@ impl WlHostFencePoll {
         match self {
             Self::Normal(fence, _, _) => fence.clone(),
             Self::SwapchainImageRelease(fence, _, _) => fence.clone(),
-            _ => {
-                panic!("Undefined fence poll type! {:?}", self);
-            }
         }
     }
 
@@ -73,14 +70,14 @@ impl From<WlHostPollRequest> for WlHostSwapchainPoll {
         match value {
             WlHostPollRequest::SwapchainPoll(fence, swapchain, surface_id) => {
                 // We can do an implicit reset of the fence
-                unsafe {
+                {
                     let _ = fence.reset();
                 }
 
                 WlHostSwapchainPoll {
-                    swapchain: swapchain,
+                    swapchain,
                     fence_to_use: fence,
-                    surface_id: surface_id,
+                    surface_id,
                     time_added: Instant::now(),
                 }
             }
@@ -124,10 +121,6 @@ impl WlHostSwapchainPoll {
     pub fn surface_id(&self) -> HostSurfaceId {
         self.surface_id
     }
-
-    pub fn time_added(&self) -> Instant {
-        self.time_added
-    }
 }
 
 pub trait FencePollProxy {
@@ -153,7 +146,7 @@ where
     T: FencePollProxy,
 {
     pub fn new(proxy: T) -> Self {
-        Self { proxy: proxy }
+        Self { proxy }
     }
 
     pub fn poll_entry(&mut self) {
@@ -230,7 +223,7 @@ where
     }
 
     pub fn fence_poll_fence_pass(&mut self, fence_list: &mut VecDeque<WlHostFencePoll>) -> bool {
-        if fence_list.len() > 0 {
+        if !fence_list.is_empty() {
             fence_list.retain(|fence| {
                 let wait_fence = fence.fence();
 
@@ -262,7 +255,7 @@ where
                 }
             });
 
-            fence_list.len() == 0
+            fence_list.is_empty()
         } else {
             true
         }
@@ -273,8 +266,9 @@ where
         fence_list: &mut VecDeque<WlHostFencePoll>,
         swapchain_list: &mut VecDeque<WlHostSwapchainPoll>,
     ) -> bool {
-        if swapchain_list.len() > 0 {
+        if !swapchain_list.is_empty() {
             swapchain_list.retain(|swapchain_poll| {
+                // SAFETY: acquire_next_image_raw is safe when swapchain and fence are valid.
                 unsafe {
                     let swapchain_result = vulkano::swapchain::acquire_next_image_raw(
                         &swapchain_poll.swapchain(),
@@ -311,7 +305,7 @@ where
                             match err {
                                 vulkano::swapchain::AcquireError::OutOfDate => {
                                     log::error!("swapchain out of date!");
-                                    return false;
+                                    false
                                 }
                                 vulkano::swapchain::AcquireError::Timeout => {
                                     if swapchain_poll.has_timed_out() {
@@ -320,12 +314,12 @@ where
                                         self.proxy.completion(err_completion);
                                         return false;
                                     }
-                                    return true;
+                                    true
                                 }
                                 _ => {
                                     log::error!("Unknown error from swapchain poll pass {}", err);
                                     self.proxy.completion(err_completion);
-                                    return false;
+                                    false
                                 }
                             }
                         }
@@ -334,7 +328,7 @@ where
             });
 
             // If we have drained this list than we are empty in this pass
-            swapchain_list.len() == 0
+            swapchain_list.is_empty()
         } else {
             true
         }

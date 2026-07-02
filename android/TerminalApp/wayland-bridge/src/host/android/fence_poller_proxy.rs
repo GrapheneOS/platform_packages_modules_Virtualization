@@ -36,10 +36,7 @@ impl AndroidFencePollerProxy {
 impl FencePollProxy for AndroidFencePollerProxy {
     fn try_recv(&mut self) -> Option<WlHostPollRequest> {
         let recv = self.poller_rx.try_recv();
-        match recv {
-            Ok(req) => Some(req),
-            Err(_error) => None,
-        }
+        recv.ok()
     }
 
     fn recv(&mut self) -> Option<WlHostPollRequest> {

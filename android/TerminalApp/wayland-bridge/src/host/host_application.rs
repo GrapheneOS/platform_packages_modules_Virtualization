@@ -71,13 +71,6 @@ impl WlHostApplication {
         self.host_per_toplevel.get(&surface_id)
     }
 
-    pub fn host_get_per_toplevel_mut(
-        &mut self,
-        surface_id: HostSurfaceId,
-    ) -> Option<&mut HostToplevelItem> {
-        self.host_per_toplevel.get_mut(&surface_id)
-    }
-
     pub fn host_remove_per_toplevel(&mut self, surface_id: HostSurfaceId) {
         self.host_per_toplevel.remove(&surface_id);
     }
@@ -100,8 +93,7 @@ impl WlHostApplication {
                 }
                 HostBufferReference::Buffer(buffer) => {
                     let format = self.buffer_id_map.get(buffer).unwrap();
-                    let fmt = Format::try_from(format.info.format).unwrap();
-                    fmt
+                    Format::try_from(format.info.format).unwrap()
                 }
             },
             None => Format::Bgra8888,
@@ -116,10 +108,7 @@ impl WlHostApplication {
                 HostBufferReference::Buffer(buffer) => {
                     let buffer_info = self.buffer_id_map.get(buffer);
 
-                    match buffer_info {
-                        Some(info) => Some([info.info.width, info.info.height]),
-                        None => None,
-                    }
+                    buffer_info.map(|info| [info.info.width, info.info.height])
                 }
             },
             None => None,
@@ -187,10 +176,10 @@ impl WlHostApplication {
 
     pub fn drain_backing_store_copies(
         &mut self,
-        copies: &Vec<(HostSurfaceId, HostBufferId)>,
+        copies: &[(HostSurfaceId, HostBufferId)],
         immediate_release: bool,
     ) {
-        let pending_copies = copies.clone();
+        let pending_copies = copies.to_vec();
 
         for copy in pending_copies {
             let surface_id = copy.0;
@@ -205,14 +194,14 @@ impl WlHostApplication {
                     // Import the buffer
                     let import_result = import_buffer(
                         &mut host_surface.surface_resources,
-                        &mut host_surface.backing_store.as_ref().unwrap(),
+                        host_surface.backing_store.as_ref().unwrap(),
                         buffer_map,
                     );
 
                     self.message_to_compositor(WlHostToCompositorMessage::BufferRelease(buffer_id));
-                    if import_result.is_err() {
+                    if let Err(err) = import_result {
                         // TODO: Probably a better idea to fill the backing store with red instead
-                        log::error!("SHM import failure: {}", import_result.unwrap_err());
+                        log::error!("SHM import failure: {}", err);
                     }
                 }
             }
@@ -267,13 +256,13 @@ impl WlHostApplication {
     }
 
     pub fn add_pending_window_creation(&mut self, window_info: WlHostApplicationWindowCreate) {
-        self.pending_window_operations.push(HostToplevelOperation::ToplevelCreate(window_info));
+        self.pending_window_operations.push(HostToplevelOperation::Create(window_info));
     }
 
     pub fn add_pending_window_map(&mut self, surface_id: HostSurfaceId, map: bool) {
         let operation_to_add = match map {
-            true => HostToplevelOperation::ToplevelMap(surface_id),
-            false => HostToplevelOperation::ToplevelUnmap(surface_id),
+            true => HostToplevelOperation::Map(surface_id),
+            false => HostToplevelOperation::Unmap(surface_id),
         };
 
         self.pending_window_operations.push(operation_to_add);
@@ -285,19 +274,15 @@ impl WlHostApplication {
 
         for toplevel_operation in pending_creates {
             match toplevel_operation {
-                HostToplevelOperation::ToplevelCreate(window_info) => {
+                HostToplevelOperation::Create(window_info) => {
                     self.handle_host_window_creation(window_info);
                 }
-                HostToplevelOperation::ToplevelUnmap(surface_id) => {
+                HostToplevelOperation::Unmap(surface_id) => {
                     self.host_hide_window(surface_id);
                 }
-                HostToplevelOperation::ToplevelMap(surface_id) => {
+                HostToplevelOperation::Map(surface_id) => {
                     self.host_show_window(surface_id);
                 }
-                HostToplevelOperation::ToplevelDestroy(surface_id) => {
-                    self.host_destroy_window(surface_id);
-                }
-                _ => {}
             }
         }
     }
@@ -309,9 +294,7 @@ impl WlHostApplication {
         // We push this to the top level to avoid passing the necessary host OS specific
         // context down the entire call stack
         host_surface.mapped = false;
-        if surface_type != WlHostSurfaceType::HostLayer
-            && surface_type != WlHostSurfaceType::HostIgnore
-        {
+        if surface_type != WlHostSurfaceType::Layer && surface_type != WlHostSurfaceType::Ignore {
             // Only add this as an unmap operation if we are mapping it
             // to a host equivalent
             self.add_pending_window_map(id, false);
@@ -348,7 +331,7 @@ impl WlHostApplication {
                 if host_surface.buffer_size != buffer_size {
                     // Recreate the backing store
                     if let Some(backing_store) = host_surface.backing_store.as_mut() {
-                        backing_store.resize(buffer_size[0], buffer_size[1]);
+                        let _ = backing_store.resize(buffer_size[0], buffer_size[1]);
                         host_surface.backing_store_changed = true;
                         log::trace!("new backing store!");
                     }
@@ -380,8 +363,8 @@ impl WlHostApplication {
             }
 
             // The remainder of this should only run if our host_surface_type is NOT a Layer
-            if commit_info.host_surface_type != WlHostSurfaceType::HostLayer
-                && commit_info.host_surface_type != WlHostSurfaceType::HostIgnore
+            if commit_info.host_surface_type != WlHostSurfaceType::Layer
+                && commit_info.host_surface_type != WlHostSurfaceType::Ignore
             {
                 if host_surface.mapped {
                     // Surface has already been mapped, we'll take a different approach here
@@ -392,32 +375,18 @@ impl WlHostApplication {
                         let width_f32: f32 = swapchain_size[0] as f32;
                         let height_f32: f32 = swapchain_size[1] as f32;
                         // Update the uniform data
-                        host_surface.surface_resources.update_uniform(RendererVkUniform {
-                            one_over_viewport_x: 1.0 / width_f32,
-                            one_over_viewport_y: 1.0 / height_f32,
-                            two_over_viewport_x: 2.0 / width_f32,
-                            two_over_viewport_y: 2.0 / height_f32,
-                            viewport_x: width_f32,
-                            viewport_y: height_f32,
-                            pad_0: 0.0,
-                            pad_1: 0.0,
-                        });
+                        host_surface
+                            .surface_resources
+                            .update_uniform(RendererVkUniform::new(width_f32, height_f32));
                     }
                     host_surface.inner_size = swapchain_size;
                     return;
                 } else {
                     let width_f32: f32 = target_surface_size[0] as f32;
                     let height_f32: f32 = target_surface_size[1] as f32;
-                    host_surface.surface_resources.update_uniform(RendererVkUniform {
-                        one_over_viewport_x: 1.0 / width_f32,
-                        one_over_viewport_y: 1.0 / height_f32,
-                        two_over_viewport_x: 2.0 / width_f32,
-                        two_over_viewport_y: 2.0 / height_f32,
-                        viewport_x: width_f32,
-                        viewport_y: height_f32,
-                        pad_0: 0.0,
-                        pad_1: 0.0,
-                    });
+                    host_surface
+                        .surface_resources
+                        .update_uniform(RendererVkUniform::new(width_f32, height_f32));
                     host_surface.inner_size = target_surface_size;
                 }
             }
@@ -427,15 +396,10 @@ impl WlHostApplication {
         if !self.surface_id_map.get(&id).expect("Undefined surface id for commit").initialized {
             // Create the backing store regardless as we need it for any surface type
             match commit_info.host_surface_type {
-                WlHostSurfaceType::HostLayer
-                | WlHostSurfaceType::HostPopup
-                | WlHostSurfaceType::HostWindow => {
+                WlHostSurfaceType::Layer | WlHostSurfaceType::Popup | WlHostSurfaceType::Window => {
                     let window_create = WlHostApplicationWindowCreate {
-                        src_buffer_size: buffer_size,
                         target_window_size: target_surface_size,
-                        host_window_type: commit_info.host_surface_type.clone(),
                         surface_id: id,
-                        surface_format: buffer_format,
                     };
                     let host_surface = self
                         .surface_id_map
@@ -452,7 +416,7 @@ impl WlHostApplication {
 
                     // We don't expect HostIgnore types to get here, so we do not need
                     // to consider that case here
-                    if commit_info.host_surface_type != WlHostSurfaceType::HostLayer {
+                    if commit_info.host_surface_type != WlHostSurfaceType::Layer {
                         // Add a pending window creation for our surface here
                         self.add_pending_window_creation(window_create);
                     }

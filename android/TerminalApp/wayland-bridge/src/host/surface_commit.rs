@@ -77,7 +77,7 @@ impl WlHostApplication {
 
         // Handle the surface commit ONLY if there was a
         // pending latched commit
-        if let Some(_) = children.0 {
+        if children.0.is_some() {
             mapping_change = self.handle_surface_commit(id);
         }
 
@@ -253,11 +253,11 @@ impl WlHostApplication {
                 Some(buffer_reference) => {
                     match buffer_reference {
                         HostBufferReference::NullBuffer => {
-                            mapping_change = currently_mapped == true;
+                            mapping_change = currently_mapped;
                             self.handle_surface_unmap(surface_id);
                         }
                         HostBufferReference::Buffer(buffer_id) => {
-                            mapping_change = currently_mapped == false;
+                            mapping_change = !currently_mapped;
                             self.handle_surface_map(surface_id, &commit);
 
                             // Add a buffer copy operation for this, it will be

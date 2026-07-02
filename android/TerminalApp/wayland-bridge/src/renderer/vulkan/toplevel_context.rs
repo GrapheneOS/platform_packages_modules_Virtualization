@@ -32,7 +32,7 @@ pub struct DelegateRendererToplevelContext {
     pub(in crate::renderer) vk_cmd_buffer_builder:
         Option<AutoCommandBufferBuilder<PrimaryAutoCommandBuffer>>,
     pub(in crate::renderer) vk_target_swapchain_image: u32,
-    pub(in crate::renderer) vk_image_fence_to_use: Arc<Fence>,
+    pub(in crate::renderer) _vk_image_fence_to_use: Arc<Fence>,
     pub(in crate::renderer) vk_render_pass: RenderPassForFormat,
     pub(in crate::renderer) vk_swapchain: Arc<Swapchain>,
     pub(in crate::renderer) vk_dependencies: Vec<(Arc<Semaphore>, Arc<PrimaryAutoCommandBuffer>)>,
@@ -52,21 +52,18 @@ impl DelegateRendererToplevelContext {
     }
 
     // Used to fetch the appropriate poll request to use for the last submitted command buffer
-    pub fn swapchain_poll_request(&self, surface_id: HostSurfaceId) -> Option<WlHostPollRequest> {
+    pub fn _swapchain_poll_request(&self, surface_id: HostSurfaceId) -> Option<WlHostPollRequest> {
         Some(WlHostPollRequest::SwapchainPoll(
-            self.vk_image_fence_to_use.clone(),
+            self._vk_image_fence_to_use.clone(),
             self.vk_swapchain.clone(),
             surface_id,
         ))
     }
 
-    // Used to fetch the appropriate poll request to use for the last submitted command buffer
     pub fn fence_poll_request(&self, surface_id: HostSurfaceId) -> Option<WlHostPollRequest> {
-        if let Some(fence) = &self.vk_toplevel_composite_fence {
-            Some(WlHostPollRequest::Fence(fence.clone(), 0, surface_id))
-        } else {
-            None
-        }
+        self.vk_toplevel_composite_fence
+            .as_ref()
+            .map(|fence| WlHostPollRequest::Fence(fence.clone(), 0, surface_id))
     }
 }
 
@@ -74,7 +71,7 @@ impl HostRenderer {
     pub fn begin_toplevel(
         &mut self,
         swapchain: &mut HostRendererSwapchain,
-        toplevel_resources: &mut HostRendererSurfaceResources,
+        _toplevel_resources: &mut HostRendererSurfaceResources,
     ) -> Result<DelegateRendererToplevelContext, RendererError> {
         // Allocate a command buffer, this command buffer is a one time submit only
         let mut builder = AutoCommandBufferBuilder::primary(
@@ -91,7 +88,7 @@ impl HostRenderer {
         // Add the preambles to the command buffer
         let render_pass =
             self.pipeline_manager.cmd_preamble_for_format(&mut builder, swapchain, image_index)?;
-        swapchain.swapchain_preamble(&mut builder);
+        let _ = swapchain.swapchain_preamble(&mut builder);
 
         // Surfaces other than the toplevel will have their dependency information
         // added here as they are drawn.
@@ -104,7 +101,7 @@ impl HostRenderer {
             vk_render_pass: render_pass,
             vk_swapchain: swapchain.swapchain(),
             vk_dependencies: vec![],
-            vk_image_fence_to_use: swapchain.get_swapchain_image_at_index(image_index).2.clone(),
+            _vk_image_fence_to_use: swapchain.get_swapchain_image_at_index(image_index).2.clone(),
 
             vk_toplevel_composite_buffer: None,
             vk_toplevel_composite_fence: None,
@@ -139,17 +136,17 @@ impl HostRenderer {
 
         // We need both a fence and semaphore for this operation
         // so both should be present
-        if submission.0.is_some() && submission.1.is_some() {
+        if let (Some(sem), Some(fence)) = (&submission.0, &submission.1) {
             context.vk_toplevel_composite_buffer = Some(cmd.clone());
-            context.vk_toplevel_composite_fence = Some(submission.1.unwrap().clone());
-            context.vk_toplevel_composite_semaphore = Some(submission.0.clone().unwrap());
+            context.vk_toplevel_composite_fence = Some(fence.clone());
+            context.vk_toplevel_composite_semaphore = Some(sem.clone());
 
             resources.accumulate_toplevel_context(context);
 
             // Submit the present
             self.cmd_submit_present(
                 context.vk_swapchain.clone(),
-                submission.0.clone().unwrap(),
+                sem.clone(),
                 context.vk_target_swapchain_image,
             )
         } else {

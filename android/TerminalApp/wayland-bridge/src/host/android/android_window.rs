@@ -15,7 +15,6 @@ use dashmap::DashMap;
 use std::sync::LazyLock;
 
 use jni::objects::JValue;
-use jni::sys::jlong;
 use jni::{jni_sig, jni_str};
 
 use crate::ffi::windows::Surface;
@@ -78,14 +77,16 @@ impl WlHostApplication {
 
     pub(crate) fn host_android_destroy_window(&mut self, id: HostSurfaceId) {
         if let Some(toplevel_item) = self.host_get_per_toplevel(id) {
-            if let HostToplevelItem::Android(per_window) = toplevel_item {
+            if let HostToplevelItem::Android(_per_window) = toplevel_item {
                 // Remove the item if present within the map
                 self.host_android_window_activity_map.retain(|_key, element| *element != id);
             }
         }
     }
 
-    pub(crate) fn host_android_show_window(&mut self, id: HostSurfaceId, visible: bool) {}
+    pub(crate) fn host_android_show_window(&mut self, _id: HostSurfaceId, _visible: bool) {
+        // Stub implementation. Android currently handles visibility changes automatically.
+    }
 }
 
 pub fn create_wayland_activity(width_in_pixels: i32, height_in_pixels: i32) -> u64 {
@@ -109,23 +110,6 @@ pub fn create_wayland_activity(width_in_pixels: i32, height_in_pixels: i32) -> u
     let window = AndroidWindow { app_activity_id, native_window: None };
     ANDROID_WINDOWS.insert(app_activity_id, window);
     app_activity_id
-}
-
-pub fn close_wayland_activity(app_level_handle: u64) {
-    if ANDROID_WINDOWS.contains_key(&app_level_handle) {
-        call_within_jvm_env::<_, _, jni::errors::Error>(|jnienv| {
-            let _ = jnienv.call_static_method(
-                jni_str!("com/android/virtualization/terminal/Application"),
-                jni_str!("closeWaylandActivity"),
-                jni_sig!("(J)V"),
-                &[(app_level_handle as jlong).into()],
-            );
-            Ok(())
-        })
-        .unwrap();
-
-        ANDROID_WINDOWS.remove(&app_level_handle);
-    }
 }
 
 pub fn native_window_attach(app_activity_id: u64, app_native_window: Surface) -> Option<()> {

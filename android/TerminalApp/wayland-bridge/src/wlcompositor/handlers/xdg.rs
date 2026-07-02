@@ -23,7 +23,7 @@ use smithay::utils::Serial;
 use smithay::wayland::shell::xdg::{
     Configure, PopupSurface, PositionerState, ShellClient, ToplevelSurface, XdgShellHandler,
     XdgShellState,
-    decoration::{XdgDecorationHandler, XdgDecorationState},
+    decoration::{XdgDecorationHandler},
 };
 use smithay::reexports::wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode;
 
@@ -35,11 +35,11 @@ impl XdgShellHandler for Compositor {
     // The parent surface of a toplevel changed, this relationship
     // will be managed completely by the host windowing system as
     // this will be the best place to do it.
-    fn parent_changed(&mut self, surface: ToplevelSurface) {}
+    fn parent_changed(&mut self, _surface: ToplevelSurface) {}
 
     // We can use this to send window title changes to the
     // toplevel surface
-    fn title_changed(&mut self, surface: ToplevelSurface) {}
+    fn title_changed(&mut self, _surface: ToplevelSurface) {}
 
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
         let wl_surface = surface.wl_surface();
@@ -62,14 +62,14 @@ impl XdgShellHandler for Compositor {
         }
     }
 
-    fn new_client(&mut self, client: ShellClient) {}
+    fn new_client(&mut self, _client: ShellClient) {}
 
-    fn popup_destroyed(&mut self, surface: PopupSurface) {
+    fn popup_destroyed(&mut self, _surface: PopupSurface) {
         // The client MUST destroy the topmost popup at all times. This means
         // that this popup will always have the grab (if requested).
     }
 
-    fn new_popup(&mut self, surface: PopupSurface, positioner: PositionerState) {
+    fn new_popup(&mut self, surface: PopupSurface, _positioner: PositionerState) {
         let wl_surface = surface.wl_surface();
         let surface_object_id = wl_surface.id();
         let xdg_popup_object_id = surface.xdg_popup().id();
@@ -160,7 +160,7 @@ impl XdgShellHandler for Compositor {
         // let grab = self.popup_manager.grab_popup(root, popup, seat, serial)
     }
 
-    fn ack_configure(&mut self, surface: WlSurface, configure: Configure) {
+    fn ack_configure(&mut self, _surface: WlSurface, _configure: Configure) {
         // let popup = self.popup_manager.find_popup(&surface);
 
         // if let Some(kind) = popup {

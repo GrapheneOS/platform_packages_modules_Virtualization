@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 use crate::renderer::{
-    error::RendererError, vulkan::pipeline_manager::pipeline_manager::HostRendererPipelineManager,
+    error::RendererError, vulkan::pipeline_manager::HostRendererPipelineManager,
 };
 use std::sync::Arc;
 use vulkano::shader::ShaderModule;
@@ -28,6 +28,7 @@ impl HostRendererPipelineManager {
         &self,
         spv_code: &[u8],
     ) -> Result<Arc<ShaderModule>, RendererError> {
+        // SAFETY: spv_code is a valid SPV byte slice representing a Vulkan shader module.
         unsafe {
             ShaderModule::from_bytes(self.device.clone(), spv_code)
                 .map_err(|err| RendererError::VulkanValidationError(err.to_string()))

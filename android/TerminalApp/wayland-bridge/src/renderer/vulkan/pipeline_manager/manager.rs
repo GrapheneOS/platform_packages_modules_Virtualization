@@ -15,14 +15,14 @@ use ahash::{HashMap, HashMapExt};
 use vulkano::descriptor_set::allocator::StandardDescriptorSetAllocator;
 use vulkano::sampler::{Sampler, SamplerCreateInfo};
 
-use smallvec::smallvec;
+// use ::;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use vulkano::descriptor_set::layout::{
     DescriptorSetLayout, DescriptorSetLayoutBinding, DescriptorSetLayoutCreateInfo,
 };
 use vulkano::device::Device;
-use vulkano::device::physical::PhysicalDevice;
+// use vulkano::device::physical::;
 use vulkano::format::Format;
 use vulkano::pipeline::graphics::color_blend::{
     AttachmentBlend, ColorBlendAttachmentState, ColorBlendState, ColorComponents,
@@ -35,9 +35,7 @@ use vulkano::pipeline::graphics::vertex_input::{
 };
 use vulkano::pipeline::graphics::viewport::ViewportState;
 use vulkano::pipeline::layout::PipelineLayoutCreateInfo;
-use vulkano::pipeline::{
-    DynamicState, GraphicsPipeline, PartialStateMode, PipelineLayout, StateMode,
-};
+use vulkano::pipeline::{GraphicsPipeline, PartialStateMode, PipelineLayout, StateMode};
 use vulkano::render_pass::{RenderPass, Subpass};
 use vulkano::shader::ShaderStages;
 
@@ -260,14 +258,10 @@ impl HostRendererPipelineManager {
                 vulkano::pipeline::graphics::input_assembly::PrimitiveTopology::TriangleFan,
             ),
             primitive_restart_enable: StateMode::Fixed(false),
-            ..Default::default()
         };
 
-        let vertex_input_state = VertexInputState {
-            bindings: vertex_bindings.0,
-            attributes: vertex_bindings.1,
-            ..Default::default()
-        };
+        let vertex_input_state =
+            VertexInputState { bindings: vertex_bindings.0, attributes: vertex_bindings.1 };
 
         let rasterization_state = RasterizationState {
             depth_clamp_enable: false,
@@ -282,7 +276,6 @@ impl HostRendererPipelineManager {
             line_rasterization_mode:
                 vulkano::pipeline::graphics::rasterization::LineRasterizationMode::Default,
             line_stipple: None,
-            ..Default::default()
         };
 
         let multisample_state = MultisampleState {
@@ -331,7 +324,6 @@ impl HostRendererPipelineManager {
                 color_write_enable: StateMode::Fixed(true),
             }],
             blend_constants: StateMode::Fixed([0.0; 4]),
-            ..Default::default()
         };
         self.build_pipeline_for_format(format, render_pass, color_blend)
     }
@@ -363,7 +355,6 @@ impl HostRendererPipelineManager {
                 color_write_enable: StateMode::Fixed(true),
             }],
             blend_constants: StateMode::Fixed([0.0; 4]),
-            ..Default::default()
         };
         self.build_pipeline_for_format(format, render_pass, color_blend)
     }

@@ -42,21 +42,14 @@ impl Default for RendererVkUniform {
 }
 
 impl RendererVkUniform {
-    pub fn new(width: i32, height: i32) -> Self {
-        if width <= 0 || height <= 0 {
-            panic!("Invalid viewport dimensions {}x{}", width, height);
-        }
-
-        let width_as_f32: f32 = width as f32;
-        let height_as_f32: f32 = height as f32;
-
+    pub fn new(width: f32, height: f32) -> Self {
         RendererVkUniform {
-            one_over_viewport_x: 1.0 / width_as_f32,
-            one_over_viewport_y: 1.0 / height_as_f32,
-            two_over_viewport_x: 2.0 / width_as_f32,
-            two_over_viewport_y: 2.0 / height_as_f32,
-            viewport_x: width_as_f32,
-            viewport_y: height_as_f32,
+            one_over_viewport_x: 1.0 / width,
+            one_over_viewport_y: 1.0 / height,
+            two_over_viewport_x: 2.0 / width,
+            two_over_viewport_y: 2.0 / height,
+            viewport_x: width,
+            viewport_y: height,
             pad_0: 0.0,
             pad_1: 0.0,
         }

@@ -17,10 +17,7 @@ use vulkano::command_buffer::PrimaryAutoCommandBuffer;
 use vulkano::descriptor_set::allocator::StandardDescriptorSetAllocator;
 use vulkano::descriptor_set::layout::DescriptorSetLayout;
 use vulkano::descriptor_set::{DescriptorSet, WriteDescriptorSet};
-use vulkano::image::{
-    ImageAccess,
-    view::{ImageView, ImageViewAbstract},
-};
+use vulkano::image::view::ImageViewAbstract;
 use vulkano::memory::allocator::AllocationCreateInfo;
 use vulkano::sampler::Sampler;
 use vulkano::sync::{fence::Fence, semaphore::Semaphore};
@@ -29,7 +26,7 @@ use std::fmt::Debug;
 use std::sync::Arc;
 
 use crate::renderer::error::RendererError;
-use crate::renderer::vulkan::pipeline_manager::pipeline_manager::{
+use crate::renderer::vulkan::pipeline_manager::manager::{
     DESCRIPTOR_SET_INDEX_RENDERER_UNIFORM, DESCRIPTOR_SET_INDEX_RENDERER_WINDOW_IMAGE,
     DESCRIPTOR_SET_INDEX_RENDERER_WINDOW_IMAGE_SAMPLER,
 };
@@ -87,7 +84,7 @@ pub struct HostRendererSurfaceResources {
 }
 
 impl Debug for HostRendererSurfaceResources {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, _f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         // TODO: This should be implemented as some members of resources
         // cannot make use of the Debug macro
         Ok(())
@@ -198,7 +195,7 @@ impl HostRendererSurfaceResources {
         self.vk_last_composite_semaphore = other.vk_toplevel_composite_semaphore.clone();
     }
 
-    pub fn on_completion_token(&mut self, token: u32) {
+    pub fn on_completion_token(&mut self, _token: u32) {
         self.vk_inflight_dependencies.clear();
 
         self.vk_last_composite_buffer = None;

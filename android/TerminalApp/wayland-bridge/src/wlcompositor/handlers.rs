@@ -52,7 +52,7 @@ impl Compositor {
         if let Some(info) = surface_info {
             if let Ok(wl_surface) = WlSurface::from_id(&self.display_handle, info.0.clone()) {
                 //wl_surface.leave();
-                println!("Surface leave {}", surface_id);
+                log::debug!("Surface leave {}", surface_id);
                 self.main_output.leave(&wl_surface);
             }
         }
@@ -64,7 +64,7 @@ impl Compositor {
         if let Some(info) = surface_info {
             if let Ok(wl_surface) = WlSurface::from_id(&self.display_handle, info.0.clone()) {
                 //wl_surface.enter();
-                println!("Surface enter {}", surface_id);
+                log::debug!("Surface enter {}", surface_id);
                 self.main_output.enter(&wl_surface);
             }
         }
@@ -80,7 +80,8 @@ impl Compositor {
             let surface_object = info.0;
 
             // Ensure we can obtain a surface
-            if let Ok(wl_surface) = WlSurface::from_id(&self.display_handle, surface_object.clone())
+            if let Ok(_wl_surface) =
+                WlSurface::from_id(&self.display_handle, surface_object.clone())
             {
                 if let Some(role_info) = role {
                     let xdg_toplevel_from_id =
@@ -125,7 +126,7 @@ impl Compositor {
     }
 
     pub fn on_cursor_move(&mut self, surface_id: HostSurfaceId, movex: f64, movey: f64, time: u32) {
-        println!("cursor_move: {} {} {}", surface_id, movex, movey);
+        log::debug!("cursor_move: {} {} {}", surface_id, movex, movey);
 
         // The delegate will give us the toplevel window that the pointer was moved on
         // We'll need to proceed down the stack and figure out which window to issue
@@ -143,7 +144,7 @@ impl Compositor {
                 WindowSurfaceType::POPUP | WindowSurfaceType::SUBSURFACE,
             );
 
-            println!(
+            log::debug!(
                 "target = {:?} input = {:?} client = {:?}",
                 target,
                 target_surface,
@@ -155,7 +156,7 @@ impl Compositor {
                 &MotionEvent {
                     location: Point::from((movex, movey)),
                     serial: self.event_serial.next_serial(),
-                    time: time,
+                    time,
                 },
             );
             // pointer.frame(self);
@@ -164,7 +165,7 @@ impl Compositor {
 
     pub fn on_mouse_wheel(
         &mut self,
-        surface_id: HostSurfaceId,
+        _surface_id: HostSurfaceId,
         h_scroll: f64,
         v_scroll: f64,
         time: u32,
@@ -186,7 +187,7 @@ impl Compositor {
 
     pub fn on_mouse_input(
         &mut self,
-        surface_id: HostSurfaceId,
+        _surface_id: HostSurfaceId,
         element_state: WlHostElementState,
         button: WlHostMouseButton,
         time: u32,
@@ -222,7 +223,7 @@ impl Compositor {
             self,
             &ButtonEvent {
                 serial: self.event_serial.next_serial(),
-                time: time,
+                time,
                 button: button_code,
                 state: button_state,
             },
@@ -234,31 +235,25 @@ impl Compositor {
         let delegate_mapper = &mut self.host_object_mapper;
         let object = delegate_mapper.get_surface_info_from_id(surface_id);
 
-        match object {
-            Some(surface_info) => {
-                match &surface_info.1 {
-                    Some(role_info) => {
-                        // Retrieve the top level XDG surface
-                        let xdg_toplevel_from_id =
-                            XdgToplevel::from_id(&self.display_handle, role_info.1.clone());
-                        if let Ok(xdg_toplevel) = xdg_toplevel_from_id {
-                            // Issue the close request
-                            println!("Close request issued!");
-                            xdg_toplevel.close();
-                        } else {
-                            // This is an error as we should not be issuing close requests
-                            // to any other XDG object type.
-                        }
-                    }
-                    None => {}
+        if let Some(surface_info) = object {
+            if let Some(role_info) = &surface_info.1 {
+                // Retrieve the top level XDG surface
+                let xdg_toplevel_from_id =
+                    XdgToplevel::from_id(&self.display_handle, role_info.1.clone());
+                if let Ok(xdg_toplevel) = xdg_toplevel_from_id {
+                    // Issue the close request
+                    log::info!("Close request issued!");
+                    xdg_toplevel.close();
+                } else {
+                    // This is an error as we should not be issuing close requests
+                    // to any other XDG object type.
                 }
             }
-            None => {}
         }
     }
 
     pub fn on_keyboard_enter(&mut self, surface_id: HostSurfaceId) {
-        println!("keyboard enter: {}", surface_id);
+        log::debug!("keyboard enter: {}", surface_id);
         let keyboard = self.main_seat.get_keyboard().unwrap();
 
         let surface = self.host_object_mapper.get_surface_info_from_id(surface_id);
@@ -267,24 +262,24 @@ impl Compositor {
     }
 
     pub fn on_keyboard_leave(&mut self, surface_id: HostSurfaceId) {
-        println!("keyboard leave: {}", surface_id);
+        log::debug!("keyboard leave: {}", surface_id);
         let keyboard = self.main_seat.get_keyboard().unwrap();
 
         keyboard.set_focus(self, None, self.event_serial.next_serial())
     }
 
     pub fn on_cursor_enter(&mut self, surface_id: HostSurfaceId) {
-        let keyboard = self.main_seat.get_keyboard().unwrap();
+        let _keyboard = self.main_seat.get_keyboard().unwrap();
 
-        let surface = self.host_object_mapper.get_surface_info_from_id(surface_id);
-        let wl_surface = WlSurface::from_id(&self.display_handle, surface.unwrap().0.clone());
+        let _surface = self.host_object_mapper.get_surface_info_from_id(surface_id);
+        let _wl_surface = WlSurface::from_id(&self.display_handle, _surface.unwrap().0.clone());
         //keyboard.set_focus(self, Some(wl_surface.unwrap()), self.event_serial.next_serial());
     }
 
     pub fn on_cursor_leave(&mut self, surface_id: HostSurfaceId) {
-        println!("cursor leave: {}", surface_id);
+        log::debug!("cursor leave: {}", surface_id);
 
-        let keyboard = self.main_seat.get_keyboard().unwrap();
+        let _keyboard = self.main_seat.get_keyboard().unwrap();
         // keyboard.set_focus(self, None, self.event_serial.next_serial());
     }
 

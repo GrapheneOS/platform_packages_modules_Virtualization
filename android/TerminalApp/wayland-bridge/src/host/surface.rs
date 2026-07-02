@@ -153,10 +153,10 @@ impl WlHostSurface {
         returned_value
     }
 
-    pub fn set_current_draw_list(&mut self, draw_list: &Vec<HostSurfaceId>) {
+    pub fn set_current_draw_list(&mut self, draw_list: &[HostSurfaceId]) {
         assert!(self.composition_participants.is_empty());
 
-        self.composition_participants = draw_list.clone();
+        self.composition_participants = draw_list.to_owned();
     }
 
     pub fn get_draw_id_list(&mut self) -> Vec<HostSurfaceId> {
@@ -206,7 +206,7 @@ impl WlHostSurface {
         self.urgent_update_pending = true;
 
         // List should be empty at this point
-        assert!(self.urgent_pending_copies.len() == 0);
+        assert!(self.urgent_pending_copies.is_empty());
         self.urgent_pending_copies.append(urgent_copies);
     }
 
@@ -238,9 +238,9 @@ impl WlHostSurface {
     pub fn can_do_update(&self) -> bool {
         // For now, we can only have a single image
         // in flight.
-        if self.swapchain.is_some() {
+        if let Some(swapchain) = &self.swapchain {
             let gpu_busy = self.surface_resources.is_busy();
-            let images_available = self.swapchain.as_ref().unwrap().images_available();
+            let images_available = swapchain.images_available();
 
             // We can do an update if the GPU (from surface_resources perspective) is
             // not busy and there are images available in the swapchain

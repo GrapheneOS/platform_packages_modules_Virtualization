@@ -12,9 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 use crate::ffi::events::MetaState;
-use serde::Serialize as Serialize_Trait;
+
 use serde_derive::{Deserialize, Serialize};
-use smithay::reexports::wayland_server::protocol::{wl_output::Transform, wl_shm::Format};
+use smithay::reexports::wayland_server::protocol::wl_output::Transform;
 use std::sync::Arc;
 use std::{os::fd::OwnedFd, os::raw::c_int};
 use vulkano::swapchain::Swapchain;
@@ -47,15 +47,6 @@ pub enum WlHostFenceCompletion {
     SwapchainImageReleased(u32, HostSurfaceId),
 }
 
-impl WlHostFenceCompletion {
-    pub fn surface_id(&self) -> HostSurfaceId {
-        match self {
-            Self::SurfaceFenceCompleted(_, surface_id) => *surface_id,
-            Self::SwapchainImageReleased(_, surface_id) => *surface_id,
-        }
-    }
-}
-
 /// These are the target host surface types that we are
 /// expected to map Wayland surfaces to. These will be used
 /// to interface with the host windowing side as an indication
@@ -63,23 +54,23 @@ impl WlHostFenceCompletion {
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Default, Clone)]
 pub enum WlHostSurfaceType {
     // Host window
-    HostWindow,
+    Window,
     // Host popup
-    HostPopup,
+    Popup,
     // A layer
     // It is to be rendered on top of a host window/popup object
-    HostLayer,
+    Layer,
 
     // Host is not used to render this surface
     // Updates of this type will not be forwarded to the delegate
     // It is intended to be used for cursors at the moment
     #[default]
-    HostIgnore,
+    Ignore,
 }
 
 impl WlHostSurfaceType {
     pub fn host_direct_type(&self) -> bool {
-        *self == WlHostSurfaceType::HostPopup || *self == WlHostSurfaceType::HostWindow
+        *self == WlHostSurfaceType::Popup || *self == WlHostSurfaceType::Window
     }
 }
 
@@ -102,10 +93,10 @@ pub enum WlSurfaceRole {
 // the rest will be layered onto a window
 pub fn host_surface_type_for_role(role: WlSurfaceRole) -> WlHostSurfaceType {
     match role {
-        WlSurfaceRole::Popup => WlHostSurfaceType::HostLayer,
-        WlSurfaceRole::Subsurface => WlHostSurfaceType::HostLayer,
-        WlSurfaceRole::TopLevel => WlHostSurfaceType::HostWindow,
-        WlSurfaceRole::Cursor => WlHostSurfaceType::HostIgnore,
+        WlSurfaceRole::Popup => WlHostSurfaceType::Layer,
+        WlSurfaceRole::Subsurface => WlHostSurfaceType::Layer,
+        WlSurfaceRole::TopLevel => WlHostSurfaceType::Window,
+        WlSurfaceRole::Cursor => WlHostSurfaceType::Ignore,
     }
 }
 
@@ -129,19 +120,15 @@ pub enum HostBufferReference {
 
 #[derive(Debug, Clone)]
 pub struct WlHostApplicationWindowCreate {
-    pub src_buffer_size: [i32; 2],
     pub target_window_size: [i32; 2],
-    pub host_window_type: WlHostSurfaceType,
     pub surface_id: HostSurfaceId,
-    pub surface_format: Format,
 }
 
 #[derive(Debug, Clone)]
 pub enum HostToplevelOperation {
-    ToplevelCreate(WlHostApplicationWindowCreate),
-    ToplevelDestroy(HostSurfaceId),
-    ToplevelMap(HostSurfaceId),
-    ToplevelUnmap(HostSurfaceId),
+    Create(WlHostApplicationWindowCreate),
+    Map(HostSurfaceId),
+    Unmap(HostSurfaceId),
 }
 
 #[derive(Debug, Serialize, Deserialize, Default, Clone)]
@@ -172,11 +159,6 @@ pub struct WlHostCommitInfo {
 }
 
 impl WlHostCommitInfo {
-    pub fn buffer_input_offset(&self) -> [i32; 2] {
-        // For now, we start at the origin, but the viewporter protocol may need this changed
-        [0, 0]
-    }
-
     pub fn buffer_input_size(&self, buffer_width: i32, buffer_height: i32) -> [i32; 2] {
         // For now, this will be the entire buffer, but as above, the viewporter protocol
         // may end up changing this
@@ -201,10 +183,10 @@ impl WlHostCommitInfo {
         // Take into account the buffer scales
         let buffer_input_size = self.buffer_input_size(buffer_width, buffer_height);
 
-        let scaled_width = buffer_input_size[0] / 1;
-        let scaled_height = buffer_input_size[1] / 1;
+        let scaled_width = buffer_input_size[0];
+        let scaled_height = buffer_input_size[1];
 
-        let surface_size = match &self.buffer {
+        match &self.buffer {
             Some(reference) => {
                 match reference {
                     HostBufferReference::NullBuffer => {
@@ -223,9 +205,7 @@ impl WlHostCommitInfo {
                 }
             }
             None => [0, 0],
-        };
-
-        surface_size
+        }
     }
 }
 
@@ -389,15 +369,6 @@ impl WlCompositorToHostMessage {
             }
             _ => {
                 panic!("Message is not a deferred surface association type");
-            }
-        }
-    }
-
-    pub fn compositor_pid(&self) -> u32 {
-        match self {
-            Self::CompositorConnectionInfo(pid) => *pid,
-            _ => {
-                panic!("Message is not a compositor pid type");
             }
         }
     }

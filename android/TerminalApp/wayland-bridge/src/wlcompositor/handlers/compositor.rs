@@ -15,7 +15,7 @@ use crate::messages::{
     WlCompositorToHostMessage, WlHostCommitInfo, WlHostSurfaceType, WlSurfaceRole,
     host_surface_type_for_role,
 };
-use crate::wlcompositor::handlers::ClientId;
+
 use crate::wlcompositor::state::Compositor;
 use crate::wlcompositor::state::DelegateClientState;
 use smithay::reexports::wayland_server::{Client, Resource, protocol::wl_surface::WlSurface};
@@ -37,7 +37,7 @@ impl CompositorHandler for Compositor {
         let host_role = host_surface_type_for_role(surface_role);
 
         // Break out early if we are to ignore this host surface type
-        if host_role == WlHostSurfaceType::HostIgnore {
+        if host_role == WlHostSurfaceType::Ignore {
             return;
         }
 
@@ -48,7 +48,7 @@ impl CompositorHandler for Compositor {
         let commit_info = match host_role {
             // It is expected these two will map to host window (and will have available render
             // targets)
-            WlHostSurfaceType::HostWindow | WlHostSurfaceType::HostPopup => {
+            WlHostSurfaceType::Window | WlHostSurfaceType::Popup => {
                 // A Z-order and a parent surface are not necessary
                 // Any pending commits on this surface will be updated, with the associated
                 // buffer release and frame callbacks being issued after completion
@@ -57,7 +57,7 @@ impl CompositorHandler for Compositor {
                 // Deferred commits are always false for these types
                 (false, commit_info)
             }
-            WlHostSurfaceType::HostLayer => {
+            WlHostSurfaceType::Layer => {
                 // We need a Z-order and a parent surface
                 // Anything other than a WlSubsurface should NOT be sync
                 let commit_info = self.get_commit_info_for_host_layer(surface);
@@ -97,22 +97,16 @@ impl CompositorHandler for Compositor {
     }
 
     fn destroyed(&mut self, surface: &WlSurface) {
-        let client: Option<ClientId> = match surface.client() {
-            Some(client) => Some(client.id()),
-            None => None,
-        };
+        let client = surface.client().map(|client| client.id());
 
-        match client {
-            Some(id) => {
-                let id = self.host_object_mapper.remove_surface_id(id, surface.id());
+        if let Some(id) = client {
+            let id = self.host_object_mapper.remove_surface_id(id, surface.id());
 
-                if let Some(surface_id) = id {
-                    // send_message(self.delegate_sender.as_ref(),
-                    // &WlDelegateMessage::SurfaceDestroyed(surface_id));
-                    self.message_to_host(WlCompositorToHostMessage::SurfaceDestroyed(surface_id));
-                }
+            if let Some(surface_id) = id {
+                // send_message(self.delegate_sender.as_ref(),
+                // &WlDelegateMessage::SurfaceDestroyed(surface_id));
+                self.message_to_host(WlCompositorToHostMessage::SurfaceDestroyed(surface_id));
             }
-            _ => {}
         }
     }
 

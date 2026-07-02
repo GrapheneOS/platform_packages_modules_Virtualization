@@ -74,6 +74,8 @@ pub fn import_buffer(
     let layout = inner_image.subresource_layout(ImageAspect::Color, 0, 0)?;
     let dest_pitch: usize = layout.row_pitch as usize;
 
+    // SAFETY: mmap and slice/pointer manipulations are safe when the file descriptor, length,
+    // offsets, and Vulkan memory mapping are valid.
     unsafe {
         // Mmap the user supplied buffer as read only
         let data = mmap(

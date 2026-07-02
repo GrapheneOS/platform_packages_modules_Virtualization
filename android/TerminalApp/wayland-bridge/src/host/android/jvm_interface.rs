@@ -17,8 +17,6 @@ use jni::sys::{jint, jlong, jobject};
 use jni::{Env, EnvUnowned, JavaVM};
 use std::os::fd::IntoRawFd;
 
-use calloop::channel;
-
 use super::android_event::android_event_send;
 use super::android_input::{handle_android_key_event, handle_android_motion_event};
 use super::android_messages::{AndroidEvent, SurfaceEvent};
@@ -150,13 +148,11 @@ pub extern "system" fn Java_com_android_virtualization_terminal_Application_wayl
     height: jint,
 ) {
     log::trace!("rust: waylandSurfaceChanged!");
-    let (tx, rx) = channel::sync_channel(1);
     android_event_send(AndroidEvent::Surface(SurfaceEvent::Changed {
         app_activity_id: app_activity_id as u64,
         format,
         width,
         height,
-        tx,
     }));
 }
 

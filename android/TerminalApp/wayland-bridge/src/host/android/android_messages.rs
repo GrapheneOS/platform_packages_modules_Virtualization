@@ -13,9 +13,7 @@
 // limitations under the License.
 
 use crate::ffi::events::MetaState;
-use crate::messages::{
-    WlHostElementState, WlHostFenceCompletion, WlHostMouseButton, WlHostPollRequest,
-};
+use crate::messages::{WlHostElementState, WlHostFenceCompletion, WlHostPollRequest};
 use calloop::channel;
 
 pub enum AndroidFenceNotification {
@@ -60,34 +58,13 @@ pub enum AndroidEvent {
 
 #[derive(Debug)]
 pub enum SurfaceEvent {
-    Created {
-        app_activity_id: u64,
-        surface: crate::ffi::windows::Surface,
-    },
-    Changed {
-        app_activity_id: u64,
-        format: i32,
-        width: i32,
-        height: i32,
-        tx: channel::SyncSender<()>,
-    },
-    Destroyed {
-        app_activity_id: u64,
-    },
+    Created { app_activity_id: u64, surface: crate::ffi::windows::Surface },
+    Changed { app_activity_id: u64, format: i32, width: i32, height: i32 },
+    Destroyed { app_activity_id: u64 },
 }
 
 #[derive(Debug)]
 pub enum KeyEvent {
-    // TODO: are enter/exit required here - yes but from pointer?
-    Enter {
-        app_activity_id: u64,
-        serial: u32,
-        keys: Vec<u32>,
-    },
-    Leave {
-        app_activity_id: u64,
-        serial: u32,
-    },
     Key {
         app_activity_id: u64,
         time: u32,
