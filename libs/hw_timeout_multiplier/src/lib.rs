@@ -29,7 +29,7 @@ pub fn timeout_multiplier() -> u64 {
         .unwrap_or(1)
 }
 
-/// Returns multiplier squared, capped at 50.
+/// Returns multiplier cubed, capped at 50.
 pub fn vm_timeout_multiplier() -> u64 {
-    std::cmp::min(timeout_multiplier().pow(2), 50)
+    std::cmp::min(timeout_multiplier().pow(3), 50)
 }
