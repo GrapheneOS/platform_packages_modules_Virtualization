@@ -90,3 +90,11 @@ flag {
   description: "Flag for selective host file sharing"
   bug: "523902556"
 }
+
+flag {
+  name: "add_vm_profiles_api"
+  is_exported: true
+  namespace: "virtualization"
+  description: "Flag to guard introduction of a new setVmProfile API"
+  bug: "448607351"
+}

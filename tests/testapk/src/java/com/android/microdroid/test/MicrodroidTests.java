@@ -25,6 +25,7 @@ import static android.system.virtualmachine.VirtualMachineConfig.DEBUG_LEVEL_NON
 import static android.system.virtualmachine.VirtualMachineManager.CAPABILITY_NON_PROTECTED_VM;
 import static android.system.virtualmachine.VirtualMachineManager.CAPABILITY_PROTECTED_VM;
 
+import static com.android.system.virtualmachine.flags.Flags.addVmProfilesApi;
 import static com.android.system.virtualmachine.flags.Flags.promoteSetShouldUseHugepagesToSystemApi;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -104,6 +105,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -1101,6 +1104,9 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         if (promoteSetShouldUseHugepagesToSystemApi()) {
             assertThat(minimal.shouldUseHugepages()).isFalse();
         }
+        if (addVmProfilesApi()) {
+            assertThat(minimal.getProfileName()).isNull();
+        }
 
         // Maximal has everything that can be set to some non-default value. (And has different
         // values than minimal for the required fields.)
@@ -1120,6 +1126,9 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         if (promoteSetShouldUseHugepagesToSystemApi()) {
             maximalBuilder.setShouldUseHugepages(true);
         }
+        if (addVmProfilesApi()) {
+            maximalBuilder.setProfileName("test_profile");
+        }
         VirtualMachineConfig maximal = maximalBuilder.build();
 
         assertThat(maximal.getApkPath()).isEqualTo("/apk/path");
@@ -1138,6 +1147,9 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         assertThat(maximal.getOs()).isEqualTo("microdroid_gki-android14-6.1");
         if (promoteSetShouldUseHugepagesToSystemApi()) {
             assertThat(maximal.shouldUseHugepages()).isTrue();
+        }
+        if (addVmProfilesApi()) {
+            assertThat(maximal.getProfileName()).isEqualTo("test_profile");
         }
 
         assertThat(minimal.isCompatibleWith(maximal)).isFalse();
@@ -4029,6 +4041,8 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         }
     }
 
+    private static final Duration VM_KILL_TIMEOUT = Duration.ofSeconds(10);
+
     @Test
     public void vmListDoesNotShowDeadVirtualMachines() throws Exception {
         UiAutomation uia = InstrumentationRegistry.getInstrumentation().getUiAutomation();
@@ -4058,17 +4072,36 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         for (VirtualMachine vm : vms) {
             kill(TAG, "crosvm_" + vm.getName());
         }
+        Instant startTimestamp = Instant.now();
         // It may take some time for the crosvm processes to get the SIGKILL signal
-        Thread.sleep(5000);
-
-        String vmList = runInShell(TAG, uia, "vm list").trim();
-        for (VirtualMachine vm : vms) {
-            assertThat(vmList).doesNotContain("name: \"" + vm.getName() + "\"");
+        while (Duration.between(startTimestamp, Instant.now()).compareTo(VM_KILL_TIMEOUT) <= 0) {
+            List<String> stillRunningVms = getStillRunningVms(uia, vms);
+            if (stillRunningVms.isEmpty()) {
+                break;
+            }
+            Log.i(
+                    TAG,
+                    "Following VMs are still running: [" + String.join(",", stillRunningVms) + "]");
+            Thread.sleep(200);
         }
+
+        List<String> stillRunningVms = getStillRunningVms(uia, vms);
+        assertWithMessage("Following VMs are still running").that(stillRunningVms).isEmpty();
 
         for (VirtualMachine vm : vms) {
             vm.close();
         }
+    }
+
+    private List<String> getStillRunningVms(UiAutomation uia, List<VirtualMachine> killedVms) {
+        List<String> ret = new ArrayList<>();
+        String vmList = runInShell(TAG, uia, "vm list").trim();
+        for (VirtualMachine vm : killedVms) {
+            if (vmList.contains("name: \"" + vm.getName() + "\"")) {
+                ret.add(vm.getName());
+            }
+        }
+        return ret;
     }
 
     @Test
@@ -4225,6 +4258,33 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         assertWithMessage("virtmgr (pid " + oldPid + ") should have exited after client GC")
                 .that(processGone)
                 .isTrue();
+    }
+
+    @Test
+    public void vmProfileName() throws Exception {
+        assumeSupportedDevice();
+        assumeTrue("add_vm_profiles_api flags is disabled", addVmProfilesApi());
+
+        VirtualMachineConfig config =
+                newVmConfigBuilderWithPayloadBinary("MicrodroidTestNativeLib.so")
+                        .setDebugLevel(DEBUG_LEVEL_FULL)
+                        .setCpuTopology(CPU_TOPOLOGY_MATCH_HOST)
+                        .setProfileName("TestProfile1")
+                        .build();
+
+        VirtualMachine vm = forceCreateNewVirtualMachine("test_vm_profiles", config);
+
+        TestResults testResults =
+                runVmTestService(
+                        TAG,
+                        vm,
+                        (ts, tr) -> {
+                            tr.mAddInteger = ts.addInteger(2, 3);
+                            // TODO(b/40740335): also check number of vCPUs.
+                        });
+
+        assertThat(testResults.mException).isNull();
+        assertThat(testResults.mAddInteger).isEqualTo(5);
     }
 
     private String getVirtmgrPid() throws Exception {
