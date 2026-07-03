@@ -21,7 +21,12 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -35,9 +40,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.isCaptionBarVisible
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -71,10 +78,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -94,6 +106,7 @@ import com.android.virtualization.terminal.new2.core.TtydView
 import com.android.virtualization.terminal.new2.core.VmController
 import com.android.virtualization.terminal.new2.ui.main.MainViewModel
 import com.android.virtualization.terminal.new2.ui.main.SettingsTabInfo
+import com.android.virtualization.terminal.new2.ui.main.TabBarState
 import com.android.virtualization.terminal.new2.ui.main.TabInfo
 import com.android.virtualization.terminal.new2.ui.main.TerminalTabInfo
 import com.android.virtualization.terminal.new2.ui.main.TerminalUiState
@@ -110,8 +123,20 @@ fun TerminalTabBar(
     onTabClosed: (String) -> Unit,
     onAddTab: () -> Unit,
     tabBarBg: Color,
+    tabBarState: TabBarState,
+    onDragStart: (String) -> Unit,
+    onDragUpdate: (Offset) -> Unit,
+    onDragStop: () -> Unit,
+    onDragVirtualTargetIndexUpdate: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val currentTabs = tabs
+    val dragInfo = tabBarState.dragInfo
+    val movingTabId = dragInfo.movingTabId
+    val dragPosition = dragInfo.dragPosition
+    val virtualTargetIndex = dragInfo.virtualTargetIndex
+    val draggedTabOriginalIndex = dragInfo.draggedTabOriginalIndex
+
     val themeViewModel: ThemeViewModel = viewModel()
     val currentTheme by themeViewModel.currentTheme.collectAsStateWithLifecycle()
 
@@ -180,6 +205,9 @@ fun TerminalTabBar(
 
                 val viewportWidth = maxAvailableWidth - btnAddWidth - dropDownButtonWidth
                 val localDensity = LocalDensity.current
+                var tabBarBounds by remember { mutableStateOf(Rect.Zero) }
+                var tabBoundsMap by remember { mutableStateOf(mapOf<String, TabLayoutData>()) }
+                var pointerWindowPos by remember { mutableStateOf(Offset.Zero) }
 
                 LaunchedEffect(selectedTabId, tabs.size) {
                     if (!isScrollNeeded || tabs.size <= 1) return@LaunchedEffect
@@ -243,151 +271,340 @@ fun TerminalTabBar(
                 // inside this
                 // horizontal scrolling Row, they move in perfect 1:1 structural unison and dissolve
                 // simultaneously!
-                Row(
-                    verticalAlignment = Alignment.Bottom,
-                    modifier =
-                        tabRowModifier
-                            .graphicsLayer { alpha = 0.99f }
-                            .drawWithContent {
-                                drawContent()
+                Box(modifier = tabRowModifier) {
+                    Row(
+                        verticalAlignment = Alignment.Bottom,
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .onGloballyPositioned { coordinates ->
+                                    tabBarBounds = coordinates.boundsInWindow()
+                                }
+                                .graphicsLayer { alpha = 0.99f }
+                                .drawWithContent {
+                                    drawContent()
 
-                                val fadeWidth = TAB_SCROLL_FADE_WIDTH.toPx()
-                                val totalWidth = size.width
+                                    val fadeWidth = TAB_SCROLL_FADE_WIDTH.toPx()
+                                    val totalWidth = size.width
 
-                                if (totalWidth > fadeWidth * 2) {
-                                    // Left fading edge (Instant smooth mask)
-                                    if (showLeftFade) {
-                                        drawRect(
-                                            brush =
-                                                Brush.horizontalGradient(
-                                                    0.0f to Color.Transparent,
-                                                    1.0f to Color.Black,
-                                                    startX = 0f,
-                                                    endX = fadeWidth,
-                                                ),
-                                            blendMode = BlendMode.DstIn,
-                                        )
+                                    if (totalWidth > fadeWidth * 2) {
+                                        // Left fading edge (Instant smooth mask)
+                                        if (showLeftFade) {
+                                            drawRect(
+                                                brush =
+                                                    Brush.horizontalGradient(
+                                                        0.0f to Color.Transparent,
+                                                        1.0f to Color.Black,
+                                                        startX = 0f,
+                                                        endX = fadeWidth,
+                                                    ),
+                                                blendMode = BlendMode.DstIn,
+                                            )
+                                        }
+
+                                        // Right fading edge (Instant smooth mask)
+                                        if (showRightFade) {
+                                            drawRect(
+                                                brush =
+                                                    Brush.horizontalGradient(
+                                                        0.0f to Color.Black,
+                                                        1.0f to Color.Transparent,
+                                                        startX = totalWidth - fadeWidth,
+                                                        endX = totalWidth,
+                                                    ),
+                                                blendMode = BlendMode.DstIn,
+                                            )
+                                        }
                                     }
+                                }
+                                .then(
+                                    if (isScrollNeeded && tabs.size > 1)
+                                        Modifier.horizontalScroll(scrollState)
+                                    else Modifier
+                                )
+                                .pointerInput(Unit) {
+                                    // Long press is required so it does not interfere with the
+                                    // horizontal scroll
+                                    // of the tab bar scroll container.
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = { localOffset ->
+                                            // Translate local touch position to absolute
+                                            // window-relative coordinates
+                                            // so that we can accurately check overlaps with other
+                                            // tabs.
+                                            val windowOffset = tabBarBounds.topLeft + localOffset
+                                            pointerWindowPos = windowOffset
+                                            val hitEntry =
+                                                tabBoundsMap.entries.find {
+                                                    it.value.bounds.contains(windowOffset)
+                                                }
+                                            if (hitEntry != null) {
+                                                onDragStart(hitEntry.key)
+                                                onDragUpdate(windowOffset)
+                                            }
+                                        },
+                                        onDrag = { change, dragAmount ->
+                                            change.consume()
+                                            val windowOffset =
+                                                tabBarBounds.topLeft + change.position
+                                            pointerWindowPos = windowOffset
+                                            onDragUpdate(windowOffset)
 
-                                    // Right fading edge (Instant smooth mask)
-                                    if (showRightFade) {
-                                        drawRect(
-                                            brush =
-                                                Brush.horizontalGradient(
-                                                    0.0f to Color.Black,
-                                                    1.0f to Color.Transparent,
-                                                    startX = totalWidth - fadeWidth,
-                                                    endX = totalWidth,
-                                                ),
-                                            blendMode = BlendMode.DstIn,
+                                            val targetIndex =
+                                                calculateTargetIndex(
+                                                    windowOffset.x,
+                                                    tabBarBounds.left,
+                                                    tabWidth,
+                                                    localDensity,
+                                                    currentTabs.size,
+                                                )
+                                            onDragVirtualTargetIndexUpdate(targetIndex)
+                                        },
+                                        onDragEnd = { onDragStop() },
+                                        onDragCancel = { onDragStop() },
+                                    )
+                                },
+                    ) {
+                        tabs.forEachIndexed { index, tab ->
+                            val tabViewModel: TerminalViewModel? =
+                                if (tab is TerminalTabInfo) viewModel(key = tab.id) else null
+                            val isSelected = tab.id == selectedTabId
+
+                            val offsetDp =
+                                remember(virtualTargetIndex, draggedTabOriginalIndex, index) {
+                                    derivedStateOf {
+                                        val calculated =
+                                            if (
+                                                virtualTargetIndex == -1 ||
+                                                    draggedTabOriginalIndex == -1 ||
+                                                    tab.id == movingTabId
+                                            ) {
+                                                0.dp
+                                            } else {
+                                                val shiftWidth = tabWidth + TAB_FILLET_RADIUS
+                                                // Shift adjacent tabs to make room for the dragged
+                                                // tab at the virtual target index.
+                                                when {
+                                                    // Dragging from left to right: shift
+                                                    // intermediate tabs to the left
+                                                    draggedTabOriginalIndex <
+                                                        virtualTargetIndex -> {
+                                                        if (
+                                                            index in
+                                                                (draggedTabOriginalIndex +
+                                                                    1)..virtualTargetIndex
+                                                        ) {
+                                                            -shiftWidth
+                                                        } else {
+                                                            0.dp
+                                                        }
+                                                    }
+                                                    // Dragging from right to left: shift
+                                                    // intermediate tabs to the right
+                                                    draggedTabOriginalIndex >
+                                                        virtualTargetIndex -> {
+                                                        if (
+                                                            index in
+                                                                virtualTargetIndex until
+                                                                    draggedTabOriginalIndex
+                                                        ) {
+                                                            shiftWidth
+                                                        } else {
+                                                            0.dp
+                                                        }
+                                                    }
+                                                    else -> 0.dp
+                                                }
+                                            }
+                                        calculated
+                                    }
+                                }
+                            val animSpec =
+                                remember(virtualTargetIndex) {
+                                    if (virtualTargetIndex == -1) {
+                                        snap<Dp>()
+                                    } else {
+                                        spring(
+                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                            stiffness = Spring.StiffnessMedium,
                                         )
                                     }
                                 }
-                            }
-                            .then(
-                                if (isScrollNeeded && tabs.size > 1)
-                                    Modifier.horizontalScroll(scrollState)
-                                else Modifier
-                            ),
-                ) {
-                    tabs.forEachIndexed { index, tab ->
-                        val tabViewModel: TerminalViewModel? =
-                            if (tab is TerminalTabInfo) viewModel(key = tab.id) else null
-                        val isSelected = tab.id == selectedTabId
+                            val animatedOffset by
+                                animateDpAsState(
+                                    targetValue = offsetDp.value,
+                                    animationSpec = animSpec,
+                                    label = "tabOffsetAnimation",
+                                )
+                            val finalOffset = if (movingTabId == null) 0.dp else animatedOffset
 
-                        // Guarantee a permanent leading anchor box for the very first tab
-                        // so that if Tab 0 is active, its left fillet cleanly touches the far left
-                        // edge.
-                        if (index == 0) {
-                            Box(
-                                modifier = Modifier.width(TAB_FILLET_RADIUS).height(tabHeight),
-                                contentAlignment = Alignment.BottomStart,
+                            Row(
+                                verticalAlignment = Alignment.Bottom,
+                                modifier = Modifier.offset(x = finalOffset),
                             ) {
-                                if (isSelected) {
-                                    ActiveTabLeftFillet(
-                                        activeBg = currentActiveBg,
-                                        tabBarBg = tabBarBg,
-                                        height = tabHeight,
-                                    )
+
+                                // Guarantee a permanent leading anchor box for the very first tab
+                                // so that if Tab 0 is active, its left fillet cleanly touches the
+                                // far left
+                                // edge.
+                                if (index == 0) {
+                                    Box(
+                                        modifier =
+                                            Modifier.width(TAB_FILLET_RADIUS).height(tabHeight),
+                                        contentAlignment = Alignment.BottomStart,
+                                    ) {
+                                        if (isSelected && tab.id != movingTabId) {
+                                            ActiveTabLeftFillet(
+                                                activeBg = currentActiveBg,
+                                                tabBarBg = tabBarBg,
+                                                height = tabHeight,
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // 2) Main Tab Composable (tabWidth)
+                                TerminalTab(
+                                    tab = tab,
+                                    selected = isSelected,
+                                    isMoving = false,
+                                    tabWidth = tabWidth,
+                                    tabHeight = tabHeight,
+                                    isMultiTab = tabs.size > 1,
+                                    isLastTab = tabs.size == 1,
+                                    activeBg = currentActiveBg,
+                                    activeFg = currentActiveFg,
+                                    tabBarBg = tabBarBg,
+                                    onTabSelected = { onTabSelected(tab.id) },
+                                    onTabClosed = { onTabClosed(tab.id) },
+                                    tabViewModel = tabViewModel,
+                                    onGloballyPositioned = { bounds, title ->
+                                        tabBoundsMap =
+                                            tabBoundsMap + (tab.id to TabLayoutData(bounds, title))
+                                    },
+                                    modifier =
+                                        Modifier.graphicsLayer {
+                                            alpha = if (tab.id == movingTabId) 0f else 1f
+                                        },
+                                )
+
+                                // 3) Inter-Tab Box (12.dp)
+                                if (index < tabs.lastIndex) {
+                                    val isCurrentActive = isSelected && tab.id != movingTabId
+                                    val isNextActive =
+                                        tabs[index + 1].id == selectedTabId &&
+                                            tabs[index + 1].id != movingTabId
+
+                                    Box(
+                                        modifier =
+                                            Modifier.width(TAB_FILLET_RADIUS).height(tabHeight),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        when {
+                                            isCurrentActive ->
+                                                ActiveTabRightFillet(
+                                                    activeBg = currentActiveBg,
+                                                    tabBarBg = tabBarBg,
+                                                    height = tabHeight,
+                                                )
+                                            isNextActive ->
+                                                ActiveTabLeftFillet(
+                                                    activeBg = currentActiveBg,
+                                                    tabBarBg = tabBarBg,
+                                                    height = tabHeight,
+                                                )
+                                            else -> {
+                                                Box(
+                                                    modifier =
+                                                        Modifier.height(TAB_SEPARATOR_HEIGHT)
+                                                            .width(1.dp)
+                                                            .background(
+                                                                MaterialTheme.colorScheme
+                                                                    .outlineVariant
+                                                            )
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
 
-                        // 2) Main Tab Composable (tabWidth)
-                        TerminalTab(
-                            tab = tab,
-                            selected = isSelected,
-                            tabWidth = tabWidth,
-                            tabHeight = tabHeight,
-                            isMultiTab = tabs.size > 1,
-                            isLastTab = tabs.size == 1,
-                            activeBg = currentActiveBg,
-                            activeFg = currentActiveFg,
-                            tabBarBg = tabBarBg,
-                            onTabSelected = { onTabSelected(tab.id) },
-                            onTabClosed = { onTabClosed(tab.id) },
-                            tabViewModel = tabViewModel,
-                        )
-
-                        // 3) Inter-Tab Box (12.dp)
-                        if (index < tabs.lastIndex) {
-                            val isCurrentActive = isSelected
-                            val isNextActive = tabs[index + 1].id == selectedTabId
-
-                            Box(
-                                modifier = Modifier.width(TAB_FILLET_RADIUS).height(tabHeight),
-                                contentAlignment = Alignment.Center,
+                        // 4) Trailing Right Anchor Box (TAB_FILLET_RADIUS): Native part of the
+                        // scrolling Row!
+                        // If the absolute last tab is currently active, render its trailing Right
+                        // Fillet here.
+                        // Otherwise, remain a pure spacing boundary so scrolling tabs do not touch
+                        // the
+                        // Add button.
+                        Box(
+                            modifier = Modifier.width(TAB_FILLET_RADIUS).height(tabHeight),
+                            contentAlignment = Alignment.BottomStart,
+                        ) {
+                            if (
+                                selectedTabIndex == tabs.lastIndex &&
+                                    tabs.isNotEmpty() &&
+                                    tabs.last().id != movingTabId
                             ) {
-                                when {
-                                    isCurrentActive ->
-                                        ActiveTabRightFillet(
-                                            activeBg = currentActiveBg,
-                                            tabBarBg = tabBarBg,
-                                            height = tabHeight,
-                                        )
-                                    isNextActive ->
-                                        ActiveTabLeftFillet(
-                                            activeBg = currentActiveBg,
-                                            tabBarBg = tabBarBg,
-                                            height = tabHeight,
-                                        )
-                                    else -> {
-                                        Box(
-                                            modifier =
-                                                Modifier.height(TAB_SEPARATOR_HEIGHT)
-                                                    .width(1.dp)
-                                                    .background(
-                                                        MaterialTheme.colorScheme.outlineVariant
-                                                    )
-                                        )
-                                    }
-                                }
+                                ActiveTabRightFillet(
+                                    activeBg = currentActiveBg,
+                                    tabBarBg = tabBarBg,
+                                    height = tabHeight,
+                                )
                             }
                         }
                     }
 
-                    // 4) Trailing Right Anchor Box (TAB_FILLET_RADIUS): Native part of the
-                    // scrolling Row!
-                    // If the absolute last tab is currently active, render its trailing Right
-                    // Fillet here.
-                    // Otherwise, remain a pure spacing boundary so scrolling tabs do not touch the
-                    // Add button.
-                    Box(
-                        modifier = Modifier.width(TAB_FILLET_RADIUS).height(tabHeight),
-                        contentAlignment = Alignment.BottomStart,
-                    ) {
-                        if (selectedTabIndex == tabs.lastIndex && tabs.isNotEmpty()) {
-                            ActiveTabRightFillet(
-                                activeBg = currentActiveBg,
-                                tabBarBg = tabBarBg,
-                                height = tabHeight,
-                            )
+                    if (movingTabId != null) {
+                        val movingTab = currentTabs.find { it.id == movingTabId }
+                        if (movingTab != null) {
+                            val tabViewModel: TerminalViewModel? =
+                                if (movingTab is TerminalTabInfo) viewModel(key = movingTab.id)
+                                else null
+
+                            Box(
+                                contentAlignment = Alignment.BottomStart,
+                                modifier =
+                                    Modifier.offset {
+                                            val relativeX = dragPosition.x - tabBarBounds.left
+                                            val halfTabWidthPx = (tabWidth / 2).toPx()
+                                            // Ensure maxOffset is non-negative.
+                                            val maxOffset =
+                                                (tabBarBounds.width - tabWidth.toPx())
+                                                    .coerceAtLeast(0f)
+                                            val offsetStyleX =
+                                                (relativeX - halfTabWidthPx).coerceIn(0f, maxOffset)
+                                            IntOffset(offsetStyleX.toInt(), 0)
+                                        }
+                                        .width(tabWidth)
+                                        .height(tabHeight),
+                            ) {
+                                TerminalTab(
+                                    tab = movingTab,
+                                    selected = true,
+                                    isMoving = true,
+                                    tabWidth = tabWidth,
+                                    tabHeight = tabHeight,
+                                    isMultiTab = currentTabs.size > 1,
+                                    isLastTab = false,
+                                    activeBg = currentActiveBg,
+                                    activeFg = currentActiveFg,
+                                    tabBarBg = tabBarBg,
+                                    onTabSelected = {},
+                                    onTabClosed = {},
+                                    tabViewModel = tabViewModel,
+                                    onGloballyPositioned = { _, _ -> },
+                                )
+                            }
                         }
                     }
                 }
 
                 val addButtonShape =
-                    if (selectedTabIndex == tabs.lastIndex && tabs.isNotEmpty()) {
+                    if (
+                        selectedTabIndex == tabs.lastIndex &&
+                            tabs.isNotEmpty() &&
+                            tabs.last().id != movingTabId
+                    ) {
                         RoundedCornerShape(
                             topStart = 8.dp,
                             topEnd = 8.dp,
@@ -422,6 +639,7 @@ fun TerminalTabBar(
 private fun TerminalTab(
     tab: TabInfo,
     selected: Boolean,
+    isMoving: Boolean,
     tabWidth: Dp,
     tabHeight: Dp,
     isMultiTab: Boolean,
@@ -432,7 +650,10 @@ private fun TerminalTab(
     onTabSelected: () -> Unit,
     onTabClosed: () -> Unit,
     tabViewModel: TerminalViewModel?,
+    onGloballyPositioned: (Rect, String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    var tabBounds by remember { mutableStateOf(Rect.Zero) }
     // TODO(b/522513318): Implement an embedded live terminal view rendering preview thumbnail
     // when tabs are highly highly compressed.
     var showCloseDialog by remember { mutableStateOf(false) }
@@ -484,16 +705,20 @@ private fun TerminalTab(
         )
     }
 
+    // Non-selected tabs or the tab currently being dragged are visually slightly smaller
+    // (reduced height and added bottom padding) to create a visual depth/elevation layer.
+    val isReducedSize = isMoving || !selected
+
     val tabShape =
-        if (selected) {
+        if (isReducedSize) {
+            RoundedCornerShape(8.dp)
+        } else {
             RoundedCornerShape(
                 topStart = 12.dp,
                 topEnd = 12.dp,
                 bottomStart = 0.dp,
                 bottomEnd = 0.dp,
             )
-        } else {
-            RoundedCornerShape(8.dp)
         }
 
     Tab(
@@ -501,9 +726,15 @@ private fun TerminalTab(
         onClick = onTabSelected,
         interactionSource = interactionSource,
         modifier =
-            Modifier.systemGestureExclusion()
+            modifier
+                .systemGestureExclusion()
                 .width(tabWidth)
-                .height(tabHeight)
+                .height(if (isReducedSize) tabHeight - 4.dp else tabHeight)
+                .padding(top = 0.dp, bottom = if (isReducedSize) 4.dp else 0.dp)
+                .onGloballyPositioned { coordinates ->
+                    tabBounds = coordinates.boundsInWindow()
+                    onGloballyPositioned(tabBounds, title)
+                }
                 .background(if (selected) activeBg else tabBarBg, shape = tabShape)
                 .clip(tabShape),
     ) {
@@ -890,3 +1121,21 @@ internal fun rememberAnimatedTerminalThemeColors(
         TerminalThemeColors(background = animatedBg, foreground = animatedFg)
     }
 }
+
+// Determines which slot the dragged tab is hovering over. It computes the target slot
+// index using the tab width and fillet spacing as steps.
+private fun calculateTargetIndex(
+    pointerWindowX: Float,
+    tabBarLeft: Float,
+    tabWidth: Dp,
+    density: androidx.compose.ui.unit.Density,
+    maxIndex: Int,
+): Int {
+    val relX = pointerWindowX - tabBarLeft
+    val tabWidthPx = with(density) { tabWidth.toPx() }
+    val filletPx = with(density) { TAB_FILLET_RADIUS.toPx() }
+    val stepPx = tabWidthPx + filletPx
+    return (relX / stepPx).toInt().coerceIn(0, maxIndex - 1)
+}
+
+internal data class TabLayoutData(val bounds: Rect, val title: String)

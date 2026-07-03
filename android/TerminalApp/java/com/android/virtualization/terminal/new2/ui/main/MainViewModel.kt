@@ -24,6 +24,7 @@ import android.os.Build
 import android.util.Log
 import android.view.InputDevice
 import android.view.KeyEvent
+import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
@@ -40,12 +41,9 @@ import com.android.virtualization.terminal.new2.ui.MainActivity
 import com.android.virtualization.terminal.new2.ui.PERMISSIONS
 import com.android.virtualization.terminal.new2.ui.SettingsDestination
 import com.android.virtualization.terminal.new2.ui.TerminalIntentActivity
-
-import androidx.compose.ui.geometry.Offset
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -55,6 +53,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 sealed interface MainUiState {
@@ -81,12 +80,12 @@ data class TabDragInfo(
     val movingTabId: String? = null,
     val dragPosition: Offset = Offset.Zero,
     val virtualTargetIndex: Int = -1,
-    val draggedTabOriginalIndex: Int = -1
+    val draggedTabOriginalIndex: Int = -1,
 )
 
 data class TabBarState(
     val tabs: List<TabInfo> = emptyList(),
-    val dragInfo: TabDragInfo = TabDragInfo()
+    val dragInfo: TabDragInfo = TabDragInfo(),
 )
 
 sealed interface DisplayState {
@@ -125,9 +124,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
     val tabBarState: StateFlow<TabBarState> = _tabBarState.asStateFlow()
 
     val tabs: StateFlow<List<TabInfo>> =
-        _tabBarState
-            .map { it.tabs }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        _tabBarState.map { it.tabs }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val tabDragInfo: StateFlow<TabDragInfo> =
         _tabBarState
@@ -139,9 +136,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
     }
 
     val movingTabId: StateFlow<String?> =
-        tabDragInfo
-            .map { it.movingTabId }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+        tabDragInfo.map { it.movingTabId }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val dragPosition: StateFlow<Offset> =
         tabDragInfo
@@ -153,7 +148,8 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
             .map { it.virtualTargetIndex }
             .stateIn(viewModelScope, SharingStarted.Eagerly, -1)
 
-    val draggedTabOriginalIndex: Int get() = tabDragInfo.value.draggedTabOriginalIndex
+    val draggedTabOriginalIndex: Int
+        get() = tabDragInfo.value.draggedTabOriginalIndex
 
     private val isFreeformWindow = MutableStateFlow(false)
 
@@ -490,20 +486,19 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
         }
     }
 
-
-
     // This is called when the user starts dragging a tab.
     // It records the ID of the dragged tab and saves its initial position (index).
     fun startDragging(tabId: String) {
         val originalIndex = _tabBarState.value.tabs.indexOfFirst { it.id == tabId }
         _tabBarState.update { state ->
             state.copy(
-                dragInfo = TabDragInfo(
-                    movingTabId = tabId,
-                    dragPosition = Offset.Zero,
-                    virtualTargetIndex = originalIndex,
-                    draggedTabOriginalIndex = originalIndex
-                )
+                dragInfo =
+                    TabDragInfo(
+                        movingTabId = tabId,
+                        dragPosition = Offset.Zero,
+                        virtualTargetIndex = originalIndex,
+                        draggedTabOriginalIndex = originalIndex,
+                    )
             )
         }
         selectTab(tabId)
@@ -524,10 +519,18 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
     }
 
     // Reorders the tab list without changing the state.
-    private fun reorderTabList(tabs: List<TabInfo>, tabId: String, targetIndex: Int): List<TabInfo> {
+    private fun reorderTabList(
+        tabs: List<TabInfo>,
+        tabId: String,
+        targetIndex: Int,
+    ): List<TabInfo> {
         val currentTabs = tabs.toMutableList()
         val currentIndex = currentTabs.indexOfFirst { it.id == tabId }
-        if (currentIndex == -1 || targetIndex !in 0..currentTabs.lastIndex || currentIndex == targetIndex) {
+        if (
+            currentIndex == -1 ||
+                targetIndex !in 0..currentTabs.lastIndex ||
+                currentIndex == targetIndex
+        ) {
             return tabs
         }
         val tab = currentTabs.removeAt(currentIndex)
@@ -550,18 +553,24 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
         val targetIndex = current.virtualTargetIndex
 
         _tabBarState.update { state ->
-            val nextTabs = if (movingId != null && targetIndex != -1 && current.draggedTabOriginalIndex != -1 && targetIndex != current.draggedTabOriginalIndex) {
-                reorderTabList(state.tabs, movingId, targetIndex)
-            } else {
-                state.tabs
-            }
+            val nextTabs =
+                if (
+                    movingId != null &&
+                        targetIndex != -1 &&
+                        current.draggedTabOriginalIndex != -1 &&
+                        targetIndex != current.draggedTabOriginalIndex
+                ) {
+                    reorderTabList(state.tabs, movingId, targetIndex)
+                } else {
+                    state.tabs
+                }
 
-            state.copy(
-                tabs = nextTabs,
-                dragInfo = TabDragInfo()
-            )
+            state.copy(tabs = nextTabs, dragInfo = TabDragInfo())
         }
-        Log.d("MainViewModelDrag", "stopDragging finished: nextStateTabs=${_tabBarState.value.tabs.map { it.id }}")
+        Log.d(
+            "MainViewModelDrag",
+            "stopDragging finished: nextStateTabs=${_tabBarState.value.tabs.map { it.id }}",
+        )
     }
 
     val uiState: StateFlow<MainUiState> =
@@ -735,26 +744,26 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
         // is removed.
         viewModelScope.launch {
             var hasHadTabs = false
-            combine(tabs, movingTabId) { currentTabs, movingId ->
-                currentTabs to movingId
-            }.collect { (currentTabs, movingId) ->
-                if (currentTabs.isNotEmpty()) {
-                    hasHadTabs = true
-                }
-                if (currentTabs.isEmpty() && movingId == null) {
-                    _selectedTabId.value = null
-                    if (hasHadTabs) {
-                        isClosing = true
-                        _closeWindow.emit(Unit)
+            combine(tabs, movingTabId) { currentTabs, movingId -> currentTabs to movingId }
+                .collect { (currentTabs, movingId) ->
+                    if (currentTabs.isNotEmpty()) {
+                        hasHadTabs = true
                     }
-                } else if (
-                    _selectedTabId.value == null ||
-                        currentTabs.none { it.id == _selectedTabId.value }
-                ) {
-                    val terminalTabs = currentTabs.filterIsInstance<TerminalTabInfo>()
-                    _selectedTabId.value = terminalTabs.firstOrNull()?.id ?: currentTabs.firstOrNull()?.id
+                    if (currentTabs.isEmpty() && movingId == null) {
+                        _selectedTabId.value = null
+                        if (hasHadTabs) {
+                            isClosing = true
+                            _closeWindow.emit(Unit)
+                        }
+                    } else if (
+                        _selectedTabId.value == null ||
+                            currentTabs.none { it.id == _selectedTabId.value }
+                    ) {
+                        val terminalTabs = currentTabs.filterIsInstance<TerminalTabInfo>()
+                        _selectedTabId.value =
+                            terminalTabs.firstOrNull()?.id ?: currentTabs.firstOrNull()?.id
+                    }
                 }
-            }
         }
         val context = getApplication<Application>()
         viewModelScope.launch {

@@ -20,10 +20,10 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.fonts.FontStyle
 import android.net.http.SslError
-import android.util.AttributeSet
-import android.util.Log
 import android.os.Handler
 import android.os.Looper
+import android.util.AttributeSet
+import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
@@ -112,7 +112,9 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
                 @android.webkit.JavascriptInterface
                 fun onTerminalDisconnected() {
                     isTerminalReady = false
-                    Handler(Looper.getMainLooper()).post { this@TtydView.onTerminalDisconnected?.invoke() }
+                    Handler(Looper.getMainLooper()).post {
+                        this@TtydView.onTerminalDisconnected?.invoke()
+                    }
                 }
 
                 @android.webkit.JavascriptInterface
@@ -122,7 +124,9 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
 
                 @android.webkit.JavascriptInterface
                 fun closeTab() {
-                    Handler(Looper.getMainLooper()).post { this@TtydView.onSessionDiscard?.invoke() }
+                    Handler(Looper.getMainLooper()).post {
+                        this@TtydView.onSessionDiscard?.invoke()
+                    }
                 }
 
                 @android.webkit.JavascriptInterface
