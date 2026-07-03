@@ -17,6 +17,7 @@
     <overlayable name="TerminalConfig">
         <policy type="product|system|vendor">
             <item type="bool" name="gfxstream_supported" />
+            <item type="bool" name="weston_force_pixman" />
             <item type="string" name="default_display_resolution" />
         </policy>
     </overlayable>
