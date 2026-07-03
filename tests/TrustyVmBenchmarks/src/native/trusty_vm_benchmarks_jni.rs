@@ -30,9 +30,42 @@ use vm_launcher::{
     VmConfig, create_log_writer, parse_rpc_service_configs, register_accessors, run_vm,
 };
 
-const BOOT_VM_ERROR_CODE: jlong = -1;
 const DEFAULT_VM_BOOT_WAIT_SECS: u64 = 5;
 static RUNNING_VM: Lazy<Mutex<Option<vmclient::VmInstance>>> = Lazy::new(|| Mutex::new(None));
+const ERROR_BOOT: jlong = -1;
+const ERROR_RPC_REGISTRATION: jlong = -2;
+const ERROR_JNI: jlong = -3;
+
+type VmBootResult<T> = std::result::Result<T, VmBootError>;
+
+#[derive(Debug)]
+enum VmBootError {
+    Boot(anyhow::Error),
+    RpcRegistration(anyhow::Error),
+    Jni(anyhow::Error),
+}
+
+impl VmBootError {
+    fn error_code(&self) -> jlong {
+        match self {
+            Self::Boot(_err) => ERROR_BOOT,
+            Self::RpcRegistration(_err) => ERROR_RPC_REGISTRATION,
+            Self::Jni(_err) => ERROR_JNI,
+        }
+    }
+}
+
+impl From<anyhow::Error> for VmBootError {
+    fn from(err: anyhow::Error) -> Self {
+        Self::Boot(err)
+    }
+}
+
+impl From<jni::errors::Error> for VmBootError {
+    fn from(err: jni::errors::Error) -> Self {
+        Self::Jni(err.into())
+    }
+}
 
 /// Initializes the logger. Called once from Java's static block.
 #[unsafe(no_mangle)]
@@ -60,14 +93,14 @@ pub extern "system" fn Java_com_android_trusty_vm_benchmarks_TrustyJni_bootVm(
         Ok(value) => value.into(),
         Err(e) => {
             error!("vm_name value not found {e:?}");
-            return BOOT_VM_ERROR_CODE;
+            return ERROR_JNI;
         }
     };
 
     try_run_vm(env, kernel_path, rpc_service_config, vm_name.clone())
         .inspect(|_| info!("{vm_name} VM booted successfully."))
         .inspect_err(|e| error!("failed to boot {vm_name} VM: {e:?}"))
-        .unwrap_or(BOOT_VM_ERROR_CODE)
+        .unwrap_or_else(|e| e.error_code())
 }
 
 fn try_run_vm(
@@ -75,7 +108,7 @@ fn try_run_vm(
     kernel_path: JString,
     rpc_service_config: JString,
     vm_name: String,
-) -> Result<jlong> {
+) -> VmBootResult<jlong> {
     let kernel_path: String = env.get_string(&kernel_path)?.into();
 
     debug!("Starting {vm_name} VM for benchmark");
@@ -101,7 +134,8 @@ fn try_run_vm(
     if !rpc_service_config_str.is_empty() {
         let rpc_service_config_path = Path::new(&rpc_service_config_str);
         check_vm_connectivity(&vm, rpc_service_config_path)
-            .context("failed to check connectivity to vm")?;
+            .context("failed to check connectivity to vm")
+            .map_err(VmBootError::RpcRegistration)?;
         rpc_binder_latency =
             start.elapsed().as_millis().try_into().context("duration overflowed jlong range")?;
     } else {
