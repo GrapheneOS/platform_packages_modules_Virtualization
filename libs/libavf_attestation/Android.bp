@@ -43,4 +43,6 @@ rust_test {
     name: "libavf_attestation.test",
     defaults: ["libavf_attestation_nostd_defaults"],
     test_suites: ["general-tests"],
+    // Required to resolve __libcpp_verbose_abort from BoringSSL C++ hardening (b/524932302)
+    shared_libs: ["libc++"],
 }
