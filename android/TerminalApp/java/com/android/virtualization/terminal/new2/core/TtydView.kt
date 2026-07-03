@@ -22,6 +22,8 @@ import android.graphics.fonts.FontStyle
 import android.net.http.SslError
 import android.util.AttributeSet
 import android.util.Log
+import android.os.Handler
+import android.os.Looper
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
@@ -63,6 +65,9 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
     private var preferredFontSize = DEFAULT_FONT_SIZE
     private var isManualZoom = false
     private var fontSize = (context.resources.configuration.fontScale * preferredFontSize).toInt()
+    private var isTerminalReady = false
+
+    fun isTerminalReady(): Boolean = isTerminalReady
 
     private val scaleGestureDetector =
         ScaleGestureDetector(
@@ -100,27 +105,30 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
             object {
                 @android.webkit.JavascriptInterface
                 fun onTerminalReady() {
-                    this@TtydView.onTerminalReady!!.invoke()
+                    isTerminalReady = true
+                    Handler(Looper.getMainLooper()).post { this@TtydView.onTerminalReady?.invoke() }
                 }
 
                 @android.webkit.JavascriptInterface
                 fun onTerminalDisconnected() {
-                    post { this@TtydView.onTerminalDisconnected?.invoke() }
+                    isTerminalReady = false
+                    Handler(Looper.getMainLooper()).post { this@TtydView.onTerminalDisconnected?.invoke() }
                 }
 
                 @android.webkit.JavascriptInterface
                 fun onKeyProcessed() {
-                    post { this@TtydView.onKeyProcessed?.invoke() }
+                    Handler(Looper.getMainLooper()).post { this@TtydView.onKeyProcessed?.invoke() }
                 }
 
                 @android.webkit.JavascriptInterface
                 fun closeTab() {
-                    post { this@TtydView.onSessionDiscard?.invoke() }
+                    Handler(Looper.getMainLooper()).post { this@TtydView.onSessionDiscard?.invoke() }
                 }
 
                 @android.webkit.JavascriptInterface
                 fun showError() {
-                    this@TtydView.showError!!.invoke()
+                    isTerminalReady = false
+                    Handler(Looper.getMainLooper()).post { this@TtydView.showError?.invoke() }
                 }
 
                 /**
