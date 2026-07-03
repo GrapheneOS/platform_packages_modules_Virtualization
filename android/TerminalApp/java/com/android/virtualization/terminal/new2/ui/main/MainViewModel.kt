@@ -492,6 +492,78 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
 
 
 
+    // This is called when the user starts dragging a tab.
+    // It records the ID of the dragged tab and saves its initial position (index).
+    fun startDragging(tabId: String) {
+        val originalIndex = _tabBarState.value.tabs.indexOfFirst { it.id == tabId }
+        _tabBarState.update { state ->
+            state.copy(
+                dragInfo = TabDragInfo(
+                    movingTabId = tabId,
+                    dragPosition = Offset.Zero,
+                    virtualTargetIndex = originalIndex,
+                    draggedTabOriginalIndex = originalIndex
+                )
+            )
+        }
+        selectTab(tabId)
+    }
+
+    // Updates the current pointer position as the tab is being dragged.
+    fun updateDragPosition(position: Offset) {
+        _tabBarState.update { state ->
+            state.copy(dragInfo = state.dragInfo.copy(dragPosition = position))
+        }
+    }
+
+    // Updates the target index where the dragged tab would land if dropped right now.
+    fun updateVirtualTargetIndex(index: Int) {
+        _tabBarState.update { state ->
+            state.copy(dragInfo = state.dragInfo.copy(virtualTargetIndex = index))
+        }
+    }
+
+    // Reorders the tab list without changing the state.
+    private fun reorderTabList(tabs: List<TabInfo>, tabId: String, targetIndex: Int): List<TabInfo> {
+        val currentTabs = tabs.toMutableList()
+        val currentIndex = currentTabs.indexOfFirst { it.id == tabId }
+        if (currentIndex == -1 || targetIndex !in 0..currentTabs.lastIndex || currentIndex == targetIndex) {
+            return tabs
+        }
+        val tab = currentTabs.removeAt(currentIndex)
+        currentTabs.add(targetIndex, tab)
+        return currentTabs
+    }
+
+    // Temporarily reorders the tabs list by moving the dragged tab to a new position.
+    fun reorderTab(tabId: String, targetIndex: Int) {
+        _tabBarState.update { state ->
+            state.copy(tabs = reorderTabList(state.tabs, tabId, targetIndex))
+        }
+    }
+
+    // This is called when the drag gesture finishes.
+    // It updates the final tab order permanently and clears any temporary drag state.
+    fun stopDragging() {
+        val current = _tabBarState.value.dragInfo
+        val movingId = current.movingTabId
+        val targetIndex = current.virtualTargetIndex
+
+        _tabBarState.update { state ->
+            val nextTabs = if (movingId != null && targetIndex != -1 && current.draggedTabOriginalIndex != -1 && targetIndex != current.draggedTabOriginalIndex) {
+                reorderTabList(state.tabs, movingId, targetIndex)
+            } else {
+                state.tabs
+            }
+
+            state.copy(
+                tabs = nextTabs,
+                dragInfo = TabDragInfo()
+            )
+        }
+        Log.d("MainViewModelDrag", "stopDragging finished: nextStateTabs=${_tabBarState.value.tabs.map { it.id }}")
+    }
+
     val uiState: StateFlow<MainUiState> =
         VmController.vmState
             .map { vmState ->
