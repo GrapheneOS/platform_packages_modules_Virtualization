@@ -427,3 +427,65 @@ This document defines manual and high-level test cases for the Android Terminal 
     *   Accepting recovery restores user space filesystem data (prints `"Hi"`).
     *   Rejecting recovery performs a fresh install (prints `"No such file or directory"`).
 
+
+## Group 6: Tab Drag and Drop (Reordering)
+
+### TC030: Basic Tab Reordering via Long Press Drag
+*   **Preconditions**:
+    *   Terminal app is running with at least 3 active tabs (e.g. Tab A, Tab B, Tab C).
+*   **Test Steps**:
+    1. Long press on Tab A.
+    2. Verify that Tab A's visual height shrinks slightly and a small bottom padding appears (enters drag mode).
+    3. Drag Tab A to the right, past Tab B.
+    4. Verify that Tab B smoothly shifts to the left to clear up a slot.
+    5. Drag Tab A past Tab C, then release the drag.
+*   **Expected Result**:
+    *   Tab A is dropped at the end. The final tab order is updated permanently to: Tab B, Tab C, Tab A.
+
+### TC031: Tab Scrolling vs Drag Gesture Separation
+*   **Preconditions**:
+    *   Terminal app has 10+ tabs active, causing the tab bar to exceed the screen width (scrollable state).
+*   **Test Steps**:
+    1. Place a finger on any tab and swipe left/right quickly (scroll swipe).
+    2. Verify that the tab bar scrolls horizontally and no tab enters drag mode.
+    3. Long press on a tab until it shrinks.
+    4. Drag it left/right.
+*   **Expected Result**:
+    *   Simple swipe swipes/scrolls the tab bar container horizontally without triggering drag reordering.
+    *   Only long press initiates the drag state.
+
+### TC032: Drag Bounds Boundary Constraints
+*   **Preconditions**:
+    *   Terminal app has at least 2 active tabs.
+*   **Test Steps**:
+    1. Long press on the first tab.
+    2. Drag it far to the left, past the screen/tab bar edge.
+    3. Verify that the visual drag indicator card stays bounded at the far-left edge and does not crash the app.
+    4. Release the drag.
+    5. Repeat by dragging the last tab far to the right, past the edge.
+*   **Expected Result**:
+    *   The dragged tab position is safely bounded at the edges. The app does not crash (`coerceIn` limits are correctly enforced).
+
+### TC033: Concurrent Tab Creation During Drag
+*   **Preconditions**:
+    *   Terminal app has 2 active tabs.
+    *   Physical keyboard is connected.
+*   **Test Steps**:
+    1. Long press on Tab A to start dragging.
+    2. While holding the drag (do not release), press `Ctrl+Shift+T` on the physical keyboard to create a new tab in the background.
+    3. Drag Tab A left and right, then release.
+*   **Expected Result**:
+    *   The new Tab C is successfully created.
+    *   The drag gesture continues smoothly without crashing the app (`maxOffset` boundary safety logic prevents `IllegalArgumentException`).
+
+### TC034: Drag Cancellation State Restoration
+*   **Preconditions**:
+    *   Terminal app has 3 active tabs (Tab A, Tab B, Tab C).
+*   **Test Steps**:
+    1. Long press on Tab A and drag it to the right, hovering over Tab C.
+    2. Verify that adjacent tabs shift aside.
+    3. While holding the drag, swipe the System Back gesture (or trigger a drag cancellation event).
+*   **Expected Result**:
+    *   The drag is canceled.
+    *   Tab A goes back to its original slot. Adjacent tabs return to their normal positions. The final tab order remains Tab A, Tab B, Tab C.
+

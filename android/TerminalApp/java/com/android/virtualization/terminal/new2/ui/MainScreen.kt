@@ -278,6 +278,7 @@ fun BootingScreen() {
 @Composable
 fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel, isFreeformWindow: Boolean) {
     val tabs by viewModel.tabs.collectAsStateWithLifecycle()
+    val tabBarState by viewModel.tabBarState.collectAsStateWithLifecycle()
     val selectedTabId by viewModel.selectedTabId.collectAsStateWithLifecycle()
     val displayState by viewModel.displayState.collectAsStateWithLifecycle()
     val isFullscreen by viewModel.isFullscreen.collectAsStateWithLifecycle()
@@ -358,6 +359,13 @@ fun RunningScreen(state: MainUiState.Running, viewModel: MainViewModel, isFreefo
                                 onTabClosed = { tabId -> viewModel.closeTab(tabId) },
                                 onAddTab = { viewModel.addTab() },
                                 tabBarBg = adjustedToolbarBg,
+                                tabBarState = tabBarState,
+                                onDragStart = { tabId -> viewModel.startDragging(tabId) },
+                                onDragUpdate = { pos -> viewModel.updateDragPosition(pos) },
+                                onDragStop = { viewModel.stopDragging() },
+                                onDragVirtualTargetIndexUpdate = { idx ->
+                                    viewModel.updateVirtualTargetIndex(idx)
+                                },
                             )
                         }
                     }

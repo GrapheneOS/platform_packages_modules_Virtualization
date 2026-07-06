@@ -1,0 +1,55 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+// TODO(b/526439476): Compile these from source.
+filegroup {
+    name: "wayland_android_bridge_shaders",
+    srcs: [
+        "shaders/shader.vert.spv",
+        "shaders/shader.frag.spv",
+    ],
+}
+
+rust_ffi_shared {
+    name: "libwayland_android_bridge",
+    crate_name: "wayland_android_bridge",
+    srcs: [
+        "src/lib.rs",
+        ":wayland_android_bridge_shaders",
+    ],
+    edition: "2021",
+    rustlibs: [
+        "libandroid_logger",
+        "liblog_rust",
+        "libjni",
+        "libdashmap",
+        "libcalloop",
+        "libevdev",
+        "libwayland_protocols",
+        "libfoldhash",
+        "libsmallvec",
+        "libsmithay",
+        "libciborium",
+        "libserde",
+        "libwayland_server_rs",
+        "libvulkano",
+        "libparking_lot",
+        "libahash",
+        "librustix",
+        "libnix",
+        "libthiserror",
+        "libbytemuck",
+        "libandroid_rs",
+    ],
+    proc_macros: [
+        "libserde_derive",
+        "libjni_macros",
+        "libbytemuck_derive",
+    ],
+    prefer_rlib: true,
+    apex_available: [
+        "com.android.virt",
+        "//apex_available:platform",
+    ],
+}
