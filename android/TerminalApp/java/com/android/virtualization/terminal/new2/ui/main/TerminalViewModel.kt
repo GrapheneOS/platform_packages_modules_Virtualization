@@ -197,6 +197,10 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
                         }
                     }
             }
+        } else {
+            if (ttydView?.isTerminalReady() == true) {
+                _uiState.value = TerminalUiState.Ready
+            }
         }
         return ttydView!!
     }
