@@ -177,17 +177,17 @@
     <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"มืดมาตรฐาน (ค่าที่กำหนดล่วงหน้า)"</string>
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"สว่างมาตรฐาน (ค่าที่กำหนดล่วงหน้า)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"นำเข้าธีมเทอร์มินัล"</string>
+    <!-- no translation found for settings_theming_import (5495741539643071147) -->
+    <skip />
     <string name="settings_font_title" msgid="4579744964004232627">"แบบอักษร"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"ขนาดแบบอักษร"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"ขนาด"</string>
     <string name="settings_font_family_title" msgid="1649756910991514281">"ชุดแบบอักษร"</string>
     <string name="settings_font_family_default" msgid="1119292588010069454">"ค่าเริ่มต้นของระบบ"</string>
     <string name="settings_font_family_import" msgid="3883634207406886713">"นำเข้าแบบอักษรที่กำหนดเอง..."</string>
-    <!-- no translation found for settings_font_family_import_guide (3592123087192072844) -->
-    <skip />
+    <string name="settings_font_family_import_guide" msgid="3592123087192072844">"สนับสนุน TTF, OTF, WOFF, WOFF2 (สูงสุด 15 MB)"</string>
     <string name="settings_font_family_dialog_title" msgid="8255760172423681075">"เลือกชุดแบบอักษร"</string>
-    <!-- no translation found for settings_font_family_delete (2033492229340613454) -->
-    <skip />
+    <string name="settings_font_family_delete" msgid="2033492229340613454">"ลบแบบอักษรที่กำหนดเอง"</string>
     <string name="error_title" msgid="405150657301906598">"ข้อผิดพลาดที่กู้คืนไม่ได้"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"รายงานข้อบกพร่อง"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"การตั้งค่า"</string>
@@ -229,44 +229,24 @@
     <string name="guest_documents_root_title" msgid="112179466280911446">"VM ของ Linux"</string>
     <string name="guest_documents_root_summary" msgid="1495081090290329316">"ไฟล์"</string>
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"ไฟล์ไม่พร้อมใช้งานในขณะนี้"</string>
-    <!-- no translation found for settings_shared_folders_title (2208769396038352992) -->
-    <skip />
-    <!-- no translation found for settings_shared_folders_empty (6729858241042526843) -->
-    <skip />
-    <!-- no translation found for settings_shared_folders_btn_add (4724804571183779268) -->
-    <skip />
-    <!-- no translation found for settings_shared_folders_btn_remove (5922679550390032293) -->
-    <skip />
-    <!-- no translation found for settings_shared_folders_note (7510380782208138867) -->
-    <skip />
-    <!-- no translation found for failed_to_share_folder (2384138763436692465) -->
-    <skip />
-    <!-- no translation found for failed_to_share_folder_permission_error (47615796566003092) -->
-    <skip />
-    <!-- no translation found for failed_to_grant_permission (950470332992930007) -->
-    <skip />
-    <!-- no translation found for failed_to_unshare_folder (991303987501358128) -->
-    <skip />
-    <!-- no translation found for internal_storage (6815599111644659319) -->
-    <skip />
-    <!-- no translation found for security_warning_title (8028763016214366653) -->
-    <skip />
-    <!-- no translation found for security_warning_message (6003949088261602005) -->
-    <skip />
-    <!-- no translation found for security_warning_command_header (6929633093534392231) -->
-    <skip />
-    <!-- no translation found for security_warning_btn_run (6668894865709598289) -->
-    <skip />
-    <!-- no translation found for security_warning_unknown_app (4063186493437858316) -->
-    <skip />
-    <!-- no translation found for security_warning_deep_link (1432082905106184139) -->
-    <skip />
-    <!-- no translation found for security_warning_requesting_app (499376106729227731) -->
-    <skip />
-    <!-- no translation found for security_warning_icon_desc (5352067315945224915) -->
-    <skip />
-    <!-- no translation found for security_warning_copy_desc (2348426325523208441) -->
-    <skip />
-    <!-- no translation found for security_warning_install_trigger (2901143124289087596) -->
-    <skip />
+    <string name="settings_shared_folders_title" msgid="2208769396038352992">"โฟลเดอร์ที่แชร์"</string>
+    <string name="settings_shared_folders_empty" msgid="6729858241042526843">"ไม่มีโฟลเดอร์ที่แชร์กับ VM ของผู้มาเยือน"</string>
+    <string name="settings_shared_folders_btn_add" msgid="4724804571183779268">"แชร์โฟลเดอร์"</string>
+    <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"หยุดแชร์"</string>
+    <string name="settings_shared_folders_note" msgid="7510380782208138867">"โฟลเดอร์ที่เพิ่มที่นี่จะแสดงภายใน /mnt/shared ที่ผู้มาเยือน"</string>
+    <string name="failed_to_share_folder" msgid="2384138763436692465">"แชร์ <xliff:g id="PATH">%1$s</xliff:g> ไม่สำเร็จ: <xliff:g id="REASON">%2$s</xliff:g>"</string>
+    <string name="failed_to_share_folder_permission_error" msgid="47615796566003092">"แชร์โฟลเดอร์ไม่สำเร็จ ลองนำโฟลเดอร์ที่แชร์ซึ่งไม่ได้ใช้ออกหรือตรวจสอบสิทธิ์การแชร์อีกครั้ง"</string>
+    <string name="failed_to_grant_permission" msgid="950470332992930007">"ให้สิทธิ์สำหรับ <xliff:g id="PATH">%1$s</xliff:g> ไม่สำเร็จ: <xliff:g id="REASON">%2$s</xliff:g>"</string>
+    <string name="failed_to_unshare_folder" msgid="991303987501358128">"เลิกแชร์ <xliff:g id="PATH">%1$s</xliff:g> ไม่สำเร็จ: <xliff:g id="REASON">%2$s</xliff:g>"</string>
+    <string name="internal_storage" msgid="6815599111644659319">"ที่จัดเก็บข้อมูลภายใน"</string>
+    <string name="security_warning_title" msgid="8028763016214366653">"คำเตือนเกี่ยวกับความปลอดภัย"</string>
+    <string name="security_warning_message" msgid="6003949088261602005">"แอปพลิเคชันด้านล่างกำลังขอเริ่มเทอร์มินัลและเรียกใช้คำสั่งต่อไปนี้ อนุมัติเฉพาะในกรณีที่คุณเชื่อถือแหล่งที่มา"</string>
+    <string name="security_warning_command_header" msgid="6929633093534392231">"คำสั่ง"</string>
+    <string name="security_warning_btn_run" msgid="6668894865709598289">"เรียกใช้"</string>
+    <string name="security_warning_unknown_app" msgid="4063186493437858316">"แอปที่ไม่รู้จัก"</string>
+    <string name="security_warning_deep_link" msgid="1432082905106184139">"Deep Link (เว็บ)"</string>
+    <string name="security_warning_requesting_app" msgid="499376106729227731">"แอปที่ขอ:"</string>
+    <string name="security_warning_icon_desc" msgid="5352067315945224915">"คำเตือน"</string>
+    <string name="security_warning_copy_desc" msgid="2348426325523208441">"คัดลอกคำสั่ง"</string>
+    <string name="security_warning_install_trigger" msgid="2901143124289087596">"การดำเนินการนี้จะทริกเกอร์การติดตั้งรูปภาพเทอร์มินัลด้วย"</string>
 </resources>

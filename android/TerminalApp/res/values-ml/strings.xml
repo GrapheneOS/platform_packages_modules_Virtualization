@@ -177,17 +177,17 @@
     <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"സ്റ്റാൻഡേർഡ് ഡാർക്ക് (പ്രീസെറ്റ്)"</string>
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"സ്റ്റാൻഡേർഡ് ലൈറ്റ് (പ്രീസെറ്റ്)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"ടെർമിനൽ തീം ഇമ്പോർട്ട് ചെയ്യുക"</string>
+    <!-- no translation found for settings_theming_import (5495741539643071147) -->
+    <skip />
     <string name="settings_font_title" msgid="4579744964004232627">"ഫോണ്ട്"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"ഫോണ്ട് വലുപ്പം"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"വലുപ്പം"</string>
     <string name="settings_font_family_title" msgid="1649756910991514281">"ഫോണ്ട് കുടുംബം"</string>
     <string name="settings_font_family_default" msgid="1119292588010069454">"സിസ്‌റ്റം ഡിഫോൾട്ട്"</string>
     <string name="settings_font_family_import" msgid="3883634207406886713">"ഇഷ്ടാനുസൃത ഫോണ്ട് ഇമ്പോർട്ട് ചെയ്യുക..."</string>
-    <!-- no translation found for settings_font_family_import_guide (3592123087192072844) -->
-    <skip />
+    <string name="settings_font_family_import_guide" msgid="3592123087192072844">"TTF, OTF, WOFF, WOFF2 എന്നിവ പിന്തുണയ്ക്കുന്നു (പരമാവധി 15MB)"</string>
     <string name="settings_font_family_dialog_title" msgid="8255760172423681075">"ഫോണ്ട് കുടുംബം തിരഞ്ഞെടുക്കുക"</string>
-    <!-- no translation found for settings_font_family_delete (2033492229340613454) -->
-    <skip />
+    <string name="settings_font_family_delete" msgid="2033492229340613454">"ഇഷ്ടാനുസൃത ഫോണ്ട് ഇല്ലാതാക്കുക"</string>
     <string name="error_title" msgid="405150657301906598">"വീണ്ടെടുക്കാനാകാത്ത വിധത്തിലാക്കിയ പിശക്"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"ബഗ് റിപ്പോർട്ട്"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"ക്രമീകരണം"</string>
@@ -229,44 +229,24 @@
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux VM"</string>
     <string name="guest_documents_root_summary" msgid="1495081090290329316">"ഫയലുകൾ"</string>
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"ഫയലുകൾ നിലവിൽ ലഭ്യമല്ല"</string>
-    <!-- no translation found for settings_shared_folders_title (2208769396038352992) -->
-    <skip />
-    <!-- no translation found for settings_shared_folders_empty (6729858241042526843) -->
-    <skip />
-    <!-- no translation found for settings_shared_folders_btn_add (4724804571183779268) -->
-    <skip />
-    <!-- no translation found for settings_shared_folders_btn_remove (5922679550390032293) -->
-    <skip />
-    <!-- no translation found for settings_shared_folders_note (7510380782208138867) -->
-    <skip />
-    <!-- no translation found for failed_to_share_folder (2384138763436692465) -->
-    <skip />
-    <!-- no translation found for failed_to_share_folder_permission_error (47615796566003092) -->
-    <skip />
-    <!-- no translation found for failed_to_grant_permission (950470332992930007) -->
-    <skip />
-    <!-- no translation found for failed_to_unshare_folder (991303987501358128) -->
-    <skip />
-    <!-- no translation found for internal_storage (6815599111644659319) -->
-    <skip />
-    <!-- no translation found for security_warning_title (8028763016214366653) -->
-    <skip />
-    <!-- no translation found for security_warning_message (6003949088261602005) -->
-    <skip />
-    <!-- no translation found for security_warning_command_header (6929633093534392231) -->
-    <skip />
-    <!-- no translation found for security_warning_btn_run (6668894865709598289) -->
-    <skip />
-    <!-- no translation found for security_warning_unknown_app (4063186493437858316) -->
-    <skip />
-    <!-- no translation found for security_warning_deep_link (1432082905106184139) -->
-    <skip />
-    <!-- no translation found for security_warning_requesting_app (499376106729227731) -->
-    <skip />
-    <!-- no translation found for security_warning_icon_desc (5352067315945224915) -->
-    <skip />
-    <!-- no translation found for security_warning_copy_desc (2348426325523208441) -->
-    <skip />
-    <!-- no translation found for security_warning_install_trigger (2901143124289087596) -->
-    <skip />
+    <string name="settings_shared_folders_title" msgid="2208769396038352992">"പങ്കിട്ട ഫോൾഡറുകൾ"</string>
+    <string name="settings_shared_folders_empty" msgid="6729858241042526843">"അതിഥി VM-മായി ഫോൾഡറുകളൊന്നും പങ്കിട്ടിട്ടില്ല."</string>
+    <string name="settings_shared_folders_btn_add" msgid="4724804571183779268">"ഫോൾഡർ പങ്കിടുക"</string>
+    <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"പങ്കിടൽ നിർത്തുക"</string>
+    <string name="settings_shared_folders_note" msgid="7510380782208138867">"ഇവിടെ ചേർത്ത ഫോൾഡറുകൾ അതിഥിയിൽ /mnt/shared എന്നതിൽ ദൃശ്യമാകും."</string>
+    <string name="failed_to_share_folder" msgid="2384138763436692465">"<xliff:g id="PATH">%1$s</xliff:g> പങ്കിടാനായില്ല: <xliff:g id="REASON">%2$s</xliff:g>"</string>
+    <string name="failed_to_share_folder_permission_error" msgid="47615796566003092">"ഫോൾഡർ പങ്കിടാനായില്ല. ഉപയോഗിക്കാത്ത, പങ്കിട്ട ഫോൾഡറുകൾ നീക്കം ചെയ്യാനോ പങ്കിടൽ അനുമതികൾ വീണ്ടും പരിശോധിക്കാനോ ശ്രമിക്കുക."</string>
+    <string name="failed_to_grant_permission" msgid="950470332992930007">"<xliff:g id="PATH">%1$s</xliff:g> എന്നതിനുള്ള അനുമതി നൽകാനായില്ല: <xliff:g id="REASON">%2$s</xliff:g>"</string>
+    <string name="failed_to_unshare_folder" msgid="991303987501358128">"<xliff:g id="PATH">%1$s</xliff:g> പങ്കിട്ടത് മാറ്റാനായില്ല: <xliff:g id="REASON">%2$s</xliff:g>"</string>
+    <string name="internal_storage" msgid="6815599111644659319">"ഉള്ളിലെ മെമ്മറി"</string>
+    <string name="security_warning_title" msgid="8028763016214366653">"സുരക്ഷാ മുന്നറിയിപ്പ്"</string>
+    <string name="security_warning_message" msgid="6003949088261602005">"ടെർമിനൽ ആരംഭിച്ച് ഇനിപ്പറയുന്ന കമാൻഡ് റൺ ചെയ്യാൻ ചുവടെയുള്ള ആപ്പ് അഭ്യർത്ഥിക്കുന്നു. നിങ്ങൾ ഉറവിടത്തെ വിശ്വസിക്കുന്നുണ്ടെങ്കിൽ മാത്രം അംഗീകരിക്കുക."</string>
+    <string name="security_warning_command_header" msgid="6929633093534392231">"കമാൻഡ്"</string>
+    <string name="security_warning_btn_run" msgid="6668894865709598289">"റൺ ചെയ്യുക"</string>
+    <string name="security_warning_unknown_app" msgid="4063186493437858316">"അജ്ഞാതമായ ആപ്പ്"</string>
+    <string name="security_warning_deep_link" msgid="1432082905106184139">"ഡീപ്പ് ലിങ്ക് (വെബ്)"</string>
+    <string name="security_warning_requesting_app" msgid="499376106729227731">"ആപ്പ് അഭ്യർത്ഥിക്കുന്നു:"</string>
+    <string name="security_warning_icon_desc" msgid="5352067315945224915">"മുന്നറിയിപ്പ്"</string>
+    <string name="security_warning_copy_desc" msgid="2348426325523208441">"കമാൻഡ് പകർത്തുക"</string>
+    <string name="security_warning_install_trigger" msgid="2901143124289087596">"ഇത് ടെർമിനൽ ചിത്രത്തിന്റെ ഇൻസ്റ്റലേഷനും ട്രിഗർ ചെയ്യും."</string>
 </resources>

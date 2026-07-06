@@ -177,17 +177,17 @@
     <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"සම්මත අඳුරු (පෙර සැකසූ)"</string>
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"සම්මත ආලෝකය (පෙර සැකසූ)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"ටර්මිනල් තේමාව ආයාත කරන්න"</string>
+    <!-- no translation found for settings_theming_import (5495741539643071147) -->
+    <skip />
     <string name="settings_font_title" msgid="4579744964004232627">"අකුරු වර්ගය"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"ෆොන්ට තරම"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"තරම"</string>
     <string name="settings_font_family_title" msgid="1649756910991514281">"අකුරු වර්ග පවුල"</string>
     <string name="settings_font_family_default" msgid="1119292588010069454">"පද්ධති පෙරනිමිය"</string>
     <string name="settings_font_family_import" msgid="3883634207406886713">"අභිරුචි අකුරු වර්ග ආයාත කරන්න..."</string>
-    <!-- no translation found for settings_font_family_import_guide (3592123087192072844) -->
-    <skip />
+    <string name="settings_font_family_import_guide" msgid="3592123087192072844">"TTF, OTF, WOFF, WOFF2 (උපරිම 15MB) සඳහා සහය දක්වයි"</string>
     <string name="settings_font_family_dialog_title" msgid="8255760172423681075">"අකුරු වර්ග පවුල තෝරන්න"</string>
-    <!-- no translation found for settings_font_family_delete (2033492229340613454) -->
-    <skip />
+    <string name="settings_font_family_delete" msgid="2033492229340613454">"අභිරුචි අකුරු වර්ගය මකන්න"</string>
     <string name="error_title" msgid="405150657301906598">"ප්‍රතිසාධනය කළ නොහැකි දෝෂය"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"දෝෂයක් වාර්තා කරන්න"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"සැකසීම්"</string>
@@ -229,44 +229,24 @@
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux VM"</string>
     <string name="guest_documents_root_summary" msgid="1495081090290329316">"ගොනු"</string>
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"ගොනු දැනට ලබා ගත නොහැකි ය"</string>
-    <!-- no translation found for settings_shared_folders_title (2208769396038352992) -->
-    <skip />
-    <!-- no translation found for settings_shared_folders_empty (6729858241042526843) -->
-    <skip />
-    <!-- no translation found for settings_shared_folders_btn_add (4724804571183779268) -->
-    <skip />
-    <!-- no translation found for settings_shared_folders_btn_remove (5922679550390032293) -->
-    <skip />
-    <!-- no translation found for settings_shared_folders_note (7510380782208138867) -->
-    <skip />
-    <!-- no translation found for failed_to_share_folder (2384138763436692465) -->
-    <skip />
-    <!-- no translation found for failed_to_share_folder_permission_error (47615796566003092) -->
-    <skip />
-    <!-- no translation found for failed_to_grant_permission (950470332992930007) -->
-    <skip />
-    <!-- no translation found for failed_to_unshare_folder (991303987501358128) -->
-    <skip />
-    <!-- no translation found for internal_storage (6815599111644659319) -->
-    <skip />
-    <!-- no translation found for security_warning_title (8028763016214366653) -->
-    <skip />
-    <!-- no translation found for security_warning_message (6003949088261602005) -->
-    <skip />
-    <!-- no translation found for security_warning_command_header (6929633093534392231) -->
-    <skip />
-    <!-- no translation found for security_warning_btn_run (6668894865709598289) -->
-    <skip />
-    <!-- no translation found for security_warning_unknown_app (4063186493437858316) -->
-    <skip />
-    <!-- no translation found for security_warning_deep_link (1432082905106184139) -->
-    <skip />
-    <!-- no translation found for security_warning_requesting_app (499376106729227731) -->
-    <skip />
-    <!-- no translation found for security_warning_icon_desc (5352067315945224915) -->
-    <skip />
-    <!-- no translation found for security_warning_copy_desc (2348426325523208441) -->
-    <skip />
-    <!-- no translation found for security_warning_install_trigger (2901143124289087596) -->
-    <skip />
+    <string name="settings_shared_folders_title" msgid="2208769396038352992">"බෙදාගත් ෆෝල්ඩර"</string>
+    <string name="settings_shared_folders_empty" msgid="6729858241042526843">"අමුත්තන්ගේ VM සමග ෆෝල්ඩර බෙදා ගෙන නැත."</string>
+    <string name="settings_shared_folders_btn_add" msgid="4724804571183779268">"ෆෝල්ඩරය බෙදා ගන්න"</string>
+    <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"බෙදා ගැනීම නවත්වන්න"</string>
+    <string name="settings_shared_folders_note" msgid="7510380782208138867">"මෙහි එක් කරන ලද ෆෝල්ඩර අමුත්තන්ගේ VM තුළ /mnt/shared ඇතුළත දෘශ්‍යමාන වනු ඇත."</string>
+    <string name="failed_to_share_folder" msgid="2384138763436692465">"<xliff:g id="PATH">%1$s</xliff:g> බෙදා ගැනීමට අසමත් විය: <xliff:g id="REASON">%2$s</xliff:g>"</string>
+    <string name="failed_to_share_folder_permission_error" msgid="47615796566003092">"ෆෝල්ඩරය බෙදා ගැනීමට අසමත් විය. භාවිතයට නොගත් බෙදා ගත් ෆෝල්ඩර ඉවත් කිරීමට හෝ බෙදා ගැනීමේ අවසර දෙවරක් පරීක්ෂා කිරීමට උත්සාහ කරන්න."</string>
+    <string name="failed_to_grant_permission" msgid="950470332992930007">"<xliff:g id="PATH">%1$s</xliff:g> සඳහා අවසරය ලබා දීමට අසමත් විය: <xliff:g id="REASON">%2$s</xliff:g>"</string>
+    <string name="failed_to_unshare_folder" msgid="991303987501358128">"<xliff:g id="PATH">%1$s</xliff:g> බෙදා ගැනීම ඉවත් කිරීමට අසමත් විය: <xliff:g id="REASON">%2$s</xliff:g>"</string>
+    <string name="internal_storage" msgid="6815599111644659319">"අභ්‍යන්තර ආචයනය"</string>
+    <string name="security_warning_title" msgid="8028763016214366653">"ආරක්ෂක අවවාදය"</string>
+    <string name="security_warning_message" msgid="6003949088261602005">"පහත යෙදුම පර්යන්තය ආරම්භ කර පහත විධානය ක්‍රියාත්මක කිරීමට ඉල්ලා සිටී. ඔබ මූලාශ්‍රය විශ්වාස කරන්නේ නම් පමණක් අනුමත කරන්න."</string>
+    <string name="security_warning_command_header" msgid="6929633093534392231">"විධානය"</string>
+    <string name="security_warning_btn_run" msgid="6668894865709598289">"ධාවනය කරන්න"</string>
+    <string name="security_warning_unknown_app" msgid="4063186493437858316">"නොදන්නා යෙදුම"</string>
+    <string name="security_warning_deep_link" msgid="1432082905106184139">"ගැඹුරු සබැඳිය (වෙබ්)"</string>
+    <string name="security_warning_requesting_app" msgid="499376106729227731">"ඉල්ලීම් කරන යෙදුම:"</string>
+    <string name="security_warning_icon_desc" msgid="5352067315945224915">"අවවාදයයි"</string>
+    <string name="security_warning_copy_desc" msgid="2348426325523208441">"විධානය පිටපත් කරන්න"</string>
+    <string name="security_warning_install_trigger" msgid="2901143124289087596">"මෙය පර්යන්තය රූපය ස්ථාපනය කිරීම ද ක්‍රියාරම්භ කරයි."</string>
 </resources>

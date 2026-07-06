@@ -177,17 +177,17 @@
     <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"Ստանդարտ մուգ (կարգավորումների հավաքածու)"</string>
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"Ստանդարտ բաց (կարգավորումների հավաքածու)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"Ներմուծել տերմինալի թեմա"</string>
+    <!-- no translation found for settings_theming_import (5495741539643071147) -->
+    <skip />
     <string name="settings_font_title" msgid="4579744964004232627">"Տառատեսակ"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"Տառաչափ"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"Չափ"</string>
     <string name="settings_font_family_title" msgid="1649756910991514281">"Տառատեսակի ընտանիքը"</string>
     <string name="settings_font_family_default" msgid="1119292588010069454">"Կանխադրված"</string>
     <string name="settings_font_family_import" msgid="3883634207406886713">"Ներմուծել հատուկ տառատեսակ…"</string>
-    <!-- no translation found for settings_font_family_import_guide (3592123087192072844) -->
-    <skip />
+    <string name="settings_font_family_import_guide" msgid="3592123087192072844">"Աջակցվում են TTF, OTF, WOFF, WOFF2 ձևաչափերը (առավելագույնը՝ 15 ՄԲ)"</string>
     <string name="settings_font_family_dialog_title" msgid="8255760172423681075">"Ընտրեք տառատեսակների ընտանիքը"</string>
-    <!-- no translation found for settings_font_family_delete (2033492229340613454) -->
-    <skip />
+    <string name="settings_font_family_delete" msgid="2033492229340613454">"Ջնջել հատուկ տառատեսակը"</string>
     <string name="error_title" msgid="405150657301906598">"Հնարավոր չէ վերականգնել"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"Հաղորդել վրիպակը"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"Կարգավորումներ"</string>
@@ -239,24 +239,14 @@
     <string name="failed_to_grant_permission" msgid="950470332992930007">"Չհաջողվեց թույլտվություն տրամադրել <xliff:g id="PATH">%1$s</xliff:g> պանակի համար․ պատճառը՝ <xliff:g id="REASON">%2$s</xliff:g>"</string>
     <string name="failed_to_unshare_folder" msgid="991303987501358128">"Չհաջողվեց չեղարկել <xliff:g id="PATH">%1$s</xliff:g> պանակի հասանելիությունը․ պատճառը՝ <xliff:g id="REASON">%2$s</xliff:g>"</string>
     <string name="internal_storage" msgid="6815599111644659319">"Ներքին հիշողություն"</string>
-    <!-- no translation found for security_warning_title (8028763016214366653) -->
-    <skip />
-    <!-- no translation found for security_warning_message (6003949088261602005) -->
-    <skip />
-    <!-- no translation found for security_warning_command_header (6929633093534392231) -->
-    <skip />
-    <!-- no translation found for security_warning_btn_run (6668894865709598289) -->
-    <skip />
-    <!-- no translation found for security_warning_unknown_app (4063186493437858316) -->
-    <skip />
-    <!-- no translation found for security_warning_deep_link (1432082905106184139) -->
-    <skip />
-    <!-- no translation found for security_warning_requesting_app (499376106729227731) -->
-    <skip />
-    <!-- no translation found for security_warning_icon_desc (5352067315945224915) -->
-    <skip />
-    <!-- no translation found for security_warning_copy_desc (2348426325523208441) -->
-    <skip />
-    <!-- no translation found for security_warning_install_trigger (2901143124289087596) -->
-    <skip />
+    <string name="security_warning_title" msgid="8028763016214366653">"Զգուշացում"</string>
+    <string name="security_warning_message" msgid="6003949088261602005">"Ստորև նշված հավելվածն հայցում է գործարկել տերմինալը և կատարել հետևյալ հրամանը։ Հաստատեք, միայն եթե վստահում եք աղբյուրին։"</string>
+    <string name="security_warning_command_header" msgid="6929633093534392231">"Հրամար"</string>
+    <string name="security_warning_btn_run" msgid="6668894865709598289">"Գործարկել"</string>
+    <string name="security_warning_unknown_app" msgid="4063186493437858316">"Անհայտ հավելված"</string>
+    <string name="security_warning_deep_link" msgid="1432082905106184139">"Բովանդակության հղում (վեբ)"</string>
+    <string name="security_warning_requesting_app" msgid="499376106729227731">"Հայցող հավելված՝"</string>
+    <string name="security_warning_icon_desc" msgid="5352067315945224915">"Նախազգուշացում"</string>
+    <string name="security_warning_copy_desc" msgid="2348426325523208441">"Պատճենել հրամանը"</string>
+    <string name="security_warning_install_trigger" msgid="2901143124289087596">"Տերմինալի պատկերի տեղադրումը նույնպես կգործարկվի։"</string>
 </resources>
