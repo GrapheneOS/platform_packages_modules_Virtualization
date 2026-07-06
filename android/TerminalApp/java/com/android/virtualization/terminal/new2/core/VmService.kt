@@ -221,7 +221,7 @@ class VmService : LifecycleService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_CANCEL_INSTALL -> Installer.cancelInstall()
-            ACTION_STOP_VM -> VmController.stop()
+            ACTION_STOP_VM -> VmController.stopInBackground()
             ACTION_TURN_OFF_KEEP_AWAKE -> {
                 val sharedPref =
                     getSharedPreferences(SettingsViewModel.PREFS_NAME, Context.MODE_PRIVATE)
