@@ -75,11 +75,9 @@ class GuestDocumentsProvider : DocumentsProvider() {
             return cursor
         }
         val rootTitle = ctx.getString(R.string.guest_documents_root_title)
-        val rootSummary = ctx.getString(R.string.guest_documents_root_summary)
 
         cursor.newRow().apply {
             add(DocumentsContract.Root.COLUMN_ROOT_ID, ROOT_ID)
-            add(DocumentsContract.Root.COLUMN_SUMMARY, rootSummary)
             add(DocumentsContract.Root.COLUMN_TITLE, rootTitle)
             add(DocumentsContract.Root.COLUMN_FLAGS, 0)
             add(DocumentsContract.Root.COLUMN_DOCUMENT_ID, ROOT_DOCUMENT_ID)
@@ -310,7 +308,6 @@ class GuestDocumentsProvider : DocumentsProvider() {
         private val DEFAULT_ROOT_PROJECTION =
             arrayOf(
                 DocumentsContract.Root.COLUMN_ROOT_ID,
-                DocumentsContract.Root.COLUMN_SUMMARY,
                 DocumentsContract.Root.COLUMN_TITLE,
                 DocumentsContract.Root.COLUMN_FLAGS,
                 DocumentsContract.Root.COLUMN_DOCUMENT_ID,
