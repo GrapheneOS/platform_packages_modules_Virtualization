@@ -96,10 +96,15 @@ pub extern "system" fn Java_com_android_virtualization_terminal_Application_keyE
 pub extern "system" fn Java_com_android_virtualization_terminal_Application_nativeEntry<'local>(
     mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
+    files_dir: JString<'local>,
 ) {
+    let files_dir_str: String = env
+        .with_env(|env| -> Result<String> { env.get_string(&files_dir).map(String::from) })
+        .resolve::<ThrowRuntimeExAndDefault>();
+
     // with_env() initialize JavaVM::singleton()
     env.with_env(|_env| -> Result<()> {
-        compositor_native_entry();
+        compositor_native_entry(files_dir_str);
         Ok(())
     })
     .resolve::<ThrowRuntimeExAndDefault>()
