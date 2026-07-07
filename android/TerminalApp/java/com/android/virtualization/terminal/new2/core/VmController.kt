@@ -354,6 +354,11 @@ object VmController {
                     // Convert rootfs disk into a sparse file for storage ballooning.
                     withContext(Dispatchers.IO) { truncateDiskIfNecessary(image) }
 
+                    if (_vmState.value != VmState.Starting) {
+                        Log.i(TAG, "VM start aborted before creation. State: ${_vmState.value}")
+                        return@launch
+                    }
+
                     if (image.hasBackup()) {
                         customImageConfigBuilder.addDisk(
                             VirtualMachineCustomImageConfig.Disk.RWDisk(image.backupFile.toString())
@@ -418,6 +423,19 @@ object VmController {
                         }
                         vmm.create(vmName, config)
                     }
+
+                if (_vmState.value != VmState.Starting) {
+                    Log.i(TAG, "VM start aborted after creation. State: ${_vmState.value}")
+                    withContext(Dispatchers.IO) {
+                        try {
+                            vmm.delete(vmName)
+                        } catch (e: VirtualMachineException) {
+                            /* ignore */
+                        }
+                    }
+                    return@launch
+                }
+
                 virtualMachine = vm
                 Logger.setup(context, vm, Executors.newFixedThreadPool(2))
 
@@ -620,35 +638,57 @@ object VmController {
             _vmState.value == VmState.Stopped
     }
 
-    fun stop() {
-        if (_vmState.value == VmState.Stopped || _vmState.value == VmState.Stopping) return
+    private fun cleanup(targetState: VmState) {
+        discoveryTimeoutJob?.cancel()
+        _guestAgentController.value?.stop()
+        unregisterUsbHotplugReceiver()
+        virtualMachine = null
+        _vmState.value = targetState
+    }
 
-        repositoryScope.launch {
-            if (_vmState.value == VmState.Stopped || _vmState.value == VmState.Stopping)
-                return@launch
+    suspend fun initiateStop() =
+        withContext(vmDispatcher) {
+            if (_vmState.value == VmState.Stopped || _vmState.value == VmState.Stopping) return@withContext
 
             _vmState.value = VmState.Stopping
             val vm = virtualMachine
-            if (vm != null) {
-                try {
-                    withContext(Dispatchers.IO) { vm.stop() }
-                } catch (e: VirtualMachineException) {
-                    Log.w(TAG, "Failed to stop VM, forcing stopped state", e)
-                    handleVmStopped(vm, VmState.Stopped)
-                }
-            } else {
-                _vmState.value = VmState.Stopped
+            if (vm == null || vm.status == VirtualMachine.STATUS_STOPPED) {
+                Log.i(TAG, "VM is not running (status: ${vm?.status ?: "null"}), skipping stop")
+                cleanup(VmState.Stopped)
+                return@withContext
+            }
+
+            try {
+                withContext(Dispatchers.IO) { vm.stop() }
+            } catch (e: VirtualMachineException) {
+                Log.w(TAG, "Failed to stop VM, forcing stopped state", e)
+                cleanup(VmState.Stopped)
             }
         }
+
+    suspend fun stop() =
+        withContext(vmDispatcher) {
+            if (_vmState.value == VmState.Stopped) return@withContext
+            if (_vmState.value == VmState.Stopping) {
+                waitForStop()
+                return@withContext
+            }
+
+            initiateStop()
+            waitForStop()
+        }
+
+    private suspend fun waitForStop() {
+        _vmState.first { it != VmState.Stopping }
+    }
+
+    fun stopInBackground() {
+        repositoryScope.launch { stop() }
     }
 
     internal fun handleVmStopped(vm: VirtualMachine, targetState: VmState) {
         if (vm == virtualMachine) {
-            discoveryTimeoutJob?.cancel()
-            _guestAgentController.value?.stop()
-            unregisterUsbHotplugReceiver()
-            virtualMachine = null
-            _vmState.value = targetState
+            cleanup(targetState)
         }
     }
 
