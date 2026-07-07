@@ -109,7 +109,7 @@ class GuestDocumentsProvider : DocumentsProvider() {
             add(DocumentsContract.Root.COLUMN_ROOT_ID, ROOT_ID)
             add(DocumentsContract.Root.COLUMN_SUMMARY, rootSummary)
             add(DocumentsContract.Root.COLUMN_TITLE, rootTitle)
-            add(DocumentsContract.Root.COLUMN_FLAGS, 0)
+            add(DocumentsContract.Root.COLUMN_FLAGS, DocumentsContract.Root.FLAG_SUPPORTS_CREATE)
             add(DocumentsContract.Root.COLUMN_DOCUMENT_ID, ROOT_DOCUMENT_ID)
             add(DocumentsContract.Root.COLUMN_ICON, R.drawable.ic_terminal)
         }
@@ -121,6 +121,10 @@ class GuestDocumentsProvider : DocumentsProvider() {
         val ctx = context ?: return cursor
         val id = documentId ?: ROOT_DOCUMENT_ID
 
+        val selfUri =
+            DocumentsContract.buildDocumentUri(Constants.GUEST_DOCUMENTS_PROVIDER_AUTHORITY, id)
+        cursor.setNotificationUri(ctx.contentResolver, selfUri)
+
         if (id == ROOT_DOCUMENT_ID) {
             val rootTitle = ctx.getString(R.string.guest_documents_root_title)
             cursor.newRow().apply {
@@ -130,7 +134,10 @@ class GuestDocumentsProvider : DocumentsProvider() {
                     DocumentsContract.Document.COLUMN_MIME_TYPE,
                     DocumentsContract.Document.MIME_TYPE_DIR,
                 )
-                add(DocumentsContract.Document.COLUMN_FLAGS, 0)
+                add(
+                    DocumentsContract.Document.COLUMN_FLAGS,
+                    DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE,
+                )
                 add(DocumentsContract.Document.COLUMN_SIZE, null)
                 add(DocumentsContract.Document.COLUMN_LAST_MODIFIED, 0L)
             }
@@ -159,7 +166,14 @@ class GuestDocumentsProvider : DocumentsProvider() {
                         getMimeType(file.name)
                     },
                 )
-                add(DocumentsContract.Document.COLUMN_FLAGS, 0)
+                add(
+                    DocumentsContract.Document.COLUMN_FLAGS,
+                    if (file.isDir) {
+                        DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE
+                    } else {
+                        DocumentsContract.Document.FLAG_SUPPORTS_WRITE
+                    },
+                )
                 add(DocumentsContract.Document.COLUMN_SIZE, if (file.isDir) null else file.size)
                 add(
                     DocumentsContract.Document.COLUMN_LAST_MODIFIED,
@@ -182,6 +196,12 @@ class GuestDocumentsProvider : DocumentsProvider() {
         val ctx = context ?: return cursor
 
         val parentId = parentDocumentId ?: ROOT_DOCUMENT_ID
+        val parentUri =
+            DocumentsContract.buildChildDocumentsUri(
+                Constants.GUEST_DOCUMENTS_PROVIDER_AUTHORITY,
+                parentId,
+            )
+        cursor.setNotificationUri(ctx.contentResolver, parentUri)
 
         val client = getSftpClient()
         if (client == null) {
@@ -211,7 +231,14 @@ class GuestDocumentsProvider : DocumentsProvider() {
                             getMimeType(file.name)
                         },
                     )
-                    add(DocumentsContract.Document.COLUMN_FLAGS, 0)
+                    add(
+                        DocumentsContract.Document.COLUMN_FLAGS,
+                        if (file.isDir) {
+                            DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE
+                        } else {
+                            DocumentsContract.Document.FLAG_SUPPORTS_WRITE
+                        },
+                    )
                     add(DocumentsContract.Document.COLUMN_SIZE, if (file.isDir) null else file.size)
                     add(
                         DocumentsContract.Document.COLUMN_LAST_MODIFIED,
@@ -231,8 +258,30 @@ class GuestDocumentsProvider : DocumentsProvider() {
         return cursor
     }
 
+    private fun isValidDisplayName(name: String): Boolean {
+        return name.isNotEmpty() &&
+            !name.contains('/') &&
+            !name.contains('\\') &&
+            name != "." &&
+            name != ".."
+    }
+
     private fun getCanonicalPath(documentId: String): String {
-        return if (documentId == ROOT_DOCUMENT_ID) HOME_DIR else documentId
+        if (documentId == ROOT_DOCUMENT_ID) {
+            return HOME_DIR
+        }
+        val isUnderHome = documentId == HOME_DIR || documentId.startsWith("$HOME_DIR/")
+        if (!isUnderHome) {
+            throw IllegalArgumentException("Invalid document ID")
+        }
+        val relative = documentId.substring(HOME_DIR.length)
+        val components = relative.split('/')
+        for (c in components) {
+            if (c.isNotEmpty() && !isValidDisplayName(c)) {
+                throw IllegalArgumentException("Invalid document ID")
+            }
+        }
+        return documentId
     }
 
     private fun getMimeType(filename: String): String {
@@ -582,6 +631,47 @@ class GuestDocumentsProvider : DocumentsProvider() {
             sharedTmpDir.setExecutable(true, true)
         }
         return sharedTmpDir
+    }
+
+    override fun createDocument(
+        parentDocumentId: String,
+        mimeType: String,
+        displayName: String,
+    ): String {
+        Log.d(TAG, "createDocument")
+        if (!isValidDisplayName(displayName)) {
+            throw IllegalArgumentException("Invalid display name")
+        }
+
+        val ctx = context ?: throw FileNotFoundException("Context is null")
+        val client =
+            getSftpClient()
+                ?: throw FileNotFoundException(ctx.getString(R.string.guest_documents_unavailable))
+
+        val parentPath = getCanonicalPath(parentDocumentId)
+        val newPath = File(parentPath, displayName).path
+
+        try {
+            if (mimeType == DocumentsContract.Document.MIME_TYPE_DIR) {
+                client.createDirectory(newPath)
+            } else {
+                client.createFile(newPath)
+            }
+            val parentUri =
+                DocumentsContract.buildChildDocumentsUri(
+                    Constants.GUEST_DOCUMENTS_PROVIDER_AUTHORITY,
+                    parentDocumentId,
+                )
+            ctx.contentResolver.notifyChange(parentUri, null)
+            return newPath
+        } catch (e: SecurityException) {
+            throw e
+        } catch (e: IllegalArgumentException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to create document: " + e.javaClass.simpleName)
+            throw FileNotFoundException("Failed to create document: " + e.javaClass.simpleName)
+        }
     }
 
     companion object {

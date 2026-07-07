@@ -183,6 +183,22 @@ class SftpClient(pfd: ParcelFileDescriptor, token: String) : AutoCloseable {
         }
     }
 
+    @Throws(IOException::class)
+    fun createDirectory(path: String) {
+        closeLock.readLock().withLock {
+            val ptr = getNativePtrOrThrow()
+            nativeCreateDirectory(ptr, path)
+        }
+    }
+
+    @Throws(IOException::class)
+    fun createFile(path: String) {
+        closeLock.readLock().withLock {
+            val ptr = getNativePtrOrThrow()
+            nativeCreateFile(ptr, path)
+        }
+    }
+
     private fun getNativePtrOrThrow(): Long {
         val ptr = nativePtr.get()
         if (ptr == 0L) {
@@ -200,6 +216,10 @@ class SftpClient(pfd: ParcelFileDescriptor, token: String) : AutoCloseable {
     private external fun nativeWriteFile(ptr: Long, path: String, fd: Int, transferId: Long)
 
     private external fun nativeCancelTransfer(ptr: Long, transferId: Long)
+
+    private external fun nativeCreateDirectory(ptr: Long, path: String)
+
+    private external fun nativeCreateFile(ptr: Long, path: String)
 
     companion object {
         private const val TAG = "SftpClient"

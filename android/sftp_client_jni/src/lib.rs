@@ -329,6 +329,25 @@ fn handle_jni_result(
     }
 }
 
+fn handle_void_result(env: &mut JNIEnv<'_>, result: Result<(), SftpClientError>, op_name: &str) {
+    if let Err(e) = result {
+        match e {
+            SftpClientError::Security(msg) => {
+                log::error!("Failed to {}: Security exception", op_name);
+                let _ = env.throw_new("java/lang/SecurityException", msg);
+            }
+            SftpClientError::Timeout(msg) => {
+                log::error!("Failed to {}: Timeout", op_name);
+                throw_io_exception(env, msg);
+            }
+            SftpClientError::Sftp(_) => {
+                log::error!("Failed to {}: SFTP error", op_name);
+                throw_io_exception(env, format!("Failed to {}", op_name));
+            }
+        }
+    }
+}
+
 fn init_logger() {
     android_logger::init_once(
         android_logger::Config::default()
@@ -505,6 +524,37 @@ async fn canonicalize_and_validate_path(
         return Err(SftpClientError::Security("Path traversal attempt detected".to_string()));
     }
     Ok(canonical)
+}
+
+async fn canonicalize_and_validate_parent_path(
+    fs: &mut openssh_sftp_client::fs::Fs,
+    path_str: &str,
+) -> Result<std::path::PathBuf, SftpClientError> {
+    let path = std::path::Path::new(path_str);
+    let parent = path
+        .parent()
+        .ok_or_else(|| SftpClientError::Security("Invalid path: no parent".to_string()))?;
+    let file_name = path
+        .file_name()
+        .ok_or_else(|| SftpClientError::Security("Invalid path: no file name".to_string()))?;
+    let file_name_str = file_name
+        .to_str()
+        .ok_or_else(|| SftpClientError::Security("Invalid path encoding".to_string()))?;
+
+    if file_name_str == "."
+        || file_name_str == ".."
+        || file_name_str.contains('/')
+        || file_name_str.contains('\\')
+    {
+        return Err(SftpClientError::Security("Invalid file name component".to_string()));
+    }
+
+    let parent_str = parent
+        .to_str()
+        .ok_or_else(|| SftpClientError::Security("Invalid parent path encoding".to_string()))?;
+    let canonical_parent = canonicalize_and_validate_path(fs, parent_str).await?;
+
+    Ok(canonical_parent.join(file_name))
 }
 /// Lists the contents of the directory at the given path, returning a serialized FileInfoList
 /// FlatBuffer byte array.
@@ -738,4 +788,67 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
     if let Some(tx) = transfers.remove(&(transfer_id as u64)) {
         let _ = tx.send(());
     }
+}
+
+/// Creates a directory at the given path.
+///
+/// # Safety
+/// * `ptr` must be a valid, non-null pointer pointing to an initialized `SftpState` that is valid
+///   for reads.
+#[no_mangle]
+pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativeCreateDirectory(
+    mut env: JNIEnv,
+    _this: JObject,
+    ptr: jlong,
+    path: JString,
+) {
+    let (state, path_str, runtime) = match setup_jni_context(&mut env, ptr, &path) {
+        Some(ctx) => ctx,
+        None => return,
+    };
+
+    let result = runtime.block_on(async {
+        tokio::time::timeout(SFTP_OP_TIMEOUT, async {
+            let mut fs = state.sftp.fs();
+            let canonical = canonicalize_and_validate_parent_path(&mut fs, &path_str).await?;
+            fs.create_dir(canonical).await.map_err(SftpClientError::from)
+        })
+        .await
+        .map_err(|_| SftpClientError::Timeout("Timeout creating directory".to_string()))
+        .and_then(|res| res)
+    });
+
+    handle_void_result(&mut env, result, "create directory");
+}
+
+/// Creates (or truncates) a file at the given path.
+///
+/// # Safety
+/// * `ptr` must be a valid, non-null pointer pointing to an initialized `SftpState` that is valid
+///   for reads.
+#[no_mangle]
+pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativeCreateFile(
+    mut env: JNIEnv,
+    _this: JObject,
+    ptr: jlong,
+    path: JString,
+) {
+    let (state, path_str, runtime) = match setup_jni_context(&mut env, ptr, &path) {
+        Some(ctx) => ctx,
+        None => return,
+    };
+
+    let result = runtime.block_on(async {
+        tokio::time::timeout(SFTP_OP_TIMEOUT, async {
+            let mut fs = state.sftp.fs();
+            let canonical = canonicalize_and_validate_parent_path(&mut fs, &path_str).await?;
+            let _file = state.sftp.create(canonical).await?;
+            Ok::<(), SftpClientError>(())
+        })
+        .await
+        .map_err(|_| SftpClientError::Timeout("Timeout creating file".to_string()))
+        .and_then(|res| res)
+    });
+
+    handle_void_result(&mut env, result, "create file");
 }
