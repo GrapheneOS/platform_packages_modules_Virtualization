@@ -277,14 +277,8 @@ class GuestDocumentsProvider : DocumentsProvider() {
         return if (isRead && !isWrite) {
             readFile(resolvedPath, client, signal)
         } else if (isWrite) {
-            // STRICT INVARIANT: Reject other write modes ("w", "rw", "wa") to prevent
-            // silent remote truncation data corruption as sftp.create always truncates.
-            if (mode != "wt") {
-                throw IllegalArgumentException(
-                    "Unsupported write mode: $mode. Only write-truncate ('wt') is supported."
-                )
-            }
-            writeFile(resolvedPath, mode, client)
+            // Support all write modes (w, wt, wa, rw, rwt)
+            writeFile(resolvedPath, mode, client, signal)
         } else {
             throw IllegalArgumentException("Invalid mode: $mode")
         }
@@ -374,11 +368,11 @@ class GuestDocumentsProvider : DocumentsProvider() {
         while (true) {
             signal?.throwIfCanceled()
             val job = activeWrites[resolvedPath] ?: break
-            Log.i(TAG, "Waiting for active write to complete before reading")
+            Log.i(TAG, "Waiting for active write to complete before opening file")
             runBlocking {
                 val currentJob = coroutineContext[Job]!!
                 signal?.setOnCancelListener {
-                    currentJob.cancel(CancellationException("Read cancelled by signal"))
+                    currentJob.cancel(CancellationException("Wait cancelled by signal"))
                 }
                 try {
                     val completed =
@@ -387,11 +381,14 @@ class GuestDocumentsProvider : DocumentsProvider() {
                             true
                         }
                     if (completed == null) {
-                        Log.e(TAG, "Timed out waiting for active write to complete; aborting read")
+                        Log.e(
+                            TAG,
+                            "Timed out waiting for active write to complete; aborting request",
+                        )
                         throw FileNotFoundException("Timeout waiting for active write to complete")
                     }
                 } catch (e: CancellationException) {
-                    throw OperationCanceledException("Read aborted by caller")
+                    throw OperationCanceledException("Wait aborted by caller")
                 } finally {
                     signal?.setOnCancelListener(null)
                 }
@@ -418,41 +415,35 @@ class GuestDocumentsProvider : DocumentsProvider() {
         resolvedPath: String,
         mode: String,
         client: SftpClient,
+        signal: CancellationSignal?,
     ): ParcelFileDescriptor {
+        // Synchronize with any active writes to prevent overlapping write conflicts
+        waitForActiveWrite(resolvedPath, signal)
+
         val ctx = context ?: throw FileNotFoundException("Context is unavailable")
         val tmpFile = createTmpFile(ctx, WRITE_TMP_FILE_PREFIX)
 
         var success = false
         try {
             val flags = ParcelFileDescriptor.parseMode(mode)
+            val isTruncate = (flags and ParcelFileDescriptor.MODE_TRUNCATE) != 0
+
+            // Pre-populate the temp file if this is a non-truncating write-back
+            if (!isTruncate) {
+                prepopulateTmpFile(client, resolvedPath, tmpFile, signal)
+            }
+
             val handler = Handler(Looper.getMainLooper())
-
-            val listener =
-                ParcelFileDescriptor.OnCloseListener { e ->
-                    if (e != null) {
-                        Log.e(
-                            TAG,
-                            "File closed with error; aborting write: " + e.javaClass.simpleName,
-                        )
-                        providerScope.launch(Dispatchers.IO) {
-                            if (!tmpFile.delete()) {
-                                Log.w(TAG, "Failed to delete tmp file on abort")
-                            }
-                        }
-                        return@OnCloseListener
-                    }
-
-                    val previousJob = activeWrites[resolvedPath]
-                    val job = writeFileAsync(resolvedPath, tmpFile, client, previousJob)
-                    activeWrites[resolvedPath] = job
-                    job.start()
-                }
+            val listener = createWriteOnCloseListener(resolvedPath, tmpFile, client)
 
             val pfd = ParcelFileDescriptor.open(tmpFile, flags, handler, listener)
             success = true
             return pfd
         } catch (e: Exception) {
             Log.e(TAG, "Failed to open document for write: " + e.javaClass.simpleName)
+            if (e is OperationCanceledException || e is SecurityException) {
+                throw e
+            }
             throw FileNotFoundException(
                 "Failed to open document for write: " + e.javaClass.simpleName
             )
@@ -460,6 +451,54 @@ class GuestDocumentsProvider : DocumentsProvider() {
             if (!success) {
                 tmpFile.delete()
             }
+        }
+    }
+
+    /** Downloads the remote file to the local cache if it exists on the VM. */
+    private fun prepopulateTmpFile(
+        client: SftpClient,
+        resolvedPath: String,
+        tmpFile: File,
+        signal: CancellationSignal?,
+    ) {
+        signal?.throwIfCanceled()
+        // client.stat returns null if the file is not found (NoSuchFile).
+        // Other errors (e.g. connection lost) throw IOException and must propagate.
+        val exists = client.stat(resolvedPath) != null
+        signal?.throwIfCanceled()
+
+        if (exists) {
+            Log.d(TAG, "Pre-populating write cache for non-truncating mode")
+            saveTmpVmFile(client, resolvedPath, tmpFile, signal)
+        }
+    }
+
+    /**
+     * Creates an OnCloseListener that triggers the background upload when the writing app closes
+     * the descriptor.
+     */
+    private fun createWriteOnCloseListener(
+        resolvedPath: String,
+        tmpFile: File,
+        client: SftpClient,
+    ): ParcelFileDescriptor.OnCloseListener {
+        return ParcelFileDescriptor.OnCloseListener { e ->
+            if (e != null) {
+                Log.e(TAG, "File closed with error; aborting write: " + e.javaClass.simpleName)
+                providerScope.launch(Dispatchers.IO) {
+                    if (!tmpFile.delete()) {
+                        Log.w(TAG, "Failed to delete tmp file on abort")
+                    }
+                }
+                return@OnCloseListener
+            }
+
+            val previousJob = activeWrites[resolvedPath]
+            // Since tempFile is fully pre-populated, we always overwrite (truncate)
+            // the remote file on upload.
+            val job = writeFileAsync(resolvedPath, tmpFile, client, previousJob)
+            activeWrites[resolvedPath] = job
+            job.start()
         }
     }
 
