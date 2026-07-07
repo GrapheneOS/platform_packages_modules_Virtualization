@@ -120,6 +120,7 @@ impl Compositor {
         event_loop: &mut EventLoop<CallloopData>,
         display: Display<Compositor>,
         comm_channel: Channel<CompositorThreadMessage>,
+        files_dir: String,
     ) -> Self {
         let display_hnd = display.handle();
 
@@ -177,12 +178,10 @@ impl Compositor {
         // long term, but it should work for now. search order appears to be:
         // XDG_CONFIG_HOME, $HOME/.config/xkb, $XKB_CONFIG_EXTRA_PATH, XKB_CONFIG_ROOT, then
         // data dir of xkeyboard-config package
+        let xkb_config_root = format!("{}/xkb", files_dir);
         // SAFETY: Setting environment variable for xkb config.
         unsafe {
-            set_var(
-                "XKB_CONFIG_ROOT",
-                "/data/user/0/com.android.virtualization.terminal/files/xkb",
-            );
+            set_var("XKB_CONFIG_ROOT", &xkb_config_root);
         }
 
         // Add keyboard and pointer
@@ -200,10 +199,10 @@ impl Compositor {
         // here: This function is not MT-safe (this variable should be set an upper level)
         // SAFETY: Setting environment variable for Wayland socket runtime directory.
         unsafe {
-            set_var("XDG_RUNTIME_DIR", "/data/user/0/com.android.virtualization.terminal/files");
+            set_var("XDG_RUNTIME_DIR", &files_dir);
         }
 
-        let socket_dir = "/data/user/0/com.android.virtualization.terminal/files";
+        let socket_dir = &files_dir;
         let socket_name_str = "wayland-0";
         let socket_path = std::path::Path::new(socket_dir).join(socket_name_str);
         // Remove existing socket file if it exists to avoid bind errors
@@ -885,7 +884,7 @@ impl Compositor {
     }
 }
 
-pub fn compositor_entry() -> Sender<CompositorThreadMessage> {
+pub fn compositor_entry(files_dir: String) -> Sender<CompositorThreadMessage> {
     let display: Display<Compositor> = Display::new().unwrap();
     let display_handle = display.handle();
     let (sender, channel) = channel::<CompositorThreadMessage>();
@@ -896,7 +895,7 @@ pub fn compositor_entry() -> Sender<CompositorThreadMessage> {
     std::thread::spawn(move || {
         let mut event_loop: EventLoop<CallloopData> = EventLoop::try_new().unwrap();
 
-        let state = Compositor::new(&mut event_loop, display, channel);
+        let state = Compositor::new(&mut event_loop, display, channel, files_dir);
         let mut data =
             CallloopData { compositor: state.into(), display_handle, sender: sender.clone() };
 

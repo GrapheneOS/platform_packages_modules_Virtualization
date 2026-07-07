@@ -50,14 +50,14 @@ fn install_panic_hook() {
 }
 
 /// Entry point for the compositor native code.
-pub fn compositor_native_entry() {
+pub fn compositor_native_entry(files_dir: String) {
     android_logger::init_once(Config::default().with_max_level(LevelFilter::Debug));
     install_panic_hook();
     log::info!("Here's native compositor code running!");
 
     // Start the compositor thread and retrieve a Sender used as
     // an rx for the compositor side.
-    let compositor_sender = compositor_entry();
+    let compositor_sender = compositor_entry(files_dir);
     let mut event_loop: EventLoop<WlHostApplication> = EventLoop::try_new().unwrap();
     let handle = event_loop.handle();
     let mut host_app: WlHostApplication =
