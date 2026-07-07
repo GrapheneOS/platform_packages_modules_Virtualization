@@ -37,6 +37,7 @@ use tokio::net::UnixStream;
 use tokio::runtime::Runtime;
 
 const SFTP_OP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+const GUEST_HOME_DIR: &str = "/home/droid";
 
 const TOKIO_WORKER_THREADS: usize = 4;
 const FLATBUFFER_DEFAULT_CAPACITY: usize = 1024;
@@ -519,7 +520,7 @@ async fn canonicalize_and_validate_path(
     path: &str,
 ) -> Result<std::path::PathBuf, SftpClientError> {
     let canonical = fs.canonicalize(path).await?;
-    let home_dir = std::path::Path::new("/home/droid");
+    let home_dir = std::path::Path::new(GUEST_HOME_DIR);
     if !canonical.starts_with(home_dir) {
         return Err(SftpClientError::Security("Path traversal attempt detected".to_string()));
     }
@@ -651,10 +652,14 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
             let sftp = &state.sftp;
             let mut fs = sftp.fs();
 
-            // Resolve and validate the path using our helper
-            let canonical = canonicalize_and_validate_path(&mut fs, &path_str).await?;
+            // Resolve and validate the parent path to avoid following symlinks
+            let canonical = if path_str == GUEST_HOME_DIR {
+                canonicalize_and_validate_path(&mut fs, &path_str).await?
+            } else {
+                canonicalize_and_validate_parent_path(&mut fs, &path_str).await?
+            };
 
-            let metadata = fs.metadata(canonical).await?;
+            let metadata = fs.symlink_metadata(canonical).await?;
             let size = metadata.len().unwrap_or(0);
             let is_dir = metadata.file_type().map(|t| t.is_dir()).unwrap_or(false);
             let last_modified = metadata.modified().map(|t| t.into_raw() as u64).unwrap_or(0);
@@ -851,4 +856,77 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
     });
 
     handle_void_result(&mut env, result, "create file");
+}
+
+async fn validate_remove_path(
+    fs: &mut openssh_sftp_client::fs::Fs,
+    path_str: &str,
+) -> Result<std::path::PathBuf, SftpClientError> {
+    if path_str == GUEST_HOME_DIR {
+        return Err(SftpClientError::Security("Cannot remove home directory".to_string()));
+    }
+    let canonical = canonicalize_and_validate_parent_path(fs, path_str).await?;
+    Ok(canonical)
+}
+
+/// Removes a directory at the given path.
+///
+/// # Safety
+/// * `ptr` must be a valid, non-null pointer pointing to an initialized `SftpState` that is valid
+///   for reads.
+#[no_mangle]
+pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativeRemoveDirectory(
+    mut env: JNIEnv,
+    _this: JObject,
+    ptr: jlong,
+    path: JString,
+) {
+    let (state, path_str, runtime) = match setup_jni_context(&mut env, ptr, &path) {
+        Some(ctx) => ctx,
+        None => return,
+    };
+
+    let result = runtime.block_on(async {
+        tokio::time::timeout(SFTP_OP_TIMEOUT, async {
+            let mut fs = state.sftp.fs();
+            let canonical = validate_remove_path(&mut fs, &path_str).await?;
+            fs.remove_dir(canonical).await.map_err(SftpClientError::from)
+        })
+        .await
+        .map_err(|_| SftpClientError::Timeout("Timeout removing directory".to_string()))
+        .and_then(|res| res)
+    });
+
+    handle_void_result(&mut env, result, "remove directory");
+}
+
+/// Removes a file at the given path.
+///
+/// # Safety
+/// * `ptr` must be a valid, non-null pointer pointing to an initialized `SftpState` that is valid
+///   for reads.
+#[no_mangle]
+pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativeRemoveFile(
+    mut env: JNIEnv,
+    _this: JObject,
+    ptr: jlong,
+    path: JString,
+) {
+    let (state, path_str, runtime) = match setup_jni_context(&mut env, ptr, &path) {
+        Some(ctx) => ctx,
+        None => return,
+    };
+
+    let result = runtime.block_on(async {
+        tokio::time::timeout(SFTP_OP_TIMEOUT, async {
+            let mut fs = state.sftp.fs();
+            let canonical = validate_remove_path(&mut fs, &path_str).await?;
+            fs.remove_file(canonical).await.map_err(SftpClientError::from)
+        })
+        .await
+        .map_err(|_| SftpClientError::Timeout("Timeout removing file".to_string()))
+        .and_then(|res| res)
+    });
+
+    handle_void_result(&mut env, result, "remove file");
 }
