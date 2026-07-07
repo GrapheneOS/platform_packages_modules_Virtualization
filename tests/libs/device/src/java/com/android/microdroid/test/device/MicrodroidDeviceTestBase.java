@@ -340,7 +340,7 @@ public abstract class MicrodroidDeviceTestBase {
                 Log.w(TAG, "Failed to delete VM " + name, e);
             }
         }
-        if (Build.VERSION.SDK_INT >= 36) {
+        if (Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) {
             vmm.testOnlyClearCache();
         }
     }
