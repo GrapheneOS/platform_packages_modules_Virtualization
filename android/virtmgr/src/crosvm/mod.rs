@@ -40,7 +40,7 @@ use nix::{
     sys::epoll::{Epoll, EpollCreateFlags, EpollEvent, EpollFlags, EpollTimeout},
     sys::eventfd::EventFd,
     sys::wait::{Id, WaitPidFlag, WaitStatus, waitid},
-    unistd::{Pid, Uid, User},
+    unistd::{Pid, Uid, User, dup},
 };
 use psi_rs::{PsiResource, PsiStallType, init_psi_monitor, parse_psi_line, register_psi_monitor};
 use rpcbinder::{RpcServer, RpcSession};
@@ -1302,13 +1302,7 @@ impl VmInstance {
         // crosvm's validate_raw_fd rejects FDs with FD_CLOEXEC set (binder ParcelFileDescriptor
         // sets it). We must call libc::dup(2) which clears the CLOEXEC flag on the duplicated
         // FD, allowing the validation inside crosvm to pass.
-        // SAFETY: raw_fd is valid and dup(2) has no side effects other than allocating a new FD.
-        let dup_fd = unsafe { libc::dup(raw_fd) };
-        if dup_fd < 0 {
-            bail!("dup({raw_fd}) failed: {}", std::io::Error::last_os_error());
-        }
-        // SAFETY: dup_fd is successfully allocated and we wrap it to own the resource.
-        let owned_dup = unsafe { OwnedFd::from_raw_fd(dup_fd) };
+        let owned_dup = dup(device_fd).map_err(|e| anyhow!("dup({raw_fd}) failed: {e}"))?;
         let dev_path = PathBuf::from(format!("/proc/self/fd/{}", owned_dup.as_raw_fd()));
         info!(
             "attach_usb_device_fd: socket={} dev_path={} (orig fd={raw_fd})",
