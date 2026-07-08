@@ -51,7 +51,7 @@ public class TrustyVmBenchmarks {
     private static final long GUEST_VM_OFFSET = 0x400000L;
 
     @Test
-    public void memoryStats() throws Exception {
+    public void benchmarkVmBootAndMemory() throws Exception {
         TrustyVmLauncherConfig config = TrustyVmLauncherConfig.SECURITY_VM;
         File kernelFile = new File(config.kernelPath);
         assertWithMessage(config.kernelPath + " file does not exist")
@@ -67,11 +67,14 @@ public class TrustyVmBenchmarks {
         List<Double> dirtyPvmfwValues = new ArrayList<>();
         List<Double> dirtyVmmValues = new ArrayList<>();
         List<Double> dirtyVirtMgrValues = new ArrayList<>();
+        List<Double> bootTimeValues = new ArrayList<>();
 
         for (int iter = 0; iter < ITERATIONS; iter++) {
-            boolean booted =
+            long bootTime =
                     TrustyJni.bootVm(config.kernelPath, config.rpcServiceConfigPath, config.vmName);
-            assertWithMessage(config.vmName + " failed to boot").that(booted).isTrue();
+            assertWithMessage(config.vmName + " failed to boot with boot time " + bootTime)
+                    .that(bootTime)
+                    .isAtLeast(0L);
             Log.d(TAG, config.vmName + " started successfully");
 
             double[] stats;
@@ -87,6 +90,7 @@ public class TrustyVmBenchmarks {
             dirtyGuestVmValues.add(stats[3]);
             dirtyVmmValues.add(stats[4]);
             dirtyVirtMgrValues.add(stats[5]);
+            bootTimeValues.add(Double.valueOf(bootTime));
         }
 
         double medianRss = calculateMedian(rssValues);
@@ -95,6 +99,7 @@ public class TrustyVmBenchmarks {
         double medianDirtyGuestVm = calculateMedian(dirtyGuestVmValues);
         double medianDirtyVmm = calculateMedian(dirtyVmmValues);
         double medianDirtyVirtMgr = calculateMedian(dirtyVirtMgrValues);
+        double medianBootTime = calculateMedian(bootTimeValues);
 
         Bundle status = new Bundle();
         status.putDouble(config.vmName + "/memory/rss_mb", medianRss);
@@ -103,6 +108,11 @@ public class TrustyVmBenchmarks {
         status.putDouble(config.vmName + "/memory/guest_vm_dirty_mb", medianDirtyGuestVm);
         status.putDouble(config.vmName + "/memory/vmm_dirty_mb", medianDirtyVmm);
         status.putDouble(config.vmName + "/memory/virtmgr_dirty_mb", medianDirtyVirtMgr);
+
+        if (medianBootTime > 0) {
+            status.putDouble(
+                    config.vmName + "/boot_time/rpc_binder_startup_latency_ms", medianBootTime);
+        }
 
         getInstrumentation().sendStatus(0, status);
     }

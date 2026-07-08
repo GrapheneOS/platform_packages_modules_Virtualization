@@ -31,9 +31,10 @@ class TrustyJni {
      * @param trustyKernelImage path where trusty kernel image is located.
      * @param rpcServiceConfig path where rpc service configs are present.
      * @param vmName name of vm.
-     * @return true if vm boots up
+     * @return positive value denoting time taken(in ms) for vm to be up, 0 if vm boots up with no
+     *     rpc binder registration, -1 if vm fails to boot
      */
-    public static native boolean bootVm(
+    public static native long bootVm(
             String trustyKernelImage, String rpcServiceConfig, String vmName);
 
     /**
