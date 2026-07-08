@@ -624,9 +624,9 @@ class GuestDocumentsProvider : DocumentsProvider() {
                 ?: throw FileNotFoundException(ctx.getString(R.string.guest_documents_unavailable))
 
         val parentPath = getCanonicalPath(parentDocumentId)
-        val newPath = File(parentPath, displayName).path
 
         try {
+            val newPath = buildUniquePath(client, parentPath, displayName)
             if (mimeType == DocumentsContract.Document.MIME_TYPE_DIR) {
                 client.createDirectory(newPath)
             } else {
@@ -704,6 +704,13 @@ class GuestDocumentsProvider : DocumentsProvider() {
             throw SecurityException("Cannot rename the home directory")
         }
 
+        // Abort if there are active write sessions on the file or its children
+        val hasActiveSession =
+            activeWriteSessions.keys.any { path -> path == oldPath || path.startsWith("$oldPath/") }
+        if (hasActiveSession) {
+            throw IllegalStateException("File or directory is currently open for writing")
+        }
+
         val oldFile = File(oldPath)
         val parentPath = oldFile.parent ?: throw FileNotFoundException("No parent directory")
         val newPath = File(parentPath, displayName).path
@@ -727,6 +734,18 @@ class GuestDocumentsProvider : DocumentsProvider() {
         }
     }
 
+    /** Resolves the target path for a move operation and awaits any active writes to complete. */
+    private fun resolveDestinationPathAndAwaitActiveWrites(
+        sourcePath: String,
+        targetParentDocumentId: String,
+    ): String {
+        val targetParentPath = getCanonicalPath(targetParentDocumentId)
+        val displayName = File(sourcePath).name
+        val targetPath = File(targetParentPath, displayName).path
+        waitForActiveWritesForPath(targetPath)
+        return targetPath
+    }
+
     override fun moveDocument(
         sourceDocumentId: String,
         sourceParentDocumentId: String,
@@ -743,9 +762,17 @@ class GuestDocumentsProvider : DocumentsProvider() {
             throw SecurityException("Cannot move the home directory")
         }
 
-        val targetParentPath = getCanonicalPath(targetParentDocumentId)
-        val sourceDisplayName = File(sourcePath).name
-        val targetPath = File(targetParentPath, sourceDisplayName).path
+        // Abort if there are active write sessions on the file or its children
+        val hasActiveSession =
+            activeWriteSessions.keys.any { path ->
+                path == sourcePath || path.startsWith("$sourcePath/")
+            }
+        if (hasActiveSession) {
+            throw IllegalStateException("File or directory is currently open for writing")
+        }
+
+        val targetPath =
+            resolveDestinationPathAndAwaitActiveWrites(sourcePath, targetParentDocumentId)
 
         if (sourcePath == targetPath) {
             return targetPath
@@ -768,6 +795,59 @@ class GuestDocumentsProvider : DocumentsProvider() {
         } catch (e: Exception) {
             Log.e(TAG, "Failed to move document: " + e.javaClass.simpleName)
             throw FileNotFoundException("Failed to move document: " + e.javaClass.simpleName)
+        }
+    }
+
+    private fun buildUniquePath(
+        client: SftpClient,
+        parentPath: String,
+        displayName: String,
+    ): String {
+        var name = displayName
+        var ext = ""
+        val lastDot = displayName.lastIndexOf('.')
+        if (lastDot > 0) {
+            name = displayName.substring(0, lastDot)
+            ext = displayName.substring(lastDot)
+        }
+
+        var suffix = 0
+        while (true) {
+            val candidateName = if (suffix == 0) displayName else "$name ($suffix)$ext"
+            val candidatePath = File(parentPath, candidateName).path
+            val hasActiveWrite = activeWrites.containsKey(candidatePath)
+            val hasActiveSession = activeWriteSessions.containsKey(candidatePath)
+            if (!hasActiveWrite && !hasActiveSession && client.stat(candidatePath) == null) {
+                return candidatePath
+            }
+            suffix++
+        }
+    }
+
+    override fun copyDocument(sourceDocumentId: String, targetParentDocumentId: String): String {
+        Log.d(TAG, "copyDocument")
+        val ctx = context ?: throw FileNotFoundException("Context is null")
+        val client =
+            getSftpClient()
+                ?: throw FileNotFoundException(ctx.getString(R.string.guest_documents_unavailable))
+
+        val sourcePath = getCanonicalPath(sourceDocumentId)
+        val targetParentPath = getCanonicalPath(targetParentDocumentId)
+        val displayName = File(sourcePath).name
+        // Wait for active writes on source to ensure consistency
+        waitForActiveWritesForPath(sourcePath)
+
+        try {
+            val targetPath = buildUniquePath(client, targetParentPath, displayName)
+            client.copyFile(sourcePath, targetPath)
+            notifyChildDocumentsChange(ctx, targetParentDocumentId)
+            notifyDocumentChange(ctx, targetPath)
+            return targetPath
+        } catch (e: SecurityException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to copy document: " + e.javaClass.simpleName)
+            throw FileNotFoundException("Failed to copy document: " + e.message)
         }
     }
 
@@ -816,7 +896,7 @@ class GuestDocumentsProvider : DocumentsProvider() {
 
         runBlocking {
             val completed =
-                withTimeoutOrNull(METADATA_WRITE_COMPLETION_WAIT_TIMEOUT_MS) {
+                withTimeoutOrNull(WRITE_COMPLETION_WAIT_TIMEOUT_MS) {
                     jobsToJoin.forEach { it.join() }
                     true
                 }
@@ -850,7 +930,8 @@ class GuestDocumentsProvider : DocumentsProvider() {
                 DocumentsContract.Document.FLAG_SUPPORTS_WRITE or
                     DocumentsContract.Document.FLAG_SUPPORTS_DELETE or
                     DocumentsContract.Document.FLAG_SUPPORTS_RENAME or
-                    DocumentsContract.Document.FLAG_SUPPORTS_MOVE
+                    DocumentsContract.Document.FLAG_SUPPORTS_MOVE or
+                    DocumentsContract.Document.FLAG_SUPPORTS_COPY
             },
         )
 
@@ -889,7 +970,6 @@ class GuestDocumentsProvider : DocumentsProvider() {
         private const val ROOT_DOCUMENT_ID = "root"
         private const val HOME_DIR = "/home/droid"
         private const val WRITE_COMPLETION_WAIT_TIMEOUT_MS = 15_000L
-        private const val METADATA_WRITE_COMPLETION_WAIT_TIMEOUT_MS = 5_000L
         private const val DELETE_COMPLETION_WAIT_TIMEOUT_MS = 2_000L
         private const val SHARED_TMP_DIR_NAME = "shared_tmp"
         private const val WRITE_TMP_FILE_PREFIX = "write_"

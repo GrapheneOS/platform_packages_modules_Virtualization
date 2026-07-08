@@ -62,6 +62,7 @@ struct SftpState {
 #[derive(Debug)]
 enum SftpClientError {
     Sftp(openssh_sftp_client::Error),
+    Io(std::io::Error),
     Security(String),
     Timeout(String),
 }
@@ -70,6 +71,7 @@ impl std::fmt::Display for SftpClientError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             SftpClientError::Sftp(e) => write!(f, "SFTP error: {}", e),
+            SftpClientError::Io(e) => write!(f, "IO error: {}", e),
             SftpClientError::Security(msg) => write!(f, "SecurityException: {}", msg),
             SftpClientError::Timeout(msg) => write!(f, "Timeout: {}", msg),
         }
@@ -81,6 +83,12 @@ impl std::error::Error for SftpClientError {}
 impl From<openssh_sftp_client::Error> for SftpClientError {
     fn from(e: openssh_sftp_client::Error) -> Self {
         SftpClientError::Sftp(e)
+    }
+}
+
+impl From<std::io::Error> for SftpClientError {
+    fn from(e: std::io::Error) -> Self {
+        SftpClientError::Io(e)
     }
 }
 
@@ -259,6 +267,16 @@ fn execute_copy<R, W>(
     }
 }
 
+fn parse_jstring(env: &mut JNIEnv<'_>, jstr: &JString<'_>, err_msg: &str) -> Option<String> {
+    match env.get_string(jstr) {
+        Ok(s) => Some(s.into()),
+        Err(e) => {
+            throw_io_exception(env, format!("{}: {:?}", err_msg, e));
+            None
+        }
+    }
+}
+
 /// Helper to extract the native state, path string, and Tokio runtime.
 ///
 /// # Safety
@@ -280,17 +298,36 @@ fn setup_jni_context(
     // (complying with the function's safety preconditions).
     let state = unsafe { &*raw };
 
-    let path_str: String = match env.get_string(path) {
-        Ok(s) => s.into(),
-        Err(e) => {
-            throw_io_exception(env, format!("Invalid path string: {:?}", e));
-            return None;
-        }
-    };
+    let path_str = parse_jstring(env, path, "Invalid path string")?;
 
     let runtime = get_runtime();
 
     Some((state, path_str, runtime))
+}
+
+fn throw_jni_exception(env: &mut JNIEnv<'_>, err: SftpClientError, op_name: &str) {
+    match &err {
+        SftpClientError::Security(_) => {
+            log::error!("Failed to {}: Security exception", op_name)
+        }
+        SftpClientError::Timeout(_) => log::error!("Failed to {}: Timeout", op_name),
+        SftpClientError::Io(_) => log::error!("Failed to {}: IO error", op_name),
+        SftpClientError::Sftp(_) => log::error!("Failed to {}: SFTP error", op_name),
+    }
+    match err {
+        SftpClientError::Security(msg) => {
+            let _ = env.throw_new("java/lang/SecurityException", msg);
+        }
+        SftpClientError::Timeout(msg) => {
+            throw_io_exception(env, msg);
+        }
+        SftpClientError::Io(e) => {
+            throw_io_exception(env, e.to_string());
+        }
+        SftpClientError::Sftp(e) => {
+            throw_io_exception(env, format!("Failed to {}: {}", op_name, e));
+        }
+    }
 }
 
 fn handle_jni_result(
@@ -307,24 +344,7 @@ fn handle_jni_result(
             }
         },
         Err(e) => {
-            match &e {
-                SftpClientError::Security(_) => {
-                    log::error!("Failed to {}: Security exception", op_name)
-                }
-                SftpClientError::Timeout(_) => log::error!("Failed to {}: Timeout", op_name),
-                SftpClientError::Sftp(_) => log::error!("Failed to {}: SFTP error", op_name),
-            }
-            match e {
-                SftpClientError::Security(msg) => {
-                    let _ = env.throw_new("java/lang/SecurityException", msg);
-                }
-                SftpClientError::Timeout(msg) => {
-                    throw_io_exception(env, msg);
-                }
-                _ => {
-                    throw_io_exception(env, format!("Failed to {}", op_name));
-                }
-            }
+            throw_jni_exception(env, e, op_name);
             std::ptr::null_mut()
         }
     }
@@ -332,20 +352,7 @@ fn handle_jni_result(
 
 fn handle_void_result(env: &mut JNIEnv<'_>, result: Result<(), SftpClientError>, op_name: &str) {
     if let Err(e) = result {
-        match e {
-            SftpClientError::Security(msg) => {
-                log::error!("Failed to {}: Security exception", op_name);
-                let _ = env.throw_new("java/lang/SecurityException", msg);
-            }
-            SftpClientError::Timeout(msg) => {
-                log::error!("Failed to {}: Timeout", op_name);
-                throw_io_exception(env, msg);
-            }
-            SftpClientError::Sftp(_) => {
-                log::error!("Failed to {}: SFTP error", op_name);
-                throw_io_exception(env, format!("Failed to {}", op_name));
-            }
-        }
+        throw_jni_exception(env, e, op_name);
     }
 }
 
@@ -950,12 +957,9 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
         None => return,
     };
 
-    let new_path_str: String = match env.get_string(&new_path) {
-        Ok(s) => s.into(),
-        Err(_) => {
-            throw_io_exception(&mut env, "Failed to parse new path string".to_string());
-            return;
-        }
+    let new_path_str = match parse_jstring(&mut env, &new_path, "Failed to parse new path string") {
+        Some(s) => s,
+        None => return,
     };
 
     let result = runtime.block_on(async {
@@ -973,4 +977,69 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
     });
 
     handle_void_result(&mut env, result, "rename");
+}
+
+/// Copies a file from `source_path` to `target_path` on the guest VM.
+///
+/// # Safety
+/// * `ptr` must be a valid, non-null pointer pointing to an initialized `SftpState` that is valid
+///   for reads.
+/// * `source_path` and `target_path` must be valid, non-null Java `JString` objects.
+#[no_mangle]
+pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativeCopyFile(
+    mut env: JNIEnv,
+    _this: JObject,
+    ptr: jlong,
+    source_path: JString,
+    target_path: JString,
+) {
+    let (state, src_path_str, runtime) = match setup_jni_context(&mut env, ptr, &source_path) {
+        Some(ctx) => ctx,
+        None => return,
+    };
+
+    let dst_path_str =
+        match parse_jstring(&mut env, &target_path, "Failed to parse target path string") {
+            Some(s) => s,
+            None => return,
+        };
+
+    let result = runtime.block_on(async {
+        let mut fs = state.sftp.fs();
+
+        // 1. Initialization/Metadata phase: Open files with a strict 5s timeout
+        let (mut src_file, mut dst_file) =
+            tokio::time::timeout(SFTP_OP_TIMEOUT, async {
+                let src_canonical = canonicalize_and_validate_path(&mut fs, &src_path_str).await?;
+                let dst_canonical =
+                    canonicalize_and_validate_parent_path(&mut fs, &dst_path_str).await?;
+                let src_file = state.sftp.open(src_canonical).await?;
+                let dst_file = state.sftp.create(dst_canonical).await?;
+                Ok::<
+                    (openssh_sftp_client::file::File, openssh_sftp_client::file::File),
+                    SftpClientError,
+                >((src_file, dst_file))
+            })
+            .await
+            .map_err(|_| SftpClientError::Timeout("Timeout opening files for copy".to_string()))
+            .and_then(|res| res)?;
+
+        // 2. Data transfer phase: No absolute timeout to support arbitrary file sizes.
+        if state.sftp.support_copy() {
+            log::info!("Executing server-side copy");
+            src_file.copy_all_to(&mut dst_file).await.map_err(SftpClientError::from)
+        } else {
+            log::info!("Server-side copy unsupported; falling back to streaming in JNI");
+            let src_compat = openssh_sftp_client::file::TokioCompatFile::new(src_file);
+            let dst_compat = openssh_sftp_client::file::TokioCompatFile::new(dst_file);
+            tokio::pin!(src_compat);
+            tokio::pin!(dst_compat);
+            tokio::io::copy(&mut src_compat, &mut dst_compat)
+                .await
+                .map(|_| ())
+                .map_err(SftpClientError::from)
+        }
+    });
+
+    handle_void_result(&mut env, result, "copy file");
 }
