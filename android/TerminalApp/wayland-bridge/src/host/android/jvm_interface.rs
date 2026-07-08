@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 use jni::errors::{Error, Result, ThrowRuntimeExAndDefault};
-use jni::objects::{JClass, JString};
-use jni::sys::{jint, jlong, jobject};
+use jni::objects::{JClass, JObject, JString};
+use jni::sys::{jint, jlong};
 use jni::{Env, EnvUnowned, JavaVM};
 use std::os::fd::IntoRawFd;
 
@@ -33,22 +33,25 @@ where
     JavaVM::singleton().expect("JavaVM hasn't been initialized").with_local_frame(10, func)
 }
 
+/// JNI entry point for handling motion events from Android.
+///
+/// # Safety
+///
+/// The caller must ensure that:
+/// - `env` is a valid JNI environment pointer.
+/// - `java_motion_event` is a valid Java `MotionEvent` object.
 #[unsafe(no_mangle)]
-#[allow(clippy::not_unsafe_ptr_arg_deref)]
 pub extern "system" fn Java_com_android_virtualization_terminal_Application_motionEventHandler<
     'local,
 >(
     mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
     app_activity_id: jlong,
-    java_motion_event: jobject,
+    java_motion_event: JObject<'local>,
 ) {
     env.with_env(|env| -> Result<()> {
-        // SAFETY: The JNIEnv and java_motion_event are valid pointers passed from Java.
-        let ndk_motion_event = unsafe {
-            crate::ffi::events::MotionEvent::from_java(env.get_raw() as *mut _, java_motion_event)
-                .unwrap()
-        };
+        let ndk_motion_event =
+            crate::ffi::events::MotionEvent::from_java(env, &java_motion_event).unwrap();
 
         if let Some(event) = handle_android_motion_event(&ndk_motion_event, app_activity_id as u64)
         {
@@ -64,24 +67,26 @@ pub extern "system" fn Java_com_android_virtualization_terminal_Application_moti
     .resolve::<ThrowRuntimeExAndDefault>();
 }
 
+/// JNI entry point for handling key events from Android.
+///
+/// # Safety
+///
+/// The caller must ensure that:
+/// - `env` is a valid JNI environment pointer.
+/// - `java_key_event` is a valid Java `KeyEvent` object.
 #[unsafe(no_mangle)]
-#[allow(clippy::not_unsafe_ptr_arg_deref)]
 pub extern "system" fn Java_com_android_virtualization_terminal_Application_keyEventHandler<
     'local,
 >(
     mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
     app_activity_id: jlong,
-    java_key_event: jobject,
+    java_key_event: JObject<'local>,
 ) {
     log::trace!("rust: KeyEvent received from Android, handling");
 
     env.with_env(|env| -> Result<()> {
-        // SAFETY: The JNIEnv and java_key_event are valid pointers passed from Java.
-        let ndk_key_event = unsafe {
-            crate::ffi::events::KeyEvent::from_java(env.get_raw() as *mut _, java_key_event)
-                .unwrap()
-        };
+        let ndk_key_event = crate::ffi::events::KeyEvent::from_java(env, &java_key_event).unwrap();
         if let Some(event) = handle_android_key_event(&ndk_key_event, app_activity_id as u64) {
             log::info!("activity_id: {}, keyevent: {:?}", app_activity_id, event);
             android_event_send(event);
@@ -110,25 +115,26 @@ pub extern "system" fn Java_com_android_virtualization_terminal_Application_nati
     .resolve::<ThrowRuntimeExAndDefault>()
 }
 
+/// JNI entry point when a Wayland surface is created.
+///
+/// # Safety
+///
+/// The caller must ensure that:
+/// - `env` is a valid JNI environment pointer.
+/// - `surface` is a valid Java `Surface` object.
 #[unsafe(no_mangle)]
-#[allow(clippy::not_unsafe_ptr_arg_deref)]
 pub extern "system" fn Java_com_android_virtualization_terminal_Application_waylandSurfaceCreated<
     'local,
 >(
     mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
     app_activity_id: jlong,
-    surface: jobject, // android.view.Surface
+    surface: JObject<'local>, // android.view.Surface
 ) {
     log::trace!("rust: waylandSurfaceCreated!");
 
     env.with_env(|env| -> Result<()> {
-        if let Some(surface) =
-            // SAFETY: The JNIEnv and surface are valid pointers passed from Java.
-            unsafe {
-                crate::ffi::windows::Surface::from_java(env.get_raw() as *mut _, surface)
-            }
-        {
+        if let Some(surface) = crate::ffi::windows::Surface::from_java(env, &surface) {
             android_event_send(AndroidEvent::Surface(SurfaceEvent::Created {
                 app_activity_id: app_activity_id as u64,
                 surface,

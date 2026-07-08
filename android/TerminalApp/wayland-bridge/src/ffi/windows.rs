@@ -15,6 +15,8 @@
 use android_rs::{
     ANativeWindow, ANativeWindow_acquire, ANativeWindow_fromSurface, ANativeWindow_release,
 };
+use jni::Env;
+use jni::objects::JObject;
 use std::ptr::NonNull;
 
 #[derive(Debug)]
@@ -23,9 +25,17 @@ pub struct Surface {
 }
 
 impl Surface {
-    pub unsafe fn from_java(env: *mut jni::sys::JNIEnv, obj: jni::sys::jobject) -> Option<Self> {
-        // SAFETY: A valid pointer is passed from Java, and verified by AMotionEvent_fromJava
-        let surface = unsafe { ANativeWindow_fromSurface(env as *mut _, obj as *mut _) };
+    /// Creates a `Surface` from a Java `Surface` object.
+    ///
+    /// # Safety
+    ///
+    /// The caller must ensure that:
+    /// - `env` is a valid JNI environment pointer.
+    /// - `obj` is a valid Java `Surface` object reference (or null, which returns `None`).
+    /// - The function is called from a thread that is attached to the JVM.
+    pub fn from_java(env: &Env<'_>, obj: &JObject<'_>) -> Option<Self> {
+        // SAFETY: The JNIEnv and JObject are safe wrappers guaranteeing validity of the pointers.
+        let surface = unsafe { ANativeWindow_fromSurface(env.get_raw(), obj.as_raw()) };
         NonNull::new(surface as *mut _).map(|surface| Self { surface })
     }
 

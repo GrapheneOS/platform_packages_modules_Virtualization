@@ -54,12 +54,9 @@ impl HostRenderer {
         }
 
         // Record the draw, a single instance
-
-        {
-            builder
-                .draw(self.vb_unit_square.len().try_into()?, 1, 0, 0)
-                .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
-        }
+        builder
+            .draw(self.vb_unit_square.len().try_into()?, 1, 0, 0)
+            .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
 
         // Acquire the surface dependencies IF requested
         // Usually this will be the case, except when the toplevel surface is being drawn

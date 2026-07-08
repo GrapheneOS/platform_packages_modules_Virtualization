@@ -268,59 +268,62 @@ where
     ) -> bool {
         if !swapchain_list.is_empty() {
             swapchain_list.retain(|swapchain_poll| {
-                // SAFETY: acquire_next_image_raw is safe when swapchain and fence are valid.
-                unsafe {
-                    let swapchain_result = vulkano::swapchain::acquire_next_image_raw(
+                // SAFETY:
+                // - The fence is kept alive inside `swapchain_poll`, which is kept alive until it
+                //   is signaled (either retained in `swapchain_list` or moved to `fence_list`).
+                // - The swapchain is not replaced.
+                let swapchain_result = unsafe {
+                    vulkano::swapchain::acquire_next_image_raw(
                         &swapchain_poll.swapchain(),
                         Some(Duration::from_secs(0)),
                         None,
                         Some(swapchain_poll.fence().as_ref()),
-                    );
-                    match swapchain_result {
-                        Ok(acquired_image) => {
-                            let image_index = acquired_image.image_index;
-                            log::trace!(
-                                "Image acquired: index={}, suboptimal={}",
-                                acquired_image.image_index,
-                                acquired_image.suboptimal
-                            );
-                            // Now that we have acquired a new image from the swapchain, move it to
-                            // the fence list so it can be polled for actual release
-                            fence_list.push_back(WlHostFencePoll::from_swapchain_poll(
-                                swapchain_poll,
-                                image_index,
-                            ));
+                    )
+                };
+                match swapchain_result {
+                    Ok(acquired_image) => {
+                        let image_index = acquired_image.image_index;
+                        log::trace!(
+                            "Image acquired: index={}, suboptimal={}",
+                            acquired_image.image_index,
+                            acquired_image.suboptimal
+                        );
+                        // Now that we have acquired a new image from the swapchain, move it to
+                        // the fence list so it can be polled for actual release
+                        fence_list.push_back(WlHostFencePoll::from_swapchain_poll(
+                            swapchain_poll,
+                            image_index,
+                        ));
 
-                            // An intermediate notification can be sent here (where we have acquired
-                            // a new image, but the associated fence has
-                            // not been signaled). However, I am not entirely sure how useful that
-                            // notification would be.
-                            false
-                        }
-                        Err(err) => {
-                            let err_completion = WlHostFenceCompletion::SwapchainImageReleased(
-                                u32::MAX,
-                                swapchain_poll.surface_id(),
-                            );
-                            match err {
-                                vulkano::swapchain::AcquireError::OutOfDate => {
-                                    log::error!("swapchain out of date!");
-                                    false
-                                }
-                                vulkano::swapchain::AcquireError::Timeout => {
-                                    if swapchain_poll.has_timed_out() {
-                                        log::error!("Swapchain time out!");
-                                        // If we have timed out, we need to send an error as well
-                                        self.proxy.completion(err_completion);
-                                        return false;
-                                    }
-                                    true
-                                }
-                                _ => {
-                                    log::error!("Unknown error from swapchain poll pass {}", err);
+                        // An intermediate notification can be sent here (where we have acquired
+                        // a new image, but the associated fence has
+                        // not been signaled). However, I am not entirely sure how useful that
+                        // notification would be.
+                        false
+                    }
+                    Err(err) => {
+                        let err_completion = WlHostFenceCompletion::SwapchainImageReleased(
+                            u32::MAX,
+                            swapchain_poll.surface_id(),
+                        );
+                        match err {
+                            vulkano::swapchain::AcquireError::OutOfDate => {
+                                log::error!("swapchain out of date!");
+                                false
+                            }
+                            vulkano::swapchain::AcquireError::Timeout => {
+                                if swapchain_poll.has_timed_out() {
+                                    log::error!("Swapchain time out!");
+                                    // If we have timed out, we need to send an error as well
                                     self.proxy.completion(err_completion);
-                                    false
+                                    return false;
                                 }
+                                true
+                            }
+                            _ => {
+                                log::error!("Unknown error from swapchain poll pass {}", err);
+                                self.proxy.completion(err_completion);
+                                false
                             }
                         }
                     }
