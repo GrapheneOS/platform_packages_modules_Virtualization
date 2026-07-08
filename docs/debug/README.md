@@ -13,7 +13,7 @@ Therefore, the debugable mode should never be used in production.
 
 ## Enable debugging
 
-The following sections describe the two ways debugging can be enabled.
+The following sections describe the three ways debugging can be enabled.
 
 ### Debug level
 
@@ -106,6 +106,23 @@ As a reference, in Pixel phones, debug policy is loaded as below:
 
 [apply_debug_policy]: https://cs.android.com/android/platform/superproject/main/+/main:packages/modules/Virtualization/pvmfw/src/fdt.rs;drc=0d52747770baa14d44c0779b5505095b4251f2e9;l=790
 [read_debug_policy]: https://cs.android.com/android/platform/superproject/main/+/main:packages/modules/Virtualization/microdroid_manager/src/main.rs;drc=65c9f1f0eee4375535f2025584646a0dbb0ea25c;l=834
+
+### Alternative for Device Manufacturers (OEMs)
+
+As discussed, debugging protected VMs in-field is extremely difficult by design. While debug policy
+is a viable option, it is not always available or applicable to all users. For instance, the debug
+policy is only effective when the bootloader is unlocked. Furthermore, provisioning the debug policy
+onto a device requires user consent.
+
+For some device manufacturers (OEMs), these constraints might be impractical. In such scenarios,
+OEMs may consider modifying AVF, provided these modifications do not cause compliance test failures.
+
+One potential approach is to introduce a manufacturer-custom permission (a highly protected one,
+such as a signature-protected permission). A protected VM created by an app holding this permission
+could override the default AVF implementation to enable specific logs (kernel logs, logcat logs, or
+both). Since this permission can only be granted to pre-installed manufacturer apps, compliance
+tests will not be able to acquire this permission. Consequently, this behavioral change should not
+result in compliance test failures.
 
 ## Debugging features
 

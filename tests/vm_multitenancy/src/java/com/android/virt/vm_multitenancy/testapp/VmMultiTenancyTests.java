@@ -34,7 +34,6 @@ import com.android.virt.vm_attestation.testservice.IAttestationService.Attestati
 import com.android.virt.vm_attestation.testservice.IAttestationService.SigningResult;
 
 import org.junit.After;
-import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Ignore;
 import org.junit.Test;
@@ -997,11 +996,7 @@ public class VmMultiTenancyTests extends MicrodroidDeviceTestBase {
         // rollback_index:1
         uninstallApp(RELAXED_ROLLBACK_PROTECTION_SCHEME_TEST_PACKAGE_NAME);
 
-        try {
-            getVirtualMachineManager().testOnlyClearCache();
-        } catch (NoSuchMethodError e) {
-            Assume.assumeNoException("testOnlyClearCache is not available on this APEX module", e);
-        }
+        getVirtualMachineManager().testOnlyClearCache();
 
         installApp("MicrodroidTestHelperAppRelaxedRollbackProtection_V6.apk", "-d");
 
