@@ -215,6 +215,14 @@ class SftpClient(pfd: ParcelFileDescriptor, token: String) : AutoCloseable {
         }
     }
 
+    @Throws(IOException::class)
+    fun rename(oldPath: String, newPath: String) {
+        closeLock.readLock().withLock {
+            val ptr = getNativePtrOrThrow()
+            nativeRename(ptr, oldPath, newPath)
+        }
+    }
+
     private fun getNativePtrOrThrow(): Long {
         val ptr = nativePtr.get()
         if (ptr == 0L) {
@@ -240,6 +248,8 @@ class SftpClient(pfd: ParcelFileDescriptor, token: String) : AutoCloseable {
     private external fun nativeRemoveDirectory(ptr: Long, path: String)
 
     private external fun nativeRemoveFile(ptr: Long, path: String)
+
+    private external fun nativeRename(ptr: Long, oldPath: String, newPath: String)
 
     companion object {
         private const val TAG = "SftpClient"

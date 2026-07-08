@@ -930,3 +930,47 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
 
     handle_void_result(&mut env, result, "remove file");
 }
+
+/// Renames a file or directory from `old_path` to `new_path` on the guest VM.
+///
+/// # Safety
+/// * `ptr` must be a valid, non-null pointer pointing to an initialized `SftpState` that is valid
+///   for reads.
+/// * `old_path` and `new_path` must be valid, non-null Java `JString` objects.
+#[no_mangle]
+pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativeRename(
+    mut env: JNIEnv,
+    _this: JObject,
+    ptr: jlong,
+    old_path: JString,
+    new_path: JString,
+) {
+    let (state, old_path_str, runtime) = match setup_jni_context(&mut env, ptr, &old_path) {
+        Some(ctx) => ctx,
+        None => return,
+    };
+
+    let new_path_str: String = match env.get_string(&new_path) {
+        Ok(s) => s.into(),
+        Err(_) => {
+            throw_io_exception(&mut env, "Failed to parse new path string".to_string());
+            return;
+        }
+    };
+
+    let result = runtime.block_on(async {
+        tokio::time::timeout(SFTP_OP_TIMEOUT, async {
+            let mut fs = state.sftp.fs();
+            let old_canonical =
+                canonicalize_and_validate_parent_path(&mut fs, &old_path_str).await?;
+            let new_canonical =
+                canonicalize_and_validate_parent_path(&mut fs, &new_path_str).await?;
+            fs.rename(old_canonical, new_canonical).await.map_err(SftpClientError::from)
+        })
+        .await
+        .map_err(|_| SftpClientError::Timeout("Timeout renaming file".to_string()))
+        .and_then(|res| res)
+    });
+
+    handle_void_result(&mut env, result, "rename");
+}

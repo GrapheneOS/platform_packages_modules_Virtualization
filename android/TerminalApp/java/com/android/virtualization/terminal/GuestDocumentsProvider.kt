@@ -632,12 +632,7 @@ class GuestDocumentsProvider : DocumentsProvider() {
             } else {
                 client.createFile(newPath)
             }
-            val parentUri =
-                DocumentsContract.buildChildDocumentsUri(
-                    Constants.GUEST_DOCUMENTS_PROVIDER_AUTHORITY,
-                    parentDocumentId,
-                )
-            ctx.contentResolver.notifyChange(parentUri, null)
+            notifyChildDocumentsChange(ctx, parentDocumentId)
             return newPath
         } catch (e: SecurityException) {
             throw e
@@ -682,28 +677,97 @@ class GuestDocumentsProvider : DocumentsProvider() {
 
             deleteDocumentRecursive(client, resolvedPath, file.isDir)
 
-            // Notify parent folder directory listing
             val parentPath = File(resolvedPath).parent ?: HOME_DIR
-            val parentDocId = if (parentPath == HOME_DIR) ROOT_DOCUMENT_ID else parentPath
-            val parentUri =
-                DocumentsContract.buildChildDocumentsUri(
-                    Constants.GUEST_DOCUMENTS_PROVIDER_AUTHORITY,
-                    parentDocId,
-                )
-            ctx.contentResolver.notifyChange(parentUri, null)
-
-            // Notify own document URI
-            val documentUri =
-                DocumentsContract.buildDocumentUri(
-                    Constants.GUEST_DOCUMENTS_PROVIDER_AUTHORITY,
-                    resolvedPath,
-                )
-            ctx.contentResolver.notifyChange(documentUri, null)
+            notifyChildDocumentsChange(ctx, parentPath)
+            notifyDocumentChange(ctx, resolvedPath)
         } catch (e: SecurityException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Failed to delete document: " + e.javaClass.simpleName)
             throw FileNotFoundException("Failed to delete document: " + e.javaClass.simpleName)
+        }
+    }
+
+    override fun renameDocument(documentId: String, displayName: String): String {
+        Log.d(TAG, "renameDocument")
+        if (!isValidDisplayName(displayName)) {
+            throw IllegalArgumentException("Invalid display name")
+        }
+
+        val ctx = context ?: throw FileNotFoundException("Context is null")
+        val client =
+            getSftpClient()
+                ?: throw FileNotFoundException(ctx.getString(R.string.guest_documents_unavailable))
+
+        val oldPath = getCanonicalPath(documentId)
+        if (oldPath == HOME_DIR) {
+            throw SecurityException("Cannot rename the home directory")
+        }
+
+        val oldFile = File(oldPath)
+        val parentPath = oldFile.parent ?: throw FileNotFoundException("No parent directory")
+        val newPath = File(parentPath, displayName).path
+
+        // Wait for active writes to finish
+        waitForActiveWritesForPath(oldPath)
+
+        try {
+            client.rename(oldPath, newPath)
+
+            notifyChildDocumentsChange(ctx, parentPath)
+            notifyDocumentChange(ctx, oldPath)
+            notifyDocumentChange(ctx, newPath)
+
+            return newPath
+        } catch (e: SecurityException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to rename document: " + e.javaClass.simpleName)
+            throw FileNotFoundException("Failed to rename document: " + e.javaClass.simpleName)
+        }
+    }
+
+    override fun moveDocument(
+        sourceDocumentId: String,
+        sourceParentDocumentId: String,
+        targetParentDocumentId: String,
+    ): String {
+        Log.d(TAG, "moveDocument")
+        val ctx = context ?: throw FileNotFoundException("Context is null")
+        val client =
+            getSftpClient()
+                ?: throw FileNotFoundException(ctx.getString(R.string.guest_documents_unavailable))
+
+        val sourcePath = getCanonicalPath(sourceDocumentId)
+        if (sourcePath == HOME_DIR) {
+            throw SecurityException("Cannot move the home directory")
+        }
+
+        val targetParentPath = getCanonicalPath(targetParentDocumentId)
+        val sourceDisplayName = File(sourcePath).name
+        val targetPath = File(targetParentPath, sourceDisplayName).path
+
+        if (sourcePath == targetPath) {
+            return targetPath
+        }
+
+        // Wait for active writes to finish
+        waitForActiveWritesForPath(sourcePath)
+
+        try {
+            client.rename(sourcePath, targetPath)
+
+            notifyChildDocumentsChange(ctx, sourceParentDocumentId)
+            notifyChildDocumentsChange(ctx, targetParentDocumentId)
+            notifyDocumentChange(ctx, sourcePath)
+            notifyDocumentChange(ctx, targetPath)
+
+            return targetPath
+        } catch (e: SecurityException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to move document: " + e.javaClass.simpleName)
+            throw FileNotFoundException("Failed to move document: " + e.javaClass.simpleName)
         }
     }
 
@@ -741,6 +805,28 @@ class GuestDocumentsProvider : DocumentsProvider() {
         }
     }
 
+    private fun waitForActiveWritesForPath(resolvedPath: String) {
+        val jobsToJoin = mutableListOf<Job>()
+        for ((writePath, job) in activeWrites) {
+            if (writePath == resolvedPath || writePath.startsWith("$resolvedPath/")) {
+                jobsToJoin.add(job)
+            }
+        }
+        if (jobsToJoin.isEmpty()) return
+
+        runBlocking {
+            val completed =
+                withTimeoutOrNull(METADATA_WRITE_COMPLETION_WAIT_TIMEOUT_MS) {
+                    jobsToJoin.forEach { it.join() }
+                    true
+                }
+            if (completed == null) {
+                Log.e(TAG, "Timed out waiting for active writes to complete; aborting request")
+                throw FileNotFoundException("Timeout waiting for active writes to complete")
+            }
+        }
+    }
+
     private fun MatrixCursor.RowBuilder.populateFromFile(file: SftpFile, documentId: String) {
         add(DocumentsContract.Document.COLUMN_DOCUMENT_ID, documentId)
         add(DocumentsContract.Document.COLUMN_DISPLAY_NAME, file.name)
@@ -753,16 +839,42 @@ class GuestDocumentsProvider : DocumentsProvider() {
             if (file.isDir) {
                 var flags = DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE
                 if (documentId != HOME_DIR) {
-                    flags = flags or DocumentsContract.Document.FLAG_SUPPORTS_DELETE
+                    flags =
+                        flags or
+                            DocumentsContract.Document.FLAG_SUPPORTS_DELETE or
+                            DocumentsContract.Document.FLAG_SUPPORTS_RENAME or
+                            DocumentsContract.Document.FLAG_SUPPORTS_MOVE
                 }
                 flags
             } else {
                 DocumentsContract.Document.FLAG_SUPPORTS_WRITE or
-                    DocumentsContract.Document.FLAG_SUPPORTS_DELETE
+                    DocumentsContract.Document.FLAG_SUPPORTS_DELETE or
+                    DocumentsContract.Document.FLAG_SUPPORTS_RENAME or
+                    DocumentsContract.Document.FLAG_SUPPORTS_MOVE
             },
         )
+
         add(DocumentsContract.Document.COLUMN_SIZE, if (file.isDir) null else file.size)
         add(DocumentsContract.Document.COLUMN_LAST_MODIFIED, file.lastModified * MILLIS_PER_SECOND)
+    }
+
+    private fun notifyDocumentChange(ctx: Context, documentId: String) {
+        val uri =
+            DocumentsContract.buildDocumentUri(
+                Constants.GUEST_DOCUMENTS_PROVIDER_AUTHORITY,
+                documentId,
+            )
+        ctx.contentResolver.notifyChange(uri, null)
+    }
+
+    private fun notifyChildDocumentsChange(ctx: Context, parentDocOrPath: String) {
+        val parentDocId = if (parentDocOrPath == HOME_DIR) ROOT_DOCUMENT_ID else parentDocOrPath
+        val uri =
+            DocumentsContract.buildChildDocumentsUri(
+                Constants.GUEST_DOCUMENTS_PROVIDER_AUTHORITY,
+                parentDocId,
+            )
+        ctx.contentResolver.notifyChange(uri, null)
     }
 
     private fun removeWriteSession(resolvedPath: String, session: WriteSession) {
@@ -777,6 +889,7 @@ class GuestDocumentsProvider : DocumentsProvider() {
         private const val ROOT_DOCUMENT_ID = "root"
         private const val HOME_DIR = "/home/droid"
         private const val WRITE_COMPLETION_WAIT_TIMEOUT_MS = 15_000L
+        private const val METADATA_WRITE_COMPLETION_WAIT_TIMEOUT_MS = 5_000L
         private const val DELETE_COMPLETION_WAIT_TIMEOUT_MS = 2_000L
         private const val SHARED_TMP_DIR_NAME = "shared_tmp"
         private const val WRITE_TMP_FILE_PREFIX = "write_"
