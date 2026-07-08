@@ -231,12 +231,6 @@ pub fn compositor_native_entry(files_dir: String) {
         vk_poller_tx, // Transmit channel used to SEND requests to the poller
     );
 
-    // Create our fence poller thread (for Vulkan use)
-    std::thread::spawn(move || {
-        let mut poller = VkFencePoller::new(fence_poller_proxy);
-        poller.poll_entry();
-    });
-
     // Insert the Vulkan poll completion handler within the event loop
     handle
         .insert_source(vk_main_rx, |event, _a, app| {
@@ -256,6 +250,12 @@ pub fn compositor_native_entry(files_dir: String) {
             }
         })
         .unwrap();
+
+    // Create our fence poller thread (for Vulkan use) after epoll registration
+    std::thread::spawn(move || {
+        let mut poller = VkFencePoller::new(fence_poller_proxy);
+        poller.poll_entry();
+    });
 
     // COMPOSITOR interfacing messages
     let (compositor_to_host_tx, host_rx) = channel::channel();
