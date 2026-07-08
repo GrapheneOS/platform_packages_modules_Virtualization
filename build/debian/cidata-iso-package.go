@@ -91,7 +91,7 @@ func (c *cidataIsoPackage) DepsMutator(ctx android.BottomUpMutatorContext) {
 func (c *cidataIsoPackage) GenerateAndroidBuildActions(ctx android.ModuleContext) {
 	sboxDir := android.PathForModuleOut(ctx, "sbox")
 	sboxManifest := android.PathForModuleOut(ctx, "sbox.manifest")
-	packageDir := sboxDir.Join(ctx, "staging_dir")
+	packageDir := android.PathForModuleOutDir(ctx, "sbox", "staging_dir")
 	installDir := packageDir.Join(ctx, c.properties.Install_dir)
 	iso := sboxDir.Join(ctx, c.BaseModuleName()+".iso")
 
