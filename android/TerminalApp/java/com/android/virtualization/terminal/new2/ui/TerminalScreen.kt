@@ -154,7 +154,7 @@ fun TerminalTabBar(
     val currentActiveFg = if (isSettingsSelected) settingsTabFg else activeTabFg
 
     val isDesktopWindowingMode = WindowInsets.isCaptionBarVisible
-    val tabHeight = if (isDesktopWindowingMode) DESKTOP_TAB_HEIGHT else MOBILE_TAB_HEIGHT
+    val tabHeight = if (isDesktopWindowingMode) DESKTOP_TAB_HEIGHT_NORMAL else MOBILE_TAB_HEIGHT
 
     // Component B: Container wrapping Component A (tabs) and the Add Tab (+) button.
     // External modifier (weight(1f, fill=false)) is combined here.
@@ -564,7 +564,8 @@ fun TerminalTabBar(
                             Box(
                                 contentAlignment = Alignment.BottomStart,
                                 modifier =
-                                    Modifier.offset {
+                                    Modifier.align(Alignment.BottomStart)
+                                        .offset {
                                             val relativeX = dragPosition.x - tabBarBounds.left
                                             val halfTabWidthPx = (tabWidth / 2).toPx()
                                             // Ensure maxOffset is non-negative.
@@ -575,15 +576,26 @@ fun TerminalTabBar(
                                                 (relativeX - halfTabWidthPx).coerceIn(0f, maxOffset)
                                             IntOffset(offsetStyleX.toInt(), 0)
                                         }
+                                        .offset(
+                                            y =
+                                                if (isDesktopWindowingMode)
+                                                    -DESKTOP_TAB_EXTRA_HEIGHT
+                                                else 0.dp
+                                        )
                                         .width(tabWidth)
-                                        .height(tabHeight),
+                                        .height(
+                                            if (isDesktopWindowingMode) DESKTOP_TAB_HEIGHT
+                                            else MOBILE_TAB_HEIGHT
+                                        ),
                             ) {
                                 TerminalTab(
                                     tab = movingTab,
                                     selected = true,
                                     isMoving = true,
                                     tabWidth = tabWidth,
-                                    tabHeight = tabHeight,
+                                    tabHeight =
+                                        if (isDesktopWindowingMode) DESKTOP_TAB_HEIGHT
+                                        else MOBILE_TAB_HEIGHT,
                                     isMultiTab = currentTabs.size > 1,
                                     isLastTab = false,
                                     activeBg = currentActiveBg,
@@ -618,7 +630,13 @@ fun TerminalTabBar(
                 IconButton(
                     onClick = onAddTab,
                     modifier =
-                        Modifier.size(tabHeight)
+                        Modifier.offset(
+                                y = if (isDesktopWindowingMode) -DESKTOP_TAB_EXTRA_HEIGHT else 0.dp
+                            )
+                            .size(
+                                if (isDesktopWindowingMode) DESKTOP_TOOLBAR_BTN_SIZE
+                                else MOBILE_TOOLBAR_BTN_SIZE
+                            )
                             .background(tabBarBg, addButtonShape)
                             .clip(addButtonShape)
                             .systemGestureExclusion(),
@@ -707,18 +725,21 @@ private fun TerminalTab(
 
     // Non-selected tabs or the tab currently being dragged are visually slightly smaller
     // (reduced height and added bottom padding) to create a visual depth/elevation layer.
-    val isReducedSize = isMoving || !selected
+    val isReducedSize = !selected
+    val rowAlignment = if (isDesktopWindowingMode) Alignment.Top else Alignment.CenterVertically
+    val rowTopPadding = if (isDesktopWindowingMode) 7.dp else 2.dp
 
     val tabShape =
-        if (isReducedSize) {
-            RoundedCornerShape(8.dp)
-        } else {
-            RoundedCornerShape(
-                topStart = 12.dp,
-                topEnd = 12.dp,
-                bottomStart = 0.dp,
-                bottomEnd = 0.dp,
-            )
+        when {
+            isMoving -> RoundedCornerShape(12.dp)
+            selected ->
+                RoundedCornerShape(
+                    topStart = 12.dp,
+                    topEnd = 12.dp,
+                    bottomStart = 0.dp,
+                    bottomEnd = 0.dp,
+                )
+            else -> RoundedCornerShape(8.dp)
         }
 
     Tab(
@@ -729,7 +750,7 @@ private fun TerminalTab(
             modifier
                 .systemGestureExclusion()
                 .width(tabWidth)
-                .height(if (isReducedSize) tabHeight - 4.dp else tabHeight)
+                .height(tabHeight)
                 .padding(top = 0.dp, bottom = if (isReducedSize) 4.dp else 0.dp)
                 .onGloballyPositioned { coordinates ->
                     tabBounds = coordinates.boundsInWindow()
@@ -755,8 +776,10 @@ private fun TerminalTab(
             }
         }
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 2.dp),
+            verticalAlignment = rowAlignment,
+            modifier =
+                Modifier.fillMaxSize()
+                    .padding(start = 8.dp, end = 8.dp, top = rowTopPadding, bottom = 2.dp),
         ) {
             Text(
                 text = title,
@@ -767,6 +790,7 @@ private fun TerminalTab(
                 modifier =
                     Modifier.weight(1f)
                         .padding(horizontal = 4.dp, vertical = 2.dp)
+                        .offset(y = if (isDesktopWindowingMode) (-2).dp else 0.dp)
                         .graphicsLayer { alpha = 0.99f }
                         .drawWithContent {
                             drawContent()
