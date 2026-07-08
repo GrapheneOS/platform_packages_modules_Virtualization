@@ -284,7 +284,7 @@ fn parse_jstring(env: &mut JNIEnv<'_>, jstr: &JString<'_>, err_msg: &str) -> Opt
 ///   for reads.
 /// * The caller must ensure that the memory pointed to by `ptr` remains allocated and is not
 ///   concurrently freed (e.g., by a concurrent call to `nativeClose`) during this execution.
-fn setup_jni_context(
+unsafe fn setup_jni_context(
     env: &mut JNIEnv<'_>,
     ptr: jlong,
     path: &JString<'_>,
@@ -577,7 +577,9 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
     ptr: jlong,
     path: JString,
 ) -> jbyteArray {
-    let (state, path_str, runtime) = match setup_jni_context(&mut env, ptr, &path) {
+    // SAFETY: The caller guarantees `ptr` is a valid pointer to `SftpState` and that it
+    // remains valid for the duration of this call.
+    let (state, path_str, runtime) = match unsafe { setup_jni_context(&mut env, ptr, &path) } {
         Some(ctx) => ctx,
         None => return std::ptr::null_mut(),
     };
@@ -649,7 +651,9 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
     ptr: jlong,
     path: JString,
 ) -> jbyteArray {
-    let (state, path_str, runtime) = match setup_jni_context(&mut env, ptr, &path) {
+    // SAFETY: The caller guarantees `ptr` is a valid pointer to `SftpState` and that it
+    // remains valid for the duration of this call.
+    let (state, path_str, runtime) = match unsafe { setup_jni_context(&mut env, ptr, &path) } {
         Some(ctx) => ctx,
         None => return std::ptr::null_mut(),
     };
@@ -730,7 +734,9 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
         Some(file) => file,
         None => return,
     };
-    let (state, path_str, runtime) = match setup_jni_context(&mut env, ptr, &path) {
+    // SAFETY: The caller guarantees `ptr` is a valid pointer to `SftpState` and that it
+    // remains valid for the duration of this call.
+    let (state, path_str, runtime) = match unsafe { setup_jni_context(&mut env, ptr, &path) } {
         Some(ctx) => ctx,
         None => return,
     };
@@ -767,7 +773,9 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
         Some(file) => file,
         None => return,
     };
-    let (state, path_str, runtime) = match setup_jni_context(&mut env, ptr, &path) {
+    // SAFETY: The caller guarantees `ptr` is a valid pointer to `SftpState` and that it
+    // remains valid for the duration of this call.
+    let (state, path_str, runtime) = match unsafe { setup_jni_context(&mut env, ptr, &path) } {
         Some(ctx) => ctx,
         None => return,
     };
@@ -814,7 +822,9 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
     ptr: jlong,
     path: JString,
 ) {
-    let (state, path_str, runtime) = match setup_jni_context(&mut env, ptr, &path) {
+    // SAFETY: The caller guarantees `ptr` is a valid pointer to `SftpState` and that it
+    // remains valid for the duration of this call.
+    let (state, path_str, runtime) = match unsafe { setup_jni_context(&mut env, ptr, &path) } {
         Some(ctx) => ctx,
         None => return,
     };
@@ -845,7 +855,9 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
     ptr: jlong,
     path: JString,
 ) {
-    let (state, path_str, runtime) = match setup_jni_context(&mut env, ptr, &path) {
+    // SAFETY: The caller guarantees `ptr` is a valid pointer to `SftpState` and that it
+    // remains valid for the duration of this call.
+    let (state, path_str, runtime) = match unsafe { setup_jni_context(&mut env, ptr, &path) } {
         Some(ctx) => ctx,
         None => return,
     };
@@ -888,7 +900,9 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
     ptr: jlong,
     path: JString,
 ) {
-    let (state, path_str, runtime) = match setup_jni_context(&mut env, ptr, &path) {
+    // SAFETY: The caller guarantees `ptr` is a valid pointer to `SftpState` and that it
+    // remains valid for the duration of this call.
+    let (state, path_str, runtime) = match unsafe { setup_jni_context(&mut env, ptr, &path) } {
         Some(ctx) => ctx,
         None => return,
     };
@@ -919,7 +933,9 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
     ptr: jlong,
     path: JString,
 ) {
-    let (state, path_str, runtime) = match setup_jni_context(&mut env, ptr, &path) {
+    // SAFETY: The caller guarantees `ptr` is a valid pointer to `SftpState` and that it
+    // remains valid for the duration of this call.
+    let (state, path_str, runtime) = match unsafe { setup_jni_context(&mut env, ptr, &path) } {
         Some(ctx) => ctx,
         None => return,
     };
@@ -952,10 +968,13 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
     old_path: JString,
     new_path: JString,
 ) {
-    let (state, old_path_str, runtime) = match setup_jni_context(&mut env, ptr, &old_path) {
-        Some(ctx) => ctx,
-        None => return,
-    };
+    // SAFETY: The caller guarantees `ptr` is a valid pointer to `SftpState` and that it
+    // remains valid for the duration of this call.
+    let (state, old_path_str, runtime) =
+        match unsafe { setup_jni_context(&mut env, ptr, &old_path) } {
+            Some(ctx) => ctx,
+            None => return,
+        };
 
     let new_path_str = match parse_jstring(&mut env, &new_path, "Failed to parse new path string") {
         Some(s) => s,
@@ -993,10 +1012,13 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
     source_path: JString,
     target_path: JString,
 ) {
-    let (state, src_path_str, runtime) = match setup_jni_context(&mut env, ptr, &source_path) {
-        Some(ctx) => ctx,
-        None => return,
-    };
+    // SAFETY: The caller guarantees `ptr` is a valid pointer to `SftpState` and that it
+    // remains valid for the duration of this call.
+    let (state, src_path_str, runtime) =
+        match unsafe { setup_jni_context(&mut env, ptr, &source_path) } {
+            Some(ctx) => ctx,
+            None => return,
+        };
 
     let dst_path_str =
         match parse_jstring(&mut env, &target_path, "Failed to parse target path string") {
