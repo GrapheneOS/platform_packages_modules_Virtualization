@@ -177,17 +177,16 @@
     <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"गहरे रंग वाली स्टैंडर्ड थीम (प्रीसेट)"</string>
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"हल्के रंग वाली स्टैंडर्ड थीम (प्रीसेट)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"टर्मिनल थीम इंपोर्ट करें"</string>
-    <!-- no translation found for settings_theming_import (5495741539643071147) -->
-    <skip />
+    <string name="settings_theming_import" msgid="5495741539643071147">"अपनी पसंद की थीम इंपोर्ट करें"</string>
     <string name="settings_font_title" msgid="4579744964004232627">"फ़ॉन्ट"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"फ़ॉन्ट का साइज़"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"साइज़"</string>
     <string name="settings_font_family_title" msgid="1649756910991514281">"फ़ॉन्ट फ़ैमिली"</string>
     <string name="settings_font_family_default" msgid="1119292588010069454">"सिस्टम डिफ़ॉल्ट"</string>
     <string name="settings_font_family_import" msgid="3883634207406886713">"पसंद के मुताबिक फ़ॉन्ट इंपोर्ट करें..."</string>
-    <string name="settings_font_family_import_guide" msgid="3592123087192072844">"इसके साथ TTF, OTF, WOFF, WOFF2 फ़ॉर्मैट वाले फ़ॉन्ट काम करते हैं. इनका साइज़ 15 एमबी से ज़्यादा नहीं होना चाहिए"</string>
+    <string name="settings_font_family_import_guide" msgid="3592123087192072844">"इसके साथ TTF, OTF, WOFF, WOFF2 फ़ाइल फ़ॉर्मैट वाले फ़ॉन्ट काम करते हैं. इनका साइज़ 15 एमबी से ज़्यादा नहीं होना चाहिए"</string>
     <string name="settings_font_family_dialog_title" msgid="8255760172423681075">"फ़ॉन्ट फ़ैमिली चुनें"</string>
-    <string name="settings_font_family_delete" msgid="2033492229340613454">"पसंद के मुताबिक बनाया गया फ़ॉन्ट मिटाएं"</string>
+    <string name="settings_font_family_delete" msgid="2033492229340613454">"कस्टम फ़ॉन्ट मिटाएं"</string>
     <string name="error_title" msgid="405150657301906598">"ऐसी गड़बड़ी जिसकी वजह से डेटा वापस नहीं पाया जा सकता"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"गड़बड़ी की शिकायत करें"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"सेटिंग"</string>
@@ -227,7 +226,6 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"बंद करें"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"दोबारा न पूछें"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux वीएम"</string>
-    <string name="guest_documents_root_summary" msgid="1495081090290329316">"फ़ाइलें"</string>
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"फ़िलहाल, फ़ाइलें उपलब्ध नहीं हैं"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"शेयर किए गए फ़ोल्डर"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"गेस्ट वीएम के साथ कोई भी फ़ोल्डर शेयर नहीं किया गया है."</string>

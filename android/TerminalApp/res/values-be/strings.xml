@@ -177,8 +177,7 @@
     <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"Стандартная цёмная (набор налад)"</string>
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"Стандартная светлая (набор налад)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"Імпартаваць тэму тэрмінала"</string>
-    <!-- no translation found for settings_theming_import (5495741539643071147) -->
-    <skip />
+    <string name="settings_theming_import" msgid="5495741539643071147">"Імпартаваць карыстальніцкую тэму"</string>
     <string name="settings_font_title" msgid="4579744964004232627">"Шрыфт"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"Памер шрыфту"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"Памер"</string>
@@ -227,7 +226,6 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"Закрыць"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"Больш не пытацца"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Віртуальная машына Linux"</string>
-    <string name="guest_documents_root_summary" msgid="1495081090290329316">"Файлы"</string>
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"Файлы пакуль што недаступныя"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"Абагуленыя папкі"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"Няма папак, абагуленых з гасцявой віртуальнай машынай."</string>

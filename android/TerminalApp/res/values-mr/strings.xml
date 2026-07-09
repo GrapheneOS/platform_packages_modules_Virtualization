@@ -177,8 +177,7 @@
     <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"साधारण गडद (प्रीसेट)"</string>
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"साधारण फिकट (प्रीसेट)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"टर्मिनल थीम इंपोर्ट करा"</string>
-    <!-- no translation found for settings_theming_import (5495741539643071147) -->
-    <skip />
+    <string name="settings_theming_import" msgid="5495741539643071147">"कस्टम थीम इंपोर्ट करा"</string>
     <string name="settings_font_title" msgid="4579744964004232627">"फाँट"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"फाँटचा आकार"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"आकार"</string>
@@ -227,7 +226,6 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"बंद करा"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"पुन्हा विचारू नका"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux VM"</string>
-    <string name="guest_documents_root_summary" msgid="1495081090290329316">"फाइल"</string>
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"फाइल सध्या उपलब्ध नाहीत"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"शेअर केलेली फोल्डर"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"अतिथी VM सोबत कोणतीही फोल्डर शेअर केलेली नाहीत."</string>

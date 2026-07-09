@@ -177,8 +177,7 @@
     <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"표준 어두운 테마(미리 설정)"</string>
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"표준 밝은 테마(미리 설정)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"터미널 테마 가져오기"</string>
-    <!-- no translation found for settings_theming_import (5495741539643071147) -->
-    <skip />
+    <string name="settings_theming_import" msgid="5495741539643071147">"맞춤 테마 가져오기"</string>
     <string name="settings_font_title" msgid="4579744964004232627">"글꼴"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"글꼴 크기"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"크기"</string>
@@ -227,7 +226,6 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"닫기"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"다시 묻지 않음"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux VM"</string>
-    <string name="guest_documents_root_summary" msgid="1495081090290329316">"파일"</string>
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"현재 파일에 액세스할 수 없음"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"공유 폴더"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"게스트 VM과 공유된 폴더가 없습니다."</string>
