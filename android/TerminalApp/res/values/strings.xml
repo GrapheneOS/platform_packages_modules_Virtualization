@@ -274,6 +274,11 @@
     <!-- Action label to open keep awake settings from notification [CHAR LIMIT=20] -->
     <string name="notif_action_keep_awake_settings">Settings</string>
 
+    <!-- Settings menu title for wayland bridge [CHAR LIMIT=none] -->
+    <string name="settings_wayland_bridge_title">Experimental: Wayland GUI apps in multi-window</string>
+    <!-- Settings menu summary for wayland bridge [CHAR LIMIT=none] -->
+    <string name="settings_wayland_bridge_summary">Restart is required to take effect.</string>
+
     <!-- ================================================================= -->
     <!-- Settings - Port                                                   -->
     <!-- ================================================================= -->
