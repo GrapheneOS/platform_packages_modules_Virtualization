@@ -185,6 +185,9 @@
     },
     {
       "path": "packages/modules/Virtualization/guest/zipfuse"
+    },
+    {
+      "path": "packages/modules/Virtualization/smol-usernet"
     }
   ]
 }

@@ -177,17 +177,17 @@
     <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"साधारण गडद (प्रीसेट)"</string>
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"साधारण फिकट (प्रीसेट)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"टर्मिनल थीम इंपोर्ट करा"</string>
+    <!-- no translation found for settings_theming_import (5495741539643071147) -->
+    <skip />
     <string name="settings_font_title" msgid="4579744964004232627">"फाँट"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"फाँटचा आकार"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"आकार"</string>
     <string name="settings_font_family_title" msgid="1649756910991514281">"फाँट फॅमिली"</string>
     <string name="settings_font_family_default" msgid="1119292588010069454">"सिस्टीम डीफॉल्ट"</string>
     <string name="settings_font_family_import" msgid="3883634207406886713">"कस्टम फाँट इंपोर्ट करा..."</string>
-    <!-- no translation found for settings_font_family_import_guide (3592123087192072844) -->
-    <skip />
+    <string name="settings_font_family_import_guide" msgid="3592123087192072844">"TTF, OTF, WOFF, WOFF2 ला सपोर्ट करते (कमाल १५MB)"</string>
     <string name="settings_font_family_dialog_title" msgid="8255760172423681075">"फाँट फॅमिली निवडणे"</string>
-    <!-- no translation found for settings_font_family_delete (2033492229340613454) -->
-    <skip />
+    <string name="settings_font_family_delete" msgid="2033492229340613454">"कस्टम फाँट हटवा"</string>
     <string name="error_title" msgid="405150657301906598">"रिकव्‍हर न करता येणारी एरर"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"बगची तक्रार करा"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"सेटिंग्ज"</string>
@@ -239,24 +239,14 @@
     <string name="failed_to_grant_permission" msgid="950470332992930007">"<xliff:g id="PATH">%1$s</xliff:g> साठी परवानगी देता आली नाही: <xliff:g id="REASON">%2$s</xliff:g>"</string>
     <string name="failed_to_unshare_folder" msgid="991303987501358128">"<xliff:g id="PATH">%1$s</xliff:g> अनशेअर करता आले नाही: <xliff:g id="REASON">%2$s</xliff:g>"</string>
     <string name="internal_storage" msgid="6815599111644659319">"अंतर्गत स्टोरेज"</string>
-    <!-- no translation found for security_warning_title (8028763016214366653) -->
-    <skip />
-    <!-- no translation found for security_warning_message (6003949088261602005) -->
-    <skip />
-    <!-- no translation found for security_warning_command_header (6929633093534392231) -->
-    <skip />
-    <!-- no translation found for security_warning_btn_run (6668894865709598289) -->
-    <skip />
-    <!-- no translation found for security_warning_unknown_app (4063186493437858316) -->
-    <skip />
-    <!-- no translation found for security_warning_deep_link (1432082905106184139) -->
-    <skip />
-    <!-- no translation found for security_warning_requesting_app (499376106729227731) -->
-    <skip />
-    <!-- no translation found for security_warning_icon_desc (5352067315945224915) -->
-    <skip />
-    <!-- no translation found for security_warning_copy_desc (2348426325523208441) -->
-    <skip />
-    <!-- no translation found for security_warning_install_trigger (2901143124289087596) -->
-    <skip />
+    <string name="security_warning_title" msgid="8028763016214366653">"सुरक्षा चेतावणी"</string>
+    <string name="security_warning_message" msgid="6003949088261602005">"खालील ॲप्लिकेशन हे टर्मिनल सुरू करून पुढील कमांड रन करण्याची विनंती करत आहे. फक्त स्रोतावर विश्वास असल्यास, मंजुरी द्या."</string>
+    <string name="security_warning_command_header" msgid="6929633093534392231">"कमांड"</string>
+    <string name="security_warning_btn_run" msgid="6668894865709598289">"रन करा"</string>
+    <string name="security_warning_unknown_app" msgid="4063186493437858316">"अज्ञात अ‍ॅप"</string>
+    <string name="security_warning_deep_link" msgid="1432082905106184139">"डीप लिंक (वेब)"</string>
+    <string name="security_warning_requesting_app" msgid="499376106729227731">"विनंती करणारे अ‍ॅप:"</string>
+    <string name="security_warning_icon_desc" msgid="5352067315945224915">"चेतावणी"</string>
+    <string name="security_warning_copy_desc" msgid="2348426325523208441">"कमांड कॉपी करा"</string>
+    <string name="security_warning_install_trigger" msgid="2901143124289087596">"यामुळे टर्मिनल इमेजचे इंस्टॉलेशनदेखील ट्रिगर करेल."</string>
 </resources>

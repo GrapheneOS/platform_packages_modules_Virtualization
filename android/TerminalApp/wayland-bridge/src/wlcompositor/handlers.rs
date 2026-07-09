@@ -115,7 +115,7 @@ impl Compositor {
             if let Ok(wl_surface) = WlSurface::from_id(&self.display_handle, surface.0.clone()) {
                 with_states(&wl_surface, |states| {
                     let mut callbacks = states.cached_state.get::<SurfaceAttributes>();
-                    let list = &callbacks.current().frame_callbacks;
+                    let list = std::mem::take(&mut callbacks.current().frame_callbacks);
 
                     for cb in list {
                         cb.done(1);
@@ -254,33 +254,29 @@ impl Compositor {
 
     pub fn on_keyboard_enter(&mut self, surface_id: HostSurfaceId) {
         log::debug!("keyboard enter: {}", surface_id);
-        let keyboard = self.main_seat.get_keyboard().unwrap();
-
-        let surface = self.host_object_mapper.get_surface_info_from_id(surface_id);
-        let wl_surface = WlSurface::from_id(&self.display_handle, surface.unwrap().0.clone());
-        keyboard.set_focus(self, Some(wl_surface.unwrap()), self.event_serial.next_serial());
+        if let Some(keyboard) = self.main_seat.get_keyboard() {
+            if let Some(surface) = self.host_object_mapper.get_surface_info_from_id(surface_id) {
+                if let Ok(wl_surface) = WlSurface::from_id(&self.display_handle, surface.0.clone())
+                {
+                    keyboard.set_focus(self, Some(wl_surface), self.event_serial.next_serial());
+                }
+            }
+        }
     }
 
     pub fn on_keyboard_leave(&mut self, surface_id: HostSurfaceId) {
         log::debug!("keyboard leave: {}", surface_id);
-        let keyboard = self.main_seat.get_keyboard().unwrap();
-
-        keyboard.set_focus(self, None, self.event_serial.next_serial())
+        if let Some(keyboard) = self.main_seat.get_keyboard() {
+            keyboard.set_focus(self, None, self.event_serial.next_serial());
+        }
     }
 
-    pub fn on_cursor_enter(&mut self, surface_id: HostSurfaceId) {
-        let _keyboard = self.main_seat.get_keyboard().unwrap();
-
-        let _surface = self.host_object_mapper.get_surface_info_from_id(surface_id);
-        let _wl_surface = WlSurface::from_id(&self.display_handle, _surface.unwrap().0.clone());
-        //keyboard.set_focus(self, Some(wl_surface.unwrap()), self.event_serial.next_serial());
+    pub fn on_cursor_enter(&mut self, _surface_id: HostSurfaceId) {
+        // Pointer enter focus is handled in pointer motion
     }
 
     pub fn on_cursor_leave(&mut self, surface_id: HostSurfaceId) {
         log::debug!("cursor leave: {}", surface_id);
-
-        let _keyboard = self.main_seat.get_keyboard().unwrap();
-        // keyboard.set_focus(self, None, self.event_serial.next_serial());
     }
 
     pub fn on_keyboard(
@@ -331,7 +327,7 @@ impl Compositor {
             };
             keyboard.input::<(), _>(
                 self,
-                Keycode::from(u32::from(keycode.code())),
+                Keycode::from(u32::from(keycode.code()) + 8),
                 action,
                 self.event_serial.next_serial(),
                 event_time,
@@ -349,7 +345,7 @@ impl Compositor {
                 if meta_state.alt_left_on() { KeyCode::KEY_LEFTALT } else { KeyCode::KEY_RIGHTALT };
             keyboard.input::<(), _>(
                 self,
-                Keycode::from(u32::from(keycode.code())),
+                Keycode::from(u32::from(keycode.code()) + 8),
                 action,
                 self.event_serial.next_serial(),
                 event_time,
@@ -370,7 +366,7 @@ impl Compositor {
             };
             keyboard.input::<(), _>(
                 self,
-                Keycode::from(u32::from(keycode.code())),
+                Keycode::from(u32::from(keycode.code()) + 8),
                 action,
                 self.event_serial.next_serial(),
                 event_time,
@@ -391,7 +387,7 @@ impl Compositor {
             };
             keyboard.input::<(), _>(
                 self,
-                Keycode::from(u32::from(keycode.code())),
+                Keycode::from(u32::from(keycode.code()) + 8),
                 action,
                 self.event_serial.next_serial(),
                 event_time,

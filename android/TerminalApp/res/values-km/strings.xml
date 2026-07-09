@@ -177,17 +177,17 @@
     <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"ងងឹតស្តង់ដា (កំណត់ជាមុន)"</string>
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"ពន្លឺស្តង់ដា (កំណត់ជាមុន)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"នាំចូលទម្រង់រចនាទែមីណាល់"</string>
+    <!-- no translation found for settings_theming_import (5495741539643071147) -->
+    <skip />
     <string name="settings_font_title" msgid="4579744964004232627">"ពុម្ពអក្សរ"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"ទំហំពុម្ពអក្សរ"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"ទំហំ"</string>
     <string name="settings_font_family_title" msgid="1649756910991514281">"អំបូរ​ពុម្ពអក្សរ"</string>
     <string name="settings_font_family_default" msgid="1119292588010069454">"លំនាំ​ដើម​ប្រព័ន្ធ"</string>
     <string name="settings_font_family_import" msgid="3883634207406886713">"នាំចូលពុម្ពអក្សរផ្ទាល់ខ្លួន..."</string>
-    <!-- no translation found for settings_font_family_import_guide (3592123087192072844) -->
-    <skip />
+    <string name="settings_font_family_import_guide" msgid="3592123087192072844">"អាចប្រើ TTF, OTF, WOFF, WOFF2 (អតិបរមា 15MB)"</string>
     <string name="settings_font_family_dialog_title" msgid="8255760172423681075">"ជ្រើសរើស​អំបូរ​ពុម្ពអក្សរ"</string>
-    <!-- no translation found for settings_font_family_delete (2033492229340613454) -->
-    <skip />
+    <string name="settings_font_family_delete" msgid="2033492229340613454">"លុបពុម្ពអក្សរផ្ទាល់ខ្លួន"</string>
     <string name="error_title" msgid="405150657301906598">"បញ្ហា​ដែលបណ្ដាលឱ្យមិនអាច​ស្ដារបាន"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"រាយការណ៍ពីបញ្ហា"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"ការកំណត់"</string>
@@ -239,24 +239,14 @@
     <string name="failed_to_grant_permission" msgid="950470332992930007">"មិនអាចផ្ដល់ការអនុញ្ញាតសម្រាប់ <xliff:g id="PATH">%1$s</xliff:g> បានទេ៖ <xliff:g id="REASON">%2$s</xliff:g>"</string>
     <string name="failed_to_unshare_folder" msgid="991303987501358128">"មិនអាចឈប់ចែករំលែក <xliff:g id="PATH">%1$s</xliff:g> បានទេ៖ <xliff:g id="REASON">%2$s</xliff:g>"</string>
     <string name="internal_storage" msgid="6815599111644659319">"ទំហំផ្ទុកខាងក្នុង"</string>
-    <!-- no translation found for security_warning_title (8028763016214366653) -->
-    <skip />
-    <!-- no translation found for security_warning_message (6003949088261602005) -->
-    <skip />
-    <!-- no translation found for security_warning_command_header (6929633093534392231) -->
-    <skip />
-    <!-- no translation found for security_warning_btn_run (6668894865709598289) -->
-    <skip />
-    <!-- no translation found for security_warning_unknown_app (4063186493437858316) -->
-    <skip />
-    <!-- no translation found for security_warning_deep_link (1432082905106184139) -->
-    <skip />
-    <!-- no translation found for security_warning_requesting_app (499376106729227731) -->
-    <skip />
-    <!-- no translation found for security_warning_icon_desc (5352067315945224915) -->
-    <skip />
-    <!-- no translation found for security_warning_copy_desc (2348426325523208441) -->
-    <skip />
-    <!-- no translation found for security_warning_install_trigger (2901143124289087596) -->
-    <skip />
+    <string name="security_warning_title" msgid="8028763016214366653">"ការព្រមានផ្នែកសុវត្ថិភាព"</string>
+    <string name="security_warning_message" msgid="6003949088261602005">"កម្មវិធីខាងក្រោមនេះកំពុងស្នើសុំចាប់ផ្ដើមទែមីណាល់ និងដំណើរការឃ្លាបញ្ជាខាងក្រោម។ អនុញ្ញាត ប្រសិនបើអ្នកជឿទុកចិត្តលើប្រភពនេះតែប៉ុណ្ណោះ។"</string>
+    <string name="security_warning_command_header" msgid="6929633093534392231">"ឃ្លាបញ្ជា"</string>
+    <string name="security_warning_btn_run" msgid="6668894865709598289">"ដំណើរការ"</string>
+    <string name="security_warning_unknown_app" msgid="4063186493437858316">"កម្មវិធី​ដែលមិន​ស្គាល់"</string>
+    <string name="security_warning_deep_link" msgid="1432082905106184139">"តំណភ្ជាប់ជ្រៅ (បណ្ដាញ)"</string>
+    <string name="security_warning_requesting_app" msgid="499376106729227731">"កម្មវិធីដែលស្នើសុំ៖"</string>
+    <string name="security_warning_icon_desc" msgid="5352067315945224915">"ការ​ព្រមាន"</string>
+    <string name="security_warning_copy_desc" msgid="2348426325523208441">"ចម្លង​ឃ្លាបញ្ជា"</string>
+    <string name="security_warning_install_trigger" msgid="2901143124289087596">"ការធ្វើបែបនេះក៏នឹងបើកដំណើរការការដំឡើងរូបភាពទែមីណាល់ផងដែរ។"</string>
 </resources>

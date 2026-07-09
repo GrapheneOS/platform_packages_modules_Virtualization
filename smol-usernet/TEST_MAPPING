@@ -1,0 +1,7 @@
+{
+  "postsubmit": [
+    {
+      "name": "smol_usernet_test"
+    }
+  ]
+}

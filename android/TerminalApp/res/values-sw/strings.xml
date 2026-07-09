@@ -177,17 +177,17 @@
     <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"Weusi wa Wastani (mipangilio iliyowekwa mapema)"</string>
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"Mwangaza wa Wastani (mipangilio iliyowekwa mapema)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"Pakia mandhari ya kituo"</string>
+    <!-- no translation found for settings_theming_import (5495741539643071147) -->
+    <skip />
     <string name="settings_font_title" msgid="4579744964004232627">"Fonti"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"Ukubwa wa fonti"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"Ukubwa"</string>
     <string name="settings_font_family_title" msgid="1649756910991514281">"Jamii ya fonti"</string>
     <string name="settings_font_family_default" msgid="1119292588010069454">"Chaguomsingi ya mfumo"</string>
     <string name="settings_font_family_import" msgid="3883634207406886713">"Pakia fonti maalum..."</string>
-    <!-- no translation found for settings_font_family_import_guide (3592123087192072844) -->
-    <skip />
+    <string name="settings_font_family_import_guide" msgid="3592123087192072844">"Inatumia TTF, OTF, WOFF, WOFF2 (Isiyozidi MB 15)"</string>
     <string name="settings_font_family_dialog_title" msgid="8255760172423681075">"Chagua Jamii ya Fonti"</string>
-    <!-- no translation found for settings_font_family_delete (2033492229340613454) -->
-    <skip />
+    <string name="settings_font_family_delete" msgid="2033492229340613454">"Futa fonti maalum"</string>
     <string name="error_title" msgid="405150657301906598">"Hitilafu inayozuia kurejesha"</string>
     <string name="error_btn_report_bug" msgid="3105758036477373014">"Ripoti hitilafu"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"Mipangilio"</string>
@@ -229,44 +229,24 @@
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux VM"</string>
     <string name="guest_documents_root_summary" msgid="1495081090290329316">"Faili"</string>
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"Faili hazipatikani kwa sasa"</string>
-    <!-- no translation found for settings_shared_folders_title (2208769396038352992) -->
-    <skip />
-    <!-- no translation found for settings_shared_folders_empty (6729858241042526843) -->
-    <skip />
-    <!-- no translation found for settings_shared_folders_btn_add (4724804571183779268) -->
-    <skip />
-    <!-- no translation found for settings_shared_folders_btn_remove (5922679550390032293) -->
-    <skip />
-    <!-- no translation found for settings_shared_folders_note (7510380782208138867) -->
-    <skip />
-    <!-- no translation found for failed_to_share_folder (2384138763436692465) -->
-    <skip />
-    <!-- no translation found for failed_to_share_folder_permission_error (47615796566003092) -->
-    <skip />
-    <!-- no translation found for failed_to_grant_permission (950470332992930007) -->
-    <skip />
-    <!-- no translation found for failed_to_unshare_folder (991303987501358128) -->
-    <skip />
-    <!-- no translation found for internal_storage (6815599111644659319) -->
-    <skip />
-    <!-- no translation found for security_warning_title (8028763016214366653) -->
-    <skip />
-    <!-- no translation found for security_warning_message (6003949088261602005) -->
-    <skip />
-    <!-- no translation found for security_warning_command_header (6929633093534392231) -->
-    <skip />
-    <!-- no translation found for security_warning_btn_run (6668894865709598289) -->
-    <skip />
-    <!-- no translation found for security_warning_unknown_app (4063186493437858316) -->
-    <skip />
-    <!-- no translation found for security_warning_deep_link (1432082905106184139) -->
-    <skip />
-    <!-- no translation found for security_warning_requesting_app (499376106729227731) -->
-    <skip />
-    <!-- no translation found for security_warning_icon_desc (5352067315945224915) -->
-    <skip />
-    <!-- no translation found for security_warning_copy_desc (2348426325523208441) -->
-    <skip />
-    <!-- no translation found for security_warning_install_trigger (2901143124289087596) -->
-    <skip />
+    <string name="settings_shared_folders_title" msgid="2208769396038352992">"Folda za pamoja"</string>
+    <string name="settings_shared_folders_empty" msgid="6729858241042526843">"Hakuna folda zinazoweza kufikiwa na Mashine Pepe ya wageni."</string>
+    <string name="settings_shared_folders_btn_add" msgid="4724804571183779268">"Tuma folda"</string>
+    <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"Acha kutuma"</string>
+    <string name="settings_shared_folders_note" msgid="7510380782208138867">"Folda zilizowekwa hapa zitaonekana kwenye /mnt/shared katika Mashine Pepe ya wageni."</string>
+    <string name="failed_to_share_folder" msgid="2384138763436692465">"Imeshindwa kutuma kwa <xliff:g id="PATH">%1$s</xliff:g>: <xliff:g id="REASON">%2$s</xliff:g>"</string>
+    <string name="failed_to_share_folder_permission_error" msgid="47615796566003092">"Imeshindwa kutuma folda. Jaribu kuondoa folda za pamoja ambazo hazijatumiwa au kukagua ruhusa za ufikiaji."</string>
+    <string name="failed_to_grant_permission" msgid="950470332992930007">"Imeshindwa kutoa ruhusa kwa <xliff:g id="PATH">%1$s</xliff:g>: <xliff:g id="REASON">%2$s</xliff:g>"</string>
+    <string name="failed_to_unshare_folder" msgid="991303987501358128">"Imeshindwa kuacha kutuma kwa <xliff:g id="PATH">%1$s</xliff:g>: <xliff:g id="REASON">%2$s</xliff:g>"</string>
+    <string name="internal_storage" msgid="6815599111644659319">"Hifadhi ya Mfumo"</string>
+    <string name="security_warning_title" msgid="8028763016214366653">"Ilani ya Usalama"</string>
+    <string name="security_warning_message" msgid="6003949088261602005">"Programu iliyo hapa chini inaomba ruhusa ya kuanzisha kituo na kutekeleza amri ifuatayo. Idhinisha tu ikiwa unaamini chanzo."</string>
+    <string name="security_warning_command_header" msgid="6929633093534392231">"Amri"</string>
+    <string name="security_warning_btn_run" msgid="6668894865709598289">"Tekeleza"</string>
+    <string name="security_warning_unknown_app" msgid="4063186493437858316">"Programu isiyojulikana"</string>
+    <string name="security_warning_deep_link" msgid="1432082905106184139">"Kiungo Mahususi (Wavuti)"</string>
+    <string name="security_warning_requesting_app" msgid="499376106729227731">"Programu Inayotuma Ombi:"</string>
+    <string name="security_warning_icon_desc" msgid="5352067315945224915">"Onyo"</string>
+    <string name="security_warning_copy_desc" msgid="2348426325523208441">"Nakili amri"</string>
+    <string name="security_warning_install_trigger" msgid="2901143124289087596">"Hatua hii pia itaanzisha mchakato wa kuweka picha ya kituo."</string>
 </resources>
