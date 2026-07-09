@@ -61,7 +61,7 @@ rust_test {
     host_supported: true,
     srcs: ["src/main.rs"],
     edition: "2021",
-
+    test_suites: ["general-tests"],
     defaults: ["smol_usernet_defaults"],
     test_options: {
         unit_test: true,
