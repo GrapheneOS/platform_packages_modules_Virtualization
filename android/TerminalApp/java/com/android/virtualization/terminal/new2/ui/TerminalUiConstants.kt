@@ -69,7 +69,9 @@ internal val COMPRESSED_TAB_WIDTH_THRESHOLD = 100.dp
  * open top space, allowing users to easily drag and move the window. In mobile mode, standard touch
  * target dimensions are used.
  */
+internal val DESKTOP_TAB_HEIGHT_NORMAL = 40.dp
 internal val DESKTOP_TAB_HEIGHT = 34.dp
+internal val DESKTOP_TAB_EXTRA_HEIGHT = 6.dp
 internal val MOBILE_TAB_HEIGHT = 48.dp
 
 /** Standard boundary and corner rounding radius explicitly bounding inter-tab adjoining fillets. */
