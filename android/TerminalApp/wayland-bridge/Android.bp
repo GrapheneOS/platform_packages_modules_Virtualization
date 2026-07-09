@@ -2,12 +2,27 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
-// TODO(b/526439476): Compile these from source.
+genrule {
+    name: "wayland_android_bridge_shader_vert_spv",
+    srcs: ["shaders/shader.vert"],
+    out: ["shader.vert.spv"],
+    tools: ["glslangValidator"],
+    cmd: "$(location glslangValidator) -V100 -o $(out) $(in)",
+}
+
+genrule {
+    name: "wayland_android_bridge_shader_frag_spv",
+    srcs: ["shaders/shader.frag"],
+    out: ["shader.frag.spv"],
+    tools: ["glslangValidator"],
+    cmd: "$(location glslangValidator) -V100 -o $(out) $(in)",
+}
+
 filegroup {
     name: "wayland_android_bridge_shaders",
     srcs: [
-        "shaders/shader.vert.spv",
-        "shaders/shader.frag.spv",
+        ":wayland_android_bridge_shader_vert_spv",
+        ":wayland_android_bridge_shader_frag_spv",
     ],
 }
 
