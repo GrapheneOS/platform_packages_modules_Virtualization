@@ -1,0 +1,11 @@
+[Unit]
+Description=Sommelier Wayland proxy
+ConditionKernelCommandLine=wayland_bridge
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/sommelier
+Restart=always
+
+[Install]
+WantedBy=default.target

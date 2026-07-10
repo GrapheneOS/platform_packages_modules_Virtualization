@@ -26,6 +26,7 @@ import android.util.Base64
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.android.virtualization.terminal.GraphicsManager
 import com.android.virtualization.terminal.R
 import com.android.virtualization.terminal.new2.core.Installer
 import com.android.virtualization.terminal.new2.core.VmController
@@ -87,6 +88,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         MutableStateFlow(sharedPref.getBoolean(KEY_AUTO_FORWARD_ALL_PORTS, false))
     val autoForwardAllPorts: StateFlow<Boolean> = _autoForwardAllPorts.asStateFlow()
 
+    private val _waylandBridgeEnabled =
+        MutableStateFlow(sharedPref.getBoolean(KEY_WAYLAND_BRIDGE, false))
+    val waylandBridgeEnabled: StateFlow<Boolean> = _waylandBridgeEnabled.asStateFlow()
+
     private val _fontFamily =
         MutableStateFlow(sharedPref.getString(KEY_FONT_FAMILY, DEFAULT_FONT_FAMILY)!!)
     val fontFamily: StateFlow<String> = _fontFamily.asStateFlow()
@@ -124,6 +129,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 KEY_AUTO_FORWARD_ALL_PORTS -> {
                     _autoForwardAllPorts.value =
                         sharedPref.getBoolean(KEY_AUTO_FORWARD_ALL_PORTS, false)
+                }
+                KEY_WAYLAND_BRIDGE -> {
+                    _waylandBridgeEnabled.value = sharedPref.getBoolean(KEY_WAYLAND_BRIDGE, false)
                 }
                 KEY_FONT_FAMILY -> {
                     _fontFamily.value = sharedPref.getString(KEY_FONT_FAMILY, DEFAULT_FONT_FAMILY)!!
@@ -188,6 +196,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         if (type != _consoleType.value) {
             sharedPref.edit().putString(KEY_CONSOLE_TYPE, type).apply()
             _consoleType.value = type
+            _showRebootDialog.value = true
         }
     }
 
@@ -216,6 +225,23 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         if (enabled != _autoForwardAllPorts.value) {
             sharedPref.edit().putBoolean(KEY_AUTO_FORWARD_ALL_PORTS, enabled).apply()
             _autoForwardAllPorts.value = enabled
+        }
+    }
+
+    fun setWaylandBridgeEnabled(enabled: Boolean) {
+        Log.i("VmTerminalApp", "setWaylandBridgeEnabled: $enabled")
+        if (enabled != _waylandBridgeEnabled.value) {
+            sharedPref.edit().putBoolean(KEY_WAYLAND_BRIDGE, enabled).apply()
+            _waylandBridgeEnabled.value = enabled
+            Log.i("VmTerminalApp", "Setting showRebootDialog to true")
+            _showRebootDialog.value = true
+        }
+    }
+
+    fun setGraphicsAccelerationType(type: GraphicsManager.AccelerationType) {
+        if (type != VmController.graphicsAccelerationType) {
+            VmController.setGraphicsAccelerationType(type)
+            _showRebootDialog.value = true
         }
     }
 
@@ -423,6 +449,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         internal const val KEY_FONT_SIZE = "font_size"
         internal const val KEY_IS_MANUAL_ZOOM = "is_manual_zoom"
         internal const val KEY_AUTO_FORWARD_ALL_PORTS = "auto_forward_all_ports"
+        internal const val KEY_WAYLAND_BRIDGE = "wayland_bridge"
         internal const val KEY_FONT_FAMILY = "font_family"
         const val MIN_MEMORY_MIB = 200
         const val DEFAULT_CONSOLE_TYPE = "ttyd"

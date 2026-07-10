@@ -113,6 +113,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.system.virtualmachine.flags.Flags
+import com.android.virtualization.terminal.Application
 import com.android.virtualization.terminal.GraphicsManager
 import com.android.virtualization.terminal.R
 import com.android.virtualization.terminal.new2.core.OpenPort
@@ -429,7 +430,7 @@ fun AdvancedPage(
 ) {
     val currentType = VmController.graphicsAccelerationType
     var showSelectionDialog by remember { mutableStateOf(false) }
-    var showRebootDialog by remember { mutableStateOf(false) }
+    val showRebootDialog by settingsViewModel.showRebootDialog.collectAsStateWithLifecycle()
     var selectedType by remember { mutableStateOf(currentType) }
 
     val currentMemoryMb by settingsViewModel.currentMemoryMb.collectAsStateWithLifecycle()
@@ -444,6 +445,8 @@ fun AdvancedPage(
     val consoleType by settingsViewModel.consoleType.collectAsStateWithLifecycle()
     val showConsoleTypeDialog by
         settingsViewModel.showConsoleTypeDialog.collectAsStateWithLifecycle()
+
+    val waylandBridgeEnabled by settingsViewModel.waylandBridgeEnabled.collectAsStateWithLifecycle()
 
     val typeToName =
         mapOf(
@@ -486,8 +489,7 @@ fun AdvancedPage(
                     onClick = {
                         showSelectionDialog = false
                         if (currentType != selectedType) {
-                            VmController.setGraphicsAccelerationType(selectedType)
-                            showRebootDialog = true
+                            settingsViewModel.setGraphicsAccelerationType(selectedType)
                         }
                     }
                 ) {
@@ -511,7 +513,6 @@ fun AdvancedPage(
             onConfirm = {
                 settingsViewModel.setMemoryMb(it)
                 settingsViewModel.setShowMemoryDialog(false)
-                showRebootDialog = true
             },
         )
     }
@@ -545,7 +546,6 @@ fun AdvancedPage(
             onConfirm = {
                 if (it != consoleType) {
                     settingsViewModel.setConsoleType(it)
-                    showRebootDialog = true
                 }
                 settingsViewModel.setShowConsoleTypeDialog(false)
             },
@@ -554,13 +554,13 @@ fun AdvancedPage(
 
     if (showRebootDialog) {
         AlertDialog(
-            onDismissRequest = { showRebootDialog = false },
+            onDismissRequest = { settingsViewModel.dismissRebootDialog() },
             title = { Text(stringResource(R.string.settings_graphics_dlg_title_restart)) },
             text = { Text(stringResource(R.string.settings_graphics_dlg_message_restart)) },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        showRebootDialog = false
+                        settingsViewModel.dismissRebootDialog()
                         mainViewModel.restartVm()
                         onCloseSettings()
                     }
@@ -569,7 +569,7 @@ fun AdvancedPage(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showRebootDialog = false }) {
+                TextButton(onClick = { settingsViewModel.dismissRebootDialog() }) {
                     Text(stringResource(R.string.settings_graphics_dlg_btn_later))
                 }
             },
@@ -630,6 +630,27 @@ fun AdvancedPage(
                 },
                 modifier = Modifier.clickable { settingsViewModel.setShowConsoleTypeDialog(true) },
             )
+            if (Application.waylandBridgeAvailable) {
+                HorizontalDivider()
+                SettingsListItem(
+                    modifier =
+                        Modifier.clickable {
+                            settingsViewModel.setWaylandBridgeEnabled(!waylandBridgeEnabled)
+                        },
+                    headlineContent = {
+                        Text(stringResource(R.string.settings_wayland_bridge_title))
+                    },
+                    supportingContent = {
+                        Text(stringResource(R.string.settings_wayland_bridge_summary))
+                    },
+                    leadingContent = {
+                        Icon(imageVector = Icons.Default.DisplaySettings, contentDescription = null)
+                    },
+                    trailingContent = {
+                        Switch(checked = waylandBridgeEnabled, onCheckedChange = null)
+                    },
+                )
+            }
         }
     }
 }
