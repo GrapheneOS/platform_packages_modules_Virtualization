@@ -42,8 +42,16 @@ class PortNotificationHelper(
         val newPorts = currentPorts.filter { it.port !in previousPorts && !it.isForwarded }
 
         if (newPorts.isNotEmpty()) {
-            pendingNewPorts.addAll(newPorts)
-            triggerNotificationDelayed()
+            val sharedPref =
+                context.getSharedPreferences(SettingsViewModel.PREFS_NAME, Context.MODE_PRIVATE)
+            val autoForwardAll =
+                sharedPref.getBoolean(SettingsViewModel.KEY_AUTO_FORWARD_ALL_PORTS, false)
+            if (autoForwardAll) {
+                newPorts.forEach { port -> VmController.enablePortForwarding(port.port, true) }
+            } else {
+                pendingNewPorts.addAll(newPorts)
+                triggerNotificationDelayed()
+            }
         }
 
         val closedPorts = previousPorts - currentPortSet

@@ -74,9 +74,6 @@ pub(crate) struct ApexInfo {
     #[serde(rename = "isActive")]
     is_active: bool,
 
-    #[serde(rename = "provideSharedApexLibs")]
-    provide_shared_apex_libs: bool,
-
     #[serde(rename = "preinstalledModulePath")]
     preinstalled_path: PathBuf,
 
@@ -550,9 +547,8 @@ fn collect_apex_infos<'a>(
             apex_configs.iter().any(|cfg| ai.matches(cfg)) && ai.is_active;
         let is_required_and_active =
             required_apexes.iter().any(|name| name == &ai.name) && ai.is_active;
-        let is_shared_library = ai.provide_shared_apex_libs;
 
-        if is_requested_and_active || is_required_and_active || is_shared_library {
+        if is_requested_and_active || is_required_and_active {
             apex_infos.push(ai);
         }
         if tenant_apex_configs.iter().any(|cfg| ai.matches(cfg) && ai.is_active) {
@@ -756,30 +752,6 @@ export OTHER /foo/bar:/baz:/apex/second.valid.apex/:gibberish:"#;
                     ..Default::default()
                 },
             ),
-            (
-                "sharedlibs",
-                ApexInfo {
-                    name: "sharedlibs".to_string(),
-                    path: PathBuf::from("apex-foo"),
-                    preinstalled_path: PathBuf::from("/system/apex-foo"),
-                    last_update_seconds: 87654321,
-                    is_factory: true,
-                    provide_shared_apex_libs: true,
-                    ..Default::default()
-                },
-            ),
-            (
-                "sharedlibs-updated",
-                ApexInfo {
-                    name: "sharedlibs".to_string(),
-                    path: PathBuf::from("apex-foo/updated"),
-                    preinstalled_path: PathBuf::from("/system/apex-foo"),
-                    last_update_seconds: 87654321 + 1,
-                    is_active: true,
-                    provide_shared_apex_libs: true,
-                    ..Default::default()
-                },
-            ),
         ];
         let apex_info_list = ApexInfoList {
             list: apex_infos_for_test.iter().map(|(_, info)| info).cloned().collect(),
@@ -803,9 +775,6 @@ export OTHER /foo/bar:/baz:/apex/second.valid.apex/:gibberish:"#;
                     // Pass active APEXes specified in the config
                     &apex_info_map["has_classpath_updated"],
                     &apex_info_map["apex-foo-updated"],
-                    // Pass both preinstalled(inactive) and updated(active) for "sharedlibs" APEXes
-                    &apex_info_map["sharedlibs"],
-                    &apex_info_map["sharedlibs-updated"],
                 ],
                 vec![]
             )
@@ -824,7 +793,6 @@ export OTHER /foo/bar:/baz:/apex/second.valid.apex/:gibberish:"#;
                     path: PathBuf::from("apex-foo/updated"),
                     preinstalled_path: PathBuf::from("/system/apex-foo"),
                     is_active: true,
-                    provide_shared_apex_libs: true, // This will be in both lists
                     ..Default::default()
                 },
             ),
@@ -835,17 +803,6 @@ export OTHER /foo/bar:/baz:/apex/second.valid.apex/:gibberish:"#;
                     path: PathBuf::from("apex-bar/updated"),
                     preinstalled_path: PathBuf::from("/system/apex-bar"),
                     is_active: true,
-                    ..Default::default()
-                },
-            ),
-            (
-                "sharedlibs-updated",
-                ApexInfo {
-                    name: "sharedlibs".to_string(),
-                    path: PathBuf::from("sharedlibs/updated"),
-                    preinstalled_path: PathBuf::from("/system/sharedlibs"),
-                    is_active: true,
-                    provide_shared_apex_libs: true,
                     ..Default::default()
                 },
             ),
@@ -867,10 +824,7 @@ export OTHER /foo/bar:/baz:/apex/second.valid.apex/:gibberish:"#;
                 &tenants_config,
                 &DebugConfig::new_with_debug_level(I::DebugLevel::NONE)
             )?,
-            (
-                vec![&apex_info_map["apex-foo-updated"], &apex_info_map["sharedlibs-updated"],],
-                vec![&apex_info_map["apex-foo-updated"], &apex_info_map["apex-bar-updated"],]
-            )
+            (vec![], vec![&apex_info_map["apex-foo-updated"], &apex_info_map["apex-bar-updated"],])
         );
 
         Ok(())

@@ -41,6 +41,10 @@ import kotlin.concurrent.withLock
 class SftpClient(pfd: ParcelFileDescriptor, token: String) : AutoCloseable {
     private val nativePtr = AtomicLong(0L)
     private val closeLock = ReentrantReadWriteLock()
+    private val nextTransferId = AtomicLong(1)
+
+    fun generateTransferId(): Long = nextTransferId.getAndIncrement()
+
     private val cleanable: Cleaner.Cleanable
 
     init {
@@ -135,17 +139,95 @@ class SftpClient(pfd: ParcelFileDescriptor, token: String) : AutoCloseable {
     }
 
     /**
-     * Asynchronously reads the contents of the remote file at [path] into the write end of the
-     * [pfd] pipe.
+     * Synchronously reads the contents of the remote file at [path] into the [pfd] descriptor. This
+     * method blocks until the read is complete.
      *
-     * TODO(b/512201480): Currently only supports reading (guest to host).
+     * @param transferId A unique ID to identify this transfer, allowing it to be cancelled via
+     *   [cancelTransfer].
+     * @throws IOException if the JNI read fails or is interrupted/cancelled.
      */
     @Throws(IOException::class, SecurityException::class)
-    fun readFile(path: String, pfd: ParcelFileDescriptor) {
+    fun readFile(path: String, pfd: ParcelFileDescriptor, transferId: Long) {
         closeLock.readLock().withLock {
             val ptr = getNativePtrOrThrow()
-            val fd = pfd.detachFd()
-            nativeReadFile(ptr, path, fd)
+            nativeReadFile(ptr, path, pfd.fd, transferId)
+        }
+    }
+
+    /**
+     * Synchronously writes the contents of the local file (passed via [pfd]) to the remote file at
+     * [path]. This method blocks until the write is complete.
+     *
+     * @param transferId A unique ID to identify this transfer, allowing it to be cancelled via
+     *   [cancelTransfer].
+     * @throws IOException if the JNI write fails or is interrupted/cancelled.
+     */
+    @Throws(IOException::class)
+    fun writeFile(path: String, pfd: ParcelFileDescriptor, transferId: Long) {
+        closeLock.readLock().withLock {
+            val ptr = getNativePtrOrThrow()
+            nativeWriteFile(ptr, path, pfd.fd, transferId)
+        }
+    }
+
+    /**
+     * Cancels an active read or write transfer associated with [transferId]. If JNI is currently
+     * copying data under this ID, it will be interrupted immediately.
+     */
+    fun cancelTransfer(transferId: Long) {
+        closeLock.readLock().withLock {
+            val ptr = nativePtr.get()
+            if (ptr != 0L) {
+                nativeCancelTransfer(ptr, transferId)
+            }
+        }
+    }
+
+    @Throws(IOException::class)
+    fun createDirectory(path: String) {
+        closeLock.readLock().withLock {
+            val ptr = getNativePtrOrThrow()
+            nativeCreateDirectory(ptr, path)
+        }
+    }
+
+    @Throws(IOException::class)
+    fun createFile(path: String) {
+        closeLock.readLock().withLock {
+            val ptr = getNativePtrOrThrow()
+            nativeCreateFile(ptr, path)
+        }
+    }
+
+    @Throws(IOException::class)
+    fun removeDirectory(path: String) {
+        closeLock.readLock().withLock {
+            val ptr = getNativePtrOrThrow()
+            nativeRemoveDirectory(ptr, path)
+        }
+    }
+
+    @Throws(IOException::class)
+    fun removeFile(path: String) {
+        closeLock.readLock().withLock {
+            val ptr = getNativePtrOrThrow()
+            nativeRemoveFile(ptr, path)
+        }
+    }
+
+    @Throws(IOException::class)
+    fun rename(oldPath: String, newPath: String) {
+        closeLock.readLock().withLock {
+            val ptr = getNativePtrOrThrow()
+            nativeRename(ptr, oldPath, newPath)
+        }
+    }
+
+    @Throws(IOException::class)
+    fun copyFile(sourcePath: String, targetPath: String) {
+        closeLock.readLock().withLock {
+            val ptr = getNativePtrOrThrow()
+            nativeCopyFile(ptr, sourcePath, targetPath)
         }
     }
 
@@ -161,7 +243,23 @@ class SftpClient(pfd: ParcelFileDescriptor, token: String) : AutoCloseable {
 
     private external fun nativeStat(ptr: Long, path: String): ByteArray?
 
-    private external fun nativeReadFile(ptr: Long, path: String, fd: Int)
+    private external fun nativeReadFile(ptr: Long, path: String, fd: Int, transferId: Long)
+
+    private external fun nativeWriteFile(ptr: Long, path: String, fd: Int, transferId: Long)
+
+    private external fun nativeCancelTransfer(ptr: Long, transferId: Long)
+
+    private external fun nativeCreateDirectory(ptr: Long, path: String)
+
+    private external fun nativeCreateFile(ptr: Long, path: String)
+
+    private external fun nativeRemoveDirectory(ptr: Long, path: String)
+
+    private external fun nativeRemoveFile(ptr: Long, path: String)
+
+    private external fun nativeRename(ptr: Long, oldPath: String, newPath: String)
+
+    private external fun nativeCopyFile(ptr: Long, sourcePath: String, targetPath: String)
 
     companion object {
         private const val TAG = "SftpClient"

@@ -20,8 +20,8 @@ use vulkano::shader::ShaderModule;
 // Shader SPV files can be included directly here
 // They need to be converted in a u32 slice in order for them
 // to be used at the API level
-pub const VERTEX_SHADER_SPV: &[u8] = include_bytes!("../../../../shaders/shader.vert.spv");
-pub const FRAGMENT_SHADER_SPV: &[u8] = include_bytes!("../../../../shaders/shader.frag.spv");
+pub const VERTEX_SHADER_SPV: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/shader.vert.spv"));
+pub const FRAGMENT_SHADER_SPV: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/shader.frag.spv"));
 
 impl HostRendererPipelineManager {
     pub fn create_shader_module(

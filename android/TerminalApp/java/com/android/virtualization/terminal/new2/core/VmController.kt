@@ -351,6 +351,13 @@ object VmController {
                 configBuilder.setMemoryBytes(memoryMib.toLong() * 1024 * 1024)
 
                 if (customConfigPath == null) {
+                    if (Application.waylandBridgeAvailable) {
+                        val waylandBridgeEnabled =
+                            sharedPref.getBoolean(SettingsViewModel.KEY_WAYLAND_BRIDGE, false)
+                        if (waylandBridgeEnabled) {
+                            customImageConfigBuilder.addParam("wayland_bridge=true")
+                        }
+                    }
                     // Convert rootfs disk into a sparse file for storage ballooning.
                     withContext(Dispatchers.IO) { truncateDiskIfNecessary(image) }
 
@@ -500,7 +507,8 @@ object VmController {
         if (GraphicsManager.getInstance(context).isGfxstreamEnabled()) {
             builder.addParam("gfxstream_enabled")
             // Force Weston's pixman renderer on devices where the GL renderer crashes.
-            // Scoped per-device via RRO (weston_force_pixman); weston_start reads this from the cmdline.
+            // Scoped per-device via RRO (weston_force_pixman); weston_start reads this from the
+            // cmdline.
             if (GraphicsManager.getInstance(context).isWestonForcePixman) {
                 builder.addParam("weston_force_pixman")
             }
@@ -648,7 +656,8 @@ object VmController {
 
     suspend fun initiateStop() =
         withContext(vmDispatcher) {
-            if (_vmState.value == VmState.Stopped || _vmState.value == VmState.Stopping) return@withContext
+            if (_vmState.value == VmState.Stopped || _vmState.value == VmState.Stopping)
+                return@withContext
 
             _vmState.value = VmState.Stopping
             val vm = virtualMachine

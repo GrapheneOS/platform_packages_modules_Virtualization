@@ -34,6 +34,7 @@ apply_avf_configs() {
 	_copy_files
 	chown -R droid:users /home/droid
 	_restart_services
+	systemctl --global enable sommelier.service
 }
 
 setup_url_forwarder() {

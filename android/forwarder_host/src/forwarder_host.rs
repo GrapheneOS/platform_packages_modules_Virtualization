@@ -66,6 +66,7 @@ enum Error {
     PollContextNew(vmm_sys_util::errno::Error),
     PollWait(vmm_sys_util::errno::Error),
     SetVsockNonblocking(io::Error),
+    ShutdownRequested,
     TcpAccept(io::Error),
     TcpListenerPort(io::Error),
     UpdateEventRead(nix::Error),
@@ -93,6 +94,7 @@ impl fmt::Display for Error {
             PollContextNew(e) => write!(f, "failed to create poll context: {e}"),
             PollWait(e) => write!(f, "failed to wait for poll: {e}"),
             SetVsockNonblocking(e) => write!(f, "failed to set vsock to nonblocking: {e}"),
+            ShutdownRequested => write!(f, "shutdown requested during forwarder session creation"),
             TcpAccept(e) => write!(f, "failed to accept tcp: {e}"),
             TcpListenerPort(e) => {
                 write!(f, "failed to read local sockaddr for tcp listener: {e}")
@@ -349,25 +351,31 @@ fn create_forwarder_session(
     #[derive(PollToken)]
     enum Token {
         VsockAccept,
+        Shutdown,
     }
 
     let poll_ctx: PollContext<Token> = PollContext::new().map_err(Error::PollContextNew)?;
     poll_ctx.add(&vsock_listener, Token::VsockAccept).map_err(Error::PollContextAdd)?;
+    poll_ctx.add(&*SHUTDOWN_EVT, Token::Shutdown).map_err(Error::PollContextAdd)?;
 
     // Wait a few seconds for the guest to connect.
     let events = poll_ctx.wait_timeout(CHUNNEL_CONNECT_TIMEOUT).map_err(Error::PollWait)?;
 
-    match events.iter_readable().next() {
-        Some(_) => {
-            let (vsock_stream, sockaddr) = vsock_listener.accept().map_err(Error::VsockAccept)?;
-
-            if sockaddr.cid() != cid {
-                Err(Error::IncorrectCid(sockaddr.cid()))
-            } else {
-                Ok(ForwarderSession::new(tcp_stream.into(), vsock_stream.into()))
+    if let Some(event) = events.iter_readable().next() {
+        match event.token() {
+            Token::VsockAccept => {
+                let (vsock_stream, sockaddr) =
+                    vsock_listener.accept().map_err(Error::VsockAccept)?;
+                if sockaddr.cid() != cid {
+                    Err(Error::IncorrectCid(sockaddr.cid()))
+                } else {
+                    Ok(ForwarderSession::new(tcp_stream.into(), vsock_stream.into()))
+                }
             }
+            Token::Shutdown => Err(Error::ShutdownRequested),
         }
-        None => Err(Error::VsockAcceptTimeout),
+    } else {
+        Err(Error::VsockAcceptTimeout)
     }
 }
 
