@@ -36,6 +36,7 @@ import android.system.virtualmachine.VirtualMachineManager
 import android.util.Log
 import com.android.system.virtualmachine.flags.Flags
 import com.android.virtualization.debian.aidl.IDebianService
+import com.android.virtualization.debian.aidl.RecentFileInfo
 import com.android.virtualization.debian.aidl.SearchFileInfo
 import com.android.virtualization.terminal.AndroidToVmBridge
 import com.android.virtualization.terminal.Application
@@ -235,6 +236,10 @@ object VmController {
             return null
         }
         return sftpClient.value
+    }
+
+    suspend fun queryRecentFiles(rootPath: String, limit: Int): List<RecentFileInfo>? {
+        return _guestAgentController.value?.queryRecentFiles(rootPath, limit)
     }
 
     fun setMemoryBalloonPercent(percent: Int) {

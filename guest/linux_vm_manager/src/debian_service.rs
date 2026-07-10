@@ -22,6 +22,7 @@ use debian_aidl_interface::{
         IVmActivePortListener::IVmActivePortListener,
         IVmLogCallback::IVmLogCallback,
         IVmUrlCallback::IVmUrlCallback,
+        RecentFileInfo::RecentFileInfo,
         SearchFileInfo::SearchFileInfo,
     },
     binder::{BinderFeatures, Interface, Result as BinderResult, Status, Strong},
@@ -41,6 +42,10 @@ const SFTP_SERVER_FALLBACK_PATH: &str = "/usr/libexec/openssh/sftp-server";
 const SEARCH_FILES_MAX_DEPTH: usize = 10;
 const SEARCH_FILES_MAX_VALID: usize = 1000;
 const SEARCH_FILES_MAX_VISITED_ENTRIES: usize = 10000;
+const RECENT_FILES_MAX_DEPTH: usize = 5;
+const RECENT_FILES_MAX_VALID: usize = 1000;
+const RECENT_FILES_MAX_SYSCALLS: usize = 10000;
+const SFTP_AUTH_TIMEOUT_SECS: u64 = 5;
 
 const DROID_UID: u32 = 1000;
 const DROID_GID: u32 = 1000;
@@ -493,6 +498,44 @@ impl IDebianService for DebianService {
         results.truncate(max_results);
         Ok(results)
     }
+
+    fn queryRecentFiles(&self, root_path: &str, limit: i32) -> BinderResult<Vec<RecentFileInfo>> {
+        debug!("queryRecentFiles called: limit={limit}");
+        if limit <= 0 {
+            return Ok(Vec::new());
+        }
+        let take_limit = (limit as usize).min(RECENT_FILES_MAX_VALID);
+
+        let Some(canonical_root) = get_canonical_sandbox_path(root_path) else {
+            return Ok(Vec::new());
+        };
+
+        let mut files = Vec::new();
+
+        let mut total_syscalls = 0;
+
+        traverse_recent_files(
+            &canonical_root,
+            &mut files,
+            RECENT_FILES_MAX_DEPTH,
+            0,
+            &mut total_syscalls,
+        );
+
+        files.sort_by(|a, b| b.1.cmp(&a.1));
+
+        let result = files
+            .into_iter()
+            .take(take_limit)
+            .map(|(path, modified, size)| {
+                let last_modified_ms = system_time_to_millis(modified);
+                let size = i64::try_from(size).unwrap_or(i64::MAX);
+                RecentFileInfo { path, lastModifiedMs: last_modified_ms, size }
+            })
+            .collect();
+
+        Ok(result)
+    }
 }
 
 fn get_canonical_sandbox_path(path: &str) -> Option<PathBuf> {
@@ -590,6 +633,51 @@ fn traverse_search_files(
     }
 }
 
+fn traverse_recent_files(
+    path: &Path,
+    files: &mut Vec<(String, SystemTime, u64)>,
+    max_depth: usize,
+    current_depth: usize,
+    total_syscalls: &mut usize,
+) {
+    if current_depth > max_depth || *total_syscalls >= RECENT_FILES_MAX_SYSCALLS {
+        return;
+    }
+    if let Ok(entries) = fs::read_dir(path) {
+        for entry in entries.flatten() {
+            if *total_syscalls >= RECENT_FILES_MAX_SYSCALLS {
+                break;
+            }
+            *total_syscalls += 1;
+            if should_skip_entry(&entry) {
+                continue;
+            }
+            let child_path = entry.path();
+            if let Ok(file_type) = entry.file_type() {
+                if file_type.is_dir() {
+                    traverse_recent_files(
+                        &child_path,
+                        files,
+                        max_depth,
+                        current_depth + 1,
+                        total_syscalls,
+                    );
+                } else if file_type.is_file() {
+                    if let Ok(metadata) = fs::symlink_metadata(&child_path) {
+                        if let Ok(modified) = metadata.modified() {
+                            files.push((
+                                child_path.to_string_lossy().into_owned(),
+                                modified,
+                                metadata.len(),
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn accept_authenticated_client(
     listener: &vsock::VsockListener,
     sftp_token: &str,
@@ -601,7 +689,9 @@ fn accept_authenticated_client(
 
                 // Set a read timeout to prevent the thread from hanging indefinitely
                 // if the client connects but does not send the token.
-                if let Err(e) = s.set_read_timeout(Some(std::time::Duration::from_secs(5))) {
+                if let Err(e) =
+                    s.set_read_timeout(Some(std::time::Duration::from_secs(SFTP_AUTH_TIMEOUT_SECS)))
+                {
                     error!("Failed to set read timeout on SFTP socket: {e:?}");
                     continue;
                 }

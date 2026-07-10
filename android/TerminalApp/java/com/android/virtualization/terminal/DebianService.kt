@@ -29,6 +29,7 @@ import com.android.virtualization.debian.aidl.IVmActivePortListener
 import com.android.virtualization.debian.aidl.IVmLogCallback
 import com.android.virtualization.debian.aidl.IVmUrlCallback
 import com.android.virtualization.debian.aidl.IVmUrlResponseCallback
+import com.android.virtualization.debian.aidl.RecentFileInfo
 import com.android.virtualization.debian.aidl.SearchFileInfo
 import com.android.virtualization.terminal.Constants.TAG
 import com.android.virtualization.terminal.ForwarderHost.ForwardingCallback
@@ -152,6 +153,16 @@ internal class DebianService(
         } catch (e: RemoteException) {
             Log.e(TAG, "Exception from querySearchFiles(): " + e.javaClass.simpleName)
             null
+        }
+    }
+
+    override fun queryRecentFiles(rootPath: String, limit: Int): List<RecentFileInfo>? {
+        Log.d(TAG, "calling queryRecentFiles")
+        try {
+            return service.queryRecentFiles(rootPath, limit)
+        } catch (e: RemoteException) {
+            Log.e(TAG, "Exception from queryRecentFiles(): " + e.javaClass.simpleName)
+            return null
         }
     }
 

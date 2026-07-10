@@ -17,6 +17,7 @@ package com.android.virtualization.terminal
 
 import com.android.virtualization.debian.aidl.IFileSystemObserverCallback
 import com.android.virtualization.debian.aidl.ISftpServerCallback
+import com.android.virtualization.debian.aidl.RecentFileInfo
 import com.android.virtualization.debian.aidl.SearchFileInfo
 
 internal interface DebianServiceBase {
@@ -31,6 +32,8 @@ internal interface DebianServiceBase {
     fun setFileSystemObserver(observer: IFileSystemObserverCallback?)
 
     fun querySearchFiles(rootPath: String, query: String, limit: Int): List<SearchFileInfo>?
+
+    fun queryRecentFiles(rootPath: String, limit: Int): List<RecentFileInfo>?
 
     fun stop()
 }

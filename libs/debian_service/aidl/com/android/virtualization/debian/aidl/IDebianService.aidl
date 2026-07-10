@@ -20,6 +20,7 @@ import com.android.virtualization.debian.aidl.ISftpServerCallback;
 import com.android.virtualization.debian.aidl.IVmActivePortListener;
 import com.android.virtualization.debian.aidl.IVmLogCallback;
 import com.android.virtualization.debian.aidl.IVmUrlCallback;
+import com.android.virtualization.debian.aidl.RecentFileInfo;
 import com.android.virtualization.debian.aidl.SearchFileInfo;
 
 // Controls debian guest agents from Terminal App
@@ -73,4 +74,13 @@ interface IDebianService {
      * @return List of matched SearchFileInfo entries.
      */
     List<SearchFileInfo> querySearchFiles(String rootPath, String query, int limit);
+
+    /**
+     * Queries recently modified files in the guest.
+     *
+     * @param rootPath The root directory to search under (e.g. "/home/droid").
+     * @param limit The maximum number of files to return.
+     * @return A list of files that were recently modified.
+     */
+    List<RecentFileInfo> queryRecentFiles(String rootPath, int limit);
 }

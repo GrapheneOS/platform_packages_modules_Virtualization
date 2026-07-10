@@ -24,6 +24,7 @@ import android.system.virtualmachine.VirtualMachine
 import android.util.Log
 import com.android.virtualization.debian.aidl.IDebianService
 import com.android.virtualization.debian.aidl.IFileSystemObserverCallback
+import com.android.virtualization.debian.aidl.RecentFileInfo
 import com.android.virtualization.debian.aidl.SearchFileInfo
 import com.android.virtualization.terminal.ClipboardController
 import com.android.virtualization.terminal.DebianService
@@ -224,6 +225,13 @@ class GuestAgentController(
         withContext(controlDispatcher) {
             debianService?.let { service ->
                 withContext(Dispatchers.IO) { service.querySearchFiles(rootPath, query, limit) }
+            }
+        }
+
+    suspend fun queryRecentFiles(rootPath: String, limit: Int): List<RecentFileInfo>? =
+        withContext(controlDispatcher) {
+            debianService?.let {
+                withContext(Dispatchers.IO) { it.queryRecentFiles(rootPath, limit) }
             }
         }
 
