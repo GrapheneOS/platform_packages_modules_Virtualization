@@ -36,14 +36,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 @RunWith(JUnit4.class)
 public class TrustyVmBenchmarks {
     private static final String TAG = "TrustyVmBenchmarks";
     private static final String GUEST_MEMFD_NAME = "/memfd:crosvm_guest (deleted)";
-    // Matches to patterns starting with "[anon:" and ending with "]"
-    private static final Pattern VMM_HEAP_PATTERN = Pattern.compile("^\\[anon:.*\\]$");
+    private static final String VMM_HEAP_PREFIX = "[anon:";
+    private static final String VMM_HEAP_SUFFIX = "]";
     private static final String VMM_EXECUTABLE_NAME = "/apex/com.android.virt/bin/crosvm_minimal";
     private static final String VIRTMGR_NAME = "virtmgr_y.vm.benchmarks";
     private static final int ITERATIONS = 5;
@@ -157,8 +156,7 @@ public class TrustyVmBenchmarks {
                 } else if (entry.offset == GUEST_VM_OFFSET) {
                     dirtyGuestVmKb += privateDirty;
                 }
-            } else if (VMM_HEAP_PATTERN.matcher(entry.name).matches()
-                    || VMM_EXECUTABLE_NAME.equals(entry.name)) {
+            } else if (isVmmHeap(entry.name) || VMM_EXECUTABLE_NAME.equals(entry.name)) {
                 long privateDirty = entry.metrics.getOrDefault("Private_Dirty", 0L);
                 dirtyVmmKb += privateDirty;
             }
@@ -171,6 +169,13 @@ public class TrustyVmBenchmarks {
         return new double[] {
             rssMb, dirtyMb, dirtyPvmfwMb, dirtyGuestVmMb, dirtyVmmMb, dirtyVirtMgrMb
         };
+    }
+
+    private static boolean isVmmHeap(String name) {
+        return name != null
+                && name.length() >= (VMM_HEAP_PREFIX.length() + VMM_HEAP_SUFFIX.length())
+                && name.startsWith(VMM_HEAP_PREFIX)
+                && name.endsWith(VMM_HEAP_SUFFIX);
     }
 
     private double calculateMedian(List<Double> values) {
