@@ -25,7 +25,6 @@ import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.hamcrest.CoreMatchers.containsString;
 import static org.junit.Assert.assertThat;
-import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
@@ -45,7 +44,6 @@ import com.android.microdroid.test.host.MicrodroidHostTestCaseBase;
 import com.android.os.AtomsProto;
 import com.android.os.StatsLog;
 import com.android.tradefed.device.DeviceNotAvailableException;
-import com.android.tradefed.device.DeviceRuntimeException;
 import com.android.tradefed.device.ITestDevice;
 import com.android.tradefed.device.TestDevice;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner.TestMetrics;
@@ -232,12 +230,10 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
     static class ActiveApexInfo {
         public String name;
         public String path;
-        public boolean provideSharedApexLibs;
 
-        ActiveApexInfo(String name, String path, boolean provideSharedApexLibs) {
+        ActiveApexInfo(String name, String path) {
             this.name = name;
             this.path = path;
-            this.provideSharedApexLibs = provideSharedApexLibs;
         }
     }
 
@@ -253,10 +249,6 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
                     .filter(info -> apexName.equals(info.name))
                     .findFirst()
                     .orElse(null);
-        }
-
-        List<ActiveApexInfo> getSharedLibApexes() {
-            return mList.stream().filter(info -> info.provideSharedApexLibs).collect(toList());
         }
     }
 
@@ -274,8 +266,7 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
                                 && attributes.getValue("isActive").equals("true")) {
                             String name = attributes.getValue("moduleName");
                             String path = attributes.getValue("modulePath");
-                            String sharedApex = attributes.getValue("provideSharedApexLibs");
-                            list.add(new ActiveApexInfo(name, path, "true".equals(sharedApex)));
+                            list.add(new ActiveApexInfo(name, path));
                         }
                     }
                 };
@@ -379,13 +370,11 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
                                 "partitions",
                                 new JSONArray().put(newPartition("vm-instance", instanceImgPath))));
         // Add payload image disk with partitions:
-        // - payload-metadata
-        // - apexes: com.android.os.statsd, com.android.adbd, [sharedlib apex](optional)
+        // - apexes: com.android.os.statsd, com.android.adbd
         // - apk and idsig
         List<ActiveApexInfo> apexesForVm = new ArrayList<>();
         apexesForVm.add(list.get("com.android.os.statsd"));
         apexesForVm.add(list.get("com.android.adbd"));
-        apexesForVm.addAll(list.getSharedLibApexes());
 
         final JSONArray partitions = new JSONArray();
         partitions.put(newPartition("payload-metadata", payloadMetadataPath));
