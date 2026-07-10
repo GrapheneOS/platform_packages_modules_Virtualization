@@ -104,6 +104,7 @@ internal class DebianService(
     }
 
     override fun stop() {
+        portsStateManager.unregisterListener(portsStateListener)
         ForwarderHost.shutdown()
     }
 
