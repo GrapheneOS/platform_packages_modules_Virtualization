@@ -47,9 +47,10 @@ terminal_android_library {
         "arm64": ["assets-arm64"],
         "x86_64": ["assets-x86_64"],
         default: [],
-    }) + select(release_flag("RELEASE_AVF_ENABLE_WAYLAND_BRIDGE"), {
-        true: ["assets-wayland"],
-        default: [],
+    }) + select((release_flag("RELEASE_AVF_ENABLE_WAYLAND_BRIDGE"), product_variable("device_primary_arch")), {
+        (true, "arm64"): ["assets-wayland"],
+        (true, "x86_64"): ["assets-wayland"],
+        (default, default): [],
     }),
     static_libs: [
         // TODO(b/330257000): will be removed when binder RPC is used
@@ -100,9 +101,10 @@ android_app {
     jni_libs: [
         "libforwarder_host_jni",
         "libsftp_client_jni",
-    ] + select(release_flag("RELEASE_AVF_ENABLE_WAYLAND_BRIDGE"), {
-        true: ["libwayland_android_bridge"],
-        default: [],
+    ] + select((release_flag("RELEASE_AVF_ENABLE_WAYLAND_BRIDGE"), product_variable("device_primary_arch")), {
+        (true, "arm64"): ["libwayland_android_bridge"],
+        (true, "x86_64"): ["libwayland_android_bridge"],
+        (default, default): [],
     }),
     use_embedded_native_libs: true,
     platform_apis: true,
