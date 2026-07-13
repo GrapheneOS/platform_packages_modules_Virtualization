@@ -28,7 +28,9 @@ impl HostRendererPipelineManager {
         &self,
         spv_code: &[u8],
     ) -> Result<Arc<ShaderModule>, RendererError> {
-        // SAFETY: spv_code is a valid SPV byte slice representing a Vulkan shader module.
+        // SAFETY: The `spv_code` is compiled from trusted GLSL shader source code at build time,
+        // so we assume it represents a valid SPIR-V module. Passing invalid SPIR-V bytecode
+        // can cause undefined behavior in Vulkan drivers.
         unsafe {
             ShaderModule::from_bytes(self.device.clone(), spv_code)
                 .map_err(|err| RendererError::VulkanValidationError(err.to_string()))

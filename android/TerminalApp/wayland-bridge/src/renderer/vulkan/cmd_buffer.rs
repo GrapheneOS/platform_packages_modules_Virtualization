@@ -102,22 +102,24 @@ impl HostRenderer {
         let submits = [submit_info];
 
         // Submit the command buffer
-        // SAFETY: submit_unchecked is safe when submits and fence are valid.
-        unsafe {
-            self.vk_queue.with(|mut guard| {
-                let submission_result = guard.submit_unchecked(
+        let submission_result = self.vk_queue.with(|mut guard| {
+            // SAFETY:
+            // - The submits and fence arguments are valid.
+            // - Resource synchronization is managed by the caller/renderer.
+            unsafe {
+                guard.submit_unchecked(
                     submits,
                     match completion_fence {
                         true => fence.clone(),
                         false => None,
                     },
-                );
+                )
+            }
+        });
 
-                match submission_result {
-                    Ok(()) => Ok((sem.clone(), fence.clone())),
-                    Err(err) => Err(RendererError::VulkanError(err)),
-                }
-            })
+        match submission_result {
+            Ok(()) => Ok((sem.clone(), fence.clone())),
+            Err(err) => Err(RendererError::VulkanError(err)),
         }
     }
 
@@ -147,7 +149,9 @@ impl HostRenderer {
                 ..Default::default()
             };
 
-            // SAFETY: present_unchecked is safe when present_info is valid.
+            // SAFETY:
+            // - The `present_info` specifies a valid swapchain, image index, and wait semaphore.
+            // - The swapchain image is in the correct layout for presentation.
             let present_result = unsafe { guard.present_unchecked(present_info) }?;
 
             let first = present_result.last();

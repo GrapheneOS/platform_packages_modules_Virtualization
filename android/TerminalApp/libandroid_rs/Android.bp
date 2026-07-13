@@ -30,8 +30,17 @@ rust_bindgen {
         "native_headers",
         "libnativewindow_headers",
     ],
+    rustlibs: [
+        "libjni_sys",
+    ],
     bindgen_flags: [
         "--default-enum-style consts",
+        "--blocklist-type",
+        "JNIEnv",
+        "--blocklist-type",
+        "jobject",
+        "--raw-line",
+        "use jni_sys::{JNIEnv, jobject};",
     ],
     clippy_lints: "none",
     lints: "none",
@@ -47,6 +56,9 @@ rust_library {
     crate_name: "android_rs",
     srcs: [":libandroid_rs_bindgen"],
     shared_libs: ["libandroid"],
+    rustlibs: [
+        "libjni_sys",
+    ],
     clippy_lints: "none",
     lints: "none",
     apex_available: [

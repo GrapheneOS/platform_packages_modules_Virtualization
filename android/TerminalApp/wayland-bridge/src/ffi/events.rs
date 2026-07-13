@@ -22,6 +22,8 @@ use android_rs::{
     AMotionEvent_getHistorySize, AMotionEvent_getPointerCount, AMotionEvent_getRawX,
     AMotionEvent_getRawY, AMotionEvent_getX, AMotionEvent_getY,
 };
+use jni::Env;
+use jni::objects::JObject;
 use serde::{Deserialize, Serialize};
 use std::os::raw::c_uint;
 use std::ptr::NonNull;
@@ -31,9 +33,17 @@ pub struct MotionEvent {
 }
 
 impl MotionEvent {
-    pub unsafe fn from_java(env: *mut jni::sys::JNIEnv, obj: jni::sys::jobject) -> Option<Self> {
-        // SAFETY: A valid pointer is passed from Java, and verified by AMotionEvent_fromJava
-        let ptr = unsafe { AMotionEvent_fromJava(env as *mut _, obj as *mut _) };
+    /// Creates a `MotionEvent` from a Java `MotionEvent` object.
+    ///
+    /// # Safety
+    ///
+    /// The caller must ensure that:
+    /// - `env` is a valid JNI environment pointer.
+    /// - `obj` is a valid Java `MotionEvent` object reference (or null, which returns `None`).
+    /// - The function is called from a thread that is attached to the JVM.
+    pub fn from_java(env: &Env<'_>, obj: &JObject<'_>) -> Option<Self> {
+        // SAFETY: The JNIEnv and JObject are safe wrappers guaranteeing validity of the pointers.
+        let ptr = unsafe { AMotionEvent_fromJava(env.get_raw(), obj.as_raw()) };
         NonNull::new(ptr as *mut _).map(|ptr| Self { ptr })
     }
 
@@ -243,9 +253,17 @@ pub struct KeyEvent {
 }
 
 impl KeyEvent {
-    pub unsafe fn from_java(env: *mut jni::sys::JNIEnv, obj: jni::sys::jobject) -> Option<Self> {
-        // SAFETY: A valid pointer is passed from Java, and verified by AKeyEvent_fromJava
-        let ptr = unsafe { AKeyEvent_fromJava(env as *mut _, obj as *mut _) };
+    /// Creates a `KeyEvent` from a Java `KeyEvent` object.
+    ///
+    /// # Safety
+    ///
+    /// The caller must ensure that:
+    /// - `env` is a valid JNI environment pointer.
+    /// - `obj` is a valid Java `KeyEvent` object reference (or null, which returns `None`).
+    /// - The function is called from a thread that is attached to the JVM.
+    pub fn from_java(env: &Env<'_>, obj: &JObject<'_>) -> Option<Self> {
+        // SAFETY: The JNIEnv and JObject are safe wrappers guaranteeing validity of the pointers.
+        let ptr = unsafe { AKeyEvent_fromJava(env.get_raw(), obj.as_raw()) };
         NonNull::new(ptr as *mut _).map(|ptr| Self { ptr })
     }
 
