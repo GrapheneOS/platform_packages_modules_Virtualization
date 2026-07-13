@@ -18,6 +18,7 @@ aidl_interface {
                 "libmockall",
             ],
             apex_available: [
+                "//apex_available:platform",
                 "com.android.compos",
             ],
         },

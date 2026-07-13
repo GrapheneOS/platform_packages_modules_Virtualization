@@ -39,12 +39,16 @@ protected:
         // generates files in the 'test' instance folder, and the production code
         // uses the 'current' instance folder. staged-apex-compile provisions 'current'.
         system("/apex/com.android.compos/bin/composd_cmd staged-apex-compile");
+        // Copy the current instance to dex2oat instance to mock the dex2oat instance.
+        system("cp -r /data/misc/apexdata/com.android.compos/current "
+               "/data/misc/apexdata/com.android.compos/dex2oat");
     }
 
     static void TearDownTestSuite() {
-        // Clean up the cache and current folder.
+        // Clean up the cache, current, and dex2oat folders.
         ACompOs_KeyCache_delete(ACOMPOS_KEY_CACHE_TYPE_VERIFIED_DEX2OAT);
         system("rm -rf /data/misc/apexdata/com.android.compos/current");
+        system("rm -rf /data/misc/apexdata/com.android.compos/dex2oat");
     }
 
     void SetUp() override {
@@ -158,7 +162,7 @@ TEST_F(KeyCacheApiTest, EnvironmentHashMismatch) {
     ASSERT_EQ(status, ACOMPOS_KEY_CACHE_STATUS_SUCCESS);
 
     // Read the cache file and modify the environment hash.
-    const char* cache_path = "/data/misc/apexdata/com.android.compos/compos_key_cache";
+    const char* cache_path = "/data/misc/odsign/key_cache/compos_dex2oat_key_cache";
     std::string file_content;
     ASSERT_TRUE(android::base::ReadFileToString(cache_path, &file_content));
 

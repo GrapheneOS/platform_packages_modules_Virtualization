@@ -37,7 +37,8 @@ use compos_bindgen::{
     AVerifiedDex2Oat_Verifier_Status_AVERIFIED_DEX2OAT_VERIFIER_UNABLE_TO_RETRIEVE_PUBLIC_KEY as FFIVerifierStatus_UNABLE_TO_RETRIEVE_PUBLIC_KEY,
     AVerifiedDex2Oat_Verifier_Status_AVERIFIED_DEX2OAT_VERIFIER_UNEXPECTED_ARGUMENT as FFIVerifierStatus_UNEXPECTED_ARGUMENT,
 };
-use compos_common::COMPOS_MANIFEST_MAGIC_PREFIX;
+use compos_common::{COMPOS_MANIFEST_MAGIC_PREFIX, DEX2OAT_KEY_CACHE_PATH};
+use compos_manifest_proto::compos_key_cache::{CompOSKeyDetails, ComposKeyCache};
 use compos_manifest_proto::manifest::SecureCompileManifest;
 use compos_manifest_proto::manifest::Signature;
 use compos_manifest_proto::manifest::SignatureAlgorithm;
@@ -54,8 +55,6 @@ use std::ffi::{CStr, CString, c_char};
 use std::os::fd::BorrowedFd;
 use std::ptr;
 use std::slice;
-
-const DEX2OAT_PUBLIC_KEY_PATH: &str = "/data/misc/apexdata/com.android.compos/compos_dex2oat_key";
 
 // Macro to assert that a pointer is not null.
 macro_rules! assert_not_null {
@@ -136,7 +135,7 @@ fn get_composd_public_key(
         return Err(FFIVerifierStatus_UNABLE_TO_RETRIEVE_PUBLIC_KEY);
     }
 
-    let key_vec = match std::fs::read(path) {
+    let cache_bytes = match std::fs::read(path) {
         Ok(bytes) => bytes,
         Err(_) => {
             error!("Failed to read dex2oat_public_key_path: {:?}", path);
@@ -144,12 +143,31 @@ fn get_composd_public_key(
         }
     };
 
+    let cache_proto = match ComposKeyCache::parse_from_bytes(&cache_bytes) {
+        Ok(proto) => proto,
+        Err(_) => {
+            error!("Failed to parse ComposKeyCache proto");
+            return Err(FFIVerifierStatus_UNABLE_TO_RETRIEVE_PUBLIC_KEY);
+        }
+    };
+
+    let key_details = match CompOSKeyDetails::parse_from_bytes(&cache_proto.compos_key_details_blob)
+    {
+        Ok(proto) => proto,
+        Err(_) => {
+            error!("Failed to parse CompOSKeyDetails proto");
+            return Err(FFIVerifierStatus_UNABLE_TO_RETRIEVE_PUBLIC_KEY);
+        }
+    };
+
+    let key_vec = &key_details.public_key;
+
     if key_vec.len() != ED25519_PUBLIC_KEY_LEN {
         error!("Public key has unexpected length: {}", key_vec.len());
         return Err(FFIVerifierStatus_UNABLE_TO_RETRIEVE_PUBLIC_KEY);
     }
     let mut key_array = [0u8; ED25519_PUBLIC_KEY_LEN];
-    key_array.copy_from_slice(&key_vec);
+    key_array.copy_from_slice(key_vec);
     Ok(key_array)
 }
 
@@ -164,7 +182,7 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_create() -> *mut 
 {
     let context = Box::new(ExpectationContext {
         rules: Vec::new(),
-        dex2oat_public_key_path: DEX2OAT_PUBLIC_KEY_PATH.to_string(),
+        dex2oat_public_key_path: DEX2OAT_KEY_CACHE_PATH.to_string(),
         error_message: None,
     });
     Box::into_raw(context) as *mut FFIExpectationContext
@@ -470,6 +488,20 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_verify(
     // Clear previous error.
     context.error_message = None;
 
+    // Verify that the key cache has been successfully validated on this boot.
+    match rustutils::android::system_properties::read("odsign.compos-app-public-key.done") {
+        Ok(Some(val)) if val == "true" => {
+            // Success, proceed!
+        }
+        _ => {
+            set_error_and_return!(
+                context,
+                FFIVerifierStatus_INVALID_STATE,
+                "CompOS public key cache has not been validated on this boot"
+            );
+        }
+    }
+
     let public_key = match get_composd_public_key(&context.dex2oat_public_key_path) {
         Ok(key) => key,
         Err(status) => {
@@ -690,8 +722,16 @@ mod tests {
         let key_pair = ed25519::PrivateKey::generate();
         let public_key_bytes = key_pair.to_public();
 
+        let mut key_details = CompOSKeyDetails::new();
+        key_details.public_key = public_key_bytes.as_bytes().to_vec();
+        let blob = key_details.write_to_bytes().unwrap();
+
+        let mut cache = ComposKeyCache::new();
+        cache.compos_key_details_blob = blob;
+        let data = cache.write_to_bytes().unwrap();
+
         let mut tmpfile = NamedTempFile::new().unwrap();
-        tmpfile.write_all(public_key_bytes.as_bytes()).unwrap();
+        tmpfile.write_all(&data).unwrap();
         (key_pair, tmpfile)
     }
 
@@ -706,6 +746,10 @@ mod tests {
         // SAFETY: ctx is a valid pointer to an ExpectationContext.
         let context = unsafe { &mut *(ctx as *mut ExpectationContext) };
         context.dex2oat_public_key_path = tmp_pubkey_file.path().to_str().unwrap().to_string();
+
+        // Set the system property required by the verifier.
+        rustutils::android::system_properties::write("odsign.compos-app-public-key.done", "true")
+            .unwrap();
 
         let tmp_manifest = NamedTempFile::new().unwrap();
         let manifest_path_cstr = CString::new(tmp_manifest.path().to_str().unwrap()).unwrap();
