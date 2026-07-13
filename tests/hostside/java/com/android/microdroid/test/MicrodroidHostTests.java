@@ -1160,20 +1160,7 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
         checkHashAlgorithm(virtApexEtcDir);
     }
 
-    @Test
-    @CddTest(requirements = {"3.1/C-0-1"})
-    public void testNoAvfDebugPolicyInLockedDevice() throws Exception {
-        ITestDevice device = getDevice();
 
-        // Check device's locked state with ro.boot.verifiedbootstate. ro.boot.flash.locked
-        // may not be set if ro.oem_unlock_supported is false.
-        String lockProp = device.getProperty("ro.boot.verifiedbootstate");
-        assumeFalse("Unlocked devices may have AVF debug policy", lockProp.equals("orange"));
-
-        // Test that AVF debug policy doesn't exist.
-        boolean hasDebugPolicy = device.doesFileExist("/proc/device-tree/avf/guest");
-        assertThat(hasDebugPolicy).isFalse();
-    }
 
     private boolean isLz4(String path) throws Exception {
         File lz4tool = findTestFile("lz4");

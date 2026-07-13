@@ -199,7 +199,10 @@ impl HostRenderer {
                 ..Default::default()
             }];
 
-            // SAFETY: submit_unchecked is safe as submit_info is valid.
+            // SAFETY:
+            // - The `submit_info` contains a valid command buffer to update a static vertex buffer.
+            // - We call `guard.wait_idle()` immediately after submission, ensuring the GPU
+            //   completes the copy before we proceed, which avoids any resource race conditions.
             unsafe {
                 guard.submit_unchecked(submit_info, None)?;
             }

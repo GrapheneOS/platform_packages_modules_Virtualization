@@ -44,6 +44,13 @@ pub const COMPOS_APEX_ROOT: &str = "/apex/com.android.compos";
 /// The root of the  data directory available for private use by the CompOS APEX.
 pub const COMPOS_DATA_ROOT: &str = "/data/misc/apexdata/com.android.compos";
 
+/// The path to the CompOS dex2oat key cache file.
+pub const DEX2OAT_KEY_CACHE_PATH: &str = "/data/misc/odsign/key_cache/compos_dex2oat_key_cache";
+
+/// The path to the temporary CompOS dex2oat key cache file used during validation.
+pub const DEX2OAT_KEY_CACHE_TMP_PATH: &str =
+    "/data/misc/odsign/key_cache/compos_dex2oat_key_cache.tmp";
+
 /// The sub-directory where we store information relating to the instance of CompOS used for
 /// real compilation.
 pub const CURRENT_INSTANCE_DIR: &str = "current";

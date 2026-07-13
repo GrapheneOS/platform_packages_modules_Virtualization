@@ -35,14 +35,12 @@ use compos_bindgen::{
 };
 
 use compos_common::compos_client::{CompOsType, CompOsVmProfile, VmCpuTopology, VmParameters};
-use compos_common::get_vm_config_path;
+use compos_common::{DEX2OAT_KEY_CACHE_PATH, DEX2OAT_KEY_CACHE_TMP_PATH, get_vm_config_path};
 use compos_manifest_proto::compos_key_cache::{CompOSKeyDetails, ComposKeyCache};
 #[cfg(not(test))]
 use compos_wrappers::paths::root_rebase;
 #[cfg(test)]
 use compos_wrappers_with_mocks::mock_paths::root_rebase;
-#[cfg(not(test))]
-use libc;
 use protobuf::Message;
 use rustutils::android::system_properties;
 use serde::Deserialize;
@@ -68,9 +66,9 @@ struct KeyCacheConfig {
 const CONFIGS: &[KeyCacheConfig] = &[
     // ACOMPOS_KEY_CACHE_TYPE_VERIFIED_DEX2OAT
     KeyCacheConfig {
-        cache_path: "/data/misc/apexdata/com.android.compos/compos_key_cache",
+        cache_path: DEX2OAT_KEY_CACHE_PATH,
         done_prop: "odsign.compos-app-public-key.done",
-        tmp_key_path: "/data/misc/odsign/compos_dex2oat_key.tmp",
+        tmp_key_path: DEX2OAT_KEY_CACHE_TMP_PATH,
         compos_verify_type: "dex2oat",
         instance_name: DEX2OAT_INSTANCE_NAME,
     },
@@ -88,8 +86,6 @@ struct VmConfig {
     apexes: Vec<serde_json::Value>,
     #[serde(default)]
     extra_apks: Vec<serde_json::Value>,
-    #[serde(default)]
-    task: Option<serde_json::Value>,
 }
 
 fn calculate_environment_hash(
@@ -124,16 +120,6 @@ fn calculate_environment_hash(
     hasher.update(apk_hash.as_bytes());
     let config =
         serde_json::from_str::<VmConfig>(&content).map_err(|_| KEY_CACHE_STATUS_FAILURE)?;
-
-    // Hash the command executable binary.
-    if let Some(task) = &config.task {
-        if let Some(command) = task.get("command").and_then(|v| v.as_str()) {
-            let full_path = root_rebase(command);
-            if let Ok(command_content) = std::fs::read(&full_path) {
-                hasher.update(&command_content);
-            }
-        }
-    }
 
     // Hash the extra apks content.
     for extra_apk in &config.extra_apks {
@@ -677,11 +663,6 @@ mod tests {
         let extra_apk_path = base_dir.join("system/etc/security/fsverity/BuildManifest.apk");
         std::fs::create_dir_all(extra_apk_path.parent().unwrap()).unwrap();
         std::fs::write(extra_apk_path, "mock extra apk content").unwrap();
-
-        // Create mock command binary.
-        let command_path = base_dir.join("apex/com.android.compos/bin/compsvc");
-        std::fs::create_dir_all(command_path.parent().unwrap()).unwrap();
-        std::fs::write(command_path, "mock command content").unwrap();
 
         // This effectively tests the consolidated hashing logic's ability to parse config.
         let _ = calculate_environment_hash(KEY_CACHE_TYPE_VERIFIED_DEX2OAT)

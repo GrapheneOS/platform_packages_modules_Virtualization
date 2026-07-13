@@ -36,6 +36,7 @@ rust_library {
     crate_name: "compos_common",
     defaults: ["libcompos_common_defaults"],
     apex_available: [
+        "//apex_available:platform",
         "com.android.compos",
     ],
     rustlibs: [
@@ -63,6 +64,7 @@ rust_protobuf {
     ],
     source_stem: "compos_manifest",
     apex_available: [
+        "//apex_available:platform",
         "com.android.compos",
     ],
 }

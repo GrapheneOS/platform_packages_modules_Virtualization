@@ -14,6 +14,7 @@
 
 #include <android-base/file.h>
 #include <android-base/hex.h>
+#include <android-base/properties.h>
 #include <android/log.h>
 #include <fcntl.h>
 #include <gtest/gtest.h>
@@ -33,6 +34,7 @@
 #include <vector>
 
 #include "libfsverity.h"
+#include "proto/compos_key_cache.pb.h"
 #include "proto/manifest.pb.h"
 #include "verified_dex2oat/manifest_verification.h"
 
@@ -43,8 +45,8 @@ using SignedManifest = com::android::compos::proto::Signature_SignedManifest;
 using CompilerArgument = com::android::compos::proto::SecureCompileManifest_CompilerArgument;
 
 constexpr char kTestDir[] = "/data/local/tmp/manifest_verification_test";
-constexpr char kPublicKeyDir[] = "/data/misc/apexdata/com.android.compos";
-constexpr char kPublicKeyName[] = "compos_dex2oat_key";
+constexpr char kPublicKeyDir[] = "/data/misc/odsign/key_cache";
+constexpr char kPublicKeyName[] = "compos_dex2oat_key_cache";
 
 // Helper read function for libfsverity_compute_digest.
 int read_callback(void* fd, void* buf, size_t count) {
@@ -64,20 +66,33 @@ EVP_PKEY* GenerateKeyPairAndWritePublicKey(const std::string& public_key_path) {
     }
     EVP_PKEY_CTX_free(ctx);
 
-    FILE* fp = fopen(public_key_path.c_str(), "wb");
-    if (!fp) {
-        EVP_PKEY_free(pkey);
-        return nullptr;
-    }
     size_t len = 32;
     uint8_t pubkey[32];
     if (EVP_PKEY_get_raw_public_key(pkey, pubkey, &len) == 0) {
-        fclose(fp);
         EVP_PKEY_free(pkey);
         return nullptr;
     }
-    fwrite(pubkey, 1, len, fp);
-    fclose(fp);
+
+    com::android::compos::proto::CompOSKeyDetails key_details;
+    key_details.set_public_key(pubkey, len);
+    std::string key_details_blob;
+    if (!key_details.SerializeToString(&key_details_blob)) {
+        EVP_PKEY_free(pkey);
+        return nullptr;
+    }
+
+    com::android::compos::proto::ComposKeyCache cache;
+    cache.set_compos_key_details_blob(key_details_blob);
+
+    std::ofstream out(public_key_path, std::ios::binary);
+    if (!out) {
+        EVP_PKEY_free(pkey);
+        return nullptr;
+    }
+    if (!cache.SerializeToOstream(&out)) {
+        EVP_PKEY_free(pkey);
+        return nullptr;
+    }
 
     return pkey;
 }
@@ -115,9 +130,13 @@ protected:
         params_.version = 1;
         params_.hash_algorithm = FS_VERITY_HASH_ALG_SHA256;
         params_.block_size = 4096;
+
+        ASSERT_TRUE(android::base::SetProperty("odsign.compos-app-public-key.done", "true"));
     }
 
     void TearDown() override {
+        android::base::SetProperty("odsign.compos-app-public-key.done", "false");
+
         if (ctx_) {
             AVerifiedDex2Oat_Verifier_Expectation_destroy(ctx_);
         }

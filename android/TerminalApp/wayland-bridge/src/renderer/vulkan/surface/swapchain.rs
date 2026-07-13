@@ -326,31 +326,32 @@ impl HostRendererSwapchain {
             let fence = Fence::from_pool(self.vk_logical_device.clone())?;
             let wrapped_fence: Arc<Fence> = fence.into();
 
-            // SAFETY: acquire_next_image_raw is safe when swapchain and fence are valid.
-            unsafe {
-                // Try to acquire the image
-                let acquired = vulkano::swapchain::acquire_next_image_raw(
+            // SAFETY:
+            // - The fence is kept alive in `wrapped_fence` and added to `vk_images_fence` vector.
+            // - The swapchain is not replaced.
+            let acquired = unsafe {
+                vulkano::swapchain::acquire_next_image_raw(
                     self.vk_swapchain.as_ref().unwrap().as_ref(),
                     Some(Duration::from_secs(0)),
                     None,
                     Some(wrapped_fence.as_ref()),
                 )
+            }
+            .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
+
+            // Wait for the fence (a small amount of time)
+            wrapped_fence
+                .wait(Some(Duration::from_millis(2)))
                 .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
 
-                // Wait for the fence (a small amount of time)
-                wrapped_fence
-                    .wait(Some(Duration::from_millis(2)))
-                    .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
-
-                // Add the image index + fence pair to the vectors
-                self.vk_images_queue.push_back(acquired.image_index);
-                self.vk_images_fence.push(wrapped_fence.clone());
-                log::trace!(
-                    "Acquired image index {} from swapchain {:?}",
-                    acquired.image_index,
-                    self.vk_swapchain
-                );
-            }
+            // Add the image index + fence pair to the vectors
+            self.vk_images_queue.push_back(acquired.image_index);
+            self.vk_images_fence.push(wrapped_fence.clone());
+            log::trace!(
+                "Acquired image index {} from swapchain {:?}",
+                acquired.image_index,
+                self.vk_swapchain
+            );
         }
 
         Ok(())

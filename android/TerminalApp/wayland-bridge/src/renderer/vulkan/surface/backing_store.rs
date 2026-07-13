@@ -36,14 +36,20 @@ pub struct DelegateRendererImage {
     pub layout_initialized: std::sync::atomic::AtomicBool,
 }
 
-// SAFETY: DelegateRendererImage delegates device ownership to its inner Image.
+// SAFETY:
+// - `inner` is an `Arc<Image>` which implements `DeviceOwned` correctly.
+// - We delegate the `device()` method directly to the `inner` image, ensuring the returned device
+//   reference is valid and matches the one associated with the image.
 unsafe impl DeviceOwned for DelegateRendererImage {
     fn device(&self) -> &Arc<Device> {
         self.inner.device()
     }
 }
 
-// SAFETY: DelegateRendererImage delegates image access to its inner Image.
+// SAFETY:
+// - `inner` is a valid Vulkan `Image` object.
+// - The returned `ImageInner` correctly references `self.inner` and spans all of its layers and
+//   mipmap levels, satisfying the safety contract of `ImageAccess::inner`.
 unsafe impl ImageAccess for DelegateRendererImage {
     fn inner(&self) -> ImageInner<'_> {
         ImageInner {

@@ -115,7 +115,7 @@ class GuestDocumentsProvider : DocumentsProvider() {
             add(DocumentsContract.Root.COLUMN_TITLE, rootTitle)
             add(DocumentsContract.Root.COLUMN_FLAGS, DocumentsContract.Root.FLAG_SUPPORTS_CREATE)
             add(DocumentsContract.Root.COLUMN_DOCUMENT_ID, ROOT_DOCUMENT_ID)
-            add(DocumentsContract.Root.COLUMN_ICON, R.drawable.ic_terminal)
+            add(DocumentsContract.Root.COLUMN_ICON, R.drawable.ic_linux)
         }
         return cursor
     }
