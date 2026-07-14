@@ -48,6 +48,17 @@ public class TrustyVmBenchmarks {
     private static final int ITERATIONS = 5;
     private static final long PVMFW_OFFSET = 0x0L;
     private static final long GUEST_VM_OFFSET = 0x400000L;
+    private static final double KB_PER_MB = 1024.0;
+
+    private record SmapsRollup(long rssKb, long sharedDirtyKb, long privateDirtyKb) {
+        double rssMb() {
+            return rssKb / KB_PER_MB;
+        }
+
+        double dirtyMb() {
+            return (sharedDirtyKb + privateDirtyKb) / KB_PER_MB;
+        }
+    }
 
     @Test
     public void benchmarkVmBootAndMemory() throws Exception {
@@ -117,29 +128,11 @@ public class TrustyVmBenchmarks {
     }
 
     private double[] getMemoryStats(String vmName) throws Exception {
-        String pidStr = SystemUtil.runShellCommand("pidof -s crosvm_" + vmName).trim();
-        String pidVirtMgr = SystemUtil.runShellCommand("pidof -s " + VIRTMGR_NAME).trim();
+        int pid = getPidOf("crosvm_" + vmName);
+        int virtMgrPid = getPidOf(VIRTMGR_NAME);
 
-        assertWithMessage("crosvm_" + vmName + " process not found").that(pidStr).isNotEmpty();
-        assertWithMessage(VIRTMGR_NAME + " process not found").that(pidVirtMgr).isNotEmpty();
-
-        int pid = Integer.parseInt(pidStr);
-
-        long[] smaps = getProcessSmapsRollup(pid);
-        long rssKb = smaps[0];
-        long sharedDirtyKb = smaps[1];
-        long privateDirtyKb = smaps[2];
-
-        double rssMb = rssKb / 1024.0;
-        double dirtyMb = (sharedDirtyKb + privateDirtyKb) / 1024.0;
-
-        int virtMgrPid = Integer.parseInt(pidVirtMgr);
-
-        long[] smapsVirtMgr = getProcessSmapsRollup(virtMgrPid);
-        long sharedDirtyVirtMgrKb = smapsVirtMgr[1];
-        long privateDirtyVirtMgrKb = smapsVirtMgr[2];
-
-        double dirtyVirtMgrMb = (sharedDirtyVirtMgrKb + privateDirtyVirtMgrKb) / 1024.0;
+        SmapsRollup smaps = getProcessSmapsRollup(pid);
+        SmapsRollup smapsVirtMgr = getProcessSmapsRollup(virtMgrPid);
 
         List<ProcessUtil.SMapEntry> memoryEntries =
                 ProcessUtil.getProcessSmaps(pid, SystemUtil::runShellCommand);
@@ -162,12 +155,17 @@ public class TrustyVmBenchmarks {
             }
         }
 
-        double dirtyPvmfwMb = dirtyPvmfwKb / 1024.0;
-        double dirtyGuestVmMb = dirtyGuestVmKb / 1024.0;
-        double dirtyVmmMb = dirtyVmmKb / 1024.0;
+        double dirtyPvmfwMb = dirtyPvmfwKb / KB_PER_MB;
+        double dirtyGuestVmMb = dirtyGuestVmKb / KB_PER_MB;
+        double dirtyVmmMb = dirtyVmmKb / KB_PER_MB;
 
         return new double[] {
-            rssMb, dirtyMb, dirtyPvmfwMb, dirtyGuestVmMb, dirtyVmmMb, dirtyVirtMgrMb
+            smaps.rssMb(),
+            smaps.dirtyMb(),
+            dirtyPvmfwMb,
+            dirtyGuestVmMb,
+            dirtyVmmMb,
+            smapsVirtMgr.dirtyMb()
         };
     }
 
@@ -176,6 +174,12 @@ public class TrustyVmBenchmarks {
                 && name.length() >= (VMM_HEAP_PREFIX.length() + VMM_HEAP_SUFFIX.length())
                 && name.startsWith(VMM_HEAP_PREFIX)
                 && name.endsWith(VMM_HEAP_SUFFIX);
+    }
+
+    private int getPidOf(String processName) throws Exception {
+        String pidStr = SystemUtil.runShellCommand("pidof -s " + processName).trim();
+        assertWithMessage(processName + " process not found").that(pidStr).isNotEmpty();
+        return Integer.parseInt(pidStr);
     }
 
     private double calculateMedian(List<Double> values) {
@@ -188,13 +192,12 @@ public class TrustyVmBenchmarks {
         }
     }
 
-    private long[] getProcessSmapsRollup(int pid) throws Exception {
+    private SmapsRollup getProcessSmapsRollup(int pid) throws Exception {
         Map<String, Long> smaps =
                 ProcessUtil.getProcessSmapsRollup(pid, SystemUtil::runShellCommand);
-        return new long[] {
-            smaps.getOrDefault("Rss", 0L),
-            smaps.getOrDefault("Shared_Dirty", 0L),
-            smaps.getOrDefault("Private_Dirty", 0L)
-        };
+        return new SmapsRollup(
+                smaps.getOrDefault("Rss", 0L),
+                smaps.getOrDefault("Shared_Dirty", 0L),
+                smaps.getOrDefault("Private_Dirty", 0L));
     }
 }
