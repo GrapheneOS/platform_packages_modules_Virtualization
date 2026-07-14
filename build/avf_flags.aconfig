@@ -98,3 +98,10 @@ flag {
   description: "Flag to guard introduction of a new setVmProfile API"
   bug: "448607351"
 }
+
+flag {
+  name: "agy_hub"
+  namespace: "virtualization"
+  description: "Flag to guard platform changes for AGY hub"
+  bug: "534559297"
+}
