@@ -333,6 +333,30 @@ pub unsafe extern "C" fn AVirtualMachineRawConfig_addTeeService(
     }
 }
 
+/// Sets `profile_name`
+///
+/// # Safety
+/// `config` must be a pointer returned by `AVirtualMachineRawConfig_create`, `profile_name` must be
+/// a valid pointer to the null-terminated UTF-8 encoded string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn AVirtualMachineRawConfig_setProfileName(
+    config: *mut VirtualMachineRawConfig,
+    profile_name: *const c_char,
+) -> c_int {
+    // SAFETY: `config` is assumed to be a valid, non-null pointer returned by
+    // AVirtualMachineRawConfig_create. It's the only reference to the object.
+    let config = unsafe { &mut *config };
+    // SAFETY: `profile_name` is assumed to be a pointer to a valid C string.
+    let profile_name = unsafe { CStr::from_ptr(profile_name) };
+    match profile_name.to_str() {
+        Ok(profile_name) => {
+            config.profileName = Some(profile_name.to_owned());
+            0
+        }
+        Err(_) => -libc::EINVAL,
+    }
+}
+
 /// Spawn a new instance of `virtmgr`, a child process that will host the `VirtualizationService`
 /// AIDL service, and connect to the child process.
 ///

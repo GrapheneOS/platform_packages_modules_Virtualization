@@ -296,6 +296,7 @@ pub(crate) fn create_vm_internal(
         I::VirtualMachineConfig::RawConfig(c) => &c.name,
         I::VirtualMachineConfig::AppConfig(c) => &c.name,
     };
+
     if !name.is_empty() && !is_valid_vm_name(name) {
         return Err(anyhow!("Invalid VM name \"{name}\""))
             .or_binder_exception(ExceptionCode::ILLEGAL_ARGUMENT);
