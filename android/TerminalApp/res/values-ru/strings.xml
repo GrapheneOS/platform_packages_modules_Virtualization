@@ -114,6 +114,10 @@
     <string name="notif_keep_awake_active" msgid="7857677816675880040">"Терминал не позволяет устройству перейти в спящий режим."</string>
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"Отключить"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"Настройки"</string>
+    <!-- no translation found for settings_wayland_bridge_title (6435343386766743356) -->
+    <skip />
+    <!-- no translation found for settings_wayland_bridge_summary (4626064774918073590) -->
+    <skip />
     <string name="settings_security_title" msgid="4756388412274546313">"Безопасность"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"Управление портами"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Порты прослушивания"</string>
@@ -238,7 +242,7 @@
     <string name="failed_to_unshare_folder" msgid="991303987501358128">"Не удалось отменить доступ к папке \"<xliff:g id="PATH">%1$s</xliff:g>\": <xliff:g id="REASON">%2$s</xliff:g>."</string>
     <string name="internal_storage" msgid="6815599111644659319">"Внутренняя память"</string>
     <string name="security_warning_title" msgid="8028763016214366653">"Предупреждение системы безопасности"</string>
-    <string name="security_warning_message" msgid="6003949088261602005">"Приведенное ниже приложение запрашивает разрешение на запуск терминала и выполнение указанной команды. Примите этот запрос, только если вы доверяете источнику."</string>
+    <string name="security_warning_message" msgid="6003949088261602005">"Следующее приложение запрашивает разрешение на запуск терминала и выполнение указанной команды. Принимайте этот запрос, только если вы доверяете источнику."</string>
     <string name="security_warning_command_header" msgid="6929633093534392231">"Команда"</string>
     <string name="security_warning_btn_run" msgid="6668894865709598289">"Выполнить"</string>
     <string name="security_warning_unknown_app" msgid="4063186493437858316">"Неизвестное приложение"</string>
