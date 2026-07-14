@@ -315,6 +315,16 @@
     <string name="settings_port_auto_forward_title">Auto-forward all ports</string>
     <!-- Summary for auto port forwarding switch [CHAR LIMIT=none] -->
     <string name="settings_port_auto_forward_summary">Automatically forward all port requests from VM. Enabling this may pose security risks.</string>
+    <!-- Section header for URL and link handling settings [CHAR LIMIT=none] -->
+    <string name="settings_link_handling_title">Link handling</string>
+    <!-- Radio option title to handle links inside the VM [CHAR LIMIT=none] -->
+    <string name="settings_link_handling_vm_browser_title">Open links from the VM in the VM browser</string>
+    <!-- Radio option summary explaining VM browser prerequisite [CHAR LIMIT=none] -->
+    <string name="settings_link_handling_vm_browser_summary">You need to install a browser in the VM</string>
+    <!-- Radio option title to auto-forward links to the Android host browser [CHAR LIMIT=none] -->
+    <string name="settings_link_handling_host_browser_title">Auto-forward web URLs from the VM to the host browser</string>
+    <!-- Radio option summary explaining host browser forwarding behavior [CHAR LIMIT=none] -->
+    <string name="settings_link_handling_host_browser_summary">Open links from the VM in the host system default browser</string>
     <!-- Action button to always allow all port forwarding requests [CHAR LIMIT=30] -->
     <string name="notif_port_action_always_allow">Always allow all</string>
     <!-- Action button to allow port forwarding for this app only once [CHAR LIMIT=15] -->

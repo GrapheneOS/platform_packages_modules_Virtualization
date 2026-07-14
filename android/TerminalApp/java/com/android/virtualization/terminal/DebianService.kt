@@ -32,6 +32,7 @@ import com.android.virtualization.terminal.ForwarderHost.ForwardingCallback
 import com.android.virtualization.terminal.new2.core.VmUriHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 internal class DebianService(
@@ -49,6 +50,9 @@ internal class DebianService(
             }
         }
     private val vmActivePortsListener = VmActivePortsListener()
+    private val vmUriHandler = VmUriHandler.getInstance(context)
+    private val vmUrlCallback = VmUrlCallback()
+    private var autoForwardUrlsJob: Job? = null
 
     init {
         portsStateManager = PortsStateManager.getInstance(context)
@@ -63,7 +67,21 @@ internal class DebianService(
             }
         }
         service.setVmActivePortListener(vmActivePortsListener)
-        service.setVmUrlCallback(VmUrlCallback())
+
+        autoForwardUrlsJob =
+            scope.launch(Dispatchers.IO) {
+                vmUriHandler.autoForwardUrls.collect { autoForwardUrls ->
+                    try {
+                        if (autoForwardUrls) {
+                            service.setVmUrlCallback(vmUrlCallback)
+                        } else {
+                            service.setVmUrlCallback(null)
+                        }
+                    } catch (e: RemoteException) {
+                        Log.e(TAG, "Failed to update URL callback: " + e.javaClass.simpleName)
+                    }
+                }
+            }
     }
 
     override fun shutdownDebian(): Boolean {
@@ -105,13 +123,15 @@ internal class DebianService(
     }
 
     override fun stop() {
+        autoForwardUrlsJob?.cancel()
+        autoForwardUrlsJob = null
         portsStateManager.unregisterListener(portsStateListener)
-        ForwarderHost.shutdown()
         try {
             service.setVmUrlCallback(null)
         } catch (e: RemoteException) {
-            Log.e(TAG, "Failed to clear URL callback: " + e.javaClass.simpleName)
+            Log.e(TAG, "Failed to clear URL callback in VM on stop: " + e.javaClass.simpleName)
         }
+        ForwarderHost.shutdown()
     }
 
     inner private class VmLogCallback(private val source: String) : IVmLogCallback.Stub() {
@@ -130,8 +150,6 @@ internal class DebianService(
     }
 
     inner private class VmUrlCallback : IVmUrlCallback.Stub() {
-        private val vmUriHandler = VmUriHandler(context)
-
         @RequiresNoPermission
         override fun openUrl(url: String, responseCallback: IVmUrlResponseCallback) {
             Log.d(TAG, "Received openUrl request")
