@@ -17,11 +17,11 @@
 use crate::aidl as I;
 use crate::create_partition::command_create_partition;
 use crate::{RunAppConfig, RunCustomVmConfig, RunMicrodroidConfig};
-use anyhow::{Context, Error, anyhow, bail};
+use anyhow::{anyhow, bail, Context, Error};
 use binder::ParcelFileDescriptor;
 use glob::glob;
 use microdroid_payload_config::VmPayloadConfig;
-use rand::{Rng, distr::Alphanumeric};
+use rand::{distr::Alphanumeric, Rng};
 use std::fs;
 use std::fs::File;
 use std::fs::OpenOptions;
@@ -30,7 +30,7 @@ use std::io::{Read, Write};
 use std::os::fd::AsFd;
 use std::path::{Path, PathBuf};
 use vmclient::{ErrorCode, VmInstance};
-use vmconfig::{VmConfig, get_debug_level, open_parcel_file};
+use vmconfig::{get_debug_level, open_parcel_file, VmConfig};
 use zip::ZipArchive;
 
 /// Run a VM from the given APK, idsig, and config.
@@ -230,8 +230,7 @@ fn find_empty_payload_apk_path() -> Result<PathBuf, Error> {
 }
 
 fn create_work_dir() -> Result<PathBuf, Error> {
-    let s: String =
-        rand::thread_rng().sample_iter(&Alphanumeric).take(17).map(char::from).collect();
+    let s: String = rand::rng().sample_iter(&Alphanumeric).take(17).map(char::from).collect();
     let work_dir = PathBuf::from("/data/local/tmp/microdroid").join(s);
     println!("creating work dir {}", work_dir.display());
     fs::create_dir_all(&work_dir).context("failed to mkdir")?;

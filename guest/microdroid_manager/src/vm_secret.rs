@@ -39,7 +39,7 @@ use secretkeeper_comm::data_types::request_response_impl::{
 use secretkeeper_comm::data_types::error::{SecretkeeperErrorCode, SecretkeeperError};
 use std::fs;
 use std::thread;
-use rand::Rng;
+use rand::prelude::*;
 use std::time::Duration;
 use zeroize::Zeroizing;
 use std::sync::Mutex;
@@ -177,7 +177,7 @@ impl VmSecret {
                 log::error!("Failed to report GetOrCreateSkSecretFailedReported: {statsd_e}");
             }
 
-            let mut rng = rand::thread_rng();
+            let mut rng = rand::rng();
             let backoff = rng.gen_range(BACKOFF_SK_ACCESS_MS..2 * BACKOFF_SK_ACCESS_MS);
             thread::sleep(Duration::from_millis(backoff));
             session.refresh()?;
