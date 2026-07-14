@@ -25,23 +25,28 @@ import android.util.Log
 class VmUriHandler(private val context: Context) {
 
     /** Opens the given URL in an Android activity. */
-    fun openUrl(url: String) {
-        Log.i(TAG, "Opening URL: $url")
-        try {
+    fun openUrl(url: String): Boolean {
+        Log.i(TAG, "Opening URL forwarding request")
+        return try {
             val uri = Uri.parse(url)
-            if (uri.scheme != "http" && uri.scheme != "https") {
-                Log.e(TAG, "Blocked non-web URI scheme: ${uri.scheme}")
-                return
+            val scheme = uri.scheme?.lowercase()
+            if (scheme != SCHEME_HTTP && scheme != SCHEME_HTTPS) {
+                Log.e(TAG, "Blocked non-web URI scheme")
+                return false
             }
             val intent = Intent(Intent.ACTION_VIEW, uri)
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
+            true
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to open URL: $url", e)
+            Log.e(TAG, "Failed to open URL forwarding intent: ${e.javaClass.simpleName}")
+            false
         }
     }
 
     companion object {
         private const val TAG = "VmUriHandler"
+        private const val SCHEME_HTTP = "http"
+        private const val SCHEME_HTTPS = "https"
     }
 }

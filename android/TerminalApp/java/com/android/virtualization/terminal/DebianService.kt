@@ -26,6 +26,7 @@ import com.android.virtualization.debian.aidl.ISftpServerCallback
 import com.android.virtualization.debian.aidl.IVmActivePortListener
 import com.android.virtualization.debian.aidl.IVmLogCallback
 import com.android.virtualization.debian.aidl.IVmUrlCallback
+import com.android.virtualization.debian.aidl.IVmUrlResponseCallback
 import com.android.virtualization.terminal.Constants.TAG
 import com.android.virtualization.terminal.ForwarderHost.ForwardingCallback
 import com.android.virtualization.terminal.new2.core.VmUriHandler
@@ -106,6 +107,11 @@ internal class DebianService(
     override fun stop() {
         portsStateManager.unregisterListener(portsStateListener)
         ForwarderHost.shutdown()
+        try {
+            service.setVmUrlCallback(null)
+        } catch (e: RemoteException) {
+            Log.e(TAG, "Failed to clear URL callback: " + e.javaClass.simpleName)
+        }
     }
 
     inner private class VmLogCallback(private val source: String) : IVmLogCallback.Stub() {
@@ -127,9 +133,14 @@ internal class DebianService(
         private val vmUriHandler = VmUriHandler(context)
 
         @RequiresNoPermission
-        override fun openUrl(url: String) {
-            Log.d(TAG, "Received openUrl request: $url")
-            vmUriHandler.openUrl(url)
+        override fun openUrl(url: String, responseCallback: IVmUrlResponseCallback) {
+            Log.d(TAG, "Received openUrl request")
+            val opened = vmUriHandler.openUrl(url)
+            try {
+                responseCallback.onUrlHandled(opened)
+            } catch (e: RemoteException) {
+                Log.e(TAG, "Failed to send openUrl response: " + e.javaClass.simpleName)
+            }
         }
     }
 
