@@ -21,11 +21,11 @@ use android_system_virtualizationservice::aidl::android::system::virtualizations
     VirtualMachineConfig::VirtualMachineConfig,
     VirtualMachinePayloadConfig::VirtualMachinePayloadConfig,
 };
-use anyhow::{Context, Error, bail};
+use anyhow::{bail, Context, Error};
 use binder::{ParcelFileDescriptor, Strong};
 use glob::glob;
 use log::{error, info};
-use rand::{Rng, distr::Alphanumeric};
+use rand::{distr::Alphanumeric, prelude::*};
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader};
 use std::path::PathBuf;
@@ -61,8 +61,7 @@ fn find_vm_apk_path() -> Result<PathBuf, Error> {
 }
 
 fn create_work_dir() -> Result<PathBuf, Error> {
-    let s: String =
-        rand::thread_rng().sample_iter(&Alphanumeric).take(17).map(char::from).collect();
+    let s: String = rand::rng().sample_iter(&Alphanumeric).take(17).map(char::from).collect();
     // Match this with vm_accessor/test/AndroidTest.xml for clean up.
     let work_dir = PathBuf::from("/data/local/tmp/vm_accessor").join(s);
     info!("creating work dir {}", work_dir.display());
