@@ -17,7 +17,6 @@
 mod aidl;
 mod atom;
 mod composite;
-mod cpu_utils;
 mod crosvm;
 mod debug_config;
 mod dt_overlay;
@@ -27,7 +26,6 @@ mod secretkeeper;
 mod selinux;
 mod virtualization_service;
 mod virtualmachine;
-mod vm_profiles;
 
 use crate::virtualization_service::VirtualizationService;
 use anyhow::{Result, bail};

@@ -42,6 +42,10 @@
 //! will take precedence over the scheduling configuration defined in the cpuOptions.
 //! When using the /apex/com.android.virt/bin/vm cli the VM profile can be specified via --profile
 //! arg.
+
+// TODO(ioffe): make non-public
+pub mod cpu_utils;
+
 use crate::cpu_utils::{check_if_all_cpus_allowed, get_num_cpus};
 use anyhow::{Context, Result, ensure};
 use indexmap::IndexMap;

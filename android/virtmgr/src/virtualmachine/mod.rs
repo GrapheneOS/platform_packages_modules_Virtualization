@@ -33,8 +33,8 @@ use crate::selinux::{
 use crate::virtualization_service::{
     CallingPartition, VirtualizationService, check_use_custom_virtual_machine, find_partition,
 };
-use crate::vm_profiles::{CpuTopology, VCpuTopologyConfig, VmSchedProfile};
 use crate::{get_calling_pid, get_calling_uid};
+use vm_profiles::{CpuTopology, VCpuTopologyConfig, VmSchedProfile};
 
 pub use aidl::VirtualMachineCallbacks;
 use aidl::{VirtualMachine, to_local_object};

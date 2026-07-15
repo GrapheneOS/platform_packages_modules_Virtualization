@@ -31,7 +31,6 @@ use crate::atom::write_vm_exited_stats_sync;
 use crate::debug_config::DebugConfig;
 use crate::virtualization_service::check_use_relaxed_microdroid_rollback_protection;
 use crate::virtualmachine::{self, Cid, VirtualMachineCallbacks};
-use crate::vm_profiles::VmSchedProfile;
 use anyhow::{Context, Error, Result, anyhow, bail, ensure};
 use binder::{DeathRecipient, ParcelFileDescriptor, Strong};
 use log::{debug, error, info, warn};
@@ -59,6 +58,7 @@ use std::sync::{Arc, Condvar, LazyLock, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 use tombstoned_client::{DebuggerdDumpType, TombstonedConnection};
+use vm_profiles::VmSchedProfile;
 
 /// virtio-console input usage is uncommon in AVF and it consumes a lot of memory (one page per
 /// entry), so make the RX as small as possible.

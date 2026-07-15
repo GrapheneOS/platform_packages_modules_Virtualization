@@ -36,7 +36,6 @@ use crate::aidl as I;
 use crate::composite;
 use crate::virtualization_service;
 use crate::virtualmachine;
-use crate::vm_profiles::CpuTopology;
 use anyhow::{Context, Result, anyhow, bail};
 use avflog::LogResult;
 use log::{error, info, warn};
@@ -49,6 +48,7 @@ use std::io::Read;
 use std::num::NonZeroU32;
 use std::os::unix::io::{AsRawFd, OwnedFd};
 use std::thread::JoinHandle;
+use vm_profiles::CpuTopology;
 
 /// Version of the platform that crosvm currently implements. The format follows SemVer. This
 /// should be updated when there is a platform change in the crosvm side. Having this value here is
@@ -1107,8 +1107,8 @@ mod tests {
     use super::*;
     use crate::debug_config::DebugConfig;
     use crate::virtualmachine::Cid;
-    use crate::vm_profiles::{CpuSet, VCpuAffinityConfig, VCpuTopologyConfig, VmSchedProfile};
     use std::path::Path;
+    use vm_profiles::{CpuSet, VCpuAffinityConfig, VCpuTopologyConfig, VmSchedProfile};
 
     fn create_context_for_test<'a>(
         config: &'a I::VirtualMachineRawConfig,
