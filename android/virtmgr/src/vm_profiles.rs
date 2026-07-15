@@ -42,7 +42,6 @@
 //! will take precedence over the scheduling configuration defined in the cpuOptions.
 //! When using the /apex/com.android.virt/bin/vm cli the VM profile can be specified via --profile
 //! arg.
-use crate::aidl as I;
 use crate::cpu_utils::{check_if_all_cpus_allowed, get_num_cpus};
 use anyhow::{Context, Result, ensure};
 use indexmap::IndexMap;
@@ -213,26 +212,6 @@ impl VmSchedProfile {
         match &self.cpu_topology {
             CpuTopology::MatchHost => get_num_cpus(),
             CpuTopology::VCpuTopology(vcpu_topology) => Ok(vcpu_topology.num_cpus),
-        }
-    }
-}
-
-impl From<&I::CpuOptions> for VmSchedProfile {
-    fn from(cpu_options: &I::CpuOptions) -> VmSchedProfile {
-        match cpu_options.cpuTopology {
-            I::CpuTopology::MatchHost(_) => VmSchedProfile {
-                cpu_topology: CpuTopology::MatchHost,
-                // Currently CpuTopology::MatchHost implies virtcpufreq feature.
-                // TODO(ioffe): this should be specified in the aidl as well.
-                use_virtfreq: true,
-            },
-            I::CpuTopology::CpuCount(count) => VmSchedProfile {
-                cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
-                    num_cpus: count.try_into().unwrap(),
-                    vcpu_affinity: None,
-                }),
-                use_virtfreq: false,
-            },
         }
     }
 }
@@ -571,27 +550,6 @@ mod tests {
             VmProfile {
                 name: "foo".to_string(),
                 sched: VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true },
-            }
-        );
-    }
-
-    #[test]
-    fn test_vm_sched_profile_from_aidl_cpu_options() {
-        let cpu_options = I::CpuOptions { cpuTopology: I::CpuTopology::MatchHost(true) };
-        assert_eq!(
-            VmSchedProfile::from(&cpu_options),
-            VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true }
-        );
-
-        let cpu_options = I::CpuOptions { cpuTopology: I::CpuTopology::CpuCount(7) };
-        assert_eq!(
-            VmSchedProfile::from(&cpu_options),
-            VmSchedProfile {
-                cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
-                    num_cpus: 7,
-                    vcpu_affinity: None
-                }),
-                use_virtfreq: false
             }
         );
     }

@@ -33,7 +33,7 @@ use crate::selinux::{
 use crate::virtualization_service::{
     CallingPartition, VirtualizationService, check_use_custom_virtual_machine, find_partition,
 };
-use crate::vm_profiles::VmSchedProfile;
+use crate::vm_profiles::{CpuTopology, VCpuTopologyConfig, VmSchedProfile};
 use crate::{get_calling_pid, get_calling_uid};
 
 pub use aidl::VirtualMachineCallbacks;
@@ -519,7 +519,7 @@ pub(crate) fn create_vm_internal(
 
     let sched_profile = match vm_profile {
         Some(vm_profile) => BorrowedOrOwned::Borrowed(&vm_profile.sched),
-        None => BorrowedOrOwned::Owned(VmSchedProfile::from(&config.cpuOptions)),
+        None => BorrowedOrOwned::Owned(from_aidl_cpu_options(&config.cpuOptions)),
     };
     let sched_profile = sched_profile
         .as_ref()
@@ -987,6 +987,24 @@ pub(crate) fn check_memory_share_supported() -> binder::Result<()> {
     }
 }
 
+fn from_aidl_cpu_options(cpu_options: &I::CpuOptions) -> VmSchedProfile {
+    match cpu_options.cpuTopology {
+        I::CpuTopology::MatchHost(_) => VmSchedProfile {
+            cpu_topology: CpuTopology::MatchHost,
+            // Currently CpuTopology::MatchHost implies virtcpufreq feature.
+            // TODO(ioffe): this should be specified in the aidl as well.
+            use_virtfreq: true,
+        },
+        I::CpuTopology::CpuCount(count) => VmSchedProfile {
+            cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
+                num_cpus: count.try_into().unwrap(),
+                vcpu_affinity: None,
+            }),
+            use_virtfreq: false,
+        },
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::config::*;
@@ -1397,5 +1415,26 @@ mod tests {
         assert!(find_early_vm(&early_vms, "vm_demo_duplicated_name").is_err(), "should fail");
 
         Ok(())
+    }
+
+    #[test]
+    fn test_vm_sched_profile_from_aidl_cpu_options() {
+        let cpu_options = I::CpuOptions { cpuTopology: I::CpuTopology::MatchHost(true) };
+        assert_eq!(
+            from_aidl_cpu_options(&cpu_options),
+            VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true }
+        );
+
+        let cpu_options = I::CpuOptions { cpuTopology: I::CpuTopology::CpuCount(7) };
+        assert_eq!(
+            from_aidl_cpu_options(&cpu_options),
+            VmSchedProfile {
+                cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
+                    num_cpus: 7,
+                    vcpu_affinity: None
+                }),
+                use_virtfreq: false
+            }
+        );
     }
 }
