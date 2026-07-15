@@ -513,10 +513,11 @@ pub extern "system" fn Java_com_android_virtualization_terminal_SftpClient_nativ
 ) {
     if ptr != 0 {
         log::info!("Closing SFTP client (ptr={})", ptr);
-        // SAFETY: Reconstructs the Arc from the raw pointer to decrement the reference count
-        // and deallocate it if it was the last reference. Safe because the caller guarantees
-        // `ptr` was originally allocated as an Arc by `nativeInit` and this is called only once.
+        // SAFETY: The pointer was generated using Arc::into_raw in nativeInit.
+        // Reconstruct the Arc and let it drop.
         unsafe {
+            // _state is dropped here, which decrements the Arc reference count.
+            // If this was the last reference, SftpState will be dropped, closing the connection.
             let _state = Arc::from_raw(ptr as *const SftpState);
         }
     }
