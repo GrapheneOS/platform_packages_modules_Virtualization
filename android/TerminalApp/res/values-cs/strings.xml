@@ -177,8 +177,7 @@
     <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"Standardní tmavý (předvolba)"</string>
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"Standardní světlý (předvolba)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"Importovat motiv terminálu"</string>
-    <!-- no translation found for settings_theming_import (5495741539643071147) -->
-    <skip />
+    <string name="settings_theming_import" msgid="5495741539643071147">"Importovat vlastní motiv"</string>
     <string name="settings_font_title" msgid="4579744964004232627">"Písmo"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"Velikost písma"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"Velikost"</string>
@@ -227,7 +226,6 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"Zavřít"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"Už se neptat"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Virtuální počítač Linux"</string>
-    <string name="guest_documents_root_summary" msgid="1495081090290329316">"Soubory"</string>
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"Soubory momentálně nejsou k dispozici"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"Sdílené složky"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"S hostujícím virtuálním počítačem nejsou sdíleny žádné složky."</string>
@@ -248,5 +246,5 @@
     <string name="security_warning_requesting_app" msgid="499376106729227731">"Žádající aplikace:"</string>
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"Upozornění"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"Kopírovat příkaz"</string>
-    <string name="security_warning_install_trigger" msgid="2901143124289087596">"Tím se také spustí instalace obrazu terminálu."</string>
+    <string name="security_warning_install_trigger" msgid="2901143124289087596">"Také se spustí instalace obrazu terminálu."</string>
 </resources>

@@ -177,8 +177,7 @@
     <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"Standardna tamna tema (unaprijed definirano)"</string>
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"Standardna svijetla tema (unaprijed definirano)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"Uvezi temu terminala"</string>
-    <!-- no translation found for settings_theming_import (5495741539643071147) -->
-    <skip />
+    <string name="settings_theming_import" msgid="5495741539643071147">"Uvoz prilagođene teme"</string>
     <string name="settings_font_title" msgid="4579744964004232627">"Font"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"Veličina fonta"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"Veličina"</string>
@@ -227,7 +226,6 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"Zatvori"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"Više me ne pitaj"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux VM"</string>
-    <string name="guest_documents_root_summary" msgid="1495081090290329316">"Datoteke"</string>
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"Datoteke trenutačno nisu dostupne"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"Dijeljene mape"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"Nijedna mapa ne dijeli se s gostujućim virtualnim strojem."</string>

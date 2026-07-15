@@ -177,8 +177,7 @@
     <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"Standaard donker (voorinstelling)"</string>
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"Standaard licht (voorinstelling)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"Terminalthema importeren"</string>
-    <!-- no translation found for settings_theming_import (5495741539643071147) -->
-    <skip />
+    <string name="settings_theming_import" msgid="5495741539643071147">"Aangepast thema importeren"</string>
     <string name="settings_font_title" msgid="4579744964004232627">"Lettertype"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"Lettergrootte"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"Grootte"</string>
@@ -227,7 +226,6 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"Sluiten"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"Niet meer vragen"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux-VM"</string>
-    <string name="guest_documents_root_summary" msgid="1495081090290329316">"Bestanden"</string>
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"Bestanden zijn op dit moment niet beschikbaar"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"Gedeelde mappen"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"Er zijn geen mappen gedeeld met de gast-VM."</string>

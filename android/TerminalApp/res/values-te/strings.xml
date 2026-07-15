@@ -177,8 +177,7 @@
     <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"స్టాండర్డ్ డార్క్ (ప్రీసెట్)"</string>
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"స్టాండర్డ్ లైట్ (ప్రీసెట్)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"టెర్మినల్ థీమ్‌ను దిగుమతి చేయండి"</string>
-    <!-- no translation found for settings_theming_import (5495741539643071147) -->
-    <skip />
+    <string name="settings_theming_import" msgid="5495741539643071147">"అనుకూల థీమ్‌ను దిగుమతి చేయండి"</string>
     <string name="settings_font_title" msgid="4579744964004232627">"ఫాంట్"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"ఫాంట్ సైజ్"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"సైజ్"</string>
@@ -227,7 +226,6 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"మూసివేయండి"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"మళ్లీ అడగవద్దు"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux VM"</string>
-    <string name="guest_documents_root_summary" msgid="1495081090290329316">"ఫైల్స్"</string>
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"ఫైల్స్ ప్రస్తుతం అందుబాటులో లేవు"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"షేర్ చేసిన ఫోల్డర్‌లు"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"గెస్ట్ VMకు ఫోల్డర్‌లు ఏవీ షేర్ చేయలేదు."</string>

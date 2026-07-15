@@ -177,8 +177,7 @@
     <string name="settings_theming_default_dark_theme" msgid="3172698164736935469">"Štandardný tmavý (predvoľba)"</string>
     <string name="settings_theming_default_light_theme" msgid="9067210731402525838">"Štandardný svetlý (predvoľba)"</string>
     <string name="settings_theming_intent_label" msgid="8903269210322901503">"Importovať motív terminálu"</string>
-    <!-- no translation found for settings_theming_import (5495741539643071147) -->
-    <skip />
+    <string name="settings_theming_import" msgid="5495741539643071147">"Importovať vlastný motív"</string>
     <string name="settings_font_title" msgid="4579744964004232627">"Písmo"</string>
     <string name="settings_font_size_title" msgid="3864320418441448348">"Veľkosť písma"</string>
     <string name="settings_font_size_label" msgid="3951588460605735693">"Veľkosť"</string>
@@ -227,7 +226,6 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"Zavrieť"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"Nabudúce sa nepýtať"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Virtuálny počítač s Linuxom"</string>
-    <string name="guest_documents_root_summary" msgid="1495081090290329316">"Súbory"</string>
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"Súbory momentálne nie sú k dispozícii"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"Zdieľané priečinky"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"S virtuálnym počítačom hosťa sa nezdieľajú žiadne priečinky."</string>
