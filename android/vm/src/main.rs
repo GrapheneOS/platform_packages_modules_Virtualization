@@ -22,7 +22,7 @@ mod run;
 use crate::aidl as I;
 use anyhow::{Context, Error, bail};
 use binder::ProcessState;
-use clap::{Args, Parser, value_parser};
+use clap::{Args, Parser, Subcommand, value_parser};
 use create_idsig::command_create_idsig;
 use create_partition::command_create_partition;
 use run::{command_run, command_run_app, command_run_microdroid};
@@ -365,6 +365,13 @@ pub struct RunCustomVmConfig {
     config: PathBuf,
 }
 
+#[derive(Debug, Default, Subcommand)]
+enum ListSubcommand {
+    /// List running VMs.
+    #[default]
+    Vms,
+}
+
 #[derive(Parser)]
 enum Opt {
     /// Check if the feature is enabled on device.
@@ -384,8 +391,12 @@ enum Opt {
         #[command(flatten)]
         config: RunCustomVmConfig,
     },
-    /// List running virtual machines
-    List,
+    /// List running VMs
+    List {
+        // This is wrapped into an Option<> to make the `vm list` command still work.
+        #[command(subcommand)]
+        subcommand: Option<ListSubcommand>,
+    },
     /// Print information about virtual machine support
     Info,
     /// Create a new empty partition to be used as a writable partition for a VM
@@ -500,7 +511,10 @@ fn main() -> Result<(), Error> {
         Opt::RunApp { config } => command_run_app(service, config),
         Opt::RunMicrodroid { config } => command_run_microdroid(service, config),
         Opt::Run { config } => command_run(service, config),
-        Opt::List => command_list(service),
+        Opt::List { subcommand } => match subcommand {
+            Some(ListSubcommand::Vms) => command_list_vms(service),
+            None => command_list_vms(service),
+        },
         Opt::Info => command_info(service),
         Opt::CreatePartition { path, size, partition_type } => {
             command_create_partition(service, &path, size, partition_type)
@@ -536,8 +550,8 @@ impl std::fmt::Debug for PrintableVmInfo<'_> {
     }
 }
 
-/// On device VMs on the device.
-fn command_list(service: &dyn I::IVirtualizationService) -> Result<(), Error> {
+/// List running VMs.
+fn command_list_vms(service: &dyn I::IVirtualizationService) -> Result<(), Error> {
     let vms = service.debugListVms().context("Failed to get list of VMs")?;
     let printable_vms: Vec<_> = vms.iter().map(PrintableVmInfo).collect();
     println!("On device VMs: {printable_vms:#?}");
