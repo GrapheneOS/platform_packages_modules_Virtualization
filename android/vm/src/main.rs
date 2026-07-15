@@ -31,6 +31,7 @@ use std::io::{self, IsTerminal};
 use std::num::NonZeroU16;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
+use vm_profiles::{VmProfiles, get_vm_profiles_paths};
 
 use vmclient::VirtualizationService;
 
@@ -370,6 +371,8 @@ enum ListSubcommand {
     /// List running VMs.
     #[default]
     Vms,
+    /// List supported profiles.
+    Profiles,
 }
 
 #[derive(Parser)]
@@ -391,7 +394,7 @@ enum Opt {
         #[command(flatten)]
         config: RunCustomVmConfig,
     },
-    /// List running VMs
+    /// List running VMs or supported profiles.
     List {
         // This is wrapped into an Option<> to make the `vm list` command still work.
         #[command(subcommand)]
@@ -513,6 +516,7 @@ fn main() -> Result<(), Error> {
         Opt::Run { config } => command_run(service, config),
         Opt::List { subcommand } => match subcommand {
             Some(ListSubcommand::Vms) => command_list_vms(service),
+            Some(ListSubcommand::Profiles) => command_list_profiles(),
             None => command_list_vms(service),
         },
         Opt::Info => command_info(service),
@@ -555,6 +559,16 @@ fn command_list_vms(service: &dyn I::IVirtualizationService) -> Result<(), Error
     let vms = service.debugListVms().context("Failed to get list of VMs")?;
     let printable_vms: Vec<_> = vms.iter().map(PrintableVmInfo).collect();
     println!("On device VMs: {printable_vms:#?}");
+    Ok(())
+}
+
+/// List supported profiles.
+fn command_list_profiles() -> Result<(), Error> {
+    let vm_profiles = VmProfiles::build_profiles(get_vm_profiles_paths())
+        .context("failed to build combined vm_profies")?;
+    for vm_profile in &*vm_profiles {
+        println!("{vm_profile:#?}");
+    }
     Ok(())
 }
 
