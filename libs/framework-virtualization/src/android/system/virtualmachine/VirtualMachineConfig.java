@@ -964,6 +964,7 @@ public final class VirtualMachineConfig {
         vsConfig.hugePages = mShouldUseHugepages;
         vsConfig.hostServices = EMPTY_STRING_ARRAY;
         vsConfig.ramdump = mRamdumpEnabled;
+        vsConfig.profileName = mProfileName;
 
         if (mEncryptedStoreMode == ENCRYPTED_STORE_MODE_KEK_ON_CE) {
             // If non-default KEK_ON_CE mode for encrypted store is used, then we need to delay
