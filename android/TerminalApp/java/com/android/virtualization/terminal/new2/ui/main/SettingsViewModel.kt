@@ -275,9 +275,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     // Recovery related operations moved from RecoveryPage
-    suspend fun resetTerminal(backup: Boolean) {
-        VmController.stop()
-        Installer.uninstall(backup)
+    fun resetTerminal(backup: Boolean) {
+        viewModelScope.launch {
+            Installer.prepareForUninstall()
+            VmController.stop()
+            Installer.uninstall(backup)
+        }
     }
 
     suspend fun deleteBackup(): Boolean {

@@ -181,6 +181,10 @@ object Installer {
         repositoryScope.launch { checkInstallStatus() }
     }
 
+    fun prepareForUninstall() {
+        _installState.value = InstallState.Checking
+    }
+
     suspend fun uninstall(backupRootfs: Boolean) {
         withContext(Dispatchers.IO) {
             try {

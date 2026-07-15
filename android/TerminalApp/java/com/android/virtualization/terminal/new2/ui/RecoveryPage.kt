@@ -96,11 +96,8 @@ fun RecoveryPage(viewModel: SettingsViewModel = viewModel()) {
             confirmButton = {
                 TextButton(
                     onClick = {
-                        scope.launch {
-                            viewModel.resetTerminal(backupDataChecked)
-                            hasBackup = viewModel.hasBackup()
-                        }
-                        showResetConfirmationDialog = false
+                        viewModel.resetTerminal(backupDataChecked)
+                        hasBackup = viewModel.hasBackup()
                     }
                 ) {
                     Text(stringResource(R.string.settings_recovery_dlg_btn_reset))
