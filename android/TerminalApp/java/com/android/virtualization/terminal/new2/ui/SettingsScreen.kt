@@ -15,7 +15,6 @@
  */
 package com.android.virtualization.terminal.new2.ui
 
-import android.content.Context
 import android.content.Intent
 import android.icu.number.NumberFormatter
 import android.icu.number.NumberRangeFormatter
@@ -24,7 +23,6 @@ import android.icu.text.MeasureFormat
 import android.icu.util.MeasureUnit
 import android.net.Uri
 import android.util.Log
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.clickable
@@ -34,11 +32,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -61,8 +61,10 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -132,10 +134,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 enum class SettingsDestination(val title: Int, val icon: ImageVector) {
-    SharedFolders(R.string.settings_shared_folders_title, Icons.Default.Folder),
     Theming(R.string.settings_theming_title, Icons.Default.Palette),
     Shortcuts(R.string.shortcut_settings_title, Icons.Default.Keyboard),
     Security(R.string.settings_security_title, Icons.Default.Security),
+    SharedFolders(R.string.settings_shared_folders_title, Icons.Default.Folder),
     Advanced(R.string.settings_advanced_title, Icons.Default.Tune),
     Recovery(R.string.settings_recovery_title, Icons.Default.Restore),
 }
@@ -406,13 +408,14 @@ fun SettingsDetailPane(
 ) {
     val padding = if (isMobileMode) PaddingValues(horizontal = 16.dp) else PaddingValues()
     Column(modifier = modifier.fillMaxSize().padding(padding)) {
-        if (!isMobileMode) {
+        if (!isMobileMode && destination != SettingsDestination.SharedFolders) {
             SettingsPaneTitle(title = stringResource(destination.title))
         }
         Box(modifier = Modifier.weight(1f)) {
             when (destination) {
                 SettingsDestination.Security -> PortControlPage()
-                SettingsDestination.SharedFolders -> SharedFoldersPage()
+                SettingsDestination.SharedFolders ->
+                    SharedFoldersPage(snackbarHostState, isMobileMode)
                 SettingsDestination.Theming -> ThemingPage(snackbarHostState)
                 SettingsDestination.Advanced -> AdvancedPage(onCloseSettings)
                 SettingsDestination.Shortcuts -> ShortcutSettingsPage()
@@ -1274,7 +1277,7 @@ fun SettingsPaneTitle(title: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun SharedFoldersPage() {
+fun SharedFoldersPage(snackbarHostState: SnackbarHostState, isMobileMode: Boolean = false) {
     val context = LocalContext.current
     val sharedFolders by VmController.sharedFolders.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -1295,14 +1298,15 @@ fun SharedFoldersPage() {
                         context.contentResolver.takePersistableUriPermission(uri, takeFlags)
                         val result = VmController.shareDirectory(uri)
                         result.onFailure { e ->
-                            showToast(
-                                context,
-                                context.getString(
-                                    R.string.failed_to_share_folder,
-                                    path,
-                                    e.getReason(),
-                                ),
-                            )
+                            scope.launch {
+                                snackbarHostState.showSnackbar(
+                                    context.getString(
+                                        R.string.failed_to_share_folder,
+                                        path,
+                                        e.getReason(),
+                                    )
+                                )
+                            }
                             try {
                                 context.contentResolver.releasePersistableUriPermission(
                                     uri,
@@ -1322,66 +1326,89 @@ fun SharedFoldersPage() {
                             "Failed to take persistable URI permission (limit reached?)",
                             e,
                         )
-                        showToast(
-                            context,
-                            context.getString(R.string.failed_to_share_folder_permission_error),
-                        )
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                context.getString(R.string.failed_to_share_folder_permission_error)
+                            )
+                        }
                     } catch (e: Exception) {
                         Log.e(
                             "SharedFoldersPage",
                             "Failed to take pointer permission or share directory",
                             e,
                         )
-                        showToast(
-                            context,
-                            context.getString(
-                                R.string.failed_to_grant_permission,
-                                path,
-                                e.getReason(),
-                            ),
-                        )
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                context.getString(
+                                    R.string.failed_to_grant_permission,
+                                    path,
+                                    e.getReason(),
+                                )
+                            )
+                        }
                     }
                 }
             }
         }
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        floatingActionButton = {
-            FloatingActionButton(onClick = { openDocumentTreeLauncher.launch(null) }) {
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (!isMobileMode) {
+                Text(
+                    text = stringResource(R.string.settings_shared_folders_title),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+            }
+            FilledTonalButton(
+                onClick = { openDocumentTreeLauncher.launch(null) },
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            ) {
                 Icon(
                     imageVector = Icons.Default.Add,
-                    contentDescription = stringResource(R.string.settings_shared_folders_btn_add),
+                    contentDescription = null,
+                    modifier = Modifier.size(ButtonDefaults.IconSize),
                 )
+                Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+                Text(stringResource(R.string.settings_shared_folders_btn_add_folder))
             }
-        },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 16.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.settings_shared_folders_note),
-                modifier = Modifier.padding(vertical = 16.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (sharedFolders.isEmpty()) {
+        }
+        Text(
+            text = stringResource(R.string.settings_shared_folders_note),
+            modifier = Modifier.padding(bottom = 16.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (sharedFolders.isEmpty()) {
+            SettingsCard {
                 Box(
-                    modifier = Modifier.fillMaxSize().weight(1f),
+                    modifier = Modifier.fillMaxWidth().padding(24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(stringResource(R.string.settings_shared_folders_empty))
+                    Text(
+                        text = stringResource(R.string.settings_shared_folders_empty),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-            } else {
-                LazyColumn(modifier = Modifier.fillMaxSize().weight(1f)) {
-                    item {
-                        SettingsCard {
-                            Column {
-                                sharedFolders.forEachIndexed { index, uriStr ->
-                                    SharedFolderItem(uriStr = uriStr)
-                                    if (index < sharedFolders.size - 1) {
-                                        HorizontalDivider()
-                                    }
+            }
+        } else {
+            LazyColumn(modifier = Modifier.fillMaxSize().weight(1f)) {
+                item {
+                    SettingsCard {
+                        Column {
+                            sharedFolders.forEachIndexed { index, uriStr ->
+                                SharedFolderItem(
+                                    uriStr = uriStr,
+                                    snackbarHostState = snackbarHostState,
+                                )
+                                if (index < sharedFolders.size - 1) {
+                                    HorizontalDivider()
                                 }
                             }
                         }
@@ -1393,7 +1420,7 @@ fun SharedFoldersPage() {
 }
 
 @Composable
-fun SharedFolderItem(uriStr: String) {
+fun SharedFolderItem(uriStr: String, snackbarHostState: SnackbarHostState) {
     val context = LocalContext.current
     val uri = Uri.parse(uriStr)
     val path = SafUriResolver.resolveUriToPathWithFallback(context, uri)
@@ -1407,14 +1434,15 @@ fun SharedFolderItem(uriStr: String) {
                     scope.launch {
                         val result = VmController.unshareDirectory(uri)
                         result.onFailure { e ->
-                            showToast(
-                                context,
-                                context.getString(
-                                    R.string.failed_to_unshare_folder,
-                                    path,
-                                    e.getReason(),
-                                ),
-                            )
+                            scope.launch {
+                                snackbarHostState.showSnackbar(
+                                    context.getString(
+                                        R.string.failed_to_unshare_folder,
+                                        path,
+                                        e.getReason(),
+                                    )
+                                )
+                            }
                         }
                         result.onSuccess {
                             try {
@@ -1443,10 +1471,6 @@ fun SharedFolderItem(uriStr: String) {
             }
         },
     )
-}
-
-private fun showToast(context: Context, text: String) {
-    Toast.makeText(context, text, Toast.LENGTH_LONG).show()
 }
 
 private fun Throwable.getReason(): String {
