@@ -1,0 +1,17 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+rust_library {
+    name: "libdma_buf_heap",
+    crate_name: "dma_buf_heap",
+    defaults: ["avf_build_flags_rust"],
+    edition: "2021",
+    srcs: ["src/lib.rs"],
+    rlibs: [
+        "libanyhow",
+        "libdma_buf_heap_bindgen",
+        "libnix",
+    ],
+    vendor_available: true,
+}

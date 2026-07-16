@@ -318,6 +318,16 @@ public class VmShareServiceImpl extends Service {
         }
 
         @Override
+        public int getFileOwnerGid(String path) {
+            throw new UnsupportedOperationException("Not supported");
+        }
+
+        @Override
+        public int getFileOwnerUid(String path) {
+            throw new UnsupportedOperationException("Not supported");
+        }
+
+        @Override
         public String getHostname() {
             throw new UnsupportedOperationException("Not supported");
         }

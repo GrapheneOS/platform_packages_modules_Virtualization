@@ -17,12 +17,11 @@
 use android_logger::Config;
 use anyhow::{Context, Result, bail, ensure};
 use log::{LevelFilter, info};
-use nix::fcntl::OFlag;
 use std::ffi::{CStr, c_void};
 use std::fmt;
 use std::fs::File;
 use std::io::{self, BufWriter, Write};
-use std::os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd, RawFd};
+use std::os::fd::IntoRawFd;
 use std::path::Path;
 use std::sync::mpsc::{self, Sender};
 use std::sync::{LazyLock, Mutex};
@@ -30,7 +29,7 @@ use std::time::{Duration, Instant};
 use vsock::{VMADDR_CID_HOST, VsockListener, VsockStream};
 
 use avf_compat_bindgen::*;
-use dma_buf_heap_bindgen::{DMA_HEAP_IOC_MAGIC, dma_heap_allocation_data};
+use dma_buf_heap::dma_buf_alloc;
 use memmap2::MmapOptions;
 use vmbase_test_vm_messages::{Request, Response, VM_PORT};
 
@@ -444,33 +443,4 @@ fn test_entropy_protected_vm() -> Result<()> {
         ensure!(success, "Request::TestEntropy failed");
         Ok(())
     })
-}
-
-// TODO(ioffe): move code below in libdma_buf_heap library?
-mod ioctl {
-    use super::*;
-
-    nix::ioctl_readwrite!(dma_heap_alloc, DMA_HEAP_IOC_MAGIC, 0, dma_heap_allocation_data);
-}
-
-const DMA_HEAP_SYSTEM: &str = "/dev/dma_heap/system";
-
-fn dma_buf_alloc(size: usize) -> Result<OwnedFd> {
-    let dma_heap = File::open(DMA_HEAP_SYSTEM).context("failed to open {DMA_HEAP_SYSTEM}")?;
-
-    let mut data = dma_heap_allocation_data {
-        len: size as u64,
-        fd: 0,
-        fd_flags: OFlag::O_RDWR.bits() as u32 | OFlag::O_CLOEXEC.bits() as u32,
-        heap_flags: 0,
-    };
-
-    // SAFETY: dma_heap is opened /dev/dma_heap/system and data is valid dma_heap_allocation_data
-    match unsafe { ioctl::dma_heap_alloc(dma_heap.as_raw_fd(), &mut data) } {
-        Ok(_) => {
-            // SAFETY: `data.fd` is valid dma_buf_fd created by kernel.
-            unsafe { Ok(OwnedFd::from_raw_fd(data.fd as RawFd)) }
-        }
-        Err(_) => bail!("dma_heap_alloc failed: {:#?}", io::Error::last_os_error()),
-    }
 }
