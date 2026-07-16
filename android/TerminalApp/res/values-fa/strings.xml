@@ -114,6 +114,8 @@
     <string name="notif_keep_awake_active" msgid="7857677816675880040">"«پایانه» دستگاه را بیدار نگه داشته است"</string>
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"خاموش کردن"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"تنظیمات"</string>
+    <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"آزمایشی: برنامه‌های دارای میانای کاربر گرافیکی Wayland در حالت چندپنجره‌ای"</string>
+    <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"برای اعمال تغییرات، بازراه‌اندازی لازم است."</string>
     <string name="settings_security_title" msgid="4756388412274546313">"امنیت"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"کنترل درگاه"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"درگاه‌های گوش کردن"</string>
@@ -224,7 +226,7 @@
     <string name="terminal_dlg_title_exit_vm" msgid="5057538523195112154">"پایانه بسته شود؟"</string>
     <string name="terminal_dlg_message_exit_vm" msgid="6509252656548106641">"بستن پایانه باعث توقف همه فرایندهای پس‌زمینه‌ای درحال اجرای Linux خواهد شد."</string>
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"بستن"</string>
-    <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"دیگر پرسیده نشود"</string>
+    <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"دیگر نپرسیدن"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"ماشین مجازی Linux"</string>
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"درحال‌حاضر فایل‌ها دردسترس نیستند"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"پوشه‌های هم‌رسانی‌شده"</string>

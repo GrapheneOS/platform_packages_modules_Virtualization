@@ -114,6 +114,8 @@
     <string name="notif_keep_awake_active" msgid="7857677816675880040">"Terminal memastikan peranti sentiasa berjaga"</string>
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"Matikan"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"Tetapan"</string>
+    <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"Percubaan: Apl GUI Wayland dalam berbilang tetingkap"</string>
+    <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"Mula semula diperlukan agar perubahan berkuat kuasa."</string>
     <string name="settings_security_title" msgid="4756388412274546313">"Keselamatan"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"Kawalan port"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Port mendengar"</string>
