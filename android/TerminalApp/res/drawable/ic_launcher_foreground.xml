@@ -12,22 +12,61 @@
      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
      See the License for the specific language governing permissions and
      limitations under the License.
- -->
-
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="142"
-    android:viewportHeight="168.75">
-  <group android:scaleX="0.37325713"
-      android:scaleY="0.44357142"
-      android:translateX="43.332314"
-      android:translateY="39.324776">
-    <group android:translateY="133.59375">
-      <path android:pathData="M9.078125,-77.484375L69.75,-51.40625L69.75,-37.765625L9.078125,-11.609375L9.078125,-28.40625L52.53125,-44.71875L9.078125,-60.75L9.078125,-77.484375Z"
-          android:fillColor="#3BBA46"/>
-      <path android:pathData="M139.76562,0L139.76562,13.5L75.21875,13.5L75.21875,0L139.76562,0Z"
-          android:fillColor="#3BBA46"/>
-    </group>
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+  <path
+      android:pathData="M62.12,35.09c.91-.14,1.85-.11,2.75.09.9.2,1.75.57,2.5,1.08.75.51,1.39,1.16,1.87,1.91.49.75.81,1.58.96,2.44l3.7,21.47c.15.86.12,1.75-.09,2.6-.21.85-.6,1.66-1.14,2.37-.54.71-1.22,1.31-2.01,1.78-.79.46-1.66.77-2.57.91l-22.21,3.43c-.91.14-1.85.11-2.75-.09-.9-.2-1.75-.57-2.5-1.08-.75-.51-1.39-1.16-1.88-1.9-.49-.74-.81-1.57-.96-2.44l-3.7-21.47c-.15-.87-.12-1.75.09-2.61.21-.85.6-1.66,1.14-2.38.54-.71,1.22-1.32,2.01-1.78.79-.46,1.66-.77,2.58-.91l22.21-3.43Z">
+    <aapt:attr name="android:fillColor">
+      <gradient
+          android:type="linear"
+          android:startX="46.43"
+          android:startY="39.14"
+          android:endX="63.41"
+          android:endY="72.76">
+        <item android:offset="0.2" android:color="#42c868"/>
+        <item android:offset="0.67" android:color="#01af57"/>
+        <item android:offset="0.91" android:color="#78c9ff"/>
+      </gradient>
+    </aapt:attr>
+  </path>
+  <path
+      android:pathData="M34,43.9c0-2.76,2.24-5,5-5h30c2.76,0,5,2.24,5,5v20c0,2.76-2.24,5-5,5h-30c-2.76,0-5-2.24-5-5v-20Z"
+      android:fillColor="#002220"/>
+  <group>
+    <clip-path android:pathData="M69,38.9h-30c-2.76,0-5,2.11-5,4.7v20.69c0,2.6,2.24,4.7,5,4.7h30c2.76,0,5-2.11,5-4.7v-20.69c0-2.6-2.24-4.7-5-4.7Z"/>
+    <path
+        android:pathData="M38.44,76.39l36.1-5.06-6.2-38.94-36.14,5.06,6.24,38.94Z"
+        android:fillColor="#002220"/>
+    <path
+        android:pathData="M38.45,76.4l36.1-5.06-6.21-38.94-36.1,5.06,6.21,38.94Z">
+      <aapt:attr name="android:fillColor">
+        <gradient
+            android:type="linear"
+            android:startX="56.08"
+            android:startY="71.09"
+            android:endX="50.66"
+            android:endY="37.5">
+          <item android:offset="0.07" android:color="#008052"/>
+          <item android:offset="0.78" android:color="#00008052"/>
+        </gradient>
+      </aapt:attr>
+    </path>
   </group>
+  <path
+      android:pathData="M42,45.5l6.5,3.5-6.5,3.25"
+      android:strokeColor="#ffffff"
+      android:strokeWidth="2.5"
+      android:strokeLineCap="round"
+      android:strokeLineJoin="round"/>
+  <path
+      android:pathData="M51.75,55.5h8"
+      android:strokeColor="#ffffff"
+      android:strokeWidth="2.5"
+      android:strokeLineCap="round"
+      android:strokeLineJoin="round"/>
 </vector>
