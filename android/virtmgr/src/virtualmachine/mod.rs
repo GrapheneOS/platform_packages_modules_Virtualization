@@ -443,6 +443,7 @@ pub(crate) fn create_vm_internal(
 
     let vm_profile = if let Some(name) = &config.profileName {
         if cfg!(vm_profiles) {
+            info!("VM is using vm_profile {name}");
             let vm_profile = COMBINED_VM_PROFILES.get(name);
             if vm_profile.is_none() {
                 return Err(anyhow!("Unknown VM profile {name}")).or_service_specific_exception(-1);

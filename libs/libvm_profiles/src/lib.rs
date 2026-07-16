@@ -274,8 +274,10 @@ impl VmProfiles {
         let file = match File::open(path) {
             Ok(file) => file,
             Err(e) => {
-                warn!("failed to open {path:?}: {e:#?}");
-                return Ok(VmProfiles(Vec::new()));
+                return match e.kind() {
+                    std::io::ErrorKind::NotFound => Ok(VmProfiles(Vec::new())),
+                    _ => Err(e.into()),
+                };
             }
         };
         let vm_profiles: VmProfiles = serde_json::from_reader(file)?;
