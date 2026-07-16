@@ -14,7 +14,7 @@
 
 //! Smoltcp-based transparent proxy for Android Virtualization Framework.
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::Parser;
 use smoltcp::wire::EthernetAddress;
 
@@ -52,16 +52,13 @@ fn main() -> Result<()> {
 
     let args = Args::parse();
     let client_mac: EthernetAddress =
-        args.client_mac.parse().map_err(|_| anyhow::anyhow!("Invalid client mac address"))?;
+        args.client_mac.parse().ok().context("Invalid client mac address")?;
 
     // Start proxy manager
     let router_config = RouterConfig {
         router_ip: args.router_ip.parse()?,
         prefix_len: args.prefix_len,
-        router_mac: args
-            .router_mac
-            .parse()
-            .map_err(|_| anyhow::anyhow!("Invalid router mac address"))?,
+        router_mac: args.router_mac.parse().ok().context("Invalid router mac address")?,
     };
     let proxy_manager = ProxyManager::new(client_mac, router_config)?;
 

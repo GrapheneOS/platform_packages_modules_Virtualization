@@ -16,7 +16,7 @@ use std::net::{Ipv4Addr, SocketAddrV4};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use bytes::BytesMut;
+use bytes::{Bytes, BytesMut};
 use log::{debug, error, warn};
 use smoltcp::wire::{Icmpv4Packet, Ipv4Packet, Ipv4Repr, UdpPacket};
 use tokio::net::UdpSocket;
@@ -142,6 +142,7 @@ impl UdpWorker {
                         }
                     }
                     None => anyhow::bail!("Worker channel closed"),
+                    _ => {} // Ignore TCP variants
                 }
             }
             res = socket.ready(tokio::io::Interest::READABLE | tokio::io::Interest::ERROR) => {
@@ -239,7 +240,7 @@ fn try_receive_udp_packet_raw(
         return Ok(None);
     };
 
-    Ok(Some(PacketPayload { data: bytes::Bytes::copy_from_slice(&buf[..read_len]), hop_limit }))
+    Ok(Some(PacketPayload { data: Bytes::copy_from_slice(&buf[..read_len]), hop_limit }))
 }
 
 fn try_receive_udp_error_packet_raw(
@@ -353,7 +354,7 @@ mod tests {
         let tx = worker.start(manage_task_tx).unwrap();
 
         let payload = PacketPayload {
-            data: bytes::Bytes::from(&b"hello udp"[..]),
+            data: Bytes::from(&b"hello udp"[..]),
             hop_limit: crate::proxy_manager::IPV4_DEFAULT_HOP_LIMIT,
         };
         tx.send(NetWorkerTask::SendOutbound { payload }).await.unwrap();
@@ -436,7 +437,7 @@ mod tests {
 
         let tx = worker.start(manage_task_tx).unwrap();
 
-        let payload = PacketPayload { data: bytes::Bytes::from(&b"probe"[..]), hop_limit: 1 };
+        let payload = PacketPayload { data: Bytes::from_static(b"probe"), hop_limit: 1 };
         tx.send(NetWorkerTask::SendOutbound { payload }).await.unwrap();
 
         let msg = timeout(Duration::from_secs(2), manage_task_rx.recv()).await;

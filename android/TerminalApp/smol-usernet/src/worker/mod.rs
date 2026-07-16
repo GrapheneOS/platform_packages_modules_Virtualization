@@ -16,5 +16,6 @@
 
 pub mod icmp;
 pub mod net;
+pub mod tcp;
 pub mod udp;
 pub mod vhost;
