@@ -16,16 +16,16 @@
 
 use anyhow::{Result, anyhow};
 
-// Returns the number of CPUs configured in the host system.
-// This matches how crosvm determines the number of logical cores.
-pub(crate) fn get_num_cpus() -> Result<usize> {
+/// Returns the number of CPUs configured in the host system.
+/// This matches how crosvm determines the number of logical cores.
+pub fn get_num_cpus() -> Result<usize> {
     // SAFETY: Only integer constants passed back and forth.
     let ret = unsafe { libc::sysconf(libc::_SC_NPROCESSORS_CONF) };
     if ret > 0 { Ok(ret.try_into()?) } else { Err(anyhow!(std::io::Error::last_os_error())) }
 }
 
-// Checks if calling process is allowed to use all physical CPUs.
-pub(crate) fn check_if_all_cpus_allowed() -> Result<bool> {
+/// Checks if calling process is allowed to use all physical CPUs.
+pub fn check_if_all_cpus_allowed() -> Result<bool> {
     let file = std::fs::read_to_string("/proc/self/status")?;
     let lines: Vec<_> = file.split('\n').collect();
 

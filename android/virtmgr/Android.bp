@@ -51,7 +51,6 @@ rust_defaults {
         "libglob",
         "libhex",
         "libhypervisor_props",
-        "libindexmap",
         "liblibc",
         "liblog_rust",
         "libmicrodroid_metadata",
@@ -84,6 +83,7 @@ rust_defaults {
         // TODO(b/202115393) stabilize the interface
         "packagemanager_aidl-rust",
         "rpc_servicemanager_aidl-rust",
+        "libvm_profiles",
     ],
     shared_libs: [
         "libselinux",

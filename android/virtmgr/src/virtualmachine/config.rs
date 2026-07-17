@@ -46,7 +46,7 @@ use zip::ZipArchive;
 static EARLY_VMS_CACHE: LazyLock<Mutex<HashMap<CallingPartition, Vec<EarlyVm>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-pub(crate) static COMBINED_VM_PROFILES: LazyLock<crate::vm_profiles::VmProfiles> =
+pub(crate) static COMBINED_VM_PROFILES: LazyLock<vm_profiles::VmProfiles> =
     LazyLock::new(build_combined_vm_profiles);
 
 // KEEP IN SYNC WITH early_vms.xsd
@@ -168,12 +168,11 @@ pub fn get_supported_os_names() -> Result<HashSet<String>> {
     extract_os_names_from_configs("/apex/com.android.virt/etc/microdroid*.json")
 }
 
-pub fn build_combined_vm_profiles() -> crate::vm_profiles::VmProfiles {
+pub fn build_combined_vm_profiles() -> vm_profiles::VmProfiles {
     if !cfg!(vm_profiles) {
         return Default::default();
     }
-    match crate::vm_profiles::VmProfiles::build_profiles(crate::vm_profiles::get_vm_profiles_paths())
-    {
+    match vm_profiles::VmProfiles::build_profiles(vm_profiles::get_vm_profiles_paths()) {
         Ok(vm_profiles) => vm_profiles,
         Err(e) => {
             error!("Failed to build combined vm profiles: {e:#?}");

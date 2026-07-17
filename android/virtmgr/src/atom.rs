@@ -15,7 +15,6 @@
 //! Functions for creating and collecting atoms.
 
 use crate::aidl as I;
-use crate::cpu_utils::get_num_cpus;
 use crate::crosvm::VmMetric;
 use crate::get_calling_uid;
 use crate::virtualmachine;
@@ -25,6 +24,7 @@ use log::{info, warn};
 use microdroid_payload_config::VmPayloadConfig;
 use statslog_virtualization_rust::vm_creation_requested;
 use std::time::{Duration, Instant};
+use vm_profiles::cpu_utils::get_num_cpus;
 use zip::ZipArchive;
 
 const INVALID_NUM_CPUS: i32 = -1;

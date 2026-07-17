@@ -15,6 +15,7 @@ LIBAVF {
     AVirtualMachineRawConfig_addCustomMemoryBackingFile; # apex llndk
     AVirtualMachineRawConfig_setDeviceTreeOverlay; # apex llndk
     AVirtualMachineRawConfig_addTeeService; # apex llndk introduced=37
+    AVirtualMachineRawConfig_setProfileName; # apex llndk introduced=38
     AVirtualizationService_create; # apex llndk
     AVirtualizationService_destroy; # apex llndk
     AVirtualMachine_createRaw; # apex llndk

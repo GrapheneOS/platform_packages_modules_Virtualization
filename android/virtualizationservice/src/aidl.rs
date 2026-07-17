@@ -84,6 +84,7 @@ use virtualizationservice_internal::{
 use virtualmachineservice::IVirtualMachineService::VM_TOMBSTONES_SERVICE_PORT;
 use vmtethering::IVmTethering::{BpVmTethering, IVmTethering};
 use vsock::{VsockListener, VsockStream};
+use vm_profiles::{VmProfiles, get_vm_profiles_paths};
 
 /// The unique ID of a VM used (together with a port number) for vsock communication.
 pub type Cid = u32;
@@ -376,6 +377,17 @@ impl Interface for VirtualizationServiceInternal {
                 writeln!(writer, "\tsk_state is not maintained, Secretkeeper is not available")?;
             }
 
+            writeln!(writer, "\nVM profiles:")?;
+            match VmProfiles::build_profiles(get_vm_profiles_paths()) {
+                Ok(vm_profiles) => {
+                    for vm_profile in &*vm_profiles {
+                        writeln!(writer, "\n{vm_profile:#?}")?;
+                    }
+                }
+                Err(e) => {
+                    writeln!(writer, "\nFailed to collect VM profiles: {e:#?}")?;
+                }
+            }
             Ok(())
         };
 
