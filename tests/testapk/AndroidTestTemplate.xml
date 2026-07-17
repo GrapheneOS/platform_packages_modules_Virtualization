@@ -39,8 +39,6 @@
         <option name="push" value="MicrodroidTestHelperAppRelaxedRollbackProtection_no_rollback_index.apk->/data/local/tmp/cts/microdroid/MicrodroidTestHelperAppRelaxedRollbackProtection_no_rollback_index.apk" />
         <option name="push" value="MicrodroidTestHelperEncStoreKEKOnCE_V5.apk->/data/local/tmp/cts/microdroid/MicrodroidTestHelperEncStoreKEKOnCE_V5.apk" />
         <option name="push" value="MicrodroidTestHelperEncStoreKEKOnCE_V6.apk->/data/local/tmp/cts/microdroid/MicrodroidTestHelperEncStoreKEKOnCE_V6.apk" />
-        <option name="push" value="MicrodroidTestHelperApp.apk->/data/local/tmp/cts/microdroid/MicrodroidTestHelperApp.apk" />
-        <option name="push" value="MicrodroidTestHelperAppUpdated.apk->/data/local/tmp/cts/microdroid/MicrodroidTestHelperAppUpdated.apk" />
     </target_preparer>
     <test class="com.android.tradefed.testtype.AndroidJUnitTest" >
         <option name="package" value="com.android.microdroid.test" />

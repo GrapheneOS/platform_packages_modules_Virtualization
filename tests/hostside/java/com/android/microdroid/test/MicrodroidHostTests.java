@@ -25,7 +25,6 @@ import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.hamcrest.CoreMatchers.containsString;
 import static org.junit.Assert.assertThat;
-import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
@@ -45,7 +44,6 @@ import com.android.microdroid.test.host.MicrodroidHostTestCaseBase;
 import com.android.os.AtomsProto;
 import com.android.os.StatsLog;
 import com.android.tradefed.device.DeviceNotAvailableException;
-import com.android.tradefed.device.DeviceRuntimeException;
 import com.android.tradefed.device.ITestDevice;
 import com.android.tradefed.device.TestDevice;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner.TestMetrics;
@@ -450,6 +448,38 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
         }
     }
 
+    @Test
+    @CddTest(requirements = {"3.1/C-0-1"})
+    @GmsTest(requirements = {"GMS-3-7.1-002", "GMS-VSR-7.1-001.006"})
+    @VsrTest(requirements = {"VSR-7.1-001.007"})
+    public void DowngradedPackageIsRejectedProtectedVm() throws Exception {
+        // Preconditions: Rollback protection is provided only for protected VM.
+        assumeVmTypeSupported("microdroid", true);
+        ensureUpdatableVmSupported();
+
+        try {
+            // Install the latest version (V6)
+            getDevice().uninstallPackage(PACKAGE_NAME);
+            getDevice().installPackage(findTestFile(APK_UPDATED_NAME), /* reinstall= */ true);
+            ensureProtectedMicrodroidBootsSuccessfully(INSTANCE_ID_FILE, INSTANCE_IMG);
+
+            getDevice().uninstallPackage(PACKAGE_NAME);
+            cleanUpVirtualizationTestSetup(getDevice());
+            // Install the default version (V5)
+            getDevice().installPackage(findTestFile(APK_NAME), /* reinstall= */ true);
+
+            org.junit.Assert.assertThrows(
+                    "pVM must fail to boot with downgraded payload apk",
+                    com.android.tradefed.device.DeviceRuntimeException.class,
+                    () ->
+                            ensureProtectedMicrodroidBootsSuccessfully(
+                                    INSTANCE_ID_FILE, INSTANCE_IMG));
+        } finally {
+            // Restore the default MicrodroidTestApp.apk for other tests.
+            getDevice().uninstallPackage(PACKAGE_NAME);
+            getDevice().installPackage(findTestFile(APK_NAME), /* reinstall= */ false);
+        }
+    }
 
     private void ensureProtectedMicrodroidBootsSuccessfully(
             String instanceIdPath, String instanceImgPath) throws DeviceNotAvailableException {
