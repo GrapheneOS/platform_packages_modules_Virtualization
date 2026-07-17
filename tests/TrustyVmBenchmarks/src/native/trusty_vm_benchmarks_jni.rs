@@ -88,7 +88,7 @@ fn try_run_vm(
         kernel: PathBuf::from(kernel_path),
         protected: true,
         name: vm_name,
-        memory_size_mib: 16,
+        memory_size_mib: 20,
         console_out: Some(console_out),
         log: Some(log_out),
         ..Default::default()
