@@ -118,6 +118,7 @@ pub fn run_vm(config: VmConfig) -> Result<VmInstance> {
         protectedVm: protected_vm,
         customPvmfw: custom_pvmfw,
         memoryMib: config.memory_size_mib,
+        swiotlbMib: 1,
         cpuOptions: CpuOptions { cpuTopology: config.cpu_topology },
         platformVersion: "~1.0".to_owned(),
         teeServices: config.tee_services,

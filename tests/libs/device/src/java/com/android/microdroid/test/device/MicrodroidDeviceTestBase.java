@@ -916,6 +916,8 @@ public abstract class MicrodroidDeviceTestBase {
         public boolean mHasCpufreqPolicy0;
         public String mGuestKernelRelease;
 
+        public int mCpuCount;
+
         public void assertNoException() {
             if (mException != null) {
                 // Rethrow, wrapped in a new exception, so we get stack traces of the original

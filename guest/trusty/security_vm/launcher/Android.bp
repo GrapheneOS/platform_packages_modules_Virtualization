@@ -18,7 +18,7 @@ genrule {
                 "$(in) > $(out)",
             default: "-e 's@{{extra_vm_launcher_args}}@--allow-ffa @' " +
                 "-e 's@{{set_extra_properties}}@@' " +
-                "-e 's@{{memory_size_mib}}@12@'  " +
+                "-e 's@{{memory_size_mib}}@20@'  " +
                 "-e 's@{{extra_interfaces}}@@' $(in) > $(out)",
         }),
 }

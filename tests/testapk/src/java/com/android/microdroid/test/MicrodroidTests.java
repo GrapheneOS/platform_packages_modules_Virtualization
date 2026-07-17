@@ -4323,11 +4323,12 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                         vm,
                         (ts, tr) -> {
                             tr.mAddInteger = ts.addInteger(2, 3);
-                            // TODO(b/40740335): also check number of vCPUs.
+                            tr.mCpuCount = ts.getNumCpus();
                         });
 
         assertThat(testResults.mException).isNull();
         assertThat(testResults.mAddInteger).isEqualTo(5);
+        assertThat(testResults.mCpuCount).isEqualTo(2);
     }
 
     private String getVirtmgrPid() throws Exception {

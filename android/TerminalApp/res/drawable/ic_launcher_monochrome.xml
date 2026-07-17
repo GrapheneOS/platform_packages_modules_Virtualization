@@ -12,22 +12,22 @@
      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
      See the License for the specific language governing permissions and
      limitations under the License.
- -->
-
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="142"
-    android:viewportHeight="168.75">
-  <group android:scaleX="0.37325713"
-      android:scaleY="0.44357142"
-      android:translateX="43.332314"
-      android:translateY="39.324776">
-    <group android:translateY="133.59375">
-      <path android:pathData="M9.078125,-77.484375L69.75,-51.40625L69.75,-37.765625L9.078125,-11.609375L9.078125,-28.40625L52.53125,-44.71875L9.078125,-60.75L9.078125,-77.484375Z"
-          android:fillColor="#000000"/>
-      <path android:pathData="M139.76562,0L139.76562,13.5L75.21875,13.5L75.21875,0L139.76562,0Z"
-          android:fillColor="#000000"/>
-    </group>
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+  <group>
+    <clip-path android:pathData="M 33.98,36.01 H 77.96 V 78.07 H 33.98 Z"/>
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M47.05,77.98c-1,.16-2.03.12-3.02-.1-.99-.22-1.93-.62-2.75-1.18-.43-.29-.82-.62-1.18-.99h21.66l-14.71,2.27ZM64.9,36.11c1.01-.16,2.03-.12,3.02.1.99.22,1.93.63,2.75,1.19.34.23.65.48.94.76h-20l13.28-2.05Z"/>
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M33.98,45.8c0-3.04,2.46-5.5,5.5-5.5h32.99c3.04,0,5.5,2.46,5.5,5.5v21.99c0,3.04-2.46,5.5-5.5,5.5h-32.99c-3.04,0-5.5-2.46-5.5-5.5v-21.99Z
+                          M41.57,46.91c.36-.67,1.19-.92,1.86-.56l7.15,3.85c.45.24.73.72.72,1.23,0,.51-.3.98-.76,1.21l-7.15,3.58c-.68.34-1.5.06-1.84-.61-.34-.68-.06-1.5.61-1.84l4.78-2.39-4.82-2.59c-.67-.36-.92-1.19-.56-1.86Z
+                          M62.3,57.18c.76,0,1.37.62,1.37,1.37s-.62,1.37-1.37,1.37h-8.8c-.76,0-1.37-.62-1.37-1.37s.62-1.37,1.37-1.37h8.8Z"/>
   </group>
 </vector>

@@ -53,4 +53,13 @@ extern "C" {
    * AVirtualMachine_removeMemoryMapping. On other devices it simply returns -ENOTSUP.
    */
   bool AVirtualMachineCompat_removeMemoryMapping(AVirtualMachine* _Nonnull vm, int memory_id);
+
+  /**
+   * A simple wrapper over AVirtualMachineRawConfig_setProfileName.
+   *
+   * On devices running API level >= 38 this function will act as a passthrough
+   * to the AVirtualMachineRawConfig_setProfileName. On other devices it simply returns -ENOTSUP.
+   */
+  int AVirtualMachineRawConfigCompat_setProfileName(AVirtualMachineRawConfig* _Nonnull config,
+                                                    const char* _Nonnull profileName);
 } // extern "C"

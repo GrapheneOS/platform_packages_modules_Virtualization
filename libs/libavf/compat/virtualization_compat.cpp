@@ -73,4 +73,17 @@ bool AVirtualMachineCompat_removeMemoryMapping(AVirtualMachine* _Nonnull vm, int
     return false;
 }
 
+int AVirtualMachineRawConfigCompat_setProfileName(AVirtualMachineRawConfig* _Nonnull config,
+                                                  const char* _Nonnull profileName) {
+#if defined(__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__) || __ANDROID_API__ >= 38
+    if (__builtin_available(android 38, *)) {
+        return AVirtualMachineRawConfig_setProfileName(config, profileName);
+    }
+#else
+    (void)config;
+    (void)profileName;
+#endif // defined(__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__)
+    return -ENOTSUP;
+}
+
 } // extern "C"

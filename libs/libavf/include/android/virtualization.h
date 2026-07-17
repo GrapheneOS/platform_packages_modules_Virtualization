@@ -242,6 +242,22 @@ int AVirtualMachineRawConfig_addTeeService(AVirtualMachineRawConfig* _Nonnull co
                                            const char* _Nonnull teeService) __INTRODUCED_IN(37);
 
 /**
+ * Sets the name of the VM profile.
+ *
+ * The VM profile provides a way for OEMs and SoCs to override configuration of VMs. As of now,
+ * only scheduling-related properties (e.g. num vCPUs, vCPUs affinity, etc.) are supported.
+ * For more information see packages/modules/Virtualization/docs/vm_profiles.md.
+ *
+ * \param config a virtual machine config object.
+ * \param profileName a pointer to a null-terminated, UTF-8 encoded string for the profile name.
+ *
+ * \return If successful, returns 0. If `profileName` is not a null-terminated UTF-8 encoded string,
+ *    returns -EINVAL.
+ */
+int AVirtualMachineRawConfig_setProfileName(AVirtualMachineRawConfig* _Nonnull config,
+                                            const char* _Nonnull profileName) __INTRODUCED_IN(38);
+
+/**
  * Represents a handle on a virtualization service, responsible for managing virtual machines.
  */
 typedef struct AVirtualizationService AVirtualizationService;

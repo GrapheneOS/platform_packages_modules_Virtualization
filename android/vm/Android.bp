@@ -27,6 +27,7 @@ rust_defaults {
         "libserde",
         "libvmconfig",
         "libvmclient",
+        "libvm_profiles",
         "libzip",
     ],
 }

@@ -161,6 +161,7 @@ where
     let mut instance_id: [u8; 64] = [0; 64];
     instance_id[0..4].copy_from_slice(&[0xFF, 0xFF, 0xFF, 0xFF]);
 
+    let test_vm_profile = c"TestProfile1";
     // SAFETY: config is the only reference to a valid object
     unsafe {
         AVirtualMachineRawConfig_setName(config, test_vm_name.as_ptr());
@@ -168,6 +169,9 @@ where
         AVirtualMachineRawConfig_setProtectedVm(config, matches!(vm_type, VmType::Protected));
         AVirtualMachineRawConfig_setMemoryMiB(config, VM_MEMORY_MB);
         AVirtualMachineRawConfig_setInstanceId(config, instance_id.as_ptr(), instance_id.len());
+
+        // TODO(ioffe): also check that profile ovveride takes effect.
+        AVirtualMachineRawConfigCompat_setProfileName(config, test_vm_profile.as_ptr());
     }
 
     let mut vm = std::ptr::null_mut();
