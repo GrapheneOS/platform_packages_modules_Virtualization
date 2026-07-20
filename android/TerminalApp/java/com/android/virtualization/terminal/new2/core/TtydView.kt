@@ -480,7 +480,10 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
             favicon: android.graphics.Bitmap?,
         ) {
             super.onPageStarted(view, url, favicon)
-            injectWebSocketInterceptor()
+            if (!isDocumentStartScriptSupported) {
+                // DOCUMENT_START_SCRIPT not supported, injecting interceptor in onPageStarted
+                injectWebSocketInterceptor()
+            }
         }
 
         override fun shouldOverrideUrlLoading(
