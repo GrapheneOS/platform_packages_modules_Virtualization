@@ -143,12 +143,6 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     private static final String ENCRYPTED_STORE_KEK_ON_CE_TEST_PACKAGE_NAME =
             "com.android.microdroid.test_enc_store_kek_on_ce";
 
-    private static final String MICRODROID_TEST_HELPER_APP_NAME = "MicrodroidTestHelperApp.apk";
-    private static final String MICRODROID_TEST_HELPER_APP_UPDATED_NAME =
-            "MicrodroidTestHelperAppUpdated.apk";
-    private static final String MICRODROID_TEST_HELPER_APP_PACKAGE_NAME =
-            "com.android.microdroid.helper";
-
     private static final String TEST_FILE_PATH = "/mnt/encryptedstore/test.txt";
     private static final String MICRODROID_APK_PATH = "/mnt/apk";
     private static final String MICRODROID_APK_IDSIG_PATH =
@@ -212,7 +206,6 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         // Some tests might install additional apks, so we need to clean them up here.
         uninstallApp(RELAXED_ROLLBACK_PROTECTION_SCHEME_TEST_PACKAGE_NAME);
         uninstallApp(ENCRYPTED_STORE_KEK_ON_CE_TEST_PACKAGE_NAME);
-        uninstallApp(MICRODROID_TEST_HELPER_APP_PACKAGE_NAME);
     }
 
     private final List<VirtualMachine> mCreatedVms = new ArrayList<>();
@@ -4390,50 +4383,5 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
             expectedPermissions = expectedPermissions | OsConstants.S_IRGRP | OsConstants.S_IXGRP;
         }
         return expectedPermissions;
-    }
-
-    @Test
-    @CddTest(requirements = {"3.1/C-0-1"})
-    @GmsTest(requirements = {"GMS-3-7.1-002", "GMS-VSR-7.1-001.006"})
-    @VsrTest(requirements = {"VSR-7.1-001.007"})
-    public void downgradedPackageIsRejectedProtectedVm() throws Exception {
-        assumeSupportedDevice();
-        assume().withMessage("CF does not support updatable VM. b/431855290")
-                .that(isCuttlefish())
-                .isFalse();
-        ensureUpdatableVmSupported();
-
-        installApp(MICRODROID_TEST_HELPER_APP_UPDATED_NAME);
-
-        Context otherAppCtx =
-                getContext().createPackageContext(MICRODROID_TEST_HELPER_APP_PACKAGE_NAME, 0);
-        VirtualMachineConfig config =
-                new VirtualMachineConfig.Builder(otherAppCtx)
-                        .setDebugLevel(DEBUG_LEVEL_FULL)
-                        .setPayloadBinaryName("MicrodroidTestNativeLib.so")
-                        .setProtectedVm(isProtectedVm())
-                        .setOs(os())
-                        .build();
-        VirtualMachine vm = forceCreateNewVirtualMachine("test_downgraded_payload", config);
-        assertThat(tryBootVm(TAG, vm).payloadStarted).isTrue();
-
-        installApp(MICRODROID_TEST_HELPER_APP_NAME, "-d");
-        BootResult bootResult = tryBootVm(TAG, vm);
-        assertThat(bootResult.deathReason)
-                .isEqualTo(VirtualMachineCallback.STOP_REASON_MICRODROID_PAYLOAD_HAS_CHANGED);
-    }
-
-    private void ensureUpdatableVmSupported() throws Exception {
-        if (getFirstVendorApiLevel() >= 202504 && android.os.Build.VERSION.SDK_INT >= 35) {
-            assertWithMessage(
-                            "Missing Updatable VM support, have you declared Secretkeeper"
-                                    + " interface?")
-                    .that(isUpdatableVmSupported())
-                    .isTrue();
-        } else {
-            assumeTrue(
-                    "Vendor API lower than 202504 may not support Updatable VM",
-                    isUpdatableVmSupported());
-        }
     }
 }

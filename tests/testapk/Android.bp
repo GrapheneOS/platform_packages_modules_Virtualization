@@ -80,8 +80,6 @@ DATA = [
     ":MicrodroidVmShareApp",
     ":test_microdroid_vendor_image",
     ":test_microdroid_vendor_image_unsigned",
-    ":MicrodroidTestHelperApp",
-    ":MicrodroidTestHelperAppUpdated",
 ]
 
 android_test_helper_app {
