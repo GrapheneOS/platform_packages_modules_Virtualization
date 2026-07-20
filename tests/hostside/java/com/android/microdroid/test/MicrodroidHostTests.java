@@ -439,6 +439,38 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
         }
     }
 
+    @Test
+    @CddTest(requirements = {"3.1/C-0-1"})
+    @GmsTest(requirements = {"GMS-3-7.1-002", "GMS-VSR-7.1-001.006"})
+    @VsrTest(requirements = {"VSR-7.1-001.007"})
+    public void DowngradedPackageIsRejectedProtectedVm() throws Exception {
+        // Preconditions: Rollback protection is provided only for protected VM.
+        assumeVmTypeSupported("microdroid", true);
+        ensureUpdatableVmSupported();
+
+        try {
+            // Install the latest version (V6)
+            getDevice().uninstallPackage(PACKAGE_NAME);
+            getDevice().installPackage(findTestFile(APK_UPDATED_NAME), /* reinstall= */ true);
+            ensureProtectedMicrodroidBootsSuccessfully(INSTANCE_ID_FILE, INSTANCE_IMG);
+
+            getDevice().uninstallPackage(PACKAGE_NAME);
+            cleanUpVirtualizationTestSetup(getDevice());
+            // Install the default version (V5)
+            getDevice().installPackage(findTestFile(APK_NAME), /* reinstall= */ true);
+
+            org.junit.Assert.assertThrows(
+                    "pVM must fail to boot with downgraded payload apk",
+                    com.android.tradefed.device.DeviceRuntimeException.class,
+                    () ->
+                            ensureProtectedMicrodroidBootsSuccessfully(
+                                    INSTANCE_ID_FILE, INSTANCE_IMG));
+        } finally {
+            // Restore the default MicrodroidTestApp.apk for other tests.
+            getDevice().uninstallPackage(PACKAGE_NAME);
+            getDevice().installPackage(findTestFile(APK_NAME), /* reinstall= */ false);
+        }
+    }
 
     private void ensureProtectedMicrodroidBootsSuccessfully(
             String instanceIdPath, String instanceImgPath) throws DeviceNotAvailableException {
