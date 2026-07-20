@@ -42,6 +42,7 @@ java_defaults {
         "VmAttestationTestUtil",
         "androidx.test.runner",
         "androidx.test.ext.junit",
+        "androidx.test.uiautomator_uiautomator",
         "authfs_test_apk_assets",
         "encrypted_assets_test_apk_assets",
         "truth",

@@ -16,13 +16,16 @@
 
 //! A VM payload that exists to allow testing of the Rust wrapper for the VM payload APIs.
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use com_android_microdroid_testservice::{
     aidl::com::android::microdroid::testservice::{
         IAppCallback::IAppCallback,
         ITestService::{BnTestService, ITestService, PORT},
     },
-    binder::{BinderFeatures, ExceptionCode, Interface, Result as BinderResult, Status, Strong},
+    binder::{
+        BinderFeatures, ExceptionCode, Interface, IntoBinderResult, Result as BinderResult, Status,
+        Strong,
+    },
 };
 use log::{error, info};
 use rustutils::android::system_properties;
@@ -181,8 +184,12 @@ impl ITestService for TestService {
     }
 
     fn hasCpufreqPolicy0(&self) -> BinderResult<bool> {
-        let path = std::path::Path::new("/sys/devices/system/cpu/cpufreq/policy0");
-        Ok(path.exists())
+        const CPU_FREQ_POLICY_PATH: &str = "/sys/devices/system/cpu/cpufreq/policy0";
+        info!("checking if {CPU_FREQ_POLICY_PATH} exists");
+        std::path::Path::new(CPU_FREQ_POLICY_PATH)
+            .try_exists()
+            .context("failed to check if {CPU_FREQ_POLICY_PATH} exists")
+            .or_service_specific_exception(-1)
     }
 
     fn getKernelRelease(&self) -> BinderResult<String> {
