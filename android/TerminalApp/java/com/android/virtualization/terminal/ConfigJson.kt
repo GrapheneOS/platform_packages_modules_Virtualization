@@ -23,6 +23,7 @@ import android.system.virtualmachine.VirtualMachineCustomImageConfig
 import android.util.DisplayMetrics
 import android.util.Log
 import android.view.WindowManager
+import com.android.system.virtualmachine.flags.Flags
 import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
 import java.io.BufferedReader
@@ -137,7 +138,7 @@ internal data class ConfigJson(
             builder.setGpuConfig(gpu.toConfig(context))
         }
 
-        if (usb_config != null) {
+        if (Flags.terminalUsbSupport() && usb_config != null) {
             builder.setUsbConfig(usb_config.toConfig())
         }
 
