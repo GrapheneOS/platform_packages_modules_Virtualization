@@ -178,7 +178,7 @@ impl VmSecret {
             }
 
             let mut rng = rand::rng();
-            let backoff = rng.gen_range(BACKOFF_SK_ACCESS_MS..2 * BACKOFF_SK_ACCESS_MS);
+            let backoff = rng.random_range(BACKOFF_SK_ACCESS_MS..2 * BACKOFF_SK_ACCESS_MS);
             thread::sleep(Duration::from_millis(backoff));
             session.refresh()?;
             get_or_create_sk_secret(&session, id).inspect_err(|_| {
