@@ -1104,7 +1104,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         if (promoteSetShouldUseHugepagesToSystemApi()) {
             assertThat(minimal.shouldUseHugepages()).isFalse();
         }
-        if (addVmProfilesApi()) {
+        if (isVmProfilesApiAvailable()) {
             assertThat(minimal.getProfileName()).isNull();
         }
 
@@ -1126,7 +1126,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         if (promoteSetShouldUseHugepagesToSystemApi()) {
             maximalBuilder.setShouldUseHugepages(true);
         }
-        if (addVmProfilesApi()) {
+        if (isVmProfilesApiAvailable()) {
             maximalBuilder.setProfileName("test_profile");
         }
         VirtualMachineConfig maximal = maximalBuilder.build();
@@ -1148,7 +1148,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         if (promoteSetShouldUseHugepagesToSystemApi()) {
             assertThat(maximal.shouldUseHugepages()).isTrue();
         }
-        if (addVmProfilesApi()) {
+        if (isVmProfilesApiAvailable()) {
             assertThat(maximal.getProfileName()).isEqualTo("test_profile");
         }
 
@@ -4299,7 +4299,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     @Test
     public void vmProfileName() throws Exception {
         assumeSupportedDevice();
-        assumeTrue("add_vm_profiles_api flags is disabled", addVmProfilesApi());
+        assumeTrue("add_vm_profiles_api flags is disabled", isVmProfilesApiAvailable());
 
         VirtualMachineConfig config =
                 newVmConfigBuilderWithPayloadBinary("MicrodroidTestNativeLib.so")
@@ -4383,5 +4383,24 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
             expectedPermissions = expectedPermissions | OsConstants.S_IRGRP | OsConstants.S_IXGRP;
         }
         return expectedPermissions;
+    }
+
+    // TODO(b/537272301): remove this method once auto-generated aconfig code handles mixed builds
+    private boolean isVmProfilesApiAvailable() {
+        if (!addVmProfilesApi()) {
+            return false;
+        }
+        // Unfortunately on the mixed builds the addVmProfilesApi() might return true even though
+        // the symbol is not available (see b/537063664#comment5). Until the SDK is finalized we
+        // will need to do this weird check here.
+        try {
+            return VirtualMachineConfig.class.getDeclaredMethod("getProfileName") != null;
+        } catch (NoSuchMethodException e) {
+            Log.w(
+                    TAG,
+                    "getProfileName() doesn't exist even though addVmProfilesApi() return true",
+                    e);
+            return false;
+        }
     }
 }
