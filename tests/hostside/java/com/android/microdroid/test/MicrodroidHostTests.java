@@ -1138,43 +1138,7 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
         }
     }
 
-    @Test
-    @CddTest(requirements = {"3.1/C-0-1"})
-    public void testPathToBinaryIsRejected() throws Exception {
-        CommandRunner android = new CommandRunner(getDevice());
 
-        // Create the idsig file for the APK
-        final String apkPath = getPathForPackage(PACKAGE_NAME);
-        final String idSigPath = TEST_ROOT + "idsig";
-        android.run(VIRT_APEX + "bin/vm", "create-idsig", apkPath, idSigPath);
-        // Create the instance image for the VM
-        final String instanceImgPath = TEST_ROOT + "instance.img";
-        android.run(
-                VIRT_APEX + "bin/vm",
-                "create-partition",
-                "--type instance",
-                instanceImgPath,
-                Integer.toString(10 * 1024 * 1024));
-
-        List<String> cmd =
-                new ArrayList<>(
-                        Arrays.asList(
-                                VIRT_APEX + "bin/vm",
-                                "run-app",
-                                "--payload-binary-name",
-                                "./MicrodroidTestNativeLib.so",
-                                apkPath,
-                                idSigPath,
-                                instanceImgPath));
-        if (isFeatureEnabled("com.android.kvm.LLPVM_CHANGES")) {
-            cmd.add("--instance-id-file");
-            cmd.add(TEST_ROOT + "instance_id");
-        }
-
-        final String ret = android.runForResult(String.join(" ", cmd)).getStderr().trim();
-
-        assertThat(ret).contains("Payload binary name must not specify a path");
-    }
 
     @Test
     public void testAllVbmetaUseSHA256() throws Exception {

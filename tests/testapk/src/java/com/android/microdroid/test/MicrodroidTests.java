@@ -62,9 +62,11 @@ import android.system.virtualmachine.VirtualMachineDescriptor;
 import android.system.virtualmachine.VirtualMachineException;
 import android.system.virtualmachine.VirtualMachineManager;
 import android.util.Log;
+import android.view.WindowManager;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.uiautomator.UiDevice;
 
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.GmsTest;
@@ -148,6 +150,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     private static final String MICRODROID_APK_IDSIG_PATH =
             "/dev/block/by-name/microdroid-apk-idsig";
     private static final String AVF_GUEST_DT_PATH = "/proc/device-tree/avf/guest";
+    private static final String VIRT_VM_CMD = "/apex/com.android.virt/bin/vm";
 
     @Rule public Timeout globalTimeout = Timeout.seconds(300);
 
@@ -326,7 +329,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                                     runInShell(
                                             TAG,
                                             uiAutomation,
-                                            "/apex/com.android.virt/bin/vm list");
+                                            VIRT_VM_CMD + " list");
                             assertThat(vmList)
                                     .contains("requesterUid: " + android.os.Process.myUid());
 
@@ -1277,6 +1280,8 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         return newVmConfigBuilderWithPayloadBinary("binary.so").setApkPath("/apk/path");
     }
 
+    // TODO(ioffe): having this test in java is a bit clunky, consider moving it to a native test
+    // suite once we have it.
     /**
      * Verifies that the virtio-cpufreq driver is loaded and the policy0 directory is created inside
      * the Microdroid VM when CPU topology matches the host.
@@ -1291,8 +1296,23 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                 .that(isCuttlefish())
                 .isFalse();
 
+        UiDevice uiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+        uiDevice.wakeUp();
+
         try (ActivityScenario<EmptyActivity> scenario =
                 ActivityScenario.launch(EmptyActivity.class)) {
+
+            // Need to ensure that the test apk will be top app, so that it has access to all CPUs.
+            // Otherwise the virtcpufreq won't be enabled because it requires the vCPU to CPU
+            // pinning.
+            scenario.onActivity(
+                    activity -> {
+                        activity.getWindow()
+                                .addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                        activity.setShowWhenLocked(true);
+                        activity.setTurnScreenOn(true);
+                    });
+
             VirtualMachineConfig config =
                     newVmConfigBuilderWithPayloadBinary("libmicrodroid_testlib_rust.so")
                             .setCpuTopology(CPU_TOPOLOGY_MATCH_HOST)
@@ -1309,8 +1329,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                                 tr.mGuestKernelRelease = ts.getKernelRelease();
                                 if (isKernelVersionAtLeast(tr.mGuestKernelRelease, 6, 12)) {
                                     boolean found = false;
-                                    // Wait up to the global test timeout (300s).
-                                    for (int i = 0; i < 600; i++) {
+                                    for (int i = 0; i < 30; i++) {
                                         if (ts.hasCpufreqPolicy0()) {
                                             found = true;
                                             break;
@@ -1528,6 +1547,66 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                         });
         testResults.assertNoException();
         assertThat(testResults.mFileExists).isFalse();
+    }
+
+    @Test
+    @CddTest(requirements = {"3.1/C-0-1"})
+    public void testPathToBinaryIsRejected() throws Exception {
+        assumeSupportedDevice();
+        // Prune redundant parameterized executions; CLI validation is invariant of VM OS/protection
+        assume().withMessage("CLI validation is invariant of VM OS/protection")
+                .that("microdroid".equals(mOs) && !mProtectedVm)
+                .isTrue();
+
+        Instrumentation instrumentation =
+                androidx.test.platform.app.InstrumentationRegistry.getInstrumentation();
+        UiAutomation uiAutomation = instrumentation.getUiAutomation();
+
+        final String uuid = UUID.randomUUID().toString();
+        final String apkPath = getContext().getPackageCodePath();
+        final String idSigPath = "/data/local/tmp/test_path_to_binary_" + uuid + ".idsig";
+        final String instanceImgPath =
+                "/data/local/tmp/test_path_to_binary_" + uuid + ".instance.img";
+        final String instanceIdPath =
+                "/data/local/tmp/test_path_to_binary_" + uuid + ".instance_id";
+
+        try {
+            String cmdCreateIdsig =
+                    VIRT_VM_CMD + " create-idsig " + apkPath + " " + idSigPath;
+            runInShellWithStderr(TAG, uiAutomation, cmdCreateIdsig);
+
+            String cmdCreatePartition =
+                    VIRT_VM_CMD + " create-partition --type instance "
+                            + instanceImgPath
+                            + " "
+                            + (10 * 1024 * 1024);
+            runInShellWithStderr(TAG, uiAutomation, cmdCreatePartition);
+
+            List<String> cmd =
+                    new ArrayList<>(
+                            Arrays.asList(
+                                    VIRT_VM_CMD,
+                                    "run-app",
+                                    "--payload-binary-name",
+                                    "./MicrodroidTestNativeLib.so",
+                                    apkPath,
+                                    idSigPath,
+                                    instanceImgPath));
+            if (isFeatureEnabled("com.android.kvm.LLPVM_CHANGES")) {
+                cmd.add("--instance-id-file");
+                cmd.add(instanceIdPath);
+            }
+
+            final String ret =
+                    runInShellWithStderr(TAG, uiAutomation, String.join(" ", cmd)).trim();
+
+            assertThat(ret).contains("Payload binary name must not specify a path");
+        } finally {
+            runInShell(
+                    TAG,
+                    uiAutomation,
+                    "rm -f " + idSigPath + " " + instanceImgPath + " " + instanceIdPath);
+        }
     }
 
     @Test
@@ -2957,7 +3036,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     private boolean isDebugPolicyPossiblyEnabled(String entry) {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         UiAutomation uiAutomation = instrumentation.getUiAutomation();
-        String cmd = "/apex/com.android.virt/bin/vm info";
+        String cmd = VIRT_VM_CMD + " info";
         String output = runInShellWithStderr(TAG, uiAutomation, cmd).trim();
         for (String line : output.split("\\v")) {
             if (line.matches("^.*Debug policy.*$")) {

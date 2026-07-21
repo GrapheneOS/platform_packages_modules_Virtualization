@@ -114,10 +114,8 @@
     <string name="notif_keep_awake_active" msgid="7857677816675880040">"சாதனத்தை டெர்மினல் செயலிலேயே வைத்திருக்கிறது"</string>
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"ஆஃப் செய்"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"அமைப்புகள்"</string>
-    <!-- no translation found for settings_wayland_bridge_title (6435343386766743356) -->
-    <skip />
-    <!-- no translation found for settings_wayland_bridge_summary (4626064774918073590) -->
-    <skip />
+    <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"பரிசோதனை: பல சாளரத்தில் Wayland GUI ஆப்ஸ்"</string>
+    <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"செயல்படுத்த மீண்டும் தொடங்க வேண்டும்."</string>
     <string name="settings_security_title" msgid="4756388412274546313">"பாதுகாப்பு"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"போர்ட் கட்டுப்பாடு"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"லிஸனிங் போர்ட்டுகள்"</string>

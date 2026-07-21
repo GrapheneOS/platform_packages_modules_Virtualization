@@ -32,6 +32,8 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.webkit.WebView
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import com.android.virtualization.terminal.Constants.TAG
 import java.io.IOException
 
@@ -48,6 +50,8 @@ open class TerminalView constructor(context: Context, attrs: AttributeSet?) :
     private val terminalClose: String = readAssetAsString(context, "js/terminal_close.js")
     private val websocketInterceptor: String =
         readAssetAsString(context, "js/websocket_interceptor.js")
+    protected val isDocumentStartScriptSupported =
+        WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
     private val touchToMouseHandler: String =
         readAssetAsString(context, "js/touch_to_mouse_handler.js")
     private val fontLoader: String = readAssetAsString(context, "js/font_loader.js")
@@ -60,6 +64,10 @@ open class TerminalView constructor(context: Context, attrs: AttributeSet?) :
         // in WebKit/JS (which requires a brief delay during tab switches), so this container-level
         // highlight is unnecessary and causes visual flashing during transitions.
         defaultFocusHighlightEnabled = false
+        if (isDocumentStartScriptSupported) {
+            // Using DOCUMENT_START_SCRIPT for websocket interceptor
+            WebViewCompat.addDocumentStartJavaScript(this, websocketInterceptor, setOf("*"))
+        }
     }
 
     @Throws(IOException::class)

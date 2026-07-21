@@ -58,7 +58,6 @@ import androidx.compose.material.icons.filled.Power
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -621,15 +620,7 @@ fun AdvancedPage(
                 },
                 modifier = Modifier.clickable { settingsViewModel.setShowKeepAwakeDialog(true) },
             )
-            HorizontalDivider()
-            SettingsListItem(
-                headlineContent = { Text(stringResource(R.string.settings_console_type_title)) },
-                supportingContent = { Text(formatConsoleType(consoleType)) },
-                leadingContent = {
-                    Icon(imageVector = Icons.Default.Terminal, contentDescription = null)
-                },
-                modifier = Modifier.clickable { settingsViewModel.setShowConsoleTypeDialog(true) },
-            )
+
             if (Application.waylandBridgeAvailable) {
                 HorizontalDivider()
                 SettingsListItem(

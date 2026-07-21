@@ -17,6 +17,10 @@
 package com.android.trusty.vm.benchmarks;
 
 class TrustyJni {
+    public static final long BOOT_ERROR_BOOT = -1L;
+    public static final long BOOT_ERROR_RPC_REGISTRATION = -2L;
+    public static final long BOOT_ERROR_JNI = -3L;
+
     static {
         System.loadLibrary("trusty_vm_benchmarks_jni");
         init();
@@ -32,7 +36,8 @@ class TrustyJni {
      * @param rpcServiceConfig path where rpc service configs are present.
      * @param vmName name of vm.
      * @return positive value denoting time taken(in ms) for vm to be up, 0 if vm boots up with no
-     *     rpc binder registration, -1 if vm fails to boot
+     *     rpc binder registration, BOOT_ERROR_BOOT if vm fails to boot, BOOT_ERROR_RPC_REGISTRATION
+     *     if rpc binder registration fails, or BOOT_ERROR_JNI for jni errors.
      */
     public static native long bootVm(
             String trustyKernelImage, String rpcServiceConfig, String vmName);
