@@ -399,6 +399,11 @@ impl WlHostApplication {
         self.message_to_compositor(msg);
     }
 
+    pub fn host_req_close(&self, surface: HostSurfaceId) {
+        let msg = WlHostToCompositorMessage::CloseRequested(surface);
+        self.message_to_compositor(msg);
+    }
+
     pub fn host_req_cursor_moved(&self, surface: HostSurfaceId, x: f64, y: f64, time: u32) {
         let msg = WlHostToCompositorMessage::CursorMoved(surface, x, y, time);
         self.message_to_compositor(msg);
