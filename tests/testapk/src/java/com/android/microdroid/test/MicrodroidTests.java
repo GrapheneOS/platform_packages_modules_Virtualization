@@ -62,9 +62,11 @@ import android.system.virtualmachine.VirtualMachineDescriptor;
 import android.system.virtualmachine.VirtualMachineException;
 import android.system.virtualmachine.VirtualMachineManager;
 import android.util.Log;
+import android.view.WindowManager;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.uiautomator.UiDevice;
 
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.GmsTest;
@@ -1277,6 +1279,8 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         return newVmConfigBuilderWithPayloadBinary("binary.so").setApkPath("/apk/path");
     }
 
+    // TODO(ioffe): having this test in java is a bit clunky, consider moving it to a native test
+    // suite once we have it.
     /**
      * Verifies that the virtio-cpufreq driver is loaded and the policy0 directory is created inside
      * the Microdroid VM when CPU topology matches the host.
@@ -1291,8 +1295,23 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                 .that(isCuttlefish())
                 .isFalse();
 
+        UiDevice uiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+        uiDevice.wakeUp();
+
         try (ActivityScenario<EmptyActivity> scenario =
                 ActivityScenario.launch(EmptyActivity.class)) {
+
+            // Need to ensure that the test apk will be top app, so that it has access to all CPUs.
+            // Otherwise the virtcpufreq won't be enabled because it requires the vCPU to CPU
+            // pinning.
+            scenario.onActivity(
+                    activity -> {
+                        activity.getWindow()
+                                .addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                        activity.setShowWhenLocked(true);
+                        activity.setTurnScreenOn(true);
+                    });
+
             VirtualMachineConfig config =
                     newVmConfigBuilderWithPayloadBinary("libmicrodroid_testlib_rust.so")
                             .setCpuTopology(CPU_TOPOLOGY_MATCH_HOST)
@@ -1309,8 +1328,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
                                 tr.mGuestKernelRelease = ts.getKernelRelease();
                                 if (isKernelVersionAtLeast(tr.mGuestKernelRelease, 6, 12)) {
                                     boolean found = false;
-                                    // Wait up to the global test timeout (300s).
-                                    for (int i = 0; i < 600; i++) {
+                                    for (int i = 0; i < 30; i++) {
                                         if (ts.hasCpufreqPolicy0()) {
                                             found = true;
                                             break;
