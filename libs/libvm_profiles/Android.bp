@@ -16,6 +16,7 @@ rust_defaults {
         "libserde",
         "libserde_json",
     ],
+    visibility: ["//packages/modules/Virtualization:__subpackages__"],
 }
 
 rust_library {
