@@ -14,8 +14,6 @@
 
 //! Smoltcp-based transparent proxy for Android Virtualization Framework.
 
-use std::net::Ipv4Addr;
-
 use anyhow::Result;
 use clap::Parser;
 use smoltcp::wire::EthernetAddress;
@@ -23,6 +21,8 @@ use smoltcp::wire::EthernetAddress;
 mod proxy_manager;
 mod smoltcp_device;
 mod worker;
+
+use crate::proxy_manager::{ProxyManager, RouterConfig};
 
 #[derive(Parser, Debug)]
 struct Args {
@@ -47,12 +47,6 @@ struct Args {
     prefix_len: u8,
 }
 
-struct RouterConfig {
-    router_ip: Ipv4Addr,
-    prefix_len: u8,
-    router_mac: EthernetAddress,
-}
-
 fn main() -> Result<()> {
     env_logger::init();
 
@@ -69,7 +63,7 @@ fn main() -> Result<()> {
             .parse()
             .map_err(|_| anyhow::anyhow!("Invalid router mac address"))?,
     };
-    let proxy_manager = proxy_manager::ProxyManager::new(client_mac, router_config)?;
+    let proxy_manager = ProxyManager::new(client_mac, router_config)?;
 
     let rt = tokio::runtime::Runtime::new()?;
     rt.block_on(async move {

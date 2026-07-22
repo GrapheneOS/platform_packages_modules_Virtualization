@@ -14,5 +14,6 @@
 
 //! Worker modules for smol-usernet.
 
+pub mod dgram;
 pub mod icmp;
 pub mod vhost;

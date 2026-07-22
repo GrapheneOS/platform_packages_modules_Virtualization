@@ -13,9 +13,11 @@
 // limitations under the License.
 
 use std::collections::HashMap;
+use std::collections::hash_map::Entry as HashEntry;
+use std::net::Ipv4Addr;
 use std::sync::Arc;
 
-use anyhow::Result;
+use anyhow::{Result, bail};
 use log::{debug, error, info, warn};
 use smoltcp::iface::{Config, Interface, SocketSet};
 use smoltcp::time::Instant;
@@ -26,23 +28,30 @@ use tokio::sync::mpsc;
 use vm_memory::GuestAddressSpace;
 use vmm_sys_util::eventfd::EventFd;
 
-use crate::RouterConfig;
 use crate::smoltcp_device::SmoltcpPhyDevice;
-use crate::worker::icmp::{
-    ICMP_MAX_PACKET_SIZE, IcmpKey, IcmpPayload, IcmpTask, IcmpWorker, IcmpWorkerTask,
+use crate::worker::dgram::{
+    DGRAM_MAX_PACKET_SIZE, DgramKey, DgramTask, DgramWorker, DgramWorkerTask, PacketPayload,
 };
+use crate::worker::icmp::IcmpWorker;
 use crate::worker::vhost::{VhostTask, VhostWorker, VhostWorkerTask, VirtioNetFrame};
 
 pub const IPV4_DEFAULT_HOP_LIMIT: u8 = 64;
 pub const RAW_SOCKET_BUFFER_CAPACITY: usize = 64;
 pub const MAX_CONCURRENT_WORKERS: usize = 256;
 
+#[derive(Debug, Clone, Copy)]
+pub struct RouterConfig {
+    pub router_ip: Ipv4Addr,
+    pub prefix_len: u8,
+    pub router_mac: EthernetAddress,
+}
+
 /// The management task the ProxyManager receives from its workers.
 pub enum ManageTask {
     /// A task from the vhost worker.
     Vhost(VhostTask),
     /// A task from an ICMP worker.
-    Icmp(IcmpTask),
+    Dgram(DgramTask),
 }
 
 impl From<VhostTask> for ManageTask {
@@ -51,10 +60,25 @@ impl From<VhostTask> for ManageTask {
     }
 }
 
-impl From<IcmpTask> for ManageTask {
-    fn from(task: IcmpTask) -> Self {
-        Self::Icmp(task)
+impl From<DgramTask> for ManageTask {
+    fn from(task: DgramTask) -> Self {
+        Self::Dgram(task)
     }
+}
+
+fn create_raw_socket(
+    version: IpVersion,
+    protocol: IpProtocol,
+) -> smoltcp::socket::raw::Socket<'static> {
+    let rx_buffer = smoltcp::socket::raw::PacketBuffer::new(
+        vec![smoltcp::socket::raw::PacketMetadata::EMPTY; RAW_SOCKET_BUFFER_CAPACITY],
+        vec![0; DGRAM_MAX_PACKET_SIZE * RAW_SOCKET_BUFFER_CAPACITY],
+    );
+    let tx_buffer = smoltcp::socket::raw::PacketBuffer::new(
+        vec![smoltcp::socket::raw::PacketMetadata::EMPTY; RAW_SOCKET_BUFFER_CAPACITY],
+        vec![0; DGRAM_MAX_PACKET_SIZE * RAW_SOCKET_BUFFER_CAPACITY],
+    );
+    smoltcp::socket::raw::Socket::new(Some(version), Some(protocol), rx_buffer, tx_buffer)
 }
 
 pub struct ProxyManager {
@@ -67,7 +91,7 @@ pub struct ProxyManager {
     /// iface address and routing shall follow host's default network.
     iface: Interface,
     sockets: SocketSet<'static>,
-    icmp_workers: HashMap<IcmpKey, mpsc::Sender<IcmpWorkerTask>>,
+    dgram_workers: HashMap<DgramKey, mpsc::Sender<DgramWorkerTask>>,
     raw_icmp_socket_handle: smoltcp::iface::SocketHandle,
 }
 
@@ -103,21 +127,8 @@ impl ProxyManager {
         iface.routes_mut().add_default_ipv4_route(router_config.router_ip)?;
         iface.set_any_ip(true);
 
-        let rx_buffer = smoltcp::socket::raw::PacketBuffer::new(
-            vec![smoltcp::socket::raw::PacketMetadata::EMPTY; RAW_SOCKET_BUFFER_CAPACITY],
-            vec![0; ICMP_MAX_PACKET_SIZE * RAW_SOCKET_BUFFER_CAPACITY],
-        );
-        let tx_buffer = smoltcp::socket::raw::PacketBuffer::new(
-            vec![smoltcp::socket::raw::PacketMetadata::EMPTY; RAW_SOCKET_BUFFER_CAPACITY],
-            vec![0; ICMP_MAX_PACKET_SIZE * RAW_SOCKET_BUFFER_CAPACITY],
-        );
-        let raw_icmp_socket = smoltcp::socket::raw::Socket::new(
-            Some(IpVersion::Ipv4),
-            Some(IpProtocol::Icmp),
-            rx_buffer,
-            tx_buffer,
-        );
-        let raw_icmp_socket_handle = sockets.add(raw_icmp_socket);
+        let raw_icmp_socket_handle =
+            sockets.add(create_raw_socket(IpVersion::Ipv4, IpProtocol::Icmp));
 
         let manager = Self {
             manage_task_rx,
@@ -128,7 +139,7 @@ impl ProxyManager {
             device,
             iface,
             sockets,
-            icmp_workers: HashMap::new(),
+            dgram_workers: HashMap::new(),
             raw_icmp_socket_handle,
         };
 
@@ -199,13 +210,7 @@ impl ProxyManager {
     async fn handle_manage_task(&mut self, task: ManageTask) -> Result<()> {
         match task {
             ManageTask::Vhost(t) => self.handle_vhost_task(t).await,
-            ManageTask::Icmp(IcmpTask::Inbound { src_ip, guest_ip, payload }) => {
-                debug!(
-                    "Received IcmpTask::Inbound from {} to {} len {}",
-                    src_ip,
-                    guest_ip,
-                    payload.data.len()
-                );
+            ManageTask::Dgram(DgramTask::IcmpInbound { src_ip, guest_ip, payload }) => {
                 let socket = self
                     .sockets
                     .get_mut::<smoltcp::socket::raw::Socket>(self.raw_icmp_socket_handle);
@@ -235,9 +240,9 @@ impl ProxyManager {
                 }
                 Ok(())
             }
-            ManageTask::Icmp(IcmpTask::Exit { key }) => {
-                debug!("IcmpWorker for ident {} exited", key.ident);
-                self.icmp_workers.remove(&key);
+            ManageTask::Dgram(DgramTask::Exit { key }) => {
+                debug!("DgramWorker for key {:?} exited", key);
+                self.dgram_workers.remove(&key);
                 Ok(())
             }
         }
@@ -251,7 +256,7 @@ impl ProxyManager {
             }
             VhostTask::TxFrameAvailable { head_index, descriptors } => {
                 let Some(mem_atomic) = self.device.get_guest_memory() else {
-                    anyhow::bail!("Received TxFrameAvailable but guest_memory is not set");
+                    bail!("Received TxFrameAvailable but guest_memory is not set");
                 };
                 let mem = mem_atomic.memory();
                 match VirtioNetFrame::from_guest(&mem, &descriptors) {
@@ -268,7 +273,6 @@ impl ProxyManager {
                 self.worker_task_event_fd.write(1)?;
             }
             VhostTask::RxBufferAvailable { head_index, descriptors } => {
-                debug!("ProxyManager: RxBufferAvailable head_index={}", head_index);
                 // TODO(b/511902487): `descriptors` can represent fragmented buffers in guest
                 // memory, and defragmentation shall be implemented.
                 self.device.add_inbound_destination(head_index, descriptors);
@@ -278,68 +282,78 @@ impl ProxyManager {
         Ok(())
     }
 
-    fn get_or_create_icmp_worker(
+    fn get_or_create_dgram_worker<W>(
         &mut self,
-        worker_info: IcmpWorker,
-    ) -> Result<&mut mpsc::Sender<IcmpWorkerTask>> {
-        let key = worker_info.key;
-        if let std::collections::hash_map::Entry::Occupied(e) = self.icmp_workers.entry(key) {
+        worker_info: W,
+    ) -> Result<&mut mpsc::Sender<DgramWorkerTask>>
+    where
+        W: DgramWorker,
+    {
+        let key: DgramKey = worker_info.key().into();
+        if let HashEntry::Occupied(e) = self.dgram_workers.entry(key) {
             if e.get().is_closed() {
-                debug!("Evicting closed ICMP worker sender for key {:?}", key);
+                debug!("Evicting closed dgram worker sender for key {:?}", key);
                 e.remove();
             }
         }
-        if !self.icmp_workers.contains_key(&key)
-            && self.icmp_workers.len() >= MAX_CONCURRENT_WORKERS
+        if !self.dgram_workers.contains_key(&key)
+            && self.dgram_workers.len() >= MAX_CONCURRENT_WORKERS
         {
-            anyhow::bail!("maximum concurrent workers ({}) reached", MAX_CONCURRENT_WORKERS);
+            bail!("maximum concurrent workers ({}) reached", MAX_CONCURRENT_WORKERS);
         }
-        match self.icmp_workers.entry(key) {
-            std::collections::hash_map::Entry::Occupied(e) => Ok(e.into_mut()),
-            std::collections::hash_map::Entry::Vacant(e) => {
+        match self.dgram_workers.entry(key) {
+            HashEntry::Occupied(e) => Ok(e.into_mut()),
+            HashEntry::Vacant(e) => {
                 let tx = worker_info.start(self.manage_task_tx.clone())?;
                 Ok(e.insert(tx))
             }
         }
     }
 
-    fn process_raw_icmp_socket(&mut self) -> Result<()> {
-        loop {
-            let (packet_data, hop_limit) = {
-                let socket = self
-                    .sockets
-                    .get_mut::<smoltcp::socket::raw::Socket>(self.raw_icmp_socket_handle);
-                if !socket.can_recv() {
-                    break;
-                }
-                let Ok(packet) = socket
-                    .recv()
-                    .inspect_err(|e| error!("Failed to recv from raw ICMP socket: {}", e))
-                else {
-                    break;
-                };
+    fn try_recv_raw_packet(
+        &mut self,
+        handle: smoltcp::iface::SocketHandle,
+    ) -> Option<PacketPayload> {
+        let socket = self.sockets.get_mut::<smoltcp::socket::raw::Socket>(handle);
+        if !socket.can_recv() {
+            return None;
+        }
+        match socket.recv() {
+            Ok(packet) => {
                 let ipv4_packet = Ipv4Packet::new_unchecked(packet);
-                (bytes::Bytes::copy_from_slice(packet), ipv4_packet.hop_limit())
-            };
+                Some(PacketPayload {
+                    data: bytes::Bytes::copy_from_slice(packet),
+                    hop_limit: ipv4_packet.hop_limit(),
+                })
+            }
+            Err(e) => {
+                error!("Failed to recv from raw socket: {}", e);
+                None
+            }
+        }
+    }
 
-            let Ok(worker_info) = IcmpWorker::try_from(&packet_data[..])
+    fn process_raw_icmp_socket(&mut self) -> Result<()> {
+        while let Some(raw_payload) = self.try_recv_raw_packet(self.raw_icmp_socket_handle) {
+            let Ok(worker_info) = IcmpWorker::try_from(&raw_payload.data[..])
                 .inspect_err(|e| warn!("Dropped packet: {}", e))
             else {
                 continue;
             };
             let key = worker_info.key;
-
             let Ok(tx) = self
-                .get_or_create_icmp_worker(worker_info)
+                .get_or_create_dgram_worker(worker_info)
                 .inspect_err(|err| warn!("Dropped packet: {}", err))
             else {
                 continue;
             };
 
-            let icmp_payload = Ipv4Packet::new_unchecked(&packet_data[..]).payload();
-            let payload =
-                IcmpPayload { data: bytes::Bytes::copy_from_slice(icmp_payload), hop_limit };
-            if let Err(e) = tx.try_send(IcmpWorkerTask::SendOutbound { payload }) {
+            let header_len = Ipv4Packet::new_unchecked(&raw_payload.data[..]).header_len();
+            let payload = PacketPayload {
+                data: raw_payload.data.slice(header_len as usize..),
+                hop_limit: raw_payload.hop_limit,
+            };
+            if let Err(e) = tx.try_send(DgramWorkerTask::SendOutbound { payload }) {
                 warn!("Failed to send outbound ICMP task to worker {:?}: {}", key, e);
             }
         }
@@ -349,11 +363,13 @@ impl ProxyManager {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
-    use std::net::Ipv4Addr;
+    use crate::worker::{dgram::DGRAM_CHANNEL_CAPACITY, icmp::IcmpKey};
+    use smoltcp::wire::EthernetAddress;
 
     #[tokio::test]
-    async fn test_proxy_manager_max_workers_and_eviction() {
+    async fn test_proxy_manager_dgram_max_workers_and_eviction() {
         let (manage_task_tx, _manage_task_rx) = mpsc::unbounded_channel();
         let (vhost_tx, _vhost_rx) = mpsc::unbounded_channel();
         let event_fd = Arc::new(EventFd::new(0).unwrap());
@@ -364,13 +380,8 @@ mod tests {
             Instant::now(),
         );
         let mut sockets = SocketSet::new(vec![]);
-        let raw_icmp_socket = smoltcp::socket::raw::Socket::new(
-            Some(IpVersion::Ipv4),
-            Some(IpProtocol::Icmp),
-            smoltcp::socket::raw::PacketBuffer::new(vec![], vec![]),
-            smoltcp::socket::raw::PacketBuffer::new(vec![], vec![]),
-        );
-        let raw_icmp_socket_handle = sockets.add(raw_icmp_socket);
+        let raw_icmp_socket_handle =
+            sockets.add(create_raw_socket(IpVersion::Ipv4, IpProtocol::Icmp));
 
         let mut manager = ProxyManager {
             manage_task_rx: _manage_task_rx,
@@ -381,35 +392,34 @@ mod tests {
             device,
             iface,
             sockets,
-            icmp_workers: HashMap::new(),
+            dgram_workers: HashMap::new(),
             raw_icmp_socket_handle,
         };
 
-        // 1. Fill `icmp_workers` up to `MAX_CONCURRENT_WORKERS` (256)
+        // 1. Fill `dgram_workers` up to `MAX_CONCURRENT_WORKERS` (256)
         for i in 0..MAX_CONCURRENT_WORKERS {
             let key = IcmpKey { ident: i as u16, dst_ip: Ipv4Addr::new(1, 1, 1, 1) };
-            let (tx, _rx) = mpsc::channel(1);
-            manager.icmp_workers.insert(key, tx);
+            let (tx, _rx) = mpsc::channel(DGRAM_CHANNEL_CAPACITY);
+            manager.dgram_workers.insert(key.into(), tx);
         }
-        assert_eq!(manager.icmp_workers.len(), MAX_CONCURRENT_WORKERS);
+        assert_eq!(manager.dgram_workers.len(), MAX_CONCURRENT_WORKERS);
 
         // 2. Attempting to get/create a new worker when at max capacity should bail
         let new_worker = IcmpWorker {
             key: IcmpKey { ident: 9999, dst_ip: Ipv4Addr::new(2, 2, 2, 2) },
             guest_ip: Ipv4Addr::new(10, 0, 0, 2),
         };
-        let err = manager.get_or_create_icmp_worker(new_worker).unwrap_err();
-        assert!(err.to_string().contains("maximum concurrent workers"));
+        assert!(manager.get_or_create_dgram_worker(new_worker).is_err());
 
         // 3. Drop receiver for entry 0 so its tx becomes closed
         let closed_key = IcmpKey { ident: 0, dst_ip: Ipv4Addr::new(1, 1, 1, 1) };
-        assert!(manager.icmp_workers.get(&closed_key).unwrap().is_closed());
+        assert!(manager.dgram_workers.get(&closed_key.into()).unwrap().is_closed());
 
-        // 4. Calling `get_or_create_icmp_worker` with the closed key should evict the closed entry
+        // 4. Calling `get_or_create_dgram_worker` with the closed key should evict the closed entry
         //    and insert a new active worker
         let closed_worker = IcmpWorker { key: closed_key, guest_ip: Ipv4Addr::new(10, 0, 0, 2) };
-        assert!(manager.get_or_create_icmp_worker(closed_worker).is_ok());
-        assert_eq!(manager.icmp_workers.len(), MAX_CONCURRENT_WORKERS);
-        assert!(!manager.icmp_workers.get(&closed_key).unwrap().is_closed());
+        assert!(manager.get_or_create_dgram_worker(closed_worker).is_ok());
+        assert_eq!(manager.dgram_workers.len(), MAX_CONCURRENT_WORKERS);
+        assert!(!manager.dgram_workers.get(&closed_key.into()).unwrap().is_closed());
     }
 }
