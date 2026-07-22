@@ -60,6 +60,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.android.virtualization.terminal.R
+import com.android.virtualization.terminal.new2.core.CommandValidator
 import com.android.virtualization.terminal.new2.core.InstallState
 import com.android.virtualization.terminal.new2.core.Installer
 import com.android.virtualization.terminal.new2.core.TerminalSessionRepository
@@ -80,6 +81,8 @@ class TerminalIntentActivity : ComponentActivity() {
             return
         }
 
+        val isSafe = CommandValidator.isSafe(cmd)
+
         // Retrieve referrer app info
         val referrerApp = referrer?.toString()
 
@@ -87,17 +90,26 @@ class TerminalIntentActivity : ComponentActivity() {
 
         setContent {
             MaterialTheme {
-                TerminalIntentDialog(
-                    command = cmd,
-                    sourceApp = referrerApp,
-                    isInstalled = isInstalled,
-                    isDeepLink = intentData.scheme == "android-terminal",
-                    onConfirm = {
-                        launchMainActivity(cmd, referrerApp)
-                        finish()
-                    },
-                    onDismiss = { finish() },
-                )
+                if (isSafe) {
+                    TerminalIntentDialog(
+                        command = cmd,
+                        sourceApp = referrerApp,
+                        isInstalled = isInstalled,
+                        isDeepLink = intentData.scheme == "android-terminal",
+                        onConfirm = {
+                            launchMainActivity(cmd, referrerApp)
+                            finish()
+                        },
+                        onDismiss = { finish() },
+                    )
+                } else {
+                    TerminalBlockedDialog(
+                        command = cmd,
+                        sourceApp = referrerApp,
+                        isDeepLink = intentData.scheme == "android-terminal",
+                        onDismiss = { finish() },
+                    )
+                }
             }
         }
     }
@@ -280,6 +292,47 @@ private fun TerminalIntentDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+        },
+    )
+}
+
+@Composable
+private fun TerminalBlockedDialog(
+    command: String,
+    sourceApp: String?,
+    isDeepLink: Boolean,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.security_blocked_title)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.security_blocked_message, command))
+
+                val (appName, appIcon) = rememberAppInfo(sourceApp, isDeepLink)
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    stringResource(R.string.security_warning_requesting_app),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (appIcon != null) {
+                        AndroidView(
+                            factory = { ctx ->
+                                android.widget.ImageView(ctx).apply { setImageDrawable(appIcon) }
+                            },
+                            modifier = Modifier.size(24.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                    Text(appName, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) { Text(stringResource(android.R.string.ok)) }
         },
     )
 }
