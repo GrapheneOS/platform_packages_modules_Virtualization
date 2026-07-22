@@ -110,6 +110,13 @@ pub fn compositor_native_entry(files_dir: String) {
                     SurfaceEvent::Destroyed { app_activity_id } => {
                         // TODO: We need to release the swapchain from the activity window.
                         // If no swapchain is attached, updates will be allowed but be ignored
+                        let surface_id =
+                            app.host_android_surface_id_from_activity_id(app_activity_id);
+
+                        if let Some(id) = surface_id {
+                            app.host_req_close(id);
+                        }
+
                         native_window_detach(app_activity_id);
                     },
                     SurfaceEvent::Changed { app_activity_id, format, width, height } => {
