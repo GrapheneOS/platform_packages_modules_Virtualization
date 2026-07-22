@@ -46,11 +46,31 @@
       term.focus();
       fitAddon.fit();
 
+      if (term.parser) {
+          const titleHandler = (data) => {
+              const cleanTitle = data.replace(/[\x00-\x1f\x7f]/g, '');
+              document.title = cleanTitle;
+              return true;
+          };
+          [0, 1, 2].forEach(id => term.parser.registerOscHandler(id, titleHandler));
+      }
+
+      function sanitizeOscTitleString(str) {
+          if (!str.includes('\x1b]')) {
+              return str;
+          }
+          return str.replace(/\x1b\]([0-9]+);([\s\S]*?)(\x07|\x1b\\)/g, function(match, cmd, payload, term) {
+              const cleanPayload = payload.replace(/[\x00-\x1f\x7f]/g, '');
+              return '\x1b]' + cmd + ';' + cleanPayload + term;
+          });
+      }
+
       const processData = function(base64Data) {
           const binaryString = atob(base64Data);
-          const bytes = new Uint8Array(binaryString.length);
-          for (let i = 0; i < binaryString.length; i++) {
-              bytes[i] = binaryString.charCodeAt(i);
+          const cleanString = sanitizeOscTitleString(binaryString);
+          const bytes = new Uint8Array(cleanString.length);
+          for (let i = 0; i < cleanString.length; i++) {
+              bytes[i] = cleanString.charCodeAt(i);
           }
           term.write(bytes);
       };
