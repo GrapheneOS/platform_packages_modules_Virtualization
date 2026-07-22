@@ -20,6 +20,7 @@ import com.android.virtualization.debian.aidl.ISftpServerCallback;
 import com.android.virtualization.debian.aidl.IVmActivePortListener;
 import com.android.virtualization.debian.aidl.IVmLogCallback;
 import com.android.virtualization.debian.aidl.IVmUrlCallback;
+import com.android.virtualization.debian.aidl.SearchFileInfo;
 
 // Controls debian guest agents from Terminal App
 interface IDebianService {
@@ -61,4 +62,15 @@ interface IDebianService {
      * Sets a callback to receive file system mutation events from watched guest directories.
      */
     oneway void setFileSystemObserver(in @nullable IFileSystemObserverCallback observer);
+
+    /**
+     * Recursively searches for files and directories within a guest directory matching a query.
+     *
+     * @param rootPath The root guest directory path to search under (must reside under
+     *         /home/droid).
+     * @param query The search query term to match against file or directory names.
+     * @param limit The maximum number of search results to return.
+     * @return List of matched SearchFileInfo entries.
+     */
+    List<SearchFileInfo> querySearchFiles(String rootPath, String query, int limit);
 }

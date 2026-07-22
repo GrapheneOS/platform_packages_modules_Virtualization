@@ -29,6 +29,7 @@ import com.android.virtualization.debian.aidl.IVmActivePortListener
 import com.android.virtualization.debian.aidl.IVmLogCallback
 import com.android.virtualization.debian.aidl.IVmUrlCallback
 import com.android.virtualization.debian.aidl.IVmUrlResponseCallback
+import com.android.virtualization.debian.aidl.SearchFileInfo
 import com.android.virtualization.terminal.Constants.TAG
 import com.android.virtualization.terminal.ForwarderHost.ForwardingCallback
 import com.android.virtualization.terminal.new2.core.VmUriHandler
@@ -137,6 +138,20 @@ internal class DebianService(
             service.setFileSystemObserver(observer)
         } catch (e: RemoteException) {
             Log.e(TAG, "Exception from setFileSystemObserver()", e)
+        }
+    }
+
+    override fun querySearchFiles(
+        rootPath: String,
+        query: String,
+        limit: Int,
+    ): List<SearchFileInfo>? {
+        Log.d(TAG, "calling querySearchFiles")
+        return try {
+            service.querySearchFiles(rootPath, query, limit)
+        } catch (e: RemoteException) {
+            Log.e(TAG, "Exception from querySearchFiles(): " + e.javaClass.simpleName)
+            null
         }
     }
 

@@ -36,6 +36,7 @@ import android.system.virtualmachine.VirtualMachineManager
 import android.util.Log
 import com.android.system.virtualmachine.flags.Flags
 import com.android.virtualization.debian.aidl.IDebianService
+import com.android.virtualization.debian.aidl.SearchFileInfo
 import com.android.virtualization.terminal.AndroidToVmBridge
 import com.android.virtualization.terminal.Application
 import com.android.virtualization.terminal.CertificateUtils
@@ -218,6 +219,14 @@ object VmController {
 
     fun shutdownVm() {
         repositoryScope.launch { _guestAgentController.value?.shutdownVm() }
+    }
+
+    suspend fun querySearchFiles(
+        rootPath: String,
+        query: String,
+        limit: Int,
+    ): List<SearchFileInfo>? {
+        return _guestAgentController.value?.querySearchFiles(rootPath, query, limit)
     }
 
     fun getSftpClient(): SftpClient? {

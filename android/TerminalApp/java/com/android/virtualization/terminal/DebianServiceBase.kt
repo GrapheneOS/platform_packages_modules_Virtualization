@@ -17,6 +17,7 @@ package com.android.virtualization.terminal
 
 import com.android.virtualization.debian.aidl.IFileSystemObserverCallback
 import com.android.virtualization.debian.aidl.ISftpServerCallback
+import com.android.virtualization.debian.aidl.SearchFileInfo
 
 internal interface DebianServiceBase {
     fun shutdownDebian(): Boolean
@@ -28,6 +29,8 @@ internal interface DebianServiceBase {
     fun startSftpServer(sftpToken: String, callback: ISftpServerCallback)
 
     fun setFileSystemObserver(observer: IFileSystemObserverCallback?)
+
+    fun querySearchFiles(rootPath: String, query: String, limit: Int): List<SearchFileInfo>?
 
     fun stop()
 }
