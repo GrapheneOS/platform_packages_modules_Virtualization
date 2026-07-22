@@ -644,4 +644,22 @@ mod tests {
         }
         Ok(())
     }
+
+    // This test ensures that profiles for system VMs (e.g. compos) are defined.
+    #[test]
+    fn test_system_vm_profiles_are_defined() -> Result<()> {
+        let vm_profiles = VmProfiles::build_profiles(get_vm_profiles_paths())?;
+
+        let expected_profiles = vec![
+            // Following 2 profiles are used by the CompOS VMs.
+            "CompOS_Compile",
+            "CompOs_Verify",
+            // Used in the MicrodroidTestApp.CTS
+            "TestProfile1",
+        ];
+        for profile in &expected_profiles {
+            assert!(vm_profiles.get(profile).is_some(), "{profile} profile is missing");
+        }
+        Ok(())
+    }
 }
