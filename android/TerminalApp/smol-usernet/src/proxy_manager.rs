@@ -23,6 +23,7 @@ use smoltcp::iface::{Config, Interface, SocketSet};
 use smoltcp::time::Instant;
 use smoltcp::wire::{
     EthernetAddress, HardwareAddress, IpCidr, IpProtocol, IpVersion, Ipv4Packet, Ipv4Repr,
+    UdpPacket, UdpRepr,
 };
 use tokio::sync::mpsc;
 use vm_memory::GuestAddressSpace;
@@ -33,6 +34,7 @@ use crate::worker::dgram::{
     DGRAM_MAX_PACKET_SIZE, DgramKey, DgramTask, DgramWorker, DgramWorkerTask, PacketPayload,
 };
 use crate::worker::icmp::IcmpWorker;
+use crate::worker::udp::UdpWorker;
 use crate::worker::vhost::{VhostTask, VhostWorker, VhostWorkerTask, VirtioNetFrame};
 
 pub const IPV4_DEFAULT_HOP_LIMIT: u8 = 64;
@@ -50,7 +52,7 @@ pub struct RouterConfig {
 pub enum ManageTask {
     /// A task from the vhost worker.
     Vhost(VhostTask),
-    /// A task from an ICMP worker.
+    /// A task from a datagram worker.
     Dgram(DgramTask),
 }
 
@@ -93,6 +95,7 @@ pub struct ProxyManager {
     sockets: SocketSet<'static>,
     dgram_workers: HashMap<DgramKey, mpsc::Sender<DgramWorkerTask>>,
     raw_icmp_socket_handle: smoltcp::iface::SocketHandle,
+    raw_udp_socket_handle: smoltcp::iface::SocketHandle,
 }
 
 impl ProxyManager {
@@ -129,6 +132,8 @@ impl ProxyManager {
 
         let raw_icmp_socket_handle =
             sockets.add(create_raw_socket(IpVersion::Ipv4, IpProtocol::Icmp));
+        let raw_udp_socket_handle =
+            sockets.add(create_raw_socket(IpVersion::Ipv4, IpProtocol::Udp));
 
         let manager = Self {
             manage_task_rx,
@@ -141,6 +146,7 @@ impl ProxyManager {
             sockets,
             dgram_workers: HashMap::new(),
             raw_icmp_socket_handle,
+            raw_udp_socket_handle,
         };
 
         Ok(manager)
@@ -204,6 +210,7 @@ impl ProxyManager {
         let timestamp = Instant::now();
         let _ = self.iface.poll(timestamp, &mut self.device, &mut self.sockets);
         self.process_raw_icmp_socket()?;
+        self.process_raw_udp_socket()?;
         Ok(true)
     }
 
@@ -243,6 +250,52 @@ impl ProxyManager {
             ManageTask::Dgram(DgramTask::Exit { key }) => {
                 debug!("DgramWorker for key {:?} exited", key);
                 self.dgram_workers.remove(&key);
+                Ok(())
+            }
+            ManageTask::Dgram(DgramTask::UdpInbound {
+                src_ip,
+                src_port,
+                guest_ip,
+                guest_port,
+                payload,
+            }) => {
+                let socket = self
+                    .sockets
+                    .get_mut::<smoltcp::socket::raw::Socket>(self.raw_udp_socket_handle);
+                if !socket.can_send() {
+                    warn!("Dropping UDP from {}:{} buffer full", src_ip, src_port);
+                    return Ok(());
+                }
+                let udp_repr = UdpRepr { src_port, dst_port: guest_port };
+                let ipv4_repr = Ipv4Repr {
+                    src_addr: src_ip,
+                    dst_addr: guest_ip,
+                    next_header: IpProtocol::Udp,
+                    payload_len: udp_repr.header_len() + payload.data.len(),
+                    hop_limit: payload.hop_limit,
+                };
+
+                if let Ok(send_buffer) =
+                    socket.send(ipv4_repr.buffer_len() + udp_repr.header_len() + payload.data.len())
+                {
+                    let mut ip_packet = Ipv4Packet::new_unchecked(send_buffer);
+                    ipv4_repr.emit(
+                        &mut ip_packet,
+                        &smoltcp::phy::Device::capabilities(&self.device).checksum,
+                    );
+
+                    let mut udp_packet = UdpPacket::new_unchecked(ip_packet.payload_mut());
+                    udp_repr.emit(
+                        &mut udp_packet,
+                        &smoltcp::wire::IpAddress::Ipv4(src_ip),
+                        &smoltcp::wire::IpAddress::Ipv4(guest_ip),
+                        payload.data.len(),
+                        |buf| buf.copy_from_slice(&payload.data),
+                        &smoltcp::phy::Device::capabilities(&self.device).checksum,
+                    );
+                } else {
+                    warn!("Dropping UDP from {}:{} send failed", src_ip, src_port);
+                }
                 Ok(())
             }
         }
@@ -359,13 +412,47 @@ impl ProxyManager {
         }
         Ok(())
     }
+
+    fn process_raw_udp_socket(&mut self) -> Result<()> {
+        while let Some(raw_payload) = self.try_recv_raw_packet(self.raw_udp_socket_handle) {
+            let worker_info = match UdpWorker::try_from(&raw_payload.data[..]) {
+                Ok(w) => w,
+                Err(e) => {
+                    warn!("Dropped packet: {}", e);
+                    continue;
+                }
+            };
+            let key = worker_info.key;
+            let tx = match self.get_or_create_dgram_worker(worker_info) {
+                Ok(tx) => tx,
+                Err(err) => {
+                    warn!("Dropped UDP packet: {}", err);
+                    continue;
+                }
+            };
+
+            let ipv4_packet = Ipv4Packet::new_unchecked(&raw_payload.data[..]);
+            let offset = ipv4_packet.header_len() as usize + crate::worker::udp::UDP_HEADER_LEN;
+            let payload = PacketPayload {
+                data: raw_payload.data.slice(offset..),
+                hop_limit: raw_payload.hop_limit,
+            };
+            debug!("outbound packet key={:?}, hop_limit={}", key, raw_payload.hop_limit);
+            if let Err(e) = tx.try_send(DgramWorkerTask::SendOutbound { payload }) {
+                warn!("Failed to send outbound UDP task to worker {:?}: {}", key, e);
+            }
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]
 mod tests {
 
     use super::*;
-    use crate::worker::{dgram::DGRAM_CHANNEL_CAPACITY, icmp::IcmpKey};
+    use crate::worker::dgram::DGRAM_CHANNEL_CAPACITY;
+    use crate::worker::icmp::IcmpKey;
+    use crate::worker::udp::UdpKey;
     use smoltcp::wire::EthernetAddress;
 
     #[tokio::test]
@@ -382,6 +469,8 @@ mod tests {
         let mut sockets = SocketSet::new(vec![]);
         let raw_icmp_socket_handle =
             sockets.add(create_raw_socket(IpVersion::Ipv4, IpProtocol::Icmp));
+        let raw_udp_socket_handle =
+            sockets.add(create_raw_socket(IpVersion::Ipv4, IpProtocol::Udp));
 
         let mut manager = ProxyManager {
             manage_task_rx: _manage_task_rx,
@@ -394,32 +483,56 @@ mod tests {
             sockets,
             dgram_workers: HashMap::new(),
             raw_icmp_socket_handle,
+            raw_udp_socket_handle,
         };
 
-        // 1. Fill `dgram_workers` up to `MAX_CONCURRENT_WORKERS` (256)
+        // 1. Fill `dgram_workers` up to `MAX_CONCURRENT_WORKERS`.
         for i in 0..MAX_CONCURRENT_WORKERS {
-            let key = IcmpKey { ident: i as u16, dst_ip: Ipv4Addr::new(1, 1, 1, 1) };
             let (tx, _rx) = mpsc::channel(DGRAM_CHANNEL_CAPACITY);
-            manager.dgram_workers.insert(key.into(), tx);
+            if i % 2 == 0 {
+                let key = IcmpKey { ident: i as u16, dst_ip: Ipv4Addr::new(1, 1, 1, 1) };
+                manager.dgram_workers.insert(key.into(), tx);
+            } else {
+                let key =
+                    UdpKey { src_port: i as u16, dst_ip: Ipv4Addr::new(1, 1, 1, 1), dst_port: 80 };
+                manager.dgram_workers.insert(key.into(), tx);
+            }
         }
         assert_eq!(manager.dgram_workers.len(), MAX_CONCURRENT_WORKERS);
 
-        // 2. Attempting to get/create a new worker when at max capacity should bail
-        let new_worker = IcmpWorker {
-            key: IcmpKey { ident: 9999, dst_ip: Ipv4Addr::new(2, 2, 2, 2) },
+        // 2.Adding new worker should bail at max capacity.
+        let new_icmp_worker = IcmpWorker {
+            key: IcmpKey { ident: 9998, dst_ip: Ipv4Addr::new(2, 2, 2, 2) },
             guest_ip: Ipv4Addr::new(10, 0, 0, 2),
         };
-        assert!(manager.get_or_create_dgram_worker(new_worker).is_err());
+        assert!(manager.get_or_create_dgram_worker(new_icmp_worker).is_err());
 
-        // 3. Drop receiver for entry 0 so its tx becomes closed
-        let closed_key = IcmpKey { ident: 0, dst_ip: Ipv4Addr::new(1, 1, 1, 1) };
-        assert!(manager.dgram_workers.get(&closed_key.into()).unwrap().is_closed());
+        let new_udp_worker = UdpWorker {
+            key: UdpKey { src_port: 9999, dst_ip: Ipv4Addr::new(2, 2, 2, 2), dst_port: 80 },
+            guest_ip: Ipv4Addr::new(10, 0, 0, 2),
+        };
+        assert!(manager.get_or_create_dgram_worker(new_udp_worker).is_err());
 
-        // 4. Calling `get_or_create_dgram_worker` with the closed key should evict the closed entry
-        //    and insert a new active worker
-        let closed_worker = IcmpWorker { key: closed_key, guest_ip: Ipv4Addr::new(10, 0, 0, 2) };
-        assert!(manager.get_or_create_dgram_worker(closed_worker).is_ok());
+        // 3. Drop receivers for ICMP entry 0 and UDP entry 1 so their tx senders become closed
+        let closed_icmp_key = IcmpKey { ident: 0, dst_ip: Ipv4Addr::new(1, 1, 1, 1) };
+        assert!(manager.dgram_workers.get(&closed_icmp_key.into()).unwrap().is_closed());
+
+        let closed_udp_key =
+            UdpKey { src_port: 1, dst_ip: Ipv4Addr::new(1, 1, 1, 1), dst_port: 80 };
+        assert!(manager.dgram_workers.get(&closed_udp_key.into()).unwrap().is_closed());
+
+        // 4. Calling `get_or_create_dgram_worker` with the closed keys should evict the closed
+        //    entries and insert new active workers for both protocols
+        let closed_icmp_worker =
+            IcmpWorker { key: closed_icmp_key, guest_ip: Ipv4Addr::new(10, 0, 0, 2) };
+        assert!(manager.get_or_create_dgram_worker(closed_icmp_worker).is_ok());
         assert_eq!(manager.dgram_workers.len(), MAX_CONCURRENT_WORKERS);
-        assert!(!manager.dgram_workers.get(&closed_key.into()).unwrap().is_closed());
+        assert!(!manager.dgram_workers.get(&closed_icmp_key.into()).unwrap().is_closed());
+
+        let closed_udp_worker =
+            UdpWorker { key: closed_udp_key, guest_ip: Ipv4Addr::new(10, 0, 0, 2) };
+        assert!(manager.get_or_create_dgram_worker(closed_udp_worker).is_ok());
+        assert_eq!(manager.dgram_workers.len(), MAX_CONCURRENT_WORKERS);
+        assert!(!manager.dgram_workers.get(&closed_udp_key.into()).unwrap().is_closed());
     }
 }

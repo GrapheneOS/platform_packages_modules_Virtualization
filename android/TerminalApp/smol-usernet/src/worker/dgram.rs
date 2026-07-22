@@ -27,6 +27,7 @@ use tokio::sync::mpsc;
 
 use crate::proxy_manager::ManageTask;
 use crate::worker::icmp::IcmpKey;
+use crate::worker::udp::UdpKey;
 
 pub const DGRAM_MAX_PACKET_SIZE: usize = 1500;
 pub const DGRAM_TIMEOUT_SECS: u64 = 60;
@@ -36,6 +37,7 @@ pub const DGRAM_WORKER_MAX_ITERATIONS: usize = 64;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum DgramKey {
     Icmp(IcmpKey),
+    Udp(UdpKey),
 }
 
 impl From<IcmpKey> for DgramKey {
@@ -44,10 +46,29 @@ impl From<IcmpKey> for DgramKey {
     }
 }
 
+impl From<UdpKey> for DgramKey {
+    fn from(key: UdpKey) -> Self {
+        Self::Udp(key)
+    }
+}
+
 #[derive(Debug)]
 pub enum DgramTask {
-    IcmpInbound { src_ip: Ipv4Addr, guest_ip: Ipv4Addr, payload: PacketPayload },
-    Exit { key: DgramKey },
+    IcmpInbound {
+        src_ip: Ipv4Addr,
+        guest_ip: Ipv4Addr,
+        payload: PacketPayload,
+    },
+    UdpInbound {
+        src_ip: Ipv4Addr,
+        src_port: u16,
+        guest_ip: Ipv4Addr,
+        guest_port: u16,
+        payload: PacketPayload,
+    },
+    Exit {
+        key: DgramKey,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

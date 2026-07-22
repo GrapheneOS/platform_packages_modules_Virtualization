@@ -16,4 +16,5 @@
 
 pub mod dgram;
 pub mod icmp;
+pub mod udp;
 pub mod vhost;
