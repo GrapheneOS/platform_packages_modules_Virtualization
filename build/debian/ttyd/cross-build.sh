@@ -123,6 +123,21 @@ build_ttyd() {
     patch -p1 < $(dirname $0)/xtermjs_a11y.patch
     # b/500658605
     patch -p1 < $(dirname $0)/xtermjs_dom_scroll.patch
+    # b/538156799: Multi-line wrapped URL and AGY CLI link provider.
+    # Compare SHA-256 checksum of xtermjs_url_links.js against embedded hash in
+    # xtermjs_url_links.patch to skip regeneration unless .js was modified.
+    CURR_SHA=$(sha256sum $(dirname $0)/xtermjs_url_links.js | awk '{print $1}')
+    PATCH_SHA=$(grep -m1 "^# SOURCE_SHA256:" $(dirname $0)/xtermjs_url_links.patch | awk '{print $2}' || echo "")
+    if [ "$CURR_SHA" != "$PATCH_SHA" ]; then
+        echo "=== xtermjs_url_links.js modified (SHA mismatch); regenerating patch..."
+        python3 $(dirname $0)/generate_patch.py
+        # Sync the updated patch back to the host repository if running inside the builder container
+        if [ -f "/root/Virtualization/build/debian/ttyd/xtermjs_url_links.patch" ]; then
+            cat $(dirname $0)/xtermjs_url_links.patch > /root/Virtualization/build/debian/ttyd/xtermjs_url_links.patch
+            echo "=== Updated host repository xtermjs_url_links.patch!"
+        fi
+    fi
+    patch -p1 < $(dirname $0)/xtermjs_url_links.patch
     rm -rf build && mkdir -p build && cd build
     cmake -DCMAKE_TOOLCHAIN_FILE="${BUILD_DIR}/cross-${TARGET}.cmake" \
         -DCMAKE_INSTALL_PREFIX="${STAGE_DIR}" \
