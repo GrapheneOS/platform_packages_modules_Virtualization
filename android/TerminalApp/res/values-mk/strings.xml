@@ -231,7 +231,8 @@
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"Датотеките се недостапни во моментов"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"Споделени папки"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"Нема папки што се споделени со гостинската VM."</string>
-    <string name="settings_shared_folders_btn_add" msgid="4724804571183779268">"Сподели ја папката"</string>
+    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
+    <skip />
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"Сопри го споделувањето"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"Папките што се додадени овде ќе бидат видливи во /mnt/shared во гостинската VM."</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"Не можеше да се сподели <xliff:g id="PATH">%1$s</xliff:g>: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -249,4 +250,8 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"Предупредување"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"Копирај ја командата"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Ова ќе го активира и инсталирањето на сликата на терминалот."</string>
+    <!-- no translation found for security_blocked_title (440894692816242342) -->
+    <skip />
+    <!-- no translation found for security_blocked_message (8865764636528856862) -->
+    <skip />
 </resources>

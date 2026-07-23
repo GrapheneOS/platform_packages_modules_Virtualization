@@ -231,7 +231,8 @@
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"বর্তমানে ফাইল উপলভ্য নেই"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"শেয়ার করা ফোল্ডার"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"গেস্ট VM-এর সাথে কোনও ফোল্ডার শেয়ার করা হয়নি।"</string>
-    <string name="settings_shared_folders_btn_add" msgid="4724804571183779268">"ফোল্ডার শেয়ার করুন"</string>
+    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
+    <skip />
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"শেয়ার করা বন্ধ করুন"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"এখানে যোগ করা ফোল্ডার গেস্টে /mnt/shared-এর মধ্যে দেখা যাবে।"</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"<xliff:g id="PATH">%1$s</xliff:g> শেয়ার করা যায়নি: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -249,4 +250,8 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"সতর্কতা"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"কমান্ড কপি করুন"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"এছাড়াও এটি টার্মিনাল ইমেজ ইনস্টল করার প্রসেস চালু করবে।"</string>
+    <!-- no translation found for security_blocked_title (440894692816242342) -->
+    <skip />
+    <!-- no translation found for security_blocked_message (8865764636528856862) -->
+    <skip />
 </resources>

@@ -231,7 +231,8 @@
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"Lêers is tans onbeskikbaar"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"Gedeelde vouers"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"Geen vouers word met die gas-VM gedeel nie."</string>
-    <string name="settings_shared_folders_btn_add" msgid="4724804571183779268">"Deel vouer"</string>
+    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
+    <skip />
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"Hou op deel"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"Vouers wat hier bygevoeg word, sal binne /mnt/shared in die gas sigbaar wees."</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"Kon nie <xliff:g id="PATH">%1$s</xliff:g> deel nie: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -249,4 +250,8 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"Waarskuwing"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"Kopieer bevel"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Dit sal ook die installering van die terminaalprent aktiveer."</string>
+    <!-- no translation found for security_blocked_title (440894692816242342) -->
+    <skip />
+    <!-- no translation found for security_blocked_message (8865764636528856862) -->
+    <skip />
 </resources>

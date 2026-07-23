@@ -231,7 +231,8 @@
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"文件目前不可用"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"共享文件夹"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"未与访客虚拟机共享任何文件夹。"</string>
-    <string name="settings_shared_folders_btn_add" msgid="4724804571183779268">"共享文件夹"</string>
+    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
+    <skip />
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"停止共享"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"添加到此处的文件夹将在访客虚拟机中的 /mnt/shared 内可见。"</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"无法共享 <xliff:g id="PATH">%1$s</xliff:g>：<xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -249,4 +250,8 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"警告"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"复制命令"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"这也会触发终端映像的安装。"</string>
+    <!-- no translation found for security_blocked_title (440894692816242342) -->
+    <skip />
+    <!-- no translation found for security_blocked_message (8865764636528856862) -->
+    <skip />
 </resources>

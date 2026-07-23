@@ -231,7 +231,8 @@
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"현재 파일에 액세스할 수 없음"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"공유 폴더"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"게스트 VM과 공유된 폴더가 없습니다."</string>
-    <string name="settings_shared_folders_btn_add" msgid="4724804571183779268">"폴더 공유"</string>
+    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
+    <skip />
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"공유 중지"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"여기에 추가된 폴더는 게스트의 /mnt/shared 내에서 볼 수 있습니다."</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"<xliff:g id="PATH">%1$s</xliff:g> 공유할 수 없음: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -249,4 +250,8 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"경고"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"명령어 복사"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"이렇게 하면 터미널 이미지 설치도 트리거됩니다."</string>
+    <!-- no translation found for security_blocked_title (440894692816242342) -->
+    <skip />
+    <!-- no translation found for security_blocked_message (8865764636528856862) -->
+    <skip />
 </resources>

@@ -231,7 +231,8 @@
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"ஃபைல்கள் தற்போது கிடைக்கவில்லை"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"பகிர்ந்த ஃபோல்டர்கள்"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"கெஸ்ட் VM உடன் ஃபோல்டர்கள் எதுவும் பகிரப்படவில்லை."</string>
-    <string name="settings_shared_folders_btn_add" msgid="4724804571183779268">"ஃபோல்டரைப் பகிர்"</string>
+    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
+    <skip />
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"பகிர்வை நிறுத்தும்"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"இங்கே சேர்க்கப்படும் ஃபோல்டர்கள் கெஸ்ட் VMமில் /mnt/shared என்ற ஃபோல்டருக்குள் காட்டப்படும்."</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"<xliff:g id="PATH">%1$s</xliff:g> ஃபோல்டரைப் பகிர முடியவில்லை: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -249,4 +250,8 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"எச்சரிக்கை"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"கட்டளையை நகலெடுக்கும்"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"இது டெர்மினல் படத்தின் நிறுவலையும் தூண்டும்"</string>
+    <!-- no translation found for security_blocked_title (440894692816242342) -->
+    <skip />
+    <!-- no translation found for security_blocked_message (8865764636528856862) -->
+    <skip />
 </resources>

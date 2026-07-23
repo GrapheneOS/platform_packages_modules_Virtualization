@@ -231,7 +231,8 @@
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"ಫೈಲ್‌ಗಳು ಪ್ರಸ್ತುತ ಲಭ್ಯವಿಲ್ಲ"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"ಹಂಚಿಕೊಳ್ಳಲಾದ ಫೋಲ್ಡರ್‌ಗಳು"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"ಅತಿಥಿ VM ಜೊತೆಗೆ ಯಾವುದೇ ಫೋಲ್ಡರ್‌ಗಳನ್ನು ಹಂಚಿಕೊಳ್ಳಲಾಗಿಲ್ಲ."</string>
-    <string name="settings_shared_folders_btn_add" msgid="4724804571183779268">"ಫೋಲ್ಡರ್ ಅನ್ನು ಹಂಚಿಕೊಳ್ಳಿ"</string>
+    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
+    <skip />
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"ಹಂಚಿಕೆಯನ್ನು ನಿಲ್ಲಿಸಿ"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"ಇಲ್ಲಿ ಸೇರಿಸಲಾದ ಫೋಲ್ಡರ್‌ಗಳು ಅತಿಥಿ ಸಿಸ್ಟಂನ /mnt/shared ನಲ್ಲಿ ಗೋಚರಿಸುತ್ತವೆ."</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"<xliff:g id="PATH">%1$s</xliff:g> ಅನ್ನು ಹಂಚಿಕೊಳ್ಳಲು ವಿಫಲವಾಗಿದೆ: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -249,4 +250,8 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"ಎಚ್ಚರಿಕೆ"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"ಕಮಾಂಡ್ ಅನ್ನು ಕಾಪಿ ಮಾಡಿ"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"ಇದು ಟರ್ಮಿನಲ್ ಚಿತ್ರದ ಇನ್‌ಸ್ಟಾಲೇಶನ್ ಅನ್ನು ಸಹ ಟ್ರಿಗರ್ ಮಾಡುತ್ತದೆ."</string>
+    <!-- no translation found for security_blocked_title (440894692816242342) -->
+    <skip />
+    <!-- no translation found for security_blocked_message (8865764636528856862) -->
+    <skip />
 </resources>

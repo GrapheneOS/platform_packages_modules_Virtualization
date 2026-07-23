@@ -231,7 +231,8 @@
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"Файлдар учурда жеткиликсиз"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"Жалпы папкалар"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"Конок виртуалдык машинасы менен папкалар бөлүшүлгөн жок."</string>
-    <string name="settings_shared_folders_btn_add" msgid="4724804571183779268">"Папканы бөлүшүү"</string>
+    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
+    <skip />
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"Бөлүшүүнү токтотуу"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"Бул жерге кошулган папкаларды конок тутумундагы /mnt/shared дарегинен таба аласыз."</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"<xliff:g id="PATH">%1$s</xliff:g> бөлүшүлгөн жок: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -249,4 +250,8 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"Эскертүү"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"Буйрукту көчүрүү"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Ушуну менен терминалдын сүрөтү да орнотулуп башталат."</string>
+    <!-- no translation found for security_blocked_title (440894692816242342) -->
+    <skip />
+    <!-- no translation found for security_blocked_message (8865764636528856862) -->
+    <skip />
 </resources>
