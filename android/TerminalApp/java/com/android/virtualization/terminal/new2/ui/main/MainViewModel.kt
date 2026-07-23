@@ -238,6 +238,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
     private var lastOomNotificationTime = 0L
     private val OOM_NOTIFICATION_THROTTLE_MS = 5000L
     private var isClosing = false
+    private var isRestarting = false
 
     private fun emitErrorEvent(handler: MainUiState.ErrorHandler) {
         if (handler is MainUiState.ErrorHandler.OomError) {
@@ -578,7 +579,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
             .map { vmState ->
                 when (vmState) {
                     is VmState.Ready -> {
-                        if (hasVmEverStarted) {
+                        if (hasVmEverStarted && !isRestarting) {
                             MainUiState.Stopped
                         } else {
                             MainUiState.Ready
@@ -592,7 +593,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
                     is VmState.Running -> MainUiState.Running(vmState.terminalAddress)
                     is VmState.Stopping -> MainUiState.Stopping
                     is VmState.Stopped -> {
-                        if (hasVmEverStarted) {
+                        if (hasVmEverStarted && !isRestarting) {
                             MainUiState.Stopped
                         } else {
                             MainUiState.Ready
@@ -627,6 +628,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
             return
         }
         _permissionRequired.value = false
+        isRestarting = false
         viewModelScope.launch { VmController.start(customConfigPath) }
     }
 
@@ -646,8 +648,9 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
 
     fun checkAndRequestPermissions() {
         val context = getApplication<Application>()
-        _permissionRequired.value =
-            PERMISSIONS.any { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        _permissionRequired.value = PERMISSIONS.any {
+            context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+        }
         refreshPermissionState()
     }
 
@@ -697,8 +700,10 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
         if (isClosing) return
         resetSessions()
         if (VmController.vmState.value is VmState.Rebooting) {
+            isRestarting = true
             VmController.reset()
         } else {
+            isRestarting = true
             stopVm()
         }
     }
@@ -885,6 +890,9 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
                         VmController.vmState.collect { state ->
                             if (state is VmState.Rebooting) {
                                 restartVm()
+                            } else if (state is VmState.Stopped && isRestarting) {
+                                hasVmEverStarted = false
+                                VmController.reset()
                             }
                         }
                     }
