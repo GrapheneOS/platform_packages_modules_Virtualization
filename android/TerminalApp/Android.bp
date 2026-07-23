@@ -81,6 +81,7 @@ terminal_android_library {
         "androidx.lifecycle_lifecycle-viewmodel-compose",
         "androidx.work_work-runtime",
         "androidx.webkit_webkit",
+        "IllustrationTheme",
     ],
     libs: [
         "androidx.annotation_annotation",

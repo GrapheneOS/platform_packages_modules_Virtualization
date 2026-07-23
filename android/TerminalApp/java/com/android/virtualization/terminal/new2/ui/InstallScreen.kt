@@ -17,6 +17,7 @@ package com.android.virtualization.terminal.new2.ui
 
 import android.app.Activity
 import android.text.format.Formatter
+import android.view.ContextThemeWrapper
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -52,6 +53,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.virtualization.terminal.R
+import com.android.settingslib.widget.theme.illustration.R as IllustrationThemeR
 import com.android.virtualization.terminal.new2.core.InstallState
 import com.android.virtualization.terminal.new2.ui.main.InstallViewModel
 
@@ -144,16 +147,22 @@ private fun InstallScreenHeader(
     val context = LocalContext.current
     val formattedSize = Formatter.formatFileSize(context, totalSizeBytes)
 
+    val themedContext = remember(context) {
+        ContextThemeWrapper(context, IllustrationThemeR.style.IllustrationTheme)
+    }
+
     Surface(
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.primaryContainer,
         shadowElevation = 2.dp,
     ) {
-        Image(
-            painter = painterResource(R.drawable.ic_launcher_foreground),
-            contentDescription = null,
-            modifier = Modifier.padding(16.dp).size(80.dp),
-        )
+        CompositionLocalProvider(LocalContext provides themedContext) {
+            Image(
+                painter = painterResource(R.drawable.illo_terminal_installdata),
+                contentDescription = null,
+                modifier = Modifier.padding(16.dp).size(80.dp),
+            )
+        }
     }
 
     if (showDescription) {
