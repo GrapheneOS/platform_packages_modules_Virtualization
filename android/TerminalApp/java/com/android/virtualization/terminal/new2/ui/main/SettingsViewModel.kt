@@ -30,6 +30,7 @@ import com.android.virtualization.terminal.GraphicsManager
 import com.android.virtualization.terminal.R
 import com.android.virtualization.terminal.new2.core.Installer
 import com.android.virtualization.terminal.new2.core.VmController
+import com.android.virtualization.terminal.new2.core.VmUriHandler
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -87,6 +88,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val _autoForwardAllPorts =
         MutableStateFlow(sharedPref.getBoolean(KEY_AUTO_FORWARD_ALL_PORTS, false))
     val autoForwardAllPorts: StateFlow<Boolean> = _autoForwardAllPorts.asStateFlow()
+
+    private val vmUriHandler = VmUriHandler.getInstance(application)
+    val autoForwardUrls: StateFlow<Boolean> = vmUriHandler.autoForwardUrls
 
     private val _waylandBridgeEnabled =
         MutableStateFlow(sharedPref.getBoolean(KEY_WAYLAND_BRIDGE, false))
@@ -226,6 +230,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             sharedPref.edit().putBoolean(KEY_AUTO_FORWARD_ALL_PORTS, enabled).apply()
             _autoForwardAllPorts.value = enabled
         }
+    }
+
+    fun setAutoForwardUrls(enabled: Boolean) {
+        vmUriHandler.setAutoForwardUrls(enabled)
     }
 
     fun setWaylandBridgeEnabled(enabled: Boolean) {
