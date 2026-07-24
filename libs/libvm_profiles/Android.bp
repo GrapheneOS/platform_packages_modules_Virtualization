@@ -36,4 +36,10 @@ rust_test {
         "libtempfile",
     ],
     test_suites: ["general-tests"],
+    data: [":libvm_profiles_golden_testdata"],
+}
+
+filegroup {
+    name: "libvm_profiles_golden_testdata",
+    srcs: ["testdata/golden/*.json"],
 }

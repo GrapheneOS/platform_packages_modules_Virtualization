@@ -1,0 +1,46 @@
+[
+{
+  "name": "V1_just_cpus",
+  "sched": {
+    "use_virtfreq": false,
+    "cpu_topology": {
+        "VCpuTopology": {
+            "num_cpus": 7
+        }
+    }
+  }
+},
+{
+  "name": "V1_MatchHost",
+  "sched": {
+    "use_virtfreq": false,
+    "cpu_topology": "MatchHost"
+  }
+},
+{
+  "name": "V1_VirtFreq",
+  "sched": {
+    "use_virtfreq": true,
+    "cpu_topology": "MatchHost"
+  }
+},
+{
+  "name": "V1_vcpu_affinity",
+  "sched": {
+    "use_virtfreq": false,
+    "cpu_topology": {
+      "VCpuTopology": {
+        "num_cpus": 5,
+        "vcpu_affinity": {
+          "vcpus": {
+            "0": [0, 1],
+            "1": [1],
+            "3": [0, 1, 2, 3],
+            "4": [3, 4]
+          }
+        }
+      }
+    }
+  }
+}
+]

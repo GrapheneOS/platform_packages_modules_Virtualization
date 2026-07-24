@@ -295,6 +295,7 @@ mod tests {
     use super::*;
     use nix::sched::{CpuSet as NixCpuSet, sched_setaffinity};
     use nix::unistd::getpid;
+    use std::path::PathBuf;
     use tempfile::NamedTempFile;
 
     #[test]
@@ -660,6 +661,67 @@ mod tests {
         for profile in &expected_profiles {
             assert!(vm_profiles.get(profile).is_some(), "{profile} profile is missing");
         }
+        Ok(())
+    }
+
+    /// This test ensures that changes to the vm_profiles.json schema are implemented in a backwards
+    /// compatible way.
+    #[test]
+    fn test_vm_profiles_are_backwards_compatible() -> Result<()> {
+        let mut golden_profiles_paths = std::fs::read_dir("testdata/golden")
+            .context("failed to read_dir testdata/golden")?
+            .map(|res| res.map(|entry| entry.path()).unwrap())
+            .collect::<Vec<PathBuf>>();
+        // Ensure consistent scanning of the collected vm_profiles.json files.
+        golden_profiles_paths.sort();
+
+        let vm_profiles = VmProfiles::build_profiles(
+            golden_profiles_paths.iter().map(|p| p.as_path()).collect::<Vec<&Path>>(),
+        )?;
+        assert_eq!(
+            vm_profiles.0,
+            vec![
+                VmProfile {
+                    name: "V1_just_cpus".to_string(),
+                    sched: VmSchedProfile {
+                        cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
+                            num_cpus: 7,
+                            vcpu_affinity: None
+                        }),
+                        use_virtfreq: false,
+                    },
+                },
+                VmProfile {
+                    name: "V1_MatchHost".to_string(),
+                    sched: VmSchedProfile {
+                        cpu_topology: CpuTopology::MatchHost,
+                        use_virtfreq: false,
+                    },
+                },
+                VmProfile {
+                    name: "V1_VirtFreq".to_string(),
+                    sched: VmSchedProfile {
+                        cpu_topology: CpuTopology::MatchHost,
+                        use_virtfreq: true,
+                    },
+                },
+                VmProfile {
+                    name: "V1_vcpu_affinity".to_string(),
+                    sched: VmSchedProfile {
+                        cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
+                            num_cpus: 5,
+                            vcpu_affinity: Some(VCpuAffinityConfig::from([
+                                (0, CpuSet::from([0, 1])),
+                                (1, CpuSet::from([1])),
+                                (3, CpuSet::from([0, 1, 2, 3])),
+                                (4, CpuSet::from([3, 4]))
+                            ])),
+                        }),
+                        use_virtfreq: false,
+                    },
+                }
+            ]
+        );
         Ok(())
     }
 }
