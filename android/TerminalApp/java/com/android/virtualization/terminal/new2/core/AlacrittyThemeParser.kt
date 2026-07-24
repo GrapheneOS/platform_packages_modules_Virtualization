@@ -66,8 +66,9 @@ object AlacrittyThemeParser {
                                 // Alacritty defines bright colors as 'black', 'red', etc. under the
                                 // [colors.bright] section. However, xterm.js expects them in
                                 // CamelCase format like 'brightBlack', 'brightRed'.
-                                val capitalizedKey =
-                                    key.replaceFirstChar { it.titlecase(Locale.ROOT) }
+                                val capitalizedKey = key.replaceFirstChar {
+                                    it.titlecase(Locale.ROOT)
+                                }
                                 colors["bright$capitalizedKey"] = value
                             }
                             "colors.selection" -> {

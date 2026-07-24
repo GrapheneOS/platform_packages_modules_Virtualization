@@ -481,18 +481,15 @@ object VmController {
 
                 if (_vmState.value !is VmState.Running) {
                     if (context.resources.getBoolean(R.bool.soong_generated_cidata)) {
-                        discoveryTimeoutJob =
-                            repositoryScope.launch {
-                                delay(TimeUnit.SECONDS.toMillis(timeoutSec.toLong()))
-                                if (_vmState.value == VmState.Starting) {
-                                    _vmState.value =
-                                        VmState.Error(
-                                            RuntimeException(
-                                                "Timed out waiting for terminal service"
-                                            )
-                                        )
-                                }
+                        discoveryTimeoutJob = repositoryScope.launch {
+                            delay(TimeUnit.SECONDS.toMillis(timeoutSec.toLong()))
+                            if (_vmState.value == VmState.Starting) {
+                                _vmState.value =
+                                    VmState.Error(
+                                        RuntimeException("Timed out waiting for terminal service")
+                                    )
                             }
+                        }
                     } else {
                         startTtydDiscovery(vm, timeoutSec.toLong())
                     }
@@ -608,30 +605,29 @@ object VmController {
 
         nsdManager.registerServiceInfoCallback(queryInfo, executor, callback)
 
-        discoveryTimeoutJob =
-            repositoryScope.launch {
-                try {
-                    delay(TimeUnit.SECONDS.toMillis(timeoutSecs))
-                    if (!isDiscovered) {
-                        if (_vmState.value !is VmState.Running) {
-                            _vmState.value =
-                                VmState.Error(
-                                    RuntimeException("Timed out waiting for terminal service")
-                                )
-                        }
+        discoveryTimeoutJob = repositoryScope.launch {
+            try {
+                delay(TimeUnit.SECONDS.toMillis(timeoutSecs))
+                if (!isDiscovered) {
+                    if (_vmState.value !is VmState.Running) {
+                        _vmState.value =
+                            VmState.Error(
+                                RuntimeException("Timed out waiting for terminal service")
+                            )
                     }
-                } finally {
-                    // Ensures NsdManager callback is reliably unregistered even if this coroutine
-                    // is cancelled mid-execution upon early VM teardown or successful connection.
-                    withContext(NonCancellable) {
-                        try {
-                            nsdManager.unregisterServiceInfoCallback(callback)
-                        } catch (e: IllegalArgumentException) {
-                            // Ignore if already unregistered
-                        }
+                }
+            } finally {
+                // Ensures NsdManager callback is reliably unregistered even if this coroutine
+                // is cancelled mid-execution upon early VM teardown or successful connection.
+                withContext(NonCancellable) {
+                    try {
+                        nsdManager.unregisterServiceInfoCallback(callback)
+                    } catch (e: IllegalArgumentException) {
+                        // Ignore if already unregistered
                     }
                 }
             }
+        }
     }
 
     private fun canUseTtydOverVsock(): Boolean {

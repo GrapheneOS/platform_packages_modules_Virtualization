@@ -93,31 +93,27 @@ class PortNotificationHelper(
     private fun triggerNotificationDelayed() {
         if (notificationJob?.isActive == true) return
 
-        notificationJob =
-            coroutineScope.launch {
-                delay(PORT_EVENT_BUFFER_DELAY_MS)
+        notificationJob = coroutineScope.launch {
+            delay(PORT_EVENT_BUFFER_DELAY_MS)
 
-                val portsToNotify = pendingNewPorts.toList()
-                pendingNewPorts.clear()
+            val portsToNotify = pendingNewPorts.toList()
+            pendingNewPorts.clear()
 
-                if (portsToNotify.isNotEmpty()) {
-                    val sharedPref =
-                        context.getSharedPreferences(
-                            SettingsViewModel.PREFS_NAME,
-                            Context.MODE_PRIVATE,
-                        )
-                    val autoForwardAll =
-                        sharedPref.getBoolean(SettingsViewModel.KEY_AUTO_FORWARD_ALL_PORTS, false)
+            if (portsToNotify.isNotEmpty()) {
+                val sharedPref =
+                    context.getSharedPreferences(SettingsViewModel.PREFS_NAME, Context.MODE_PRIVATE)
+                val autoForwardAll =
+                    sharedPref.getBoolean(SettingsViewModel.KEY_AUTO_FORWARD_ALL_PORTS, false)
 
-                    if (autoForwardAll) {
-                        portsToNotify.forEach { port ->
-                            VmController.enablePortForwarding(port.port, true)
-                        }
-                    } else {
-                        showPortNotification(portsToNotify)
+                if (autoForwardAll) {
+                    portsToNotify.forEach { port ->
+                        VmController.enablePortForwarding(port.port, true)
                     }
+                } else {
+                    showPortNotification(portsToNotify)
                 }
             }
+        }
     }
 
     private fun showPortNotification(ports: List<OpenPort>) {
