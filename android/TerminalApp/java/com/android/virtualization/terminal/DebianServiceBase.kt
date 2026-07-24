@@ -15,6 +15,7 @@
  */
 package com.android.virtualization.terminal
 
+import com.android.virtualization.debian.aidl.IFileSystemObserverCallback
 import com.android.virtualization.debian.aidl.ISftpServerCallback
 
 internal interface DebianServiceBase {
@@ -25,6 +26,8 @@ internal interface DebianServiceBase {
     fun startStreamingLogs(source: String)
 
     fun startSftpServer(sftpToken: String, callback: ISftpServerCallback)
+
+    fun setFileSystemObserver(observer: IFileSystemObserverCallback?)
 
     fun stop()
 }
