@@ -210,10 +210,8 @@ class GuestDocumentsProvider : DocumentsProvider() {
         } catch (e: Exception) {
             Log.e(TAG, "Failed to query child documents: " + e.javaClass.simpleName)
             val extras = Bundle()
-            extras.putString(
-                DocumentsContract.EXTRA_INFO,
-                "Failed to load files: " + e.javaClass.simpleName,
-            )
+            val msg = ctx.getString(R.string.guest_documents_failed_to_load)
+            extras.putString(DocumentsContract.EXTRA_INFO, msg)
             cursor.setExtras(extras)
         }
         return cursor
