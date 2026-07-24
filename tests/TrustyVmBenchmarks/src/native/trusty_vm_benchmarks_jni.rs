@@ -16,10 +16,12 @@
 
 //! JNI bindings to call into `run_vm` from Java.
 
+use android_trusty_commservice::aidl::android::trusty::commservice::ICommService::ICommService;
 use anyhow::{Context, Result, anyhow};
+use binder::SpIBinder;
 use jni::JNIEnv;
 use jni::objects::{JClass, JString};
-use jni::sys::{jboolean, jlong};
+use jni::sys::{jboolean, jint, jlong};
 use log::{debug, error, info};
 use once_cell::sync::Lazy;
 use std::path::{Path, PathBuf};
@@ -32,9 +34,11 @@ use vm_launcher::{
 
 const DEFAULT_VM_BOOT_WAIT_SECS: u64 = 5;
 static RUNNING_VM: Lazy<Mutex<Option<vmclient::VmInstance>>> = Lazy::new(|| Mutex::new(None));
+static BINDER: Lazy<Mutex<Option<SpIBinder>>> = Lazy::new(|| Mutex::new(None));
 const ERROR_BOOT: jlong = -1;
 const ERROR_RPC_REGISTRATION: jlong = -2;
 const ERROR_JNI: jlong = -3;
+const RPC_SERVICE_ERROR: jlong = -4;
 
 type VmBootResult<T> = std::result::Result<T, VmBootError>;
 
@@ -133,11 +137,13 @@ fn try_run_vm(
 
     if !rpc_service_config_str.is_empty() {
         let rpc_service_config_path = Path::new(&rpc_service_config_str);
-        check_vm_connectivity(&vm, rpc_service_config_path)
+        let vm_service = check_vm_connectivity(&vm, rpc_service_config_path)
             .context("failed to check connectivity to vm")
             .map_err(VmBootError::RpcRegistration)?;
         rpc_binder_latency =
             start.elapsed().as_millis().try_into().context("duration overflowed jlong range")?;
+        let mut guard = BINDER.lock().map_err(|e| anyhow!("BINDER mutex is poisoned {:?}", e))?;
+        *guard = Some(vm_service);
     } else {
         debug!("rpc_service_config not found. sleeping for {} secs", DEFAULT_VM_BOOT_WAIT_SECS);
         sleep(Duration::from_secs(DEFAULT_VM_BOOT_WAIT_SECS));
@@ -149,7 +155,52 @@ fn try_run_vm(
     Ok(rpc_binder_latency)
 }
 
-fn check_vm_connectivity(vm: &vmclient::VmInstance, rpc_service_config_path: &Path) -> Result<()> {
+/// Measures Rpc binder echo Latency
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_android_trusty_vm_benchmarks_TrustyJni_hostVmRpcBinderEchoLatency(
+    _env: JNIEnv,
+    _class: JClass,
+    payload_size: jint,
+) -> jlong {
+    try_rpc_service_latency(payload_size)
+        .inspect(|rpc_service_latency| info!("RPC service latency in vm : {rpc_service_latency:?}"))
+        .inspect_err(|e| error!("failed to get RPC service latency in vm : {e:?}"))
+        .unwrap_or(RPC_SERVICE_ERROR)
+}
+
+fn try_rpc_service_latency(payload_size: jint) -> Result<jlong> {
+    let payload_size: usize =
+        payload_size.try_into().context("payload size overflowed usize range")?;
+    let binder = BINDER.lock().map_err(|e| anyhow!("BINDER mutex is poisoned {:?}", e))?;
+    let Some(vm_service) = binder.as_ref() else {
+        debug!("No rpc binder found");
+        return Ok(0);
+    };
+
+    let vm_service = vm_service.clone();
+    drop(binder);
+    let Ok(comm_service) = vm_service.into_interface::<dyn ICommService>() else {
+        debug!("Rpc binder service not supported for ICommService");
+        return Ok(0);
+    };
+
+    let payload = vec![0u8; payload_size];
+    debug!("Sending payload of size {}", payload_size);
+    let start = Instant::now();
+    let received_payload = comm_service.echo(&payload).context("Failed to echo in CommService")?;
+    let duration = start.elapsed();
+    debug!("Communication latency in us in vm : {:?}", duration.as_micros());
+    if received_payload != payload {
+        error!("Payload verification failed with recvd payload size {}", received_payload.len());
+        anyhow::bail!("payload verification failed");
+    }
+    duration.as_micros().try_into().context("duration overflowed jlong range")
+}
+
+fn check_vm_connectivity(
+    vm: &vmclient::VmInstance,
+    rpc_service_config_path: &Path,
+) -> Result<SpIBinder> {
     register_accessors(vm, rpc_service_config_path)?;
     let configs = parse_rpc_service_configs(rpc_service_config_path)?;
 
@@ -165,9 +216,9 @@ fn check_vm_connectivity(vm: &vmclient::VmInstance, rpc_service_config_path: &Pa
             format!("failed to create accessor provider for '{}'", &rpc_service_name)
         })?;
 
-    let _vm_service = binder::get_service(&rpc_service_name)
+    let vm_service = binder::get_service(&rpc_service_name)
         .with_context(|| format!("failed to access service {}", &rpc_service_name))?;
-    Ok(())
+    Ok(vm_service)
 }
 
 /// Shuts down security_vm
@@ -186,6 +237,8 @@ pub extern "system" fn Java_com_android_trusty_vm_benchmarks_TrustyJni_shutdownV
 fn try_shutdown_vm() -> Result<()> {
     let mut guard =
         RUNNING_VM.lock().map_err(|e| anyhow!("RUNNING_VM mutex is poisoned {:?}", e))?;
+    let mut binder = BINDER.lock().map_err(|e| anyhow!("BINDER mutex is poisoned {:?}", e))?;
+    let _ = binder.take();
     if let Some(vm_instance) = guard.take() {
         vm_instance.stop()?;
     }

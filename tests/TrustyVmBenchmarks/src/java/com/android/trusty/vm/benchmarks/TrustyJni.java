@@ -20,6 +20,7 @@ class TrustyJni {
     public static final long BOOT_ERROR_BOOT = -1L;
     public static final long BOOT_ERROR_RPC_REGISTRATION = -2L;
     public static final long BOOT_ERROR_JNI = -3L;
+    public static final long RPC_SERVICE_ERROR = -4L;
 
     static {
         System.loadLibrary("trusty_vm_benchmarks_jni");
@@ -41,6 +42,14 @@ class TrustyJni {
      */
     public static native long bootVm(
             String trustyKernelImage, String rpcServiceConfig, String vmName);
+
+    /**
+     * Get echo latency to rpc service
+     *
+     * @return latency of round trip echo message to rpc service, 0 if service is not available,
+     *     RPC_SERVICE_ERROR if some other error
+     */
+    public static native long hostVmRpcBinderEchoLatency(int payloadSize);
 
     /**
      * Shuts the vm down

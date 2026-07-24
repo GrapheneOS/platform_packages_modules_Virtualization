@@ -36,6 +36,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.function.ToDoubleFunction;
+import java.util.stream.Collectors;
 
 @RunWith(JUnit4.class)
 public class TrustyVmBenchmarks {
@@ -49,6 +51,9 @@ public class TrustyVmBenchmarks {
     private static final long PVMFW_OFFSET = 0x0L;
     private static final long GUEST_VM_OFFSET = 0x400000L;
     private static final double KB_PER_MB = 1024.0;
+    private static final int PAYLOAD_SIZE_SMALL_BYTES = 64;
+    private static final int PAYLOAD_SIZE_MEDIUM_BYTES = 4096;
+    private static final int PAYLOAD_SIZE_LARGE_BYTES = 32768;
 
     private record SmapsRollup(long rssKb, long sharedDirtyKb, long privateDirtyKb) {
         double rssMb() {
@@ -59,6 +64,9 @@ public class TrustyVmBenchmarks {
             return (sharedDirtyKb + privateDirtyKb) / KB_PER_MB;
         }
     }
+
+    private record RpcServiceLatencies(
+            long smallPayloadTime, long midPayloadTime, long largePayloadTime) {}
 
     @Test
     public void benchmarkVmBootAndMemory() throws Exception {
@@ -78,6 +86,7 @@ public class TrustyVmBenchmarks {
         List<Double> dirtyVmmValues = new ArrayList<>();
         List<Double> dirtyVirtMgrValues = new ArrayList<>();
         List<Double> bootTimeValues = new ArrayList<>();
+        List<RpcServiceLatencies> rpcServiceLatencies = new ArrayList<>();
 
         for (int iter = 0; iter < ITERATIONS; iter++) {
             long bootTime =
@@ -89,6 +98,9 @@ public class TrustyVmBenchmarks {
 
             double[] stats;
             stats = getMemoryStats(config.vmName);
+
+            RpcServiceLatencies latencies = getRpcServiceLatency();
+            rpcServiceLatencies.add(latencies);
 
             assertWithMessage(config.vmName + " failed to shutdown")
                     .that(TrustyJni.shutdownVm())
@@ -110,6 +122,9 @@ public class TrustyVmBenchmarks {
         double medianDirtyVmm = calculateMedian(dirtyVmmValues);
         double medianDirtyVirtMgr = calculateMedian(dirtyVirtMgrValues);
         double medianBootTime = calculateMedian(bootTimeValues);
+        double medianSmallPayload = calculateMedian(rpcServiceLatencies, l -> l.smallPayloadTime);
+        double medianMediumPayload = calculateMedian(rpcServiceLatencies, l -> l.midPayloadTime);
+        double medianLargePayload = calculateMedian(rpcServiceLatencies, l -> l.largePayloadTime);
 
         Bundle status = new Bundle();
         status.putDouble(config.vmName + "/memory/rss_mb", medianRss);
@@ -124,7 +139,37 @@ public class TrustyVmBenchmarks {
                     config.vmName + "/boot_time/rpc_binder_startup_latency_ms", medianBootTime);
         }
 
+        if (medianSmallPayload > 0) {
+            status.putDouble(
+                    config.vmName + "/rpc_binder_echo_latency_us/size_64b", medianSmallPayload);
+        }
+
+        if (medianMediumPayload > 0) {
+            status.putDouble(
+                    config.vmName + "/rpc_binder_echo_latency_us/size_4kb", medianMediumPayload);
+        }
+
+        if (medianLargePayload > 0) {
+            status.putDouble(
+                    config.vmName + "/rpc_binder_echo_latency_us/size_32kb", medianLargePayload);
+        }
+
         getInstrumentation().sendStatus(0, status);
+    }
+
+    private RpcServiceLatencies getRpcServiceLatency() throws Exception {
+        long small = fetchLatencyForPayload(PAYLOAD_SIZE_SMALL_BYTES);
+        long medium = fetchLatencyForPayload(PAYLOAD_SIZE_MEDIUM_BYTES);
+        long large = fetchLatencyForPayload(PAYLOAD_SIZE_LARGE_BYTES);
+        return new RpcServiceLatencies(small, medium, large);
+    }
+
+    private long fetchLatencyForPayload(int payloadSize) {
+        long latency = TrustyJni.hostVmRpcBinderEchoLatency(payloadSize);
+        assertWithMessage("Failed to get rpc binder echo latency for payload size " + payloadSize)
+                .that(latency)
+                .isAtLeast(0L);
+        return latency;
     }
 
     private double[] getMemoryStats(String vmName) throws Exception {
@@ -180,6 +225,15 @@ public class TrustyVmBenchmarks {
         String pidStr = SystemUtil.runShellCommand("pidof -s " + processName).trim();
         assertWithMessage(processName + " process not found").that(pidStr).isNotEmpty();
         return Integer.parseInt(pidStr);
+    }
+
+    private double calculateMedian(
+            List<RpcServiceLatencies> latencies, ToDoubleFunction<RpcServiceLatencies> extractor) {
+        List<Double> values =
+                latencies.stream()
+                        .map(l -> extractor.applyAsDouble(l))
+                        .collect(Collectors.toCollection(ArrayList::new));
+        return calculateMedian(values);
     }
 
     private double calculateMedian(List<Double> values) {
