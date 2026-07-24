@@ -16,10 +16,12 @@
 
 package com.android.virtualization.debian.aidl;
 
+import com.android.virtualization.debian.aidl.IVmUrlResponseCallback;
+
 /**
  * Callback passed to the Guest VM to initiate URL resolution on the host.
  */
 oneway interface IVmUrlCallback {
     /** Requests the host to open the given URL. */
-    void openUrl(in String url);
+    void openUrl(in String url, in IVmUrlResponseCallback responseCallback);
 }

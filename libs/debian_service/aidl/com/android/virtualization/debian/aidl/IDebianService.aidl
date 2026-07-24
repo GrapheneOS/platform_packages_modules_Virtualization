@@ -39,7 +39,7 @@ interface IDebianService {
     String readClipboard();
 
     /** Passes a callback to the guest, for when the guest wants to open a url in the host. */
-    oneway void setVmUrlCallback(IVmUrlCallback callback);
+    oneway void setVmUrlCallback(in @nullable IVmUrlCallback callback);
 
     /**
      * Starts streaming logs from the guest using a callback.

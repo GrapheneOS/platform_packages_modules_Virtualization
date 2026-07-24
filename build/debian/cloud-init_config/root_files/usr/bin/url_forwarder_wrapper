@@ -1,4 +1,61 @@
 #!/bin/sh
-# Wrapper to translate positional URL argument to unix socket payload.
-# This is primarily to allow for something like 'x-www-browser <url>'
-echo -n "$1" | socat - UNIX-CONNECT:/run/url_forwarder/url_forwarder.sock
+# Wrapper to attempt guest-to-host URL forwarding via UDS and dynamically
+# fallback to local browsers if disabled or unreachable.
+
+# --- Named Constants ---
+SOCKET_PATH="/run/url_forwarder/url_forwarder.sock"
+UDS_TIMEOUT_SECS=60
+MAX_RECURSION_DEPTH=5
+
+# --- Recursion Guard ---
+_URL_FORWARDER_DEPTH="${_URL_FORWARDER_DEPTH:-0}"
+if [ "$_URL_FORWARDER_DEPTH" -ge "$MAX_RECURSION_DEPTH" ]; then
+    echo "Error: URL forwarding recursion limit exceeded." >&2
+    exit 1
+fi
+export _URL_FORWARDER_DEPTH=$(( _URL_FORWARDER_DEPTH + 1 ))
+
+# --- Host UDS Forwarding Attempt ---
+if [ -S "$SOCKET_PATH" ] && command -v socat >/dev/null 2>&1; then
+    response=$(printf '%s' "$1" | timeout "$UDS_TIMEOUT_SECS" socat -t "$UDS_TIMEOUT_SECS" - UNIX-CONNECT:"$SOCKET_PATH" 2>/dev/null)
+    if [ "$response" = "OK" ]; then
+        exit 0
+    fi
+fi
+
+# --- Self Canonical Path for Loop Prevention ---
+self_bin=$(command -v "$0" 2>/dev/null || echo "$0")
+my_canonical_path=$(readlink -f "$self_bin" 2>/dev/null || echo "$self_bin")
+
+try_exec() {
+    target="$1"
+    shift
+    target_path=$(command -v "$target" 2>/dev/null) || return 1
+    canonical_target=$(readlink -f "$target_path" 2>/dev/null || echo "$target_path")
+    if [ "$canonical_target" != "$my_canonical_path" ]; then
+        exec "$target_path" "$@"
+    fi
+}
+
+# --- Fallback 1: Query Default MIME Handler via gio ---
+if command -v gio >/dev/null 2>&1; then
+    mime_app=$(LC_ALL=C gio mime x-scheme-handler/http 2>/dev/null | awk -F': ' '/Default application/ {print $2}' | sed 's/\.desktop$//')
+    [ -n "$mime_app" ] && try_exec "$mime_app" "$@"
+fi
+
+# --- Fallback 2: Debian System Alternatives ---
+for alt in x-www-browser gnome-www-browser www-browser; do
+    try_exec "$alt" "$@"
+done
+
+# --- Fallback 3: Known Browser Executables ---
+for browser in firefox-esr firefox chromium google-chrome brave-browser opera epiphany w3m lynx; do
+    if [ "$browser" = "w3m" ] || [ "$browser" = "lynx" ]; then
+        [ -t 0 ] && [ -t 1 ] || continue
+    fi
+    try_exec "$browser" "$@"
+done
+
+# --- Fallback Exit ---
+echo "Error: URL forwarding is disabled and no local browser was found." >&2
+exit 1

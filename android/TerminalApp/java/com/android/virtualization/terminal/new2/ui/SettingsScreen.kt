@@ -412,7 +412,7 @@ fun SettingsDetailPane(
         }
         Box(modifier = Modifier.weight(1f)) {
             when (destination) {
-                SettingsDestination.Security -> PortControlPage()
+                SettingsDestination.Security -> SecuritySettingsPage()
                 SettingsDestination.SharedFolders ->
                     SharedFoldersPage(snackbarHostState, isMobileMode)
                 SettingsDestination.Theming -> ThemingPage(snackbarHostState)
@@ -910,10 +910,11 @@ private fun formatDisplayResolution(resolution: DisplayResolution): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PortControlPage(settingsViewModel: SettingsViewModel = viewModel()) {
+fun SecuritySettingsPage(settingsViewModel: SettingsViewModel = viewModel()) {
     val ports by VmController.ports.collectAsState()
     var showAddDialog by remember { mutableStateOf(false) }
     val autoForwardEnabled by settingsViewModel.autoForwardAllPorts.collectAsStateWithLifecycle()
+    val autoForwardUrls by settingsViewModel.autoForwardUrls.collectAsStateWithLifecycle()
 
     val activePorts =
         ports
@@ -935,6 +936,69 @@ fun PortControlPage(settingsViewModel: SettingsViewModel = viewModel()) {
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(modifier = Modifier.fillMaxSize()) {
+            item {
+                Text(
+                    text = stringResource(R.string.settings_link_handling_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+                )
+            }
+            item {
+                SettingsCard {
+                    Column(modifier = Modifier.selectableGroup()) {
+                        SettingsListItem(
+                            headlineContent = {
+                                Text(
+                                    stringResource(
+                                        R.string.settings_link_handling_host_browser_title
+                                    )
+                                )
+                            },
+                            supportingContent = {
+                                Text(
+                                    stringResource(
+                                        R.string.settings_link_handling_host_browser_summary
+                                    )
+                                )
+                            },
+                            leadingContent = {
+                                RadioButton(selected = autoForwardUrls, onClick = null)
+                            },
+                            modifier =
+                                Modifier.selectable(
+                                    selected = autoForwardUrls,
+                                    onClick = { settingsViewModel.setAutoForwardUrls(true) },
+                                    role = Role.RadioButton,
+                                ),
+                        )
+                        HorizontalDivider()
+                        SettingsListItem(
+                            headlineContent = {
+                                Text(
+                                    stringResource(R.string.settings_link_handling_vm_browser_title)
+                                )
+                            },
+                            supportingContent = {
+                                Text(
+                                    stringResource(
+                                        R.string.settings_link_handling_vm_browser_summary
+                                    )
+                                )
+                            },
+                            leadingContent = {
+                                RadioButton(selected = !autoForwardUrls, onClick = null)
+                            },
+                            modifier =
+                                Modifier.selectable(
+                                    selected = !autoForwardUrls,
+                                    onClick = { settingsViewModel.setAutoForwardUrls(false) },
+                                    role = Role.RadioButton,
+                                ),
+                        )
+                    }
+                }
+            }
             item {
                 Text(
                     text = stringResource(R.string.settings_port_title),

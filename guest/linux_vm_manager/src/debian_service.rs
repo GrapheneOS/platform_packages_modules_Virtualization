@@ -105,6 +105,7 @@ fn verify_sftp_token<R: std::io::Read>(reader: &mut R, expected_token: &str) -> 
 
 pub struct DebianService {
     rt: Runtime,
+    url_callback_tx: tokio::sync::watch::Sender<Option<Strong<dyn IVmUrlCallback>>>,
 }
 
 impl Interface for DebianService {}
@@ -112,7 +113,16 @@ impl Interface for DebianService {}
 impl DebianService {
     pub fn new_binder() -> binder::SpIBinder {
         let rt = create_tokio_runtime();
-        let service = DebianService { rt };
+        let (tx, rx) = tokio::sync::watch::channel(None);
+
+        // Spawn url_forwarder server once at startup on the runtime
+        rt.spawn(async move {
+            if let Err(e) = crate::url_forwarder::run_server(rx).await {
+                error!("url_forwarder server failed: {:?}", e);
+            }
+        });
+
+        let service = DebianService { rt, url_callback_tx: tx };
 
         let binder = BnDebianService::new_binder(service, BinderFeatures::default());
         binder.as_binder()
@@ -180,13 +190,11 @@ impl IDebianService for DebianService {
         Ok(())
     }
 
-    fn setVmUrlCallback(&self, callback: &Strong<dyn IVmUrlCallback>) -> BinderResult<()> {
-        let callback = callback.clone();
-        self.rt.spawn(async move {
-            if let Err(e) = crate::url_forwarder::run_server(callback).await {
-                error!("url_forwarder server failed: {e:?}");
-            }
-        });
+    fn setVmUrlCallback(&self, callback: Option<&Strong<dyn IVmUrlCallback>>) -> BinderResult<()> {
+        self.url_callback_tx.send(callback.cloned()).map_err(|e| {
+            error!("Failed to update URL callback: {:?}", e);
+            Status::new_service_specific_error(-1, None)
+        })?;
         Ok(())
     }
 
@@ -520,7 +528,8 @@ mod tests {
     #[test]
     fn test_stream_logs_invalid_source() {
         let rt = create_tokio_runtime();
-        let service = DebianService { rt };
+        let (url_callback_tx, _) = tokio::sync::watch::channel(None);
+        let service = DebianService { rt, url_callback_tx };
         let result = service.streamLogs("invalid_source");
         assert!(result.is_err());
     }
@@ -530,7 +539,8 @@ mod tests {
         // We can't easily test journalctl/tail in unit tests, so we might need to mock or use a
         // known command. For now, just test that it fails for unknown sources.
         let rt = create_tokio_runtime();
-        let service = DebianService { rt };
+        let (url_callback_tx, _) = tokio::sync::watch::channel(None);
+        let service = DebianService { rt, url_callback_tx };
         let result = service.streamLogs("syslog");
         // This might fail if /var/log/syslog doesn't exist in the test environment.
         // But we want to ensure the logic flows correctly.
