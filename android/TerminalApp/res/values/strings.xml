@@ -574,7 +574,7 @@
     <!-- Title of the guest documents root shown in the Files app sidebar [CHAR LIMIT=30] -->
     <string name="guest_documents_root_title">Linux VM</string>
     <!-- Message shown in the Files app when guest files are not accessible (e.g. VM is not running) [CHAR LIMIT=none] -->
-    <string name="guest_documents_unavailable">Files are currently unavailable</string>
+    <string name="guest_documents_unavailable">Start Terminal to access Linux VM files</string>
 
     <!-- ================================================================= -->
     <!-- Settings - Shared Folders                                         -->
