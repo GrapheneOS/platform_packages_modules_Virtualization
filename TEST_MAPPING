@@ -113,6 +113,10 @@
     },
     {
       "name": "CtsAppSearchTestCases"
+    },
+    // TODO(b/448607351): move to presubmit once it's stable
+    {
+      "name": "libvm_profiles_test"
     }
   ],
   "presubmit": [
