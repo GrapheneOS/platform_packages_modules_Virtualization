@@ -87,14 +87,19 @@ class GuestDocumentsProvider : DocumentsProvider() {
                 }
             }
 
-        // Observe the SFTP client changes and notify the system that the roots have changed.
+        // Observe SFTP client state changes and notify the system that roots and root child
+        // documents have changed.
         providerScope.launch {
-            VmController.sftpClient.collect { client ->
-                Log.d(TAG, "SFTP client state changed: $client. Notifying provider roots changed.")
+            VmController.sftpClient.collect { client: SftpClient? ->
+                Log.d(
+                    TAG,
+                    "SFTP client state changed: isConnected=${client != null}. Notifying roots and child documents changed.",
+                )
                 ctx.contentResolver.notifyChange(
                     DocumentsContract.buildRootsUri(Constants.GUEST_DOCUMENTS_PROVIDER_AUTHORITY),
                     null,
                 )
+                notifyChildDocumentsChange(ctx, ROOT_DOCUMENT_ID)
             }
         }
         return true
@@ -205,10 +210,8 @@ class GuestDocumentsProvider : DocumentsProvider() {
         } catch (e: Exception) {
             Log.e(TAG, "Failed to query child documents: " + e.javaClass.simpleName)
             val extras = Bundle()
-            extras.putString(
-                DocumentsContract.EXTRA_INFO,
-                "Failed to load files: " + e.javaClass.simpleName,
-            )
+            val msg = ctx.getString(R.string.guest_documents_failed_to_load)
+            extras.putString(DocumentsContract.EXTRA_INFO, msg)
             cursor.setExtras(extras)
         }
         return cursor
