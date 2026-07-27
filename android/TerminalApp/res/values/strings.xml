@@ -325,6 +325,12 @@
     <string name="settings_link_handling_host_browser_title">Auto-forward web URLs from the VM to the host browser</string>
     <!-- Radio option summary explaining host browser forwarding behavior [CHAR LIMIT=none] -->
     <string name="settings_link_handling_host_browser_summary">Open links from the VM in the host system default browser</string>
+    <!-- Title for URL auto-forwarding onboarding dialog [CHAR LIMIT=none] -->
+    <string name="onboarding_url_forwarding_title">Choose how you want to open links</string>
+    <!-- Message body for URL auto-forwarding onboarding dialog [CHAR LIMIT=none] -->
+    <string name="onboarding_url_forwarding_message">You can change this later in Terminal Settings &gt; Security</string>
+    <!-- Action button to save the URL forwarding preference [CHAR LIMIT=30] -->
+    <string name="onboarding_url_forwarding_btn_save">Save</string>
     <!-- Action button to always allow all port forwarding requests [CHAR LIMIT=30] -->
     <string name="notif_port_action_always_allow">Always allow all</string>
     <!-- Action button to allow port forwarding for this app only once [CHAR LIMIT=15] -->

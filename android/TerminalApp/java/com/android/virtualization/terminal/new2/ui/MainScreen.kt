@@ -93,6 +93,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -111,6 +112,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.PopupProperties
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -138,12 +140,18 @@ fun MainScreen(viewModel: MainViewModel) {
     val showSettings by viewModel.showSettings.collectAsStateWithLifecycle()
     val showGlobalForwardingDialog by
         viewModel.showGlobalForwardingDialog.collectAsStateWithLifecycle()
+    val showUrlForwardingOnboardingDialog by
+        viewModel.showUrlForwardingOnboardingDialog.collectAsStateWithLifecycle()
     val isFontAdjustMode by viewModel.isFontAdjustMode.collectAsStateWithLifecycle()
     val isFullscreen by viewModel.isFullscreen.collectAsStateWithLifecycle()
     val hasMandatoryPermissions by viewModel.hasMandatoryPermissions.collectAsStateWithLifecycle()
 
     if (showGlobalForwardingDialog) {
         GlobalForwardingDialog(viewModel = viewModel)
+    }
+
+    if (showUrlForwardingOnboardingDialog) {
+        UrlForwardingOnboardingDialog(viewModel = viewModel)
     }
 
     val showExitVmDialog by viewModel.showExitVmDialog.collectAsStateWithLifecycle()
@@ -160,7 +168,13 @@ fun MainScreen(viewModel: MainViewModel) {
         )
     }
 
-    BackHandler(enabled = terminalTabs.size == 1 && !showSettings && !showGlobalForwardingDialog) {
+    BackHandler(
+        enabled =
+            terminalTabs.size == 1 &&
+                !showSettings &&
+                !showGlobalForwardingDialog &&
+                !showUrlForwardingOnboardingDialog
+    ) {
         viewModel.closeTab(terminalTabs.first().id)
     }
 
@@ -626,6 +640,37 @@ fun GlobalForwardingDialog(viewModel: MainViewModel) {
         dismissButton = {
             TextButton(onClick = { viewModel.setGlobalForwardingDialog(false) }) {
                 Text(stringResource(android.R.string.cancel))
+            }
+        },
+    )
+}
+
+@Composable
+fun UrlForwardingOnboardingDialog(viewModel: MainViewModel) {
+    var selectedOption by rememberSaveable { mutableStateOf(true) }
+
+    AlertDialog(
+        onDismissRequest = {},
+        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+        title = { Text(stringResource(R.string.onboarding_url_forwarding_title)) },
+        text = {
+            Column {
+                Text(
+                    text = stringResource(R.string.onboarding_url_forwarding_message),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                LinkHandlingOptions(
+                    autoForwardUrls = selectedOption,
+                    onAutoForwardUrlsChange = { selectedOption = it },
+                    showDivider = false,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { viewModel.setUrlForwardingPreference(selectedOption) }) {
+                Text(stringResource(R.string.onboarding_url_forwarding_btn_save))
             }
         },
     )

@@ -17,6 +17,7 @@ package com.android.virtualization.terminal
 
 import android.annotation.RequiresNoPermission
 import android.content.Context
+import android.content.Intent
 import android.os.RemoteException
 import android.system.virtualizationcommon.IGuestAgent
 import android.util.Log
@@ -30,9 +31,11 @@ import com.android.virtualization.debian.aidl.IVmUrlResponseCallback
 import com.android.virtualization.terminal.Constants.TAG
 import com.android.virtualization.terminal.ForwarderHost.ForwardingCallback
 import com.android.virtualization.terminal.new2.core.VmUriHandler
+import com.android.virtualization.terminal.new2.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 internal class DebianService(
@@ -70,17 +73,22 @@ internal class DebianService(
 
         autoForwardUrlsJob =
             scope.launch(Dispatchers.IO) {
-                vmUriHandler.autoForwardUrls.collect { autoForwardUrls ->
-                    try {
-                        if (autoForwardUrls) {
-                            service.setVmUrlCallback(vmUrlCallback)
-                        } else {
-                            service.setVmUrlCallback(null)
-                        }
-                    } catch (e: RemoteException) {
-                        Log.e(TAG, "Failed to update URL callback: " + e.javaClass.simpleName)
+                combine(vmUriHandler.autoForwardUrls, vmUriHandler.urlForwarderPrompted) {
+                        autoForward,
+                        prompted ->
+                        autoForward || !prompted
                     }
-                }
+                    .collect { shouldRegister ->
+                        try {
+                            if (shouldRegister) {
+                                service.setVmUrlCallback(vmUrlCallback)
+                            } else {
+                                service.setVmUrlCallback(null)
+                            }
+                        } catch (e: RemoteException) {
+                            Log.e(TAG, "Failed to update URL callback: " + e.javaClass.simpleName)
+                        }
+                    }
             }
     }
 
@@ -125,6 +133,7 @@ internal class DebianService(
     override fun stop() {
         autoForwardUrlsJob?.cancel()
         autoForwardUrlsJob = null
+        vmUriHandler.clearPendingRequests()
         portsStateManager.unregisterListener(portsStateListener)
         try {
             service.setVmUrlCallback(null)
@@ -149,17 +158,34 @@ internal class DebianService(
         }
     }
 
-    inner private class VmUrlCallback : IVmUrlCallback.Stub() {
+    private inner class VmUrlCallback : IVmUrlCallback.Stub() {
         @RequiresNoPermission
         override fun openUrl(url: String, responseCallback: IVmUrlResponseCallback) {
             Log.d(TAG, "Received openUrl request")
-            val opened = vmUriHandler.openUrl(url)
-            try {
-                responseCallback.onUrlHandled(opened)
-            } catch (e: RemoteException) {
-                Log.e(TAG, "Failed to send openUrl response: " + e.javaClass.simpleName)
+            val autoForwardUrls = vmUriHandler.autoForwardUrls.value
+            val urlForwarderPrompted = vmUriHandler.urlForwarderPrompted.value
+            if (autoForwardUrls) {
+                vmUriHandler.openUrlImmediately(url, responseCallback)
+            } else if (!urlForwarderPrompted) {
+                vmUriHandler.enqueuePendingRequest(url, responseCallback)
+                promptUrlForwarding()
+            } else {
+                try {
+                    responseCallback.onUrlHandled(false)
+                } catch (e: RemoteException) {
+                    Log.e(TAG, "Failed to send openUrl response: " + e.javaClass.simpleName)
+                }
             }
         }
+    }
+
+    private fun promptUrlForwarding() {
+        val intent =
+            Intent(context, MainActivity::class.java).apply {
+                action = MainActivity.ACTION_PROMPT_URL_FORWARDING
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
+        context.startActivity(intent)
     }
 
     @Keep
