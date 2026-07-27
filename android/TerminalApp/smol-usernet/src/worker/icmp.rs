@@ -4,7 +4,7 @@
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
 //
-//     http://www.apache.org/licenses/LICENSE-;
+//     http://www.apache.org/licenses/LICENSE-2.0
 //
 // Unless required by applicable law or agreed to in writing, software
 // distributed under the License is distributed on an "AS IS" BASIS,
@@ -13,45 +13,25 @@
 // limitations under the License.
 
 use std::net::{Ipv4Addr, SocketAddrV4};
-use std::os::unix::io::AsRawFd;
-use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use bytes::{Bytes, BytesMut};
-use log::{debug, error, warn};
-use nix::sys::socket::{setsockopt, sockopt};
+use bytes::BytesMut;
+use log::{error, warn};
 use smoltcp::wire::{Icmpv4Packet, Ipv4Packet, Ipv4Repr};
 use tokio::net::UdpSocket;
 use tokio::sync::mpsc;
 use tokio::time::sleep;
 
 use crate::proxy_manager::ManageTask;
+use crate::worker::dgram::{
+    DGRAM_CHANNEL_CAPACITY, DGRAM_MAX_PACKET_SIZE, DGRAM_TIMEOUT_SECS, DGRAM_WORKER_MAX_ITERATIONS,
+    DgramTask, DgramWorker, DgramWorkerTask, PacketPayload, WorkerExitGuard,
+    create_nonblocking_dgram_socket, try_receive_any_dgram, try_receive_dgram_error_raw,
+    try_receive_dgram_packet_raw,
+};
 
 pub const ICMP_HEADER_LEN: usize = 8;
-pub const ICMP_MAX_PACKET_SIZE: usize = 1500;
-pub const ICMP_TIMEOUT_SECS: u64 = 60;
-pub const ICMP_WORKER_CHANNEL_CAPACITY: usize = 64;
-/// Maximum consecutive receive operations before yielding to other tasks.
-pub const WORKER_MAX_ITERATIONS: usize = 100;
-
-#[derive(Clone)]
-pub struct IcmpPayload {
-    pub data: Bytes,
-    pub hop_limit: u8,
-}
-
-/// Tasks from asynchronous ICMP workers to the proxy manager.
-pub enum IcmpTask {
-    /// An inbound ICMP packet received from an external network to be forwarded to the guest.
-    Inbound { src_ip: Ipv4Addr, guest_ip: Ipv4Addr, payload: IcmpPayload },
-    /// Notification that an ICMP worker has cleanly exited.
-    Exit { key: IcmpKey },
-}
-
-pub enum IcmpWorkerTask {
-    SendOutbound { payload: IcmpPayload },
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct IcmpKey {
@@ -88,48 +68,37 @@ impl TryFrom<&[u8]> for IcmpWorker {
     }
 }
 
-struct WorkerExitGuard {
-    key: IcmpKey,
-    manage_task_tx: mpsc::UnboundedSender<ManageTask>,
-}
+impl DgramWorker for IcmpWorker {
+    type Key = IcmpKey;
 
-impl Drop for WorkerExitGuard {
-    fn drop(&mut self) {
-        let _ = self.manage_task_tx.send(ManageTask::Icmp(IcmpTask::Exit { key: self.key }));
+    fn key(&self) -> Self::Key {
+        self.key
     }
-}
 
-impl IcmpWorker {
-    pub fn start(
+    fn start(
         self,
         manage_task_tx: mpsc::UnboundedSender<ManageTask>,
-    ) -> Result<mpsc::Sender<IcmpWorkerTask>> {
-        let addr = SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, 0);
-        let socket = socket2::Socket::new(
-            socket2::Domain::IPV4,
-            socket2::Type::DGRAM,
-            Some(socket2::Protocol::ICMPV4),
-        )?;
+    ) -> Result<mpsc::Sender<DgramWorkerTask>> {
+        let tokio_socket = create_nonblocking_dgram_socket(socket2::Protocol::ICMPV4)?;
 
-        socket.bind(&addr.into())?;
-        socket.set_nonblocking(true)?;
-        setsockopt(&socket, sockopt::Ipv4RecvTtl, &true)?;
-        setsockopt(&socket, sockopt::Ipv4RecvErr, &true)?;
-        let tokio_socket = Arc::new(UdpSocket::from_std(socket.into())?);
-
-        let (tx, mut rx) = mpsc::channel(ICMP_WORKER_CHANNEL_CAPACITY);
+        let (tx, mut rx) = mpsc::channel(DGRAM_CHANNEL_CAPACITY);
 
         tokio::spawn(async move {
             let mut this = self;
-            let _guard = WorkerExitGuard { key: this.key, manage_task_tx: manage_task_tx.clone() };
-            let mut buf = [0u8; ICMP_MAX_PACKET_SIZE];
+            let manage_task_tx_clone = manage_task_tx.clone();
+            let key_copy = this.key;
+            let _guard = WorkerExitGuard::new(move || {
+                let _ = manage_task_tx_clone
+                    .send(ManageTask::Dgram(DgramTask::Exit { key: key_copy.into() }));
+            });
+            let mut buf = [0u8; DGRAM_MAX_PACKET_SIZE];
             let dst_sockaddr = SocketAddrV4::new(this.key.dst_ip, 0);
             if let Err(e) = tokio_socket.connect(dst_sockaddr).await {
-                error!("IcmpWorker connect failed: {}", e);
+                error!("connect failed: {}", e);
                 return;
             }
 
-            let mut sleep_timer = Box::pin(sleep(Duration::from_secs(ICMP_TIMEOUT_SECS)));
+            let mut sleep_timer = Box::pin(sleep(Duration::from_secs(DGRAM_TIMEOUT_SECS)));
             loop {
                 if let Err(e) = this
                     .run_once(
@@ -141,27 +110,29 @@ impl IcmpWorker {
                     )
                     .await
                 {
-                    error!("IcmpWorker for ident {} exiting: {:#}", this.key.ident, e);
+                    error!("{:?} exiting: {:#}", this.key, e);
                     break;
                 }
             }
         });
         Ok(tx)
     }
+}
 
+impl IcmpWorker {
     async fn run_once(
         &mut self,
-        rx: &mut mpsc::Receiver<IcmpWorkerTask>,
+        rx: &mut mpsc::Receiver<DgramWorkerTask>,
         socket: &UdpSocket,
         manage_task_tx: &mpsc::UnboundedSender<ManageTask>,
-        buf: &mut [u8; ICMP_MAX_PACKET_SIZE],
+        buf: &mut [u8; DGRAM_MAX_PACKET_SIZE],
         mut sleep_timer: std::pin::Pin<&mut tokio::time::Sleep>,
     ) -> Result<()> {
         tokio::select! {
             res = rx.recv() => {
                 match res {
-                    Some(IcmpWorkerTask::SendOutbound { payload: p }) => {
-                        sleep_timer.as_mut().reset(tokio::time::Instant::now() + Duration::from_secs(ICMP_TIMEOUT_SECS));
+                    Some(DgramWorkerTask::SendOutbound { payload: p }) => {
+                        sleep_timer.as_mut().reset(tokio::time::Instant::now() + Duration::from_secs(DGRAM_TIMEOUT_SECS));
                         let _ = socket.set_ttl(p.hop_limit as u32);
                         if let Err(e) = socket.send(&p.data).await {
                             warn!("socket.send failed: {}", e);
@@ -175,7 +146,7 @@ impl IcmpWorker {
                 let mut iterations = 0;
                 loop {
                     iterations += 1;
-                    if iterations > WORKER_MAX_ITERATIONS {
+                    if iterations > DGRAM_WORKER_MAX_ITERATIONS {
                         break;
                     }
                     match try_receive_any_icmp(
@@ -188,10 +159,10 @@ impl IcmpWorker {
                         Ok(Some(IcmpReceiveResult::Packet(payload))) => {
                             sleep_timer.as_mut().reset(
                                 tokio::time::Instant::now()
-                                    + Duration::from_secs(ICMP_TIMEOUT_SECS),
+                                    + Duration::from_secs(DGRAM_TIMEOUT_SECS),
                             );
                             manage_task_tx
-                                .send(ManageTask::Icmp(IcmpTask::Inbound {
+                                .send(ManageTask::Dgram(DgramTask::IcmpInbound {
                                     src_ip: self.key.dst_ip,
                                     guest_ip: self.guest_ip,
                                     payload,
@@ -200,7 +171,7 @@ impl IcmpWorker {
                         }
                         Ok(Some(IcmpReceiveResult::ErrorPacket(src_ip, payload))) => {
                             manage_task_tx
-                                .send(ManageTask::Icmp(IcmpTask::Inbound {
+                                .send(ManageTask::Dgram(DgramTask::IcmpInbound {
                                     src_ip,
                                     guest_ip: self.guest_ip,
                                     payload,
@@ -229,8 +200,8 @@ impl IcmpWorker {
 }
 
 enum IcmpReceiveResult {
-    Packet(IcmpPayload),
-    ErrorPacket(Ipv4Addr, IcmpPayload),
+    Packet(PacketPayload),
+    ErrorPacket(Ipv4Addr, PacketPayload),
 }
 
 fn try_receive_any_icmp(
@@ -238,92 +209,32 @@ fn try_receive_any_icmp(
     ident: u16,
     guest_ip: Ipv4Addr,
     dst_ip: Ipv4Addr,
-    buf: &mut [u8; ICMP_MAX_PACKET_SIZE],
+    buf: &mut [u8; DGRAM_MAX_PACKET_SIZE],
 ) -> std::io::Result<Option<IcmpReceiveResult>> {
-    let mut got_wouldblock = false;
-    let mut non_block_err = None;
-
-    let pkt_res = socket
-        .try_io(tokio::io::Interest::READABLE, || try_receive_icmp_packet_raw(socket, ident, buf));
-    match pkt_res {
-        Ok(Some(p)) => return Ok(Some(IcmpReceiveResult::Packet(p))),
-        Ok(None) => {}
-        Err(e) => {
-            if e.kind() == std::io::ErrorKind::WouldBlock
-                || e.kind() == std::io::ErrorKind::Interrupted
-            {
-                got_wouldblock = true;
-            } else {
-                non_block_err = Some(e);
-            }
-        }
-    }
-
-    let err_res = socket.try_io(tokio::io::Interest::ERROR, || {
-        try_receive_icmp_error_packet_raw(socket, ident, guest_ip, dst_ip, buf)
-    });
-    match err_res {
-        Ok(Some((ip, p))) => return Ok(Some(IcmpReceiveResult::ErrorPacket(ip, p))),
-        Ok(None) => {}
-        Err(e) => {
-            if e.kind() == std::io::ErrorKind::WouldBlock
-                || e.kind() == std::io::ErrorKind::Interrupted
-            {
-                got_wouldblock = true;
-            } else if non_block_err.is_none() {
-                non_block_err = Some(e);
-            }
-        }
-    }
-
-    if let Some(e) = non_block_err {
-        Err(e)
-    } else if got_wouldblock {
-        Err(std::io::Error::from(std::io::ErrorKind::WouldBlock))
-    } else {
-        Ok(None)
-    }
+    try_receive_any_dgram(
+        socket,
+        buf,
+        |sock, b| match try_receive_icmp_packet_raw(sock, ident, b)? {
+            Some(p) => Ok(Some(IcmpReceiveResult::Packet(p))),
+            None => Ok(None),
+        },
+        |sock, b| match try_receive_icmp_error_packet_raw(sock, ident, guest_ip, dst_ip, b)? {
+            Some((ip, p)) => Ok(Some(IcmpReceiveResult::ErrorPacket(ip, p))),
+            None => Ok(None),
+        },
+    )
 }
 
 fn try_receive_icmp_packet_raw(
     socket: &UdpSocket,
     ident: u16,
-    buf: &mut [u8; ICMP_MAX_PACKET_SIZE],
-) -> std::io::Result<Option<IcmpPayload>> {
-    let mut hop_limit = crate::proxy_manager::IPV4_DEFAULT_HOP_LIMIT;
-    let mut iov: [std::io::IoSliceMut<'_>; 1] = [std::io::IoSliceMut::new(buf)];
-    let mut cmsg_space = nix::cmsg_space!(libc::c_int);
-
-    let read_len = match nix::sys::socket::recvmsg::<()>(
-        socket.as_raw_fd(),
-        &mut iov,
-        Some(&mut cmsg_space),
-        nix::sys::socket::MsgFlags::empty(),
-    ) {
-        Ok(msg) => {
-            if let Ok(cmsgs) = msg.cmsgs() {
-                for cmsg in cmsgs {
-                    if let nix::sys::socket::ControlMessageOwned::Ipv4Ttl(ttl) = cmsg {
-                        hop_limit = ttl as u8;
-                        break;
-                    }
-                }
-            }
-            msg.bytes
-        }
-        Err(nix::errno::Errno::EAGAIN) => {
-            return Err(std::io::Error::from(std::io::ErrorKind::WouldBlock));
-        }
-        Err(e) => return Err(std::io::Error::from_raw_os_error(e as i32)),
+    buf: &mut [u8],
+) -> std::io::Result<Option<PacketPayload>> {
+    let Some((read_len, hop_limit)) = try_receive_dgram_packet_raw(socket, buf)? else {
+        return Ok(None);
     };
 
-    if read_len == 0 {
-        return Err(std::io::Error::from(std::io::ErrorKind::UnexpectedEof));
-    }
-
-    let mut out_buf = BytesMut::with_capacity(read_len);
-    out_buf.extend_from_slice(&buf[..read_len]);
-    match Icmpv4Packet::new_checked(&mut out_buf[..read_len]) {
+    match Icmpv4Packet::new_checked(&mut buf[..read_len]) {
         Ok(mut icmp_packet) => {
             icmp_packet.set_echo_ident(ident);
             icmp_packet.fill_checksum();
@@ -334,7 +245,7 @@ fn try_receive_icmp_packet_raw(
         }
     }
 
-    Ok(Some(IcmpPayload { data: out_buf.freeze(), hop_limit }))
+    Ok(Some(PacketPayload { data: bytes::Bytes::copy_from_slice(&buf[..read_len]), hop_limit }))
 }
 
 fn try_receive_icmp_error_packet_raw(
@@ -342,59 +253,16 @@ fn try_receive_icmp_error_packet_raw(
     ident: u16,
     guest_ip: Ipv4Addr,
     dst_ip: Ipv4Addr,
-    buf: &mut [u8; ICMP_MAX_PACKET_SIZE],
-) -> std::io::Result<Option<(Ipv4Addr, IcmpPayload)>> {
-    let mut hop_limit = crate::proxy_manager::IPV4_DEFAULT_HOP_LIMIT;
-    let mut offender_ip = None;
-    let mut ee_type = 0u8;
-    let mut ee_code = 0u8;
-
-    let mut iov = [std::io::IoSliceMut::new(buf)];
-    let mut cmsg_space = nix::cmsg_space!(libc::sock_extended_err, libc::sockaddr_in, libc::c_int);
-
-    let read_len = match nix::sys::socket::recvmsg::<()>(
-        socket.as_raw_fd(),
-        &mut iov,
-        Some(&mut cmsg_space),
-        nix::sys::socket::MsgFlags::MSG_ERRQUEUE,
-    ) {
-        Ok(msg) => {
-            if let Ok(cmsgs) = msg.cmsgs() {
-                for cmsg in cmsgs {
-                    match cmsg {
-                        nix::sys::socket::ControlMessageOwned::Ipv4Ttl(ttl) => {
-                            hop_limit = ttl as u8;
-                        }
-                        nix::sys::socket::ControlMessageOwned::Ipv4RecvErr(ext_err, err_addr)
-                            if ext_err.ee_origin == libc::SO_EE_ORIGIN_ICMP =>
-                        {
-                            ee_type = ext_err.ee_type;
-                            ee_code = ext_err.ee_code;
-                            if let Some(addr) = err_addr {
-                                offender_ip =
-                                    Some(Ipv4Addr::from(addr.sin_addr.s_addr.to_ne_bytes()));
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-            }
-            msg.bytes
-        }
-        Err(nix::errno::Errno::EAGAIN) => {
-            return Err(std::io::Error::from(std::io::ErrorKind::WouldBlock));
-        }
-        Err(e) => return Err(std::io::Error::from_raw_os_error(e as i32)),
-    };
-
-    let Some(src_ip) = offender_ip else {
+    buf: &mut [u8],
+) -> std::io::Result<Option<(Ipv4Addr, PacketPayload)>> {
+    let Some(err_info) = try_receive_dgram_error_raw(socket, buf)? else {
         return Ok(None);
     };
 
     let max_orig_payload_len =
-        ICMP_MAX_PACKET_SIZE.saturating_sub(ICMP_HEADER_LEN).saturating_sub(20);
+        DGRAM_MAX_PACKET_SIZE.saturating_sub(ICMP_HEADER_LEN).saturating_sub(20);
     // Ensure we have at least ICMP_HEADER_LEN (8 bytes) so traceroute -I can match ident.
-    let orig_payload_len = read_len.max(ICMP_HEADER_LEN).min(max_orig_payload_len);
+    let orig_payload_len = err_info.read_len.max(ICMP_HEADER_LEN).min(max_orig_payload_len);
 
     let orig_ipv4_repr = Ipv4Repr {
         src_addr: guest_ip,
@@ -409,8 +277,8 @@ fn try_receive_icmp_error_packet_raw(
 
     let mut out_buf = BytesMut::zeroed(total_len);
 
-    out_buf[0] = ee_type;
-    out_buf[1] = ee_code;
+    out_buf[0] = err_info.ee_type;
+    out_buf[1] = err_info.ee_code;
 
     {
         let mut orig_ip_packet = Ipv4Packet::new_unchecked(
@@ -419,8 +287,8 @@ fn try_receive_icmp_error_packet_raw(
         orig_ipv4_repr.emit(&mut orig_ip_packet, &smoltcp::phy::ChecksumCapabilities::default());
     }
 
-    if read_len > 0 {
-        let copy_len = read_len.min(orig_payload_len);
+    if err_info.read_len > 0 {
+        let copy_len = err_info.read_len.min(orig_payload_len);
         out_buf
             [ICMP_HEADER_LEN + orig_ip_header_len..ICMP_HEADER_LEN + orig_ip_header_len + copy_len]
             .copy_from_slice(&buf[..copy_len]);
@@ -430,7 +298,7 @@ fn try_receive_icmp_error_packet_raw(
         let mut orig_icmp = Icmpv4Packet::new_unchecked(
             &mut out_buf[ICMP_HEADER_LEN + orig_ip_header_len..total_len],
         );
-        if read_len < ICMP_HEADER_LEN {
+        if err_info.read_len < ICMP_HEADER_LEN {
             orig_icmp.set_msg_type(smoltcp::wire::Icmpv4Message::EchoRequest);
             orig_icmp.set_msg_code(0);
         }
@@ -443,13 +311,12 @@ fn try_receive_icmp_error_packet_raw(
         icmp_packet.fill_checksum();
     }
 
-    debug!(
-        "Received ICMP error from {:?}: type={}, code={}, orig_len={}",
-        offender_ip, ee_type, ee_code, read_len
-    );
-
-    Ok(Some((src_ip, IcmpPayload { data: out_buf.freeze(), hop_limit })))
+    Ok(Some((
+        err_info.offender_ip,
+        PacketPayload { data: out_buf.freeze(), hop_limit: err_info.hop_limit },
+    )))
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -477,16 +344,16 @@ mod tests {
         icmp.data_mut().copy_from_slice(b"ping");
         icmp.fill_checksum();
 
-        let payload = IcmpPayload {
+        let payload = PacketPayload {
             data: bytes::Bytes::from(icmp_bytes),
             hop_limit: crate::proxy_manager::IPV4_DEFAULT_HOP_LIMIT,
         };
-        tx.send(IcmpWorkerTask::SendOutbound { payload }).await.unwrap();
+        tx.send(DgramWorkerTask::SendOutbound { payload }).await.unwrap();
 
         let msg = timeout(Duration::from_secs(2), manage_task_rx.recv()).await;
 
         match msg {
-            Ok(Some(ManageTask::Icmp(IcmpTask::Inbound {
+            Ok(Some(ManageTask::Dgram(DgramTask::IcmpInbound {
                 src_ip,
                 payload: reply_payload,
                 ..
@@ -593,13 +460,13 @@ mod tests {
         icmp_bytes[2] = (checksum >> 8) as u8;
         icmp_bytes[3] = (checksum & 0xff) as u8;
 
-        let payload = IcmpPayload { data: bytes::Bytes::from(icmp_bytes), hop_limit: 1 };
-        tx.send(IcmpWorkerTask::SendOutbound { payload }).await.unwrap();
+        let payload = PacketPayload { data: bytes::Bytes::from(icmp_bytes), hop_limit: 1 };
+        tx.send(DgramWorkerTask::SendOutbound { payload }).await.unwrap();
 
         let msg = timeout(Duration::from_secs(2), manage_task_rx.recv()).await;
 
         match msg {
-            Ok(Some(ManageTask::Icmp(IcmpTask::Inbound {
+            Ok(Some(ManageTask::Dgram(DgramTask::IcmpInbound {
                 src_ip,
                 payload: reply_payload,
                 ..
