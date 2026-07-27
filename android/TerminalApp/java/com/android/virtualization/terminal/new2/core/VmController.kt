@@ -333,7 +333,14 @@ object VmController {
                 if (effectiveUseVirtioConsole) {
                     configBuilder.setVmConsoleInputSupported(true)
                 }
-                val customImageConfigBuilder = json.toCustomImageConfigBuilder(context)
+                // Read wayland bridge setting early to pass to ConfigJson
+                var waylandBridgeEnabled = false
+                if (Application.waylandBridgeAvailable) {
+                    waylandBridgeEnabled =
+                        sharedPref.getBoolean(SettingsViewModel.KEY_WAYLAND_BRIDGE, false)
+                }
+
+                val customImageConfigBuilder = json.toCustomImageConfigBuilder(context, waylandBridgeEnabled)
 
                 _guestAgentController.value?.stop()
                 _guestAgentController.value =
@@ -363,12 +370,8 @@ object VmController {
                 configBuilder.setMemoryBytes(memoryMib.toLong() * 1024 * 1024)
 
                 if (customConfigPath == null) {
-                    if (Application.waylandBridgeAvailable) {
-                        val waylandBridgeEnabled =
-                            sharedPref.getBoolean(SettingsViewModel.KEY_WAYLAND_BRIDGE, false)
-                        if (waylandBridgeEnabled) {
-                            customImageConfigBuilder.addParam("wayland_bridge=true")
-                        }
+                    if (waylandBridgeEnabled) {
+                        customImageConfigBuilder.addParam("wayland_bridge=true")
                     }
                     // Convert rootfs disk into a sparse file for storage ballooning.
                     withContext(Dispatchers.IO) { truncateDiskIfNecessary(image) }
@@ -386,7 +389,7 @@ object VmController {
 
                     // Override config for Display
                     setDisplayConfig(customImageConfigBuilder)
-                    setGpuConfig(context, customImageConfigBuilder)
+                    setGpuConfig(context, customImageConfigBuilder, waylandBridgeEnabled)
                     customImageConfigBuilder.setAudioConfig(
                         VirtualMachineCustomImageConfig.AudioConfig.Builder()
                             .setUseSpeaker(true)
@@ -515,7 +518,11 @@ object VmController {
         }
     }
 
-    private fun setGpuConfig(context: Context, builder: VirtualMachineCustomImageConfig.Builder) {
+    private fun setGpuConfig(
+        context: Context,
+        builder: VirtualMachineCustomImageConfig.Builder,
+        waylandBridgeEnabled: Boolean,
+    ) {
         if (GraphicsManager.getInstance(context).isGfxstreamEnabled()) {
             builder.addParam("gfxstream_enabled")
             // Force Weston's pixman renderer on devices where the GL renderer crashes.
@@ -540,7 +547,7 @@ object VmController {
 
             val pfd = Application.getWaylandSocketFileOPathFd(context)
             Log.i(TAG, "setGpuConfig: waylandSocketFd set to $pfd")
-            if (pfd != null) {
+            if (pfd != null && waylandBridgeEnabled) {
                 gpuConfigBuilder.setWaylandSocketFd(pfd)
             }
 
