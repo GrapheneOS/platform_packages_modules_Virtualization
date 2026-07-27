@@ -55,6 +55,7 @@ import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Power
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Speed
@@ -449,6 +450,8 @@ fun AdvancedPage(
         settingsViewModel.showConsoleTypeDialog.collectAsStateWithLifecycle()
 
     val waylandBridgeEnabled by settingsViewModel.waylandBridgeEnabled.collectAsStateWithLifecycle()
+    val userspaceNetworkEnabled by
+        settingsViewModel.userspaceNetworkEnabled.collectAsStateWithLifecycle()
 
     val typeToName =
         mapOf(
@@ -642,6 +645,28 @@ fun AdvancedPage(
                     },
                     trailingContent = {
                         Switch(checked = waylandBridgeEnabled, onCheckedChange = null)
+                    },
+                )
+            }
+
+            if (Flags.vhostUserNetwork()) {
+                HorizontalDivider()
+                SettingsListItem(
+                    modifier =
+                        Modifier.clickable {
+                            settingsViewModel.setUserspaceNetworkEnabled(!userspaceNetworkEnabled)
+                        },
+                    headlineContent = {
+                        Text(stringResource(R.string.settings_userspace_network_title))
+                    },
+                    supportingContent = {
+                        Text(stringResource(R.string.settings_userspace_network_summary))
+                    },
+                    leadingContent = {
+                        Icon(imageVector = Icons.Default.Public, contentDescription = null)
+                    },
+                    trailingContent = {
+                        Switch(checked = userspaceNetworkEnabled, onCheckedChange = null)
                     },
                 )
             }
