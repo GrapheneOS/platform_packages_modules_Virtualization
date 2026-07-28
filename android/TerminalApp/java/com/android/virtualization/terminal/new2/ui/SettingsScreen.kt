@@ -22,6 +22,8 @@ import android.icu.number.Precision
 import android.icu.text.MeasureFormat
 import android.icu.util.MeasureUnit
 import android.net.Uri
+import android.os.Environment
+import android.provider.DocumentsContract
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -1418,8 +1420,13 @@ fun SharedFoldersPage(snackbarHostState: SnackbarHostState, isMobileMode: Boolea
             } else {
                 Spacer(modifier = Modifier.weight(1f))
             }
+            val initialUri =
+                DocumentsContract.buildDocumentUri(
+                    DocumentsContract.EXTERNAL_STORAGE_PROVIDER_AUTHORITY,
+                    "primary:${Environment.DIRECTORY_DOCUMENTS}",
+                )
             FilledTonalButton(
-                onClick = { openDocumentTreeLauncher.launch(null) },
+                onClick = { openDocumentTreeLauncher.launch(initialUri) },
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 Icon(
