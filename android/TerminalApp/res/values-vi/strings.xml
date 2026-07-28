@@ -231,7 +231,8 @@
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"Hiện không có tệp nào"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"Thư mục dùng chung"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"Không có thư mục nào được chia sẻ với máy ảo khách."</string>
-    <string name="settings_shared_folders_btn_add" msgid="4724804571183779268">"Chia sẻ thư mục"</string>
+    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
+    <skip />
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"Dừng chia sẻ"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"Các thư mục được thêm tại đây sẽ xuất hiện trong thư mục /mnt/shared trên máy khách."</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"Không chia sẻ được <xliff:g id="PATH">%1$s</xliff:g>: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -249,4 +250,8 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"Cảnh báo"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"Sao chép lệnh"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Thao tác này cũng sẽ kích hoạt quá trình cài đặt hình ảnh của ứng dụng Terminal."</string>
+    <!-- no translation found for security_blocked_title (440894692816242342) -->
+    <skip />
+    <!-- no translation found for security_blocked_message (8865764636528856862) -->
+    <skip />
 </resources>
