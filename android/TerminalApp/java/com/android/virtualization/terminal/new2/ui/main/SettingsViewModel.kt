@@ -91,6 +91,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     private val vmUriHandler = VmUriHandler.getInstance(application)
     val autoForwardUrls: StateFlow<Boolean> = vmUriHandler.autoForwardUrls
+    val urlForwarderPrompted: StateFlow<Boolean> = vmUriHandler.urlForwarderPrompted
 
     private val _waylandBridgeEnabled =
         MutableStateFlow(sharedPref.getBoolean(KEY_WAYLAND_BRIDGE, false))
@@ -106,42 +107,40 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val _errorEvent = MutableSharedFlow<String>()
     val errorEvent: SharedFlow<String> = _errorEvent.asSharedFlow()
 
-    private val sharedPrefListener =
-        SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            when (key) {
-                KEY_MEMORY_MIB -> {
-                    _currentMemoryMb.value =
-                        sharedPref.getInt(KEY_MEMORY_MIB, calculateDefaultMemoryMiB(application))
-                }
-                KEY_DISPLAY_RESOLUTION -> {
-                    _displayResolution.value =
-                        sharedPref.getString(KEY_DISPLAY_RESOLUTION, defaultResolution)!!
-                }
-                KEY_KEEP_AWAKE -> {
-                    _keepAwakeMinutes.value = sharedPref.getInt(KEY_KEEP_AWAKE, 0)
-                }
-                KEY_CONSOLE_TYPE -> {
-                    _consoleType.value =
-                        sharedPref.getString(KEY_CONSOLE_TYPE, DEFAULT_CONSOLE_TYPE)!!
-                }
-                KEY_FONT_SIZE -> {
-                    _fontSize.value = sharedPref.getInt(KEY_FONT_SIZE, DEFAULT_FONT_SIZE)
-                }
-                KEY_IS_MANUAL_ZOOM -> {
-                    _isManualZoom.value = sharedPref.getBoolean(KEY_IS_MANUAL_ZOOM, false)
-                }
-                KEY_AUTO_FORWARD_ALL_PORTS -> {
-                    _autoForwardAllPorts.value =
-                        sharedPref.getBoolean(KEY_AUTO_FORWARD_ALL_PORTS, false)
-                }
-                KEY_WAYLAND_BRIDGE -> {
-                    _waylandBridgeEnabled.value = sharedPref.getBoolean(KEY_WAYLAND_BRIDGE, false)
-                }
-                KEY_FONT_FAMILY -> {
-                    _fontFamily.value = sharedPref.getString(KEY_FONT_FAMILY, DEFAULT_FONT_FAMILY)!!
-                }
+    private val sharedPrefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        when (key) {
+            KEY_MEMORY_MIB -> {
+                _currentMemoryMb.value =
+                    sharedPref.getInt(KEY_MEMORY_MIB, calculateDefaultMemoryMiB(application))
+            }
+            KEY_DISPLAY_RESOLUTION -> {
+                _displayResolution.value =
+                    sharedPref.getString(KEY_DISPLAY_RESOLUTION, defaultResolution)!!
+            }
+            KEY_KEEP_AWAKE -> {
+                _keepAwakeMinutes.value = sharedPref.getInt(KEY_KEEP_AWAKE, 0)
+            }
+            KEY_CONSOLE_TYPE -> {
+                _consoleType.value = sharedPref.getString(KEY_CONSOLE_TYPE, DEFAULT_CONSOLE_TYPE)!!
+            }
+            KEY_FONT_SIZE -> {
+                _fontSize.value = sharedPref.getInt(KEY_FONT_SIZE, DEFAULT_FONT_SIZE)
+            }
+            KEY_IS_MANUAL_ZOOM -> {
+                _isManualZoom.value = sharedPref.getBoolean(KEY_IS_MANUAL_ZOOM, false)
+            }
+            KEY_AUTO_FORWARD_ALL_PORTS -> {
+                _autoForwardAllPorts.value =
+                    sharedPref.getBoolean(KEY_AUTO_FORWARD_ALL_PORTS, false)
+            }
+            KEY_WAYLAND_BRIDGE -> {
+                _waylandBridgeEnabled.value = sharedPref.getBoolean(KEY_WAYLAND_BRIDGE, false)
+            }
+            KEY_FONT_FAMILY -> {
+                _fontFamily.value = sharedPref.getString(KEY_FONT_FAMILY, DEFAULT_FONT_FAMILY)!!
             }
         }
+    }
 
     init {
         sharedPref.registerOnSharedPreferenceChangeListener(sharedPrefListener)
@@ -232,8 +231,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun setAutoForwardUrls(enabled: Boolean) {
-        vmUriHandler.setAutoForwardUrls(enabled)
+    fun setUrlForwardingPreference(enabled: Boolean) {
+        vmUriHandler.setUrlForwardingPreference(enabled)
     }
 
     fun setWaylandBridgeEnabled(enabled: Boolean) {
@@ -398,25 +397,24 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun updatePreviewFont(fontFamilyName: String) {
         previewJob?.cancel()
-        previewJob =
-            viewModelScope.launch {
-                if (fontFamilyName == DEFAULT_FONT_FAMILY) {
-                    _previewFontState.value = PreviewFontState(DEFAULT_FONT_FAMILY)
-                    return@launch
-                }
-                val file = getFontFile(fontFamilyName)
-                if (file != null && file.exists()) {
-                    try {
-                        val typeface = withContext(Dispatchers.IO) { Typeface.createFromFile(file) }
-                        _previewFontState.value = PreviewFontState(fontFamilyName, typeface)
-                    } catch (e: Exception) {
-                        Log.e("SettingsViewModel", "Failed to create Typeface from file", e)
-                        _previewFontState.value = PreviewFontState(fontFamilyName, null)
-                    }
-                } else {
+        previewJob = viewModelScope.launch {
+            if (fontFamilyName == DEFAULT_FONT_FAMILY) {
+                _previewFontState.value = PreviewFontState(DEFAULT_FONT_FAMILY)
+                return@launch
+            }
+            val file = getFontFile(fontFamilyName)
+            if (file != null && file.exists()) {
+                try {
+                    val typeface = withContext(Dispatchers.IO) { Typeface.createFromFile(file) }
+                    _previewFontState.value = PreviewFontState(fontFamilyName, typeface)
+                } catch (e: Exception) {
+                    Log.e("SettingsViewModel", "Failed to create Typeface from file", e)
                     _previewFontState.value = PreviewFontState(fontFamilyName, null)
                 }
+            } else {
+                _previewFontState.value = PreviewFontState(fontFamilyName, null)
             }
+        }
     }
 
     // TODO: Consider serving font files dynamically (e.g. via WebViewAssetLoader)
@@ -460,6 +458,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         internal const val KEY_FONT_SIZE = "font_size"
         internal const val KEY_IS_MANUAL_ZOOM = "is_manual_zoom"
         internal const val KEY_AUTO_FORWARD_ALL_PORTS = "auto_forward_all_ports"
+        internal const val KEY_AUTO_FORWARD_URLS = VmUriHandler.KEY_AUTO_FORWARD_URLS
+        internal const val KEY_URL_FORWARDER_PROMPTED = VmUriHandler.KEY_URL_FORWARDER_PROMPTED
         internal const val KEY_WAYLAND_BRIDGE = "wayland_bridge"
         internal const val KEY_FONT_FAMILY = "font_family"
         const val MIN_MEMORY_MIB = 200

@@ -69,8 +69,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.android.virtualization.terminal.R
 import com.android.settingslib.widget.theme.illustration.R as IllustrationThemeR
+import com.android.virtualization.terminal.R
 import com.android.virtualization.terminal.new2.core.InstallState
 import com.android.virtualization.terminal.new2.ui.main.InstallViewModel
 
@@ -147,9 +147,10 @@ private fun InstallScreenHeader(
     val context = LocalContext.current
     val formattedSize = Formatter.formatFileSize(context, totalSizeBytes)
 
-    val themedContext = remember(context) {
-        ContextThemeWrapper(context, IllustrationThemeR.style.IllustrationTheme)
-    }
+    val themedContext =
+        remember(context) {
+            ContextThemeWrapper(context, IllustrationThemeR.style.IllustrationTheme)
+        }
 
     Surface(
         shape = MaterialTheme.shapes.extraLarge,

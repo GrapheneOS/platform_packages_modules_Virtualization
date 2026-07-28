@@ -946,57 +946,12 @@ fun SecuritySettingsPage(settingsViewModel: SettingsViewModel = viewModel()) {
             }
             item {
                 SettingsCard {
-                    Column(modifier = Modifier.selectableGroup()) {
-                        SettingsListItem(
-                            headlineContent = {
-                                Text(
-                                    stringResource(
-                                        R.string.settings_link_handling_host_browser_title
-                                    )
-                                )
-                            },
-                            supportingContent = {
-                                Text(
-                                    stringResource(
-                                        R.string.settings_link_handling_host_browser_summary
-                                    )
-                                )
-                            },
-                            leadingContent = {
-                                RadioButton(selected = autoForwardUrls, onClick = null)
-                            },
-                            modifier =
-                                Modifier.selectable(
-                                    selected = autoForwardUrls,
-                                    onClick = { settingsViewModel.setAutoForwardUrls(true) },
-                                    role = Role.RadioButton,
-                                ),
-                        )
-                        HorizontalDivider()
-                        SettingsListItem(
-                            headlineContent = {
-                                Text(
-                                    stringResource(R.string.settings_link_handling_vm_browser_title)
-                                )
-                            },
-                            supportingContent = {
-                                Text(
-                                    stringResource(
-                                        R.string.settings_link_handling_vm_browser_summary
-                                    )
-                                )
-                            },
-                            leadingContent = {
-                                RadioButton(selected = !autoForwardUrls, onClick = null)
-                            },
-                            modifier =
-                                Modifier.selectable(
-                                    selected = !autoForwardUrls,
-                                    onClick = { settingsViewModel.setAutoForwardUrls(false) },
-                                    role = Role.RadioButton,
-                                ),
-                        )
-                    }
+                    LinkHandlingOptions(
+                        autoForwardUrls = autoForwardUrls,
+                        onAutoForwardUrlsChange = {
+                            settingsViewModel.setUrlForwardingPreference(it)
+                        },
+                    )
                 }
             }
             item {
@@ -1301,6 +1256,49 @@ internal fun SettingsCard(
         shape = MaterialTheme.shapes.extraLarge,
         content = content,
     )
+}
+
+@Composable
+internal fun LinkHandlingOptions(
+    autoForwardUrls: Boolean,
+    onAutoForwardUrlsChange: (Boolean) -> Unit,
+    showDivider: Boolean = true,
+) {
+    Column(modifier = Modifier.selectableGroup()) {
+        SettingsListItem(
+            headlineContent = {
+                Text(stringResource(R.string.settings_link_handling_host_browser_title))
+            },
+            supportingContent = {
+                Text(stringResource(R.string.settings_link_handling_host_browser_summary))
+            },
+            leadingContent = { RadioButton(selected = autoForwardUrls, onClick = null) },
+            modifier =
+                Modifier.selectable(
+                    selected = autoForwardUrls,
+                    onClick = { onAutoForwardUrlsChange(true) },
+                    role = Role.RadioButton,
+                ),
+        )
+        if (showDivider) {
+            HorizontalDivider()
+        }
+        SettingsListItem(
+            headlineContent = {
+                Text(stringResource(R.string.settings_link_handling_vm_browser_title))
+            },
+            supportingContent = {
+                Text(stringResource(R.string.settings_link_handling_vm_browser_summary))
+            },
+            leadingContent = { RadioButton(selected = !autoForwardUrls, onClick = null) },
+            modifier =
+                Modifier.selectable(
+                    selected = !autoForwardUrls,
+                    onClick = { onAutoForwardUrlsChange(false) },
+                    role = Role.RadioButton,
+                ),
+        )
+    }
 }
 
 @Composable

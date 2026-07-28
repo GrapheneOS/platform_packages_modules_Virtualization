@@ -22,8 +22,8 @@ class GraphicsManager
 private constructor(context: Context, private val sharedPref: SharedPreferences) {
     val isGfxstreamSupported = context.resources.getBoolean(R.bool.gfxstream_supported)
     // On some devices, Weston's default GL renderer crashes; such devices set
-    // this via RRO to force the software (pixman) renderer. Independent of gfxstream support so that
-    // other gfxstream devices keep their working GL renderer.
+    // this via RRO to force the software (pixman) renderer. Independent of gfxstream support so
+    // that other gfxstream devices keep their working GL renderer.
     val isWestonForcePixman = context.resources.getBoolean(R.bool.weston_force_pixman)
     val availableAccelerationTypes = run {
         if (isGfxstreamSupported) {

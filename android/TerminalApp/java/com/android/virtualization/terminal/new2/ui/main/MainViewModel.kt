@@ -17,6 +17,7 @@ package com.android.virtualization.terminal.new2.ui.main
 
 import android.Manifest
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.input.InputManager
@@ -37,6 +38,7 @@ import com.android.virtualization.terminal.new2.core.TerminalSessionRepository
 import com.android.virtualization.terminal.new2.core.ThemeRepository
 import com.android.virtualization.terminal.new2.core.VmController
 import com.android.virtualization.terminal.new2.core.VmState
+import com.android.virtualization.terminal.new2.core.VmUriHandler
 import com.android.virtualization.terminal.new2.ui.MainActivity
 import com.android.virtualization.terminal.new2.ui.PERMISSIONS
 import com.android.virtualization.terminal.new2.ui.SettingsDestination
@@ -192,6 +194,10 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
     private val _showSettings = MutableStateFlow(false)
     val showSettings: StateFlow<Boolean> = _showSettings.asStateFlow()
 
+    private val _showUrlForwardingOnboardingDialog = MutableStateFlow(false)
+    val showUrlForwardingOnboardingDialog: StateFlow<Boolean> =
+        _showUrlForwardingOnboardingDialog.asStateFlow()
+
     private val _showGlobalForwardingDialog = MutableStateFlow(false)
     val showGlobalForwardingDialog: StateFlow<Boolean> = _showGlobalForwardingDialog.asStateFlow()
 
@@ -223,6 +229,10 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
     private val sharedPrefs by lazy {
         getApplication<Application>()
             .getSharedPreferences("terminal_prefs", android.content.Context.MODE_PRIVATE)
+    }
+    private val settingsPrefs by lazy {
+        getApplication<Application>()
+            .getSharedPreferences(SettingsViewModel.PREFS_NAME, Context.MODE_PRIVATE)
     }
 
     private val _showExitVmDialog = MutableStateFlow(false)
@@ -291,6 +301,11 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
             }
         } else if (intent.action == MainActivity.ACTION_PROMPT_GLOBAL_PORT_FORWARDING) {
             _showGlobalForwardingDialog.value = true
+        } else if (intent.action == MainActivity.ACTION_PROMPT_URL_FORWARDING) {
+            val prompted = VmUriHandler.getInstance(getApplication()).urlForwarderPrompted.value
+            if (!prompted) {
+                _showUrlForwardingOnboardingDialog.value = true
+            }
         }
 
         val approvedCmd = intent.getStringExtra(TerminalIntentActivity.EXTRA_APPROVED_COMMAND)
@@ -309,15 +324,14 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
     }
 
     fun enableGlobalAutoForwarding() {
-        val sharedPref =
-            getApplication<Application>()
-                .getSharedPreferences(
-                    SettingsViewModel.PREFS_NAME,
-                    android.content.Context.MODE_PRIVATE,
-                )
-        sharedPref.edit().putBoolean(SettingsViewModel.KEY_AUTO_FORWARD_ALL_PORTS, true).apply()
+        settingsPrefs.edit().putBoolean(SettingsViewModel.KEY_AUTO_FORWARD_ALL_PORTS, true).apply()
         _showGlobalForwardingDialog.value = false
         openSettings(SettingsDestination.Security)
+    }
+
+    fun setUrlForwardingPreference(enabled: Boolean) {
+        VmUriHandler.getInstance(getApplication()).setUrlForwardingPreference(enabled)
+        _showUrlForwardingOnboardingDialog.value = false
     }
 
     fun openSettings(destination: SettingsDestination) {

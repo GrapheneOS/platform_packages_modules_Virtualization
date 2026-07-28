@@ -29,8 +29,9 @@ class ShortcutManager(context: Context) {
     private val _entries = MutableStateFlow<List<ShortcutEntry>>(emptyList())
     val entries: StateFlow<List<ShortcutEntry>> = _entries.asStateFlow()
 
-    private val prefListener =
-        SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> loadEntries() }
+    private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        loadEntries()
+    }
 
     init {
         loadEntries()

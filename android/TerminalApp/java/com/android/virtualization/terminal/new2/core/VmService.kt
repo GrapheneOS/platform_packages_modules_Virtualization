@@ -64,12 +64,11 @@ class VmService : LifecycleService() {
             }
         }
 
-    private val sharedPrefListener =
-        SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == SettingsViewModel.KEY_KEEP_AWAKE) {
-                updateWakeLockState()
-            }
+    private val sharedPrefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == SettingsViewModel.KEY_KEEP_AWAKE) {
+            updateWakeLockState()
         }
+    }
 
     override fun onBind(intent: Intent): IBinder? {
         super.onBind(intent)
@@ -138,14 +137,13 @@ class VmService : LifecycleService() {
             wakeLock?.acquire(timeoutMillis)
         }
         wakeLockTimeoutJob?.cancel()
-        wakeLockTimeoutJob =
-            lifecycleScope.launch {
-                delay(timeoutMillis)
-                // When timeout occurs, reset the setting to Off
-                val sharedPref =
-                    getSharedPreferences(SettingsViewModel.PREFS_NAME, Context.MODE_PRIVATE)
-                sharedPref.edit().putInt(SettingsViewModel.KEY_KEEP_AWAKE, 0).apply()
-            }
+        wakeLockTimeoutJob = lifecycleScope.launch {
+            delay(timeoutMillis)
+            // When timeout occurs, reset the setting to Off
+            val sharedPref =
+                getSharedPreferences(SettingsViewModel.PREFS_NAME, Context.MODE_PRIVATE)
+            sharedPref.edit().putInt(SettingsViewModel.KEY_KEEP_AWAKE, 0).apply()
+        }
     }
 
     private fun releaseWakeLock() {

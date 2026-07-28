@@ -463,9 +463,11 @@ object VmController {
                 vm.setCallback(vmExecutor, callback)
                 vm.run()
                 Log.i(TAG, "VM is running (CID: ${vm.cid})")
-                repositoryScope.launch(Dispatchers.IO) {
-                    attachAllUsbDevices(vm)
-                    registerUsbHotplugReceiver(vm)
+                if (Flags.terminalUsbSupport()) {
+                    repositoryScope.launch(Dispatchers.IO) {
+                        attachAllUsbDevices(vm)
+                        registerUsbHotplugReceiver(vm)
+                    }
                 }
 
                 if (canUseTtydOverVsock()) {
@@ -493,18 +495,15 @@ object VmController {
 
                 if (_vmState.value !is VmState.Running) {
                     if (context.resources.getBoolean(R.bool.soong_generated_cidata)) {
-                        discoveryTimeoutJob =
-                            repositoryScope.launch {
-                                delay(TimeUnit.SECONDS.toMillis(timeoutSec.toLong()))
-                                if (_vmState.value == VmState.Starting) {
-                                    _vmState.value =
-                                        VmState.Error(
-                                            RuntimeException(
-                                                "Timed out waiting for terminal service"
-                                            )
-                                        )
-                                }
+                        discoveryTimeoutJob = repositoryScope.launch {
+                            delay(TimeUnit.SECONDS.toMillis(timeoutSec.toLong()))
+                            if (_vmState.value == VmState.Starting) {
+                                _vmState.value =
+                                    VmState.Error(
+                                        RuntimeException("Timed out waiting for terminal service")
+                                    )
                             }
+                        }
                     } else {
                         startTtydDiscovery(vm, timeoutSec.toLong())
                     }
@@ -620,30 +619,29 @@ object VmController {
 
         nsdManager.registerServiceInfoCallback(queryInfo, executor, callback)
 
-        discoveryTimeoutJob =
-            repositoryScope.launch {
-                try {
-                    delay(TimeUnit.SECONDS.toMillis(timeoutSecs))
-                    if (!isDiscovered) {
-                        if (_vmState.value !is VmState.Running) {
-                            _vmState.value =
-                                VmState.Error(
-                                    RuntimeException("Timed out waiting for terminal service")
-                                )
-                        }
+        discoveryTimeoutJob = repositoryScope.launch {
+            try {
+                delay(TimeUnit.SECONDS.toMillis(timeoutSecs))
+                if (!isDiscovered) {
+                    if (_vmState.value !is VmState.Running) {
+                        _vmState.value =
+                            VmState.Error(
+                                RuntimeException("Timed out waiting for terminal service")
+                            )
                     }
-                } finally {
-                    // Ensures NsdManager callback is reliably unregistered even if this coroutine
-                    // is cancelled mid-execution upon early VM teardown or successful connection.
-                    withContext(NonCancellable) {
-                        try {
-                            nsdManager.unregisterServiceInfoCallback(callback)
-                        } catch (e: IllegalArgumentException) {
-                            // Ignore if already unregistered
-                        }
+                }
+            } finally {
+                // Ensures NsdManager callback is reliably unregistered even if this coroutine
+                // is cancelled mid-execution upon early VM teardown or successful connection.
+                withContext(NonCancellable) {
+                    try {
+                        nsdManager.unregisterServiceInfoCallback(callback)
+                    } catch (e: IllegalArgumentException) {
+                        // Ignore if already unregistered
                     }
                 }
             }
+        }
     }
 
     private fun canUseTtydOverVsock(): Boolean {
@@ -753,6 +751,7 @@ object VmController {
     private const val ACTION_USB_PERMISSION = "com.android.virtualization.terminal.USB_PERMISSION"
 
     private fun attachAllUsbDevices(vm: VirtualMachine) {
+        if (!Flags.terminalUsbSupport()) return
         val usbManager = context.getSystemService(Context.USB_SERVICE) as? UsbManager ?: return
         val deviceList = usbManager.deviceList
         Log.i(TAG, "Scanning for USB devices... Found ${deviceList.size} devices")
@@ -845,6 +844,7 @@ object VmController {
     private var usbHotplugReceiver: BroadcastReceiver? = null
 
     private fun registerUsbHotplugReceiver(vm: VirtualMachine) {
+        if (!Flags.terminalUsbSupport()) return
         repositoryScope.launch(Dispatchers.Main) {
             val usbManager =
                 context.getSystemService(Context.USB_SERVICE) as? UsbManager ?: return@launch

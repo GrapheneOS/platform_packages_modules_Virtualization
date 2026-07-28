@@ -136,40 +136,39 @@ object Installer {
     private fun installInternal(isUpgrade: Boolean = false) {
         val intent = Intent(context, VmService::class.java)
         context.startForegroundService(intent)
-        installJob =
-            repositoryScope.launch {
-                NetworkMonitor(context).use { monitor ->
-                    val progressFlow = MutableStateFlow(0L)
-                    _installState.value =
-                        InstallState.Installing(
-                            progressFlow.asStateFlow(),
-                            monitor.isWifiConnected?.value ?: false,
-                        )
-                    if (isUpgrade) {
-                        try {
-                            installedImage.uninstallAndBackup()
-                        } catch (e: IOException) {
-                            _installState.value =
-                                InstallState.Error(e, InstallState.ErrorCause.UninstallFailed)
-                            return@launch
-                        }
-                    }
+        installJob = repositoryScope.launch {
+            NetworkMonitor(context).use { monitor ->
+                val progressFlow = MutableStateFlow(0L)
+                _installState.value =
+                    InstallState.Installing(
+                        progressFlow.asStateFlow(),
+                        monitor.isWifiConnected?.value ?: false,
+                    )
+                if (isUpgrade) {
                     try {
-                        downloadAndInstall(monitor, progressFlow)
-                        _installState.value = InstallState.Installed
+                        installedImage.uninstallAndBackup()
                     } catch (e: IOException) {
-                        val cause =
-                            if (e.message?.contains("No space left on device") == true) {
-                                InstallState.ErrorCause.InstallFailedNoSpace
-                            } else {
-                                InstallState.ErrorCause.InstallFailedUnknown
-                            }
-                        _installState.value = InstallState.Error(e, cause)
-                    } catch (e: CancellationException) {
-                        _installState.value = InstallState.NotInstalled
+                        _installState.value =
+                            InstallState.Error(e, InstallState.ErrorCause.UninstallFailed)
+                        return@launch
                     }
                 }
+                try {
+                    downloadAndInstall(monitor, progressFlow)
+                    _installState.value = InstallState.Installed
+                } catch (e: IOException) {
+                    val cause =
+                        if (e.message?.contains("No space left on device") == true) {
+                            InstallState.ErrorCause.InstallFailedNoSpace
+                        } else {
+                            InstallState.ErrorCause.InstallFailedUnknown
+                        }
+                    _installState.value = InstallState.Error(e, cause)
+                } catch (e: CancellationException) {
+                    _installState.value = InstallState.NotInstalled
+                }
             }
+        }
     }
 
     fun cancelInstall() {

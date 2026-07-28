@@ -61,12 +61,11 @@ class ThemeViewModel(application: Application) : AndroidViewModel(application) {
     private val _currentTheme = MutableStateFlow<TerminalTheme?>(null)
     val currentTheme: StateFlow<TerminalTheme?> = _currentTheme.asStateFlow()
 
-    private val sharedPrefListener =
-        SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-            _selectedDarkTheme.value = ThemeRepository.getSelectedDarkTheme()
-            _selectedLightTheme.value = ThemeRepository.getSelectedLightTheme()
-            updateCurrentTheme()
-        }
+    private val sharedPrefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        _selectedDarkTheme.value = ThemeRepository.getSelectedDarkTheme()
+        _selectedLightTheme.value = ThemeRepository.getSelectedLightTheme()
+        updateCurrentTheme()
+    }
 
     private val componentCallbacks =
         object : ComponentCallbacks {

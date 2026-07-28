@@ -102,10 +102,9 @@ fun PermissionChecker(viewModel: MainViewModel, snackbarHostState: SnackbarHostS
 
     LaunchedEffect(hasMandatoryPermissions) {
         if (!previousMandatory && hasMandatoryPermissions) {
-            val missingPermissions =
-                PERMISSIONS.filter {
-                    context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
-                }
+            val missingPermissions = PERMISSIONS.filter {
+                context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+            }
             showMissingPermissionsSnackbar(missingPermissions)
         }
         previousMandatory = hasMandatoryPermissions
@@ -142,10 +141,9 @@ fun PermissionChecker(viewModel: MainViewModel, snackbarHostState: SnackbarHostS
     }
 
     if (showPermissionRationale) {
-        val missingPermissions =
-            PERMISSIONS.filter {
-                context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
-            }
+        val missingPermissions = PERMISSIONS.filter {
+            context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+        }
         val permissionLabels = missingPermissions.map { getPermissionLabel(it) }.joinToString(", ")
 
         AlertDialog(

@@ -66,8 +66,9 @@ class GuestAgentController(
     private val controllerJob = SupervisorJob(scope.coroutineContext[Job])
     private val controllerScope = CoroutineScope(scope.coroutineContext + controllerJob)
 
-    private val controlExecutor =
-        Executors.newSingleThreadExecutor { r -> Thread(r, "GuestAgentController-thread") }
+    private val controlExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "GuestAgentController-thread")
+    }
     private val controlDispatcher = controlExecutor.asCoroutineDispatcher()
 
     private var debianService: DebianServiceBase? = null
