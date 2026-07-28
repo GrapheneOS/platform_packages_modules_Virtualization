@@ -463,9 +463,11 @@ object VmController {
                 vm.setCallback(vmExecutor, callback)
                 vm.run()
                 Log.i(TAG, "VM is running (CID: ${vm.cid})")
-                repositoryScope.launch(Dispatchers.IO) {
-                    attachAllUsbDevices(vm)
-                    registerUsbHotplugReceiver(vm)
+                if (Flags.terminalUsbSupport()) {
+                    repositoryScope.launch(Dispatchers.IO) {
+                        attachAllUsbDevices(vm)
+                        registerUsbHotplugReceiver(vm)
+                    }
                 }
 
                 if (canUseTtydOverVsock()) {
@@ -749,6 +751,7 @@ object VmController {
     private const val ACTION_USB_PERMISSION = "com.android.virtualization.terminal.USB_PERMISSION"
 
     private fun attachAllUsbDevices(vm: VirtualMachine) {
+        if (!Flags.terminalUsbSupport()) return
         val usbManager = context.getSystemService(Context.USB_SERVICE) as? UsbManager ?: return
         val deviceList = usbManager.deviceList
         Log.i(TAG, "Scanning for USB devices... Found ${deviceList.size} devices")
@@ -841,6 +844,7 @@ object VmController {
     private var usbHotplugReceiver: BroadcastReceiver? = null
 
     private fun registerUsbHotplugReceiver(vm: VirtualMachine) {
+        if (!Flags.terminalUsbSupport()) return
         repositoryScope.launch(Dispatchers.Main) {
             val usbManager =
                 context.getSystemService(Context.USB_SERVICE) as? UsbManager ?: return@launch
