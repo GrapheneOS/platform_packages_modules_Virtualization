@@ -376,18 +376,18 @@ fun Modifier.repeatingClickable(
                     currentInitialPressListener()
                     currentReleaseListener()
                 } else {
-                    val job =
-                        scope.launch {
-                            currentInitialPressListener()
-                            val remainingDelay =
-                                (initialDelay - (System.currentTimeMillis() - downTime))
-                                    .coerceAtLeast(0L)
-                            delay(remainingDelay)
-                            while (enabled) {
-                                currentRepeatPressListener()
-                                delay(repeatDelay)
-                            }
+                    val job = scope.launch {
+                        currentInitialPressListener()
+                        val remainingDelay =
+                            (initialDelay - (System.currentTimeMillis() - downTime)).coerceAtLeast(
+                                0L
+                            )
+                        delay(remainingDelay)
+                        while (enabled) {
+                            currentRepeatPressListener()
+                            delay(repeatDelay)
                         }
+                    }
                     waitForUpOrCancellation()
                     job.cancel()
                     scope.launch {

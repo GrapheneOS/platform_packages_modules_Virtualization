@@ -111,10 +111,9 @@ fun ThemingPage(
             }
             currentContext as? Activity
         }
-    val mainViewModel: MainViewModel? =
-        activity?.let {
-            viewModel(viewModelStoreOwner = it as androidx.lifecycle.ViewModelStoreOwner)
-        }
+    val mainViewModel: MainViewModel? = activity?.let {
+        viewModel(viewModelStoreOwner = it as androidx.lifecycle.ViewModelStoreOwner)
+    }
 
     var showDarkDialog by rememberSaveable { mutableStateOf(false) }
     var showLightDialog by rememberSaveable { mutableStateOf(false) }

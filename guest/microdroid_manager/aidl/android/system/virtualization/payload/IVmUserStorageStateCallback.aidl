@@ -27,4 +27,3 @@ interface IVmUserStorageStateCallback {
      */
     oneway void onUserStorageStateChanged(long userId, UserStorageState state);
 }
-

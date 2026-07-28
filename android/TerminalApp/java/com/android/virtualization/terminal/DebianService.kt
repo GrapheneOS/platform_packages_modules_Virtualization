@@ -152,8 +152,9 @@ internal class DebianService(
 
     inner private class VmActivePortsListener : IVmActivePortListener.Stub() {
         override fun reportActivePorts(ports: List<IVmActivePortListener.ActivePort>) {
-            val portsList: List<com.android.virtualization.terminal.ActivePort> =
-                ports.map { com.android.virtualization.terminal.ActivePort(it.port, it.comm) }
+            val portsList: List<com.android.virtualization.terminal.ActivePort> = ports.map {
+                com.android.virtualization.terminal.ActivePort(it.port, it.comm)
+            }
             portsStateManager.updateActivePorts(portsList)
         }
     }

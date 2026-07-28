@@ -107,42 +107,40 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val _errorEvent = MutableSharedFlow<String>()
     val errorEvent: SharedFlow<String> = _errorEvent.asSharedFlow()
 
-    private val sharedPrefListener =
-        SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            when (key) {
-                KEY_MEMORY_MIB -> {
-                    _currentMemoryMb.value =
-                        sharedPref.getInt(KEY_MEMORY_MIB, calculateDefaultMemoryMiB(application))
-                }
-                KEY_DISPLAY_RESOLUTION -> {
-                    _displayResolution.value =
-                        sharedPref.getString(KEY_DISPLAY_RESOLUTION, defaultResolution)!!
-                }
-                KEY_KEEP_AWAKE -> {
-                    _keepAwakeMinutes.value = sharedPref.getInt(KEY_KEEP_AWAKE, 0)
-                }
-                KEY_CONSOLE_TYPE -> {
-                    _consoleType.value =
-                        sharedPref.getString(KEY_CONSOLE_TYPE, DEFAULT_CONSOLE_TYPE)!!
-                }
-                KEY_FONT_SIZE -> {
-                    _fontSize.value = sharedPref.getInt(KEY_FONT_SIZE, DEFAULT_FONT_SIZE)
-                }
-                KEY_IS_MANUAL_ZOOM -> {
-                    _isManualZoom.value = sharedPref.getBoolean(KEY_IS_MANUAL_ZOOM, false)
-                }
-                KEY_AUTO_FORWARD_ALL_PORTS -> {
-                    _autoForwardAllPorts.value =
-                        sharedPref.getBoolean(KEY_AUTO_FORWARD_ALL_PORTS, false)
-                }
-                KEY_WAYLAND_BRIDGE -> {
-                    _waylandBridgeEnabled.value = sharedPref.getBoolean(KEY_WAYLAND_BRIDGE, false)
-                }
-                KEY_FONT_FAMILY -> {
-                    _fontFamily.value = sharedPref.getString(KEY_FONT_FAMILY, DEFAULT_FONT_FAMILY)!!
-                }
+    private val sharedPrefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        when (key) {
+            KEY_MEMORY_MIB -> {
+                _currentMemoryMb.value =
+                    sharedPref.getInt(KEY_MEMORY_MIB, calculateDefaultMemoryMiB(application))
+            }
+            KEY_DISPLAY_RESOLUTION -> {
+                _displayResolution.value =
+                    sharedPref.getString(KEY_DISPLAY_RESOLUTION, defaultResolution)!!
+            }
+            KEY_KEEP_AWAKE -> {
+                _keepAwakeMinutes.value = sharedPref.getInt(KEY_KEEP_AWAKE, 0)
+            }
+            KEY_CONSOLE_TYPE -> {
+                _consoleType.value = sharedPref.getString(KEY_CONSOLE_TYPE, DEFAULT_CONSOLE_TYPE)!!
+            }
+            KEY_FONT_SIZE -> {
+                _fontSize.value = sharedPref.getInt(KEY_FONT_SIZE, DEFAULT_FONT_SIZE)
+            }
+            KEY_IS_MANUAL_ZOOM -> {
+                _isManualZoom.value = sharedPref.getBoolean(KEY_IS_MANUAL_ZOOM, false)
+            }
+            KEY_AUTO_FORWARD_ALL_PORTS -> {
+                _autoForwardAllPorts.value =
+                    sharedPref.getBoolean(KEY_AUTO_FORWARD_ALL_PORTS, false)
+            }
+            KEY_WAYLAND_BRIDGE -> {
+                _waylandBridgeEnabled.value = sharedPref.getBoolean(KEY_WAYLAND_BRIDGE, false)
+            }
+            KEY_FONT_FAMILY -> {
+                _fontFamily.value = sharedPref.getString(KEY_FONT_FAMILY, DEFAULT_FONT_FAMILY)!!
             }
         }
+    }
 
     init {
         sharedPref.registerOnSharedPreferenceChangeListener(sharedPrefListener)
