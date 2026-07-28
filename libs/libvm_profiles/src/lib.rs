@@ -74,7 +74,7 @@ pub fn get_vm_profiles_paths() -> Vec<&'static Path> {
 }
 
 /// Represents a set of physical CPUs.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub struct CpuSet(Vec<usize>);
 
 impl CpuSet {
@@ -105,7 +105,7 @@ impl CpuSet {
 }
 
 /// Configures physical CPUs each vCPU can run on.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub struct VCpuAffinityConfig {
     /// Configures cpu set for each of the vCPU. Keys of the map are numbers of vCPUs.
     /// If vCPU is omitted, then it will be scheduled on any available physical CPU.
@@ -154,6 +154,12 @@ impl VCpuTopologyConfig {
     }
 }
 
+impl Default for VCpuTopologyConfig {
+    fn default() -> VCpuTopologyConfig {
+        VCpuTopologyConfig { num_cpus: 1, vcpu_affinity: None }
+    }
+}
+
 /// Represent a CPU topology of a scheduling part of a VM profile.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum CpuTopology {
@@ -164,8 +170,14 @@ pub enum CpuTopology {
     MatchHost,
 }
 
+impl Default for CpuTopology {
+    fn default() -> CpuTopology {
+        CpuTopology::VCpuTopology(Default::default())
+    }
+}
+
 /// Represent a scheduling part of a VM profile.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub struct VmSchedProfile {
     /// CPU topology of this VM profile.
     pub cpu_topology: CpuTopology,
@@ -221,7 +233,7 @@ impl VmSchedProfile {
 }
 
 /// Represents a VM profile.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub struct VmProfile {
     /// Name of this VM profile.
     pub name: String,
@@ -291,6 +303,7 @@ impl VmProfiles {
 }
 
 #[cfg(test)]
+#[allow(clippy::needless_update)]
 mod tests {
     use super::*;
     use nix::sched::{CpuSet as NixCpuSet, sched_setaffinity};
@@ -433,23 +446,40 @@ mod tests {
                     cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
                         num_cpus: 3,
                         vcpu_affinity: None,
+                        ..Default::default()
                     }),
                     use_virtfreq: false,
+                    ..Default::default()
                 },
             },
             VmProfile {
                 name: "overridden".to_string(),
-                sched: VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true },
+                sched: VmSchedProfile {
+                    cpu_topology: CpuTopology::MatchHost,
+                    use_virtfreq: true,
+                    ..Default::default()
+                },
+                ..Default::default()
             },
         ])?;
         let vm_profiles2 = write_vm_profiles(vec![
             VmProfile {
                 name: "overridden".to_string(),
-                sched: VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: false },
+                sched: VmSchedProfile {
+                    cpu_topology: CpuTopology::MatchHost,
+                    use_virtfreq: false,
+                    ..Default::default()
+                },
+                ..Default::default()
             },
             VmProfile {
                 name: "second".to_string(),
-                sched: VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true },
+                sched: VmSchedProfile {
+                    cpu_topology: CpuTopology::MatchHost,
+                    use_virtfreq: true,
+                    ..Default::default()
+                },
+                ..Default::default()
             },
         ])?;
 
@@ -462,8 +492,10 @@ mod tests {
                         (0, CpuSet(vec![0])),
                         (1, CpuSet(vec![1])),
                     ])),
+                    ..Default::default()
                 }),
                 use_virtfreq: false,
+                ..Default::default()
             },
         }])?;
 
@@ -482,9 +514,11 @@ mod tests {
                     sched: VmSchedProfile {
                         cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
                             num_cpus: 3,
-                            vcpu_affinity: None
+                            vcpu_affinity: None,
+                            ..Default::default()
                         }),
                         use_virtfreq: false,
+                        ..Default::default()
                     },
                 },
                 VmProfile {
@@ -492,14 +526,18 @@ mod tests {
                     sched: VmSchedProfile {
                         cpu_topology: CpuTopology::MatchHost,
                         use_virtfreq: false,
+                        ..Default::default()
                     },
+                    ..Default::default()
                 },
                 VmProfile {
                     name: "second".to_string(),
                     sched: VmSchedProfile {
                         cpu_topology: CpuTopology::MatchHost,
                         use_virtfreq: true,
+                        ..Default::default()
                     },
+                    ..Default::default()
                 },
                 VmProfile {
                     name: "per_vcpu_affinity".to_string(),
@@ -509,9 +547,11 @@ mod tests {
                             vcpu_affinity: Some(VCpuAffinityConfig::from([
                                 (0, CpuSet(vec![0])),
                                 (1, CpuSet(vec![1])),
-                            ]))
+                            ])),
+                            ..Default::default()
                         }),
                         use_virtfreq: false,
+                        ..Default::default()
                     },
                 },
             ])
@@ -524,7 +564,12 @@ mod tests {
         let vm_profiles = VmProfiles(vec![
             VmProfile {
                 name: "foo".to_string(),
-                sched: VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true },
+                sched: VmSchedProfile {
+                    cpu_topology: CpuTopology::MatchHost,
+                    use_virtfreq: true,
+                    ..Default::default()
+                },
+                ..Default::default()
             },
             VmProfile {
                 name: "bar".to_string(),
@@ -532,8 +577,10 @@ mod tests {
                     cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
                         num_cpus: 5,
                         vcpu_affinity: None,
+                        ..Default::default()
                     }),
                     use_virtfreq: false,
+                    ..Default::default()
                 },
             },
         ]);
@@ -545,9 +592,11 @@ mod tests {
                 sched: VmSchedProfile {
                     cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
                         num_cpus: 5,
-                        vcpu_affinity: None
+                        vcpu_affinity: None,
+                        ..Default::default()
                     }),
                     use_virtfreq: false,
+                    ..Default::default()
                 },
             }
         );
@@ -556,7 +605,12 @@ mod tests {
             *vm_profiles.get("foo").unwrap(),
             VmProfile {
                 name: "foo".to_string(),
-                sched: VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true },
+                sched: VmSchedProfile {
+                    cpu_topology: CpuTopology::MatchHost,
+                    use_virtfreq: true,
+                    ..Default::default()
+                },
+                ..Default::default()
             }
         );
     }
@@ -602,16 +656,21 @@ mod tests {
             cpu_set.unset(i)?;
         }
         sched_setaffinity(getpid(), &cpu_set)?;
-        let sched_config =
-            VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true };
+        let sched_config = VmSchedProfile {
+            cpu_topology: CpuTopology::MatchHost,
+            use_virtfreq: true,
+            ..Default::default()
+        };
         assert_eq!(
             sched_config.compute_actual_sched_profile()?,
             VmSchedProfile {
                 cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
                     num_cpus: cpu_count,
-                    vcpu_affinity: None
+                    vcpu_affinity: None,
+                    ..Default::default()
                 }),
-                use_virtfreq: false
+                use_virtfreq: false,
+                ..Default::default()
             }
         );
         Ok(())
@@ -623,8 +682,10 @@ mod tests {
             cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
                 num_cpus: 5,
                 vcpu_affinity: None,
+                ..Default::default()
             }),
             use_virtfreq: false,
+            ..Default::default()
         };
         assert_eq!(5, sched_config.get_num_vcpus()?);
         Ok(())
@@ -632,8 +693,11 @@ mod tests {
 
     #[test]
     fn test_get_num_vcpus_cpu_topology_match_host() -> Result<()> {
-        let sched_config =
-            VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: false };
+        let sched_config = VmSchedProfile {
+            cpu_topology: CpuTopology::MatchHost,
+            use_virtfreq: false,
+            ..Default::default()
+        };
         assert_eq!(get_num_cpus()?, sched_config.get_num_vcpus()?);
         Ok(())
     }
@@ -664,6 +728,26 @@ mod tests {
         Ok(())
     }
 
+    // Ensure that default vm_profile is backwards compatible. If you are adding new field, the make
+    // sure they have a reasonable default value. If you are changing one of the existing fields,
+    // then you are most likely doing something wrong...
+    #[test]
+    fn test_default_profile() {
+        assert_eq!(
+            VmProfile::default(),
+            VmProfile {
+                name: "".to_string(),
+                sched: VmSchedProfile {
+                    cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
+                        num_cpus: 1,
+                        vcpu_affinity: None,
+                    }),
+                    use_virtfreq: false,
+                }
+            }
+        );
+    }
+
     /// This test ensures that changes to the vm_profiles.json schema are implemented in a backwards
     /// compatible way.
     #[test]
@@ -678,6 +762,7 @@ mod tests {
         let vm_profiles = VmProfiles::build_profiles(
             golden_profiles_paths.iter().map(|p| p.as_path()).collect::<Vec<&Path>>(),
         )?;
+
         assert_eq!(
             vm_profiles.0,
             vec![
@@ -686,24 +771,31 @@ mod tests {
                     sched: VmSchedProfile {
                         cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
                             num_cpus: 7,
-                            vcpu_affinity: None
+                            vcpu_affinity: None,
+                            ..Default::default()
                         }),
                         use_virtfreq: false,
+                        ..Default::default()
                     },
+                    ..Default::default()
                 },
                 VmProfile {
                     name: "V1_MatchHost".to_string(),
                     sched: VmSchedProfile {
                         cpu_topology: CpuTopology::MatchHost,
                         use_virtfreq: false,
+                        ..Default::default()
                     },
+                    ..Default::default()
                 },
                 VmProfile {
                     name: "V1_VirtFreq".to_string(),
                     sched: VmSchedProfile {
                         cpu_topology: CpuTopology::MatchHost,
                         use_virtfreq: true,
+                        ..Default::default()
                     },
+                    ..Default::default()
                 },
                 VmProfile {
                     name: "V1_vcpu_affinity".to_string(),
@@ -716,9 +808,12 @@ mod tests {
                                 (3, CpuSet::from([0, 1, 2, 3])),
                                 (4, CpuSet::from([3, 4]))
                             ])),
+                            ..Default::default()
                         }),
                         use_virtfreq: false,
+                        ..Default::default()
                     },
+                    ..Default::default()
                 }
             ]
         );
