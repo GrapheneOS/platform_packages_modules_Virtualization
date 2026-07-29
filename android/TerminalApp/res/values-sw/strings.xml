@@ -231,7 +231,8 @@
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"Faili hazipatikani kwa sasa"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"Folda za pamoja"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"Hakuna folda zinazoweza kufikiwa na Mashine Pepe ya wageni."</string>
-    <string name="settings_shared_folders_btn_add" msgid="4724804571183779268">"Tuma folda"</string>
+    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
+    <skip />
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"Acha kutuma"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"Folda zilizowekwa hapa zitaonekana kwenye /mnt/shared katika Mashine Pepe ya wageni."</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"Imeshindwa kutuma kwa <xliff:g id="PATH">%1$s</xliff:g>: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -249,4 +250,8 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"Onyo"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"Nakili amri"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Hatua hii pia itaanzisha mchakato wa kuweka picha ya kituo."</string>
+    <!-- no translation found for security_blocked_title (440894692816242342) -->
+    <skip />
+    <!-- no translation found for security_blocked_message (8865764636528856862) -->
+    <skip />
 </resources>

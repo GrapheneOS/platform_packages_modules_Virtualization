@@ -231,7 +231,8 @@
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"A fájlok jelenleg nem állnak rendelkezésre"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"Megosztott mappák"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"Nincs megosztva mappa a vendég virtuális géppel."</string>
-    <string name="settings_shared_folders_btn_add" msgid="4724804571183779268">"Mappa megosztása"</string>
+    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
+    <skip />
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"Megosztás leállítása"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"Az itt hozzáadott mappák a vendég /mnt/shared könyvtárában lesznek láthatók."</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"Nem sikerült a(z) <xliff:g id="PATH">%1$s</xliff:g> megosztása: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -249,4 +250,8 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"Figyelmeztetés"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"Parancs másolása"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Ezzel a terminálrendszerkép telepítése is elindul."</string>
+    <!-- no translation found for security_blocked_title (440894692816242342) -->
+    <skip />
+    <!-- no translation found for security_blocked_message (8865764636528856862) -->
+    <skip />
 </resources>

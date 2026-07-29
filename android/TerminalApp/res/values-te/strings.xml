@@ -231,7 +231,8 @@
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"ఫైల్స్ ప్రస్తుతం అందుబాటులో లేవు"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"షేర్ చేసిన ఫోల్డర్‌లు"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"గెస్ట్ VMకు ఫోల్డర్‌లు ఏవీ షేర్ చేయలేదు."</string>
-    <string name="settings_shared_folders_btn_add" msgid="4724804571183779268">"ఫోల్డర్‌ను షేర్ చేయండి"</string>
+    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
+    <skip />
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"షేరింగ్ ఆపివేయండి"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"ఇక్కడ జోడించిన ఫోల్డర్‌లు గెస్ట్‌లో /mnt/sharedలో కనిపిస్తాయి."</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"<xliff:g id="PATH">%1$s</xliff:g>‌ను షేర్ చేయడం విఫలమైంది: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -249,4 +250,8 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"హెచ్చరిక"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"కమాండ్‌ను కాపీ చేయండి"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"ఇది టెర్మినల్ ఇమేజ్ ఇన్‌స్టాలేషన్‌ను కూడా ట్రిగ్గర్ చేస్తుంది."</string>
+    <!-- no translation found for security_blocked_title (440894692816242342) -->
+    <skip />
+    <!-- no translation found for security_blocked_message (8865764636528856862) -->
+    <skip />
 </resources>

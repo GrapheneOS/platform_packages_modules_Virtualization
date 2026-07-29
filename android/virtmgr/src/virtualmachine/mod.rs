@@ -988,6 +988,8 @@ pub(crate) fn check_memory_share_supported() -> binder::Result<()> {
     }
 }
 
+// The ..Default::default() is added to simplify future updates to the vm_profiles schema.
+#[allow(clippy::needless_update)]
 fn from_aidl_cpu_options(cpu_options: &I::CpuOptions) -> VmSchedProfile {
     match cpu_options.cpuTopology {
         I::CpuTopology::MatchHost(_) => VmSchedProfile {
@@ -995,13 +997,16 @@ fn from_aidl_cpu_options(cpu_options: &I::CpuOptions) -> VmSchedProfile {
             // Currently CpuTopology::MatchHost implies virtcpufreq feature.
             // TODO(ioffe): this should be specified in the aidl as well.
             use_virtfreq: true,
+            ..Default::default()
         },
         I::CpuTopology::CpuCount(count) => VmSchedProfile {
             cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
                 num_cpus: count.try_into().unwrap(),
                 vcpu_affinity: None,
+                ..Default::default()
             }),
             use_virtfreq: false,
+            ..Default::default()
         },
     }
 }

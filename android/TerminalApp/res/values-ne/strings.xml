@@ -231,7 +231,8 @@
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"फाइलहरू हाल उपलब्ध छैनन्"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"साझा फोल्डरहरू"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"गेस्ट VM सँग कुनै पनि फोल्डर सेयर गरिएको छैन।"</string>
-    <string name="settings_shared_folders_btn_add" msgid="4724804571183779268">"फोल्डर सेयर गर्नुहोस्"</string>
+    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
+    <skip />
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"सेयर गर्न छाड्नुहोस्"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"यहाँ हालिएका फोल्डरहरू गेस्टमा /mnt/shared मा देखिने छन्।"</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"<xliff:g id="PATH">%1$s</xliff:g> सेयर गर्न सकिएन: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -249,4 +250,8 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"चेतावनी"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"कमान्ड कपी गर्नुहोस्"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"यसले टर्मिनलको फोटो इन्स्टल गर्ने प्रक्रिया पनि सुरु गर्ने छ।"</string>
+    <!-- no translation found for security_blocked_title (440894692816242342) -->
+    <skip />
+    <!-- no translation found for security_blocked_message (8865764636528856862) -->
+    <skip />
 </resources>

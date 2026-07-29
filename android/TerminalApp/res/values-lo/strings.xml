@@ -231,7 +231,8 @@
     <string name="guest_documents_unavailable" msgid="4010049223287701145">"ໄຟລ໌ບໍ່ພ້ອມນຳໃຊ້ໃນຕອນນີ້"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"ໂຟນເດີທີ່ແບ່ງປັນ"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"ບໍ່ມີໂຟນເດີທີ່ແບ່ງປັນກັບ VM ຂອງແຂກ."</string>
-    <string name="settings_shared_folders_btn_add" msgid="4724804571183779268">"ແບ່ງປັນໂຟນເດີ"</string>
+    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
+    <skip />
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"ຢຸດການແບ່ງປັນ"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"ໂຟນເດີທີ່ເພີ່ມຢູ່ບ່ອນນີ້ຈະສະແດງພາຍໃນ /mnt/shared ຢູ່ເຄື່ອງຂອງແຂກ."</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"ແບ່ງປັນ <xliff:g id="PATH">%1$s</xliff:g> ບໍ່ສຳເລັດ: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -249,4 +250,8 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"ຄຳເຕືອນ"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"ສຳເນົາຄຳສັ່ງ"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"ການດຳເນີນການນີ້ຈະກະຕຸ້ນການຕິດຕັ້ງຮູບພາບເທີມິນອນນຳ."</string>
+    <!-- no translation found for security_blocked_title (440894692816242342) -->
+    <skip />
+    <!-- no translation found for security_blocked_message (8865764636528856862) -->
+    <skip />
 </resources>
