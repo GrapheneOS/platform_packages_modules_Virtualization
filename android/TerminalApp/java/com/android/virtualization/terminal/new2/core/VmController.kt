@@ -370,6 +370,13 @@ object VmController {
                             customImageConfigBuilder.addParam("wayland_bridge=true")
                         }
                     }
+                    if (Flags.vhostUserNetwork()) {
+                        val userspaceNetworkEnabled =
+                            sharedPref.getBoolean(SettingsViewModel.KEY_USERSPACE_NETWORK, false)
+                        if (userspaceNetworkEnabled) {
+                            customImageConfigBuilder.addParam("vhost_user_network=true")
+                        }
+                    }
                     // Convert rootfs disk into a sparse file for storage ballooning.
                     withContext(Dispatchers.IO) { truncateDiskIfNecessary(image) }
 

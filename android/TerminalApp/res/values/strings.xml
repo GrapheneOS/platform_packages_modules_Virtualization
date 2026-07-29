@@ -224,6 +224,10 @@
     <!-- Disclaimer message for enabling virtio-console [CHAR LIMIT=none] -->
     <string name="settings_console_type_disclaimer_message">Enabling virtio-console connects directly to the VM console. Multiple tabs and automatic login will be disabled. You will need to log in manually (default username/password: droid / droid). Changes will take effect the next time you start the Terminal app.</string>
 
+    <!-- Userspace Network (experimental) toggle Settings [CHAR LIMIT=none] -->
+    <string name="settings_userspace_network_title">VPN-compatible network (experimental)</string>
+    <string name="settings_userspace_network_summary">Enables VPN support for the VM and fixes connection problems on certain mobile networks.</string>
+
     <!-- Settings menu title for display resolution [CHAR LIMIT=none] -->
     <string name="settings_display_resolution_title">Display resolution</string>
     <!-- Option for full resolution [CHAR LIMIT=none] -->

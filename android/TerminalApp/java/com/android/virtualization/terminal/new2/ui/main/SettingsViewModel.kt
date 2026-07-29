@@ -97,6 +97,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         MutableStateFlow(sharedPref.getBoolean(KEY_WAYLAND_BRIDGE, false))
     val waylandBridgeEnabled: StateFlow<Boolean> = _waylandBridgeEnabled.asStateFlow()
 
+    private val _userspaceNetworkEnabled =
+        MutableStateFlow(sharedPref.getBoolean(KEY_USERSPACE_NETWORK, false))
+    val userspaceNetworkEnabled: StateFlow<Boolean> = _userspaceNetworkEnabled.asStateFlow()
+
     private val _fontFamily =
         MutableStateFlow(sharedPref.getString(KEY_FONT_FAMILY, DEFAULT_FONT_FAMILY)!!)
     val fontFamily: StateFlow<String> = _fontFamily.asStateFlow()
@@ -135,6 +139,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             }
             KEY_WAYLAND_BRIDGE -> {
                 _waylandBridgeEnabled.value = sharedPref.getBoolean(KEY_WAYLAND_BRIDGE, false)
+            }
+            KEY_USERSPACE_NETWORK -> {
+                _userspaceNetworkEnabled.value =
+                    sharedPref.getBoolean(KEY_USERSPACE_NETWORK, false)
             }
             KEY_FONT_FAMILY -> {
                 _fontFamily.value = sharedPref.getString(KEY_FONT_FAMILY, DEFAULT_FONT_FAMILY)!!
@@ -241,6 +249,14 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             sharedPref.edit().putBoolean(KEY_WAYLAND_BRIDGE, enabled).apply()
             _waylandBridgeEnabled.value = enabled
             Log.i("VmTerminalApp", "Setting showRebootDialog to true")
+            _showRebootDialog.value = true
+        }
+    }
+
+    fun setUserspaceNetworkEnabled(enabled: Boolean) {
+        if (enabled != _userspaceNetworkEnabled.value) {
+            sharedPref.edit().putBoolean(KEY_USERSPACE_NETWORK, enabled).apply()
+            _userspaceNetworkEnabled.value = enabled
             _showRebootDialog.value = true
         }
     }
@@ -461,6 +477,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         internal const val KEY_AUTO_FORWARD_URLS = VmUriHandler.KEY_AUTO_FORWARD_URLS
         internal const val KEY_URL_FORWARDER_PROMPTED = VmUriHandler.KEY_URL_FORWARDER_PROMPTED
         internal const val KEY_WAYLAND_BRIDGE = "wayland_bridge"
+        internal const val KEY_USERSPACE_NETWORK = "userspace_network"
         internal const val KEY_FONT_FAMILY = "font_family"
         const val MIN_MEMORY_MIB = 200
         const val DEFAULT_CONSOLE_TYPE = "ttyd"
