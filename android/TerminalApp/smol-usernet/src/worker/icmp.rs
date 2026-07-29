@@ -24,9 +24,9 @@ use tokio::sync::mpsc;
 use tokio::time::sleep;
 
 use crate::proxy_manager::ManageTask;
-use crate::worker::dgram::{
+use crate::worker::net::{
     DGRAM_CHANNEL_CAPACITY, DGRAM_MAX_PACKET_SIZE, DGRAM_TIMEOUT_SECS, DGRAM_WORKER_MAX_ITERATIONS,
-    DgramTask, DgramWorker, DgramWorkerTask, PacketPayload, WorkerExitGuard,
+    NetTask, NetWorker, NetWorkerTask, PacketPayload, WorkerExitGuard,
     create_nonblocking_dgram_socket, try_receive_any_dgram, try_receive_dgram_error_raw,
     try_receive_dgram_packet_raw,
 };
@@ -68,7 +68,7 @@ impl TryFrom<&[u8]> for IcmpWorker {
     }
 }
 
-impl DgramWorker for IcmpWorker {
+impl NetWorker for IcmpWorker {
     type Key = IcmpKey;
 
     fn key(&self) -> Self::Key {
@@ -78,7 +78,7 @@ impl DgramWorker for IcmpWorker {
     fn start(
         self,
         manage_task_tx: mpsc::UnboundedSender<ManageTask>,
-    ) -> Result<mpsc::Sender<DgramWorkerTask>> {
+    ) -> Result<mpsc::Sender<NetWorkerTask>> {
         let tokio_socket = create_nonblocking_dgram_socket(socket2::Protocol::ICMPV4)?;
 
         let (tx, mut rx) = mpsc::channel(DGRAM_CHANNEL_CAPACITY);
@@ -89,7 +89,7 @@ impl DgramWorker for IcmpWorker {
             let key_copy = this.key;
             let _guard = WorkerExitGuard::new(move || {
                 let _ = manage_task_tx_clone
-                    .send(ManageTask::Dgram(DgramTask::Exit { key: key_copy.into() }));
+                    .send(ManageTask::Net(NetTask::Exit { key: key_copy.into() }));
             });
             let mut buf = [0u8; DGRAM_MAX_PACKET_SIZE];
             let dst_sockaddr = SocketAddrV4::new(this.key.dst_ip, 0);
@@ -122,7 +122,7 @@ impl DgramWorker for IcmpWorker {
 impl IcmpWorker {
     async fn run_once(
         &mut self,
-        rx: &mut mpsc::Receiver<DgramWorkerTask>,
+        rx: &mut mpsc::Receiver<NetWorkerTask>,
         socket: &UdpSocket,
         manage_task_tx: &mpsc::UnboundedSender<ManageTask>,
         buf: &mut [u8; DGRAM_MAX_PACKET_SIZE],
@@ -131,7 +131,7 @@ impl IcmpWorker {
         tokio::select! {
             res = rx.recv() => {
                 match res {
-                    Some(DgramWorkerTask::SendOutbound { payload: p }) => {
+                    Some(NetWorkerTask::SendOutbound { payload: p }) => {
                         sleep_timer.as_mut().reset(tokio::time::Instant::now() + Duration::from_secs(DGRAM_TIMEOUT_SECS));
                         let _ = socket.set_ttl(p.hop_limit as u32);
                         if let Err(e) = socket.send(&p.data).await {
@@ -162,7 +162,7 @@ impl IcmpWorker {
                                     + Duration::from_secs(DGRAM_TIMEOUT_SECS),
                             );
                             manage_task_tx
-                                .send(ManageTask::Dgram(DgramTask::IcmpInbound {
+                                .send(ManageTask::Net(NetTask::IcmpInbound {
                                     src_ip: self.key.dst_ip,
                                     guest_ip: self.guest_ip,
                                     payload,
@@ -171,7 +171,7 @@ impl IcmpWorker {
                         }
                         Ok(Some(IcmpReceiveResult::ErrorPacket(src_ip, payload))) => {
                             manage_task_tx
-                                .send(ManageTask::Dgram(DgramTask::IcmpInbound {
+                                .send(ManageTask::Net(NetTask::IcmpInbound {
                                     src_ip,
                                     guest_ip: self.guest_ip,
                                     payload,
@@ -348,12 +348,12 @@ mod tests {
             data: bytes::Bytes::from(icmp_bytes),
             hop_limit: crate::proxy_manager::IPV4_DEFAULT_HOP_LIMIT,
         };
-        tx.send(DgramWorkerTask::SendOutbound { payload }).await.unwrap();
+        tx.send(NetWorkerTask::SendOutbound { payload }).await.unwrap();
 
         let msg = timeout(Duration::from_secs(2), manage_task_rx.recv()).await;
 
         match msg {
-            Ok(Some(ManageTask::Dgram(DgramTask::IcmpInbound {
+            Ok(Some(ManageTask::Net(NetTask::IcmpInbound {
                 src_ip,
                 payload: reply_payload,
                 ..
@@ -461,12 +461,12 @@ mod tests {
         icmp_bytes[3] = (checksum & 0xff) as u8;
 
         let payload = PacketPayload { data: bytes::Bytes::from(icmp_bytes), hop_limit: 1 };
-        tx.send(DgramWorkerTask::SendOutbound { payload }).await.unwrap();
+        tx.send(NetWorkerTask::SendOutbound { payload }).await.unwrap();
 
         let msg = timeout(Duration::from_secs(2), manage_task_rx.recv()).await;
 
         match msg {
-            Ok(Some(ManageTask::Dgram(DgramTask::IcmpInbound {
+            Ok(Some(ManageTask::Net(NetTask::IcmpInbound {
                 src_ip,
                 payload: reply_payload,
                 ..
