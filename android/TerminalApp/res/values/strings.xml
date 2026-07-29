@@ -487,6 +487,9 @@
     <string name="error_btn_settings">Settings</string>
     <!-- Message shown when OOM is detected. [CHAR LIMIT=none] -->
     <string name="error_oom_message">Out of memory detected. Try increasing the RAM size.</string>
+    <!-- Message shown when a VM reboot loop is detected. [CHAR LIMIT=none] -->
+    <string name="error_reboot_loop_message">The VM is continuously restarting and unable to launch properly. Would you like to reset Terminal to its initial version?</string>
+
 
 
     <!-- ================================================================= -->

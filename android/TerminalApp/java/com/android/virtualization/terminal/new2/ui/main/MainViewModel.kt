@@ -73,6 +73,8 @@ sealed interface MainUiState {
         data class ReportBug(val error: Throwable) : ErrorHandler
 
         data object OomError : ErrorHandler
+
+        data object RebootLoopError : ErrorHandler
     }
 
     data class Error(val handler: ErrorHandler) : MainUiState
@@ -249,6 +251,29 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
     private val OOM_NOTIFICATION_THROTTLE_MS = 5000L
     private var isClosing = false
     private var isRestarting = false
+
+    private val rebootTimestamps = mutableListOf<Long>()
+
+    private val _isRebootLoopDetected = MutableStateFlow(false)
+    val isRebootLoopDetected: StateFlow<Boolean> = _isRebootLoopDetected.asStateFlow()
+
+    private fun checkAndTrackRebootLoop(): Boolean {
+        val now = System.currentTimeMillis()
+        synchronized(rebootTimestamps) {
+            rebootTimestamps.removeAll { now - it > REBOOT_LOOP_WINDOW_MS }
+            rebootTimestamps.add(now)
+            Log.i(
+                "MainViewModel",
+                "Reboot attempt tracked: count=${rebootTimestamps.size}/$REBOOT_LOOP_THRESHOLD_COUNT in ${REBOOT_LOOP_WINDOW_MS}ms",
+            )
+            return rebootTimestamps.size >= REBOOT_LOOP_THRESHOLD_COUNT
+        }
+    }
+
+    fun clearRebootLoopCounter() {
+        synchronized(rebootTimestamps) { rebootTimestamps.clear() }
+        _isRebootLoopDetected.value = false
+    }
 
     private fun emitErrorEvent(handler: MainUiState.ErrorHandler) {
         if (handler is MainUiState.ErrorHandler.OomError) {
@@ -883,11 +908,14 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
                                 // whenever it returns to a Ready state, ensuring intent processing
                                 // is complete
                                 // and no security warning is pending.
-                                combine(uiState, isIntentProcessed) { state, processed ->
-                                        state to processed
+                                combine(uiState, isIntentProcessed, isRebootLoopDetected) {
+                                        state,
+                                        processed,
+                                        rebootLoop ->
+                                        state is MainUiState.Ready && processed && !rebootLoop
                                     }
-                                    .collect { (state, processed) ->
-                                        if (state is MainUiState.Ready && processed) {
+                                    .collect { shouldStart ->
+                                        if (shouldStart) {
                                             startVm()
                                         }
                                     }
@@ -895,6 +923,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
                                 // If installation is removed or checking, reset flags and UI.
                                 hasVmEverStarted = false
                                 _showSettings.value = false
+                                clearRebootLoopCounter()
                             }
                         }
                     }
@@ -903,7 +932,18 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
                     launch {
                         VmController.vmState.collect { state ->
                             if (state is VmState.Rebooting) {
-                                restartVm()
+                                if (checkAndTrackRebootLoop()) {
+                                    Log.w(
+                                        "MainViewModel",
+                                        "Reboot loop detected. Halting automatic restarts.",
+                                    )
+                                    _isRebootLoopDetected.value = true
+                                    hasVmEverStarted = false
+                                    VmController.reset()
+                                    emitErrorEvent(MainUiState.ErrorHandler.RebootLoopError)
+                                } else {
+                                    restartVm()
+                                }
                             } else if (state is VmState.Stopped && isRestarting) {
                                 hasVmEverStarted = false
                                 VmController.reset()
@@ -920,6 +960,11 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
                 }
             }
         }
+    }
+
+    companion object {
+        private const val REBOOT_LOOP_WINDOW_MS = 180_000L
+        private const val REBOOT_LOOP_THRESHOLD_COUNT = 3
     }
 }
 
