@@ -132,6 +132,22 @@
     <string name="settings_port_message_empty" msgid="9197003967311264281">"Nu este deschis niciun port"</string>
     <string name="settings_port_auto_forward_title" msgid="6137595987731540055">"Redirecționează automat toate porturile"</string>
     <string name="settings_port_auto_forward_summary" msgid="5612315113900737152">"Redirecționează automat toate solicitările de port de la VM. Activarea acestei opțiuni poate prezenta riscuri de securitate."</string>
+    <!-- no translation found for settings_link_handling_title (8702978146064022269) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_vm_browser_title (2235223166488474738) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_vm_browser_summary (3333244382122211602) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_host_browser_title (7205697018147419322) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_host_browser_summary (9113915204464303435) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_title (154079169321878660) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_message (945685307039732801) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_btn_save (527798185493094343) -->
+    <skip />
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"Permite întotdeauna tot"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"Permite o dată"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"Permite oricând"</string>
@@ -228,11 +244,13 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"Închide"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"Nu mai întreba"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Mașină virtuală Linux"</string>
-    <string name="guest_documents_unavailable" msgid="4010049223287701145">"Momentan, fișierele nu sunt disponibile"</string>
+    <!-- no translation found for guest_documents_unavailable (2781906702424962145) -->
+    <skip />
+    <!-- no translation found for guest_documents_failed_to_load (8732703922161166626) -->
+    <skip />
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"Dosare comune"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"Nu se permite accesul la niciun dosar pentru VM-ul invitat."</string>
-    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
-    <skip />
+    <string name="settings_shared_folders_btn_add_folder" msgid="7788822312525492672">"Adaugă"</string>
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"Nu mai permite"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"Dosarele adăugate aici vor fi vizibile în /mnt/shared în VM-ul invitat."</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"Nu s-a permis accesul la <xliff:g id="PATH">%1$s</xliff:g>: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -250,8 +268,6 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"Atenționare"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"Copiază comanda"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Această acțiune va declanșa și instalarea imaginii terminalului."</string>
-    <!-- no translation found for security_blocked_title (440894692816242342) -->
-    <skip />
-    <!-- no translation found for security_blocked_message (8865764636528856862) -->
-    <skip />
+    <string name="security_blocked_title" msgid="440894692816242342">"Comanda a fost blocată"</string>
+    <string name="security_blocked_message" msgid="8865764636528856862">"Execuția comenzii <xliff:g id="COMMAND">%1$s</xliff:g> a fost blocată în mediul virtualizat. Nu s-a putut stabili dacă execuția este sigură."</string>
 </resources>

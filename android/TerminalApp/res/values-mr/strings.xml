@@ -132,6 +132,17 @@
     <string name="settings_port_message_empty" msgid="9197003967311264281">"कोणतेही पोर्ट उघडलेले नाही"</string>
     <string name="settings_port_auto_forward_title" msgid="6137595987731540055">"सर्व पोर्ट ऑटोमॅटिक फॉरवर्ड करा"</string>
     <string name="settings_port_auto_forward_summary" msgid="5612315113900737152">"VM वरून सर्व पोर्ट विनंत्या ऑटोमॅटिक फॉरवर्ड करा. हे सुरू केल्याने सुरक्षेशी संबंधित धोके उद्भवू शकतात."</string>
+    <string name="settings_link_handling_title" msgid="8702978146064022269">"लिंकची हाताळणी"</string>
+    <string name="settings_link_handling_vm_browser_title" msgid="2235223166488474738">"VM मधील लिंक VM ब्राउझरमध्ये उघडा"</string>
+    <string name="settings_link_handling_vm_browser_summary" msgid="3333244382122211602">"तुम्हाला VM मध्ये ब्राउझर इंस्टॉल करणे आवश्यक आहे"</string>
+    <string name="settings_link_handling_host_browser_title" msgid="7205697018147419322">"VM वरून होस्ट ब्राउझरवर वेब URLs ऑटोमॅटिक फॉरवर्ड करा"</string>
+    <string name="settings_link_handling_host_browser_summary" msgid="9113915204464303435">"होस्ट सिस्टीमच्या डीफॉल्ट ब्राउझरमध्ये VM मधील लिंक उघडा"</string>
+    <!-- no translation found for onboarding_url_forwarding_title (154079169321878660) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_message (945685307039732801) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_btn_save (527798185493094343) -->
+    <skip />
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"सर्वांना नेहमी अनुमती द्या"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"एकदा अनुमती द्या"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"नेहमी अनुमती द्या"</string>
@@ -228,11 +239,11 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"बंद करा"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"पुन्हा विचारू नका"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux VM"</string>
-    <string name="guest_documents_unavailable" msgid="4010049223287701145">"फाइल सध्या उपलब्ध नाहीत"</string>
+    <string name="guest_documents_unavailable" msgid="2781906702424962145">"Linux VM फाइल अ‍ॅक्सेस करण्यासाठी टर्मिनल सुरू करा"</string>
+    <string name="guest_documents_failed_to_load" msgid="8732703922161166626">"फाइल लोड करता आल्या नाहीत"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"शेअर केलेली फोल्डर"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"अतिथी VM सोबत कोणतीही फोल्डर शेअर केलेली नाहीत."</string>
-    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
-    <skip />
+    <string name="settings_shared_folders_btn_add_folder" msgid="7788822312525492672">"जोडा"</string>
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"शेअर करणे थांबवा"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"इथे जोडलेली फोल्डर अतिथीमध्ये /mnt/shared मध्ये दिसतील."</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"<xliff:g id="PATH">%1$s</xliff:g> शेअर करता आले नाही: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -250,8 +261,6 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"चेतावणी"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"कमांड कॉपी करा"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"यामुळे टर्मिनल इमेजचे इंस्टॉलेशनदेखील ट्रिगर करेल."</string>
-    <!-- no translation found for security_blocked_title (440894692816242342) -->
-    <skip />
-    <!-- no translation found for security_blocked_message (8865764636528856862) -->
-    <skip />
+    <string name="security_blocked_title" msgid="440894692816242342">"कमांड ब्लॉक केली आहे"</string>
+    <string name="security_blocked_message" msgid="8865764636528856862">"टर्मिनल अतिथीमध्ये <xliff:g id="COMMAND">%1$s</xliff:g> कमांड ब्लॉक केली गेली आहे, सुरक्षित अंमलबजावणी निर्धारित करता आली नाही"</string>
 </resources>

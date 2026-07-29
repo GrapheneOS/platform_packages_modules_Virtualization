@@ -138,6 +138,17 @@
     <string name="settings_port_message_empty" msgid="9197003967311264281">"開いているポートはありません"</string>
     <string name="settings_port_auto_forward_title" msgid="6137595987731540055">"すべてのポートの自動転送"</string>
     <string name="settings_port_auto_forward_summary" msgid="5612315113900737152">"VM からのすべてのポート リクエストを自動的に転送します。この設定を有効にすると、セキュリティ リスクが生じるおそれがあります。"</string>
+    <string name="settings_link_handling_title" msgid="8702978146064022269">"リンク処理"</string>
+    <string name="settings_link_handling_vm_browser_title" msgid="2235223166488474738">"VM からのリンクを VM ブラウザで開く"</string>
+    <string name="settings_link_handling_vm_browser_summary" msgid="3333244382122211602">"VM にブラウザをインストールする必要があります"</string>
+    <string name="settings_link_handling_host_browser_title" msgid="7205697018147419322">"VM からホストブラウザへのウェブ URL の自動転送"</string>
+    <string name="settings_link_handling_host_browser_summary" msgid="9113915204464303435">"VM からのリンクをホストシステムのデフォルトのブラウザで開きます"</string>
+    <!-- no translation found for onboarding_url_forwarding_title (154079169321878660) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_message (945685307039732801) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_btn_save (527798185493094343) -->
+    <skip />
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"常にすべて許可"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"今回だけ許可"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"常に許可"</string>
@@ -234,11 +245,11 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"閉じる"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"今後表示しない"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux VM"</string>
-    <string name="guest_documents_unavailable" msgid="4010049223287701145">"ファイルは現在利用できません"</string>
+    <string name="guest_documents_unavailable" msgid="2781906702424962145">"Linux VM ファイルにアクセスするには、ターミナルを起動してください"</string>
+    <string name="guest_documents_failed_to_load" msgid="8732703922161166626">"ファイルを読み込めませんでした"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"共有フォルダ"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"ゲスト VM と共有されているフォルダはありません。"</string>
-    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
-    <skip />
+    <string name="settings_shared_folders_btn_add_folder" msgid="7788822312525492672">"追加"</string>
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"共有を停止"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"ここに追加したフォルダは、ゲストの /mnt/shared 内に表示されます。"</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"<xliff:g id="PATH">%1$s</xliff:g> を共有できませんでした: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -256,8 +267,6 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"警告"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"コマンドをコピー"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"この操作により、ターミナル イメージのインストールも開始されます。"</string>
-    <!-- no translation found for security_blocked_title (440894692816242342) -->
-    <skip />
-    <!-- no translation found for security_blocked_message (8865764636528856862) -->
-    <skip />
+    <string name="security_blocked_title" msgid="440894692816242342">"コマンドがブロックされました"</string>
+    <string name="security_blocked_message" msgid="8865764636528856862">"コマンド <xliff:g id="COMMAND">%1$s</xliff:g> は、安全性を確認できないためターミナル ゲストでの実行がブロックされました。"</string>
 </resources>

@@ -132,6 +132,17 @@
     <string name="settings_port_message_empty" msgid="9197003967311264281">"Aucun port n\'est ouvert"</string>
     <string name="settings_port_auto_forward_title" msgid="6137595987731540055">"Redirection automatique de tous les ports"</string>
     <string name="settings_port_auto_forward_summary" msgid="5612315113900737152">"Rediriger automatiquement toutes les requêtes de ports de la MV. L\'activation de cette fonctionnalité peut présenter des risques de sécurité."</string>
+    <string name="settings_link_handling_title" msgid="8702978146064022269">"Gestion des liens"</string>
+    <string name="settings_link_handling_vm_browser_title" msgid="2235223166488474738">"Ouvrir les liens de la MV dans le navigateur de la MV"</string>
+    <string name="settings_link_handling_vm_browser_summary" msgid="3333244382122211602">"Vous devez installer un navigateur dans la MV"</string>
+    <string name="settings_link_handling_host_browser_title" msgid="7205697018147419322">"Rediriger automatiquement les URL Web de la MV vers le navigateur hôte"</string>
+    <string name="settings_link_handling_host_browser_summary" msgid="9113915204464303435">"Ouvrir les liens de la MV dans le navigateur par défaut du système hôte"</string>
+    <!-- no translation found for onboarding_url_forwarding_title (154079169321878660) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_message (945685307039732801) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_btn_save (527798185493094343) -->
+    <skip />
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"Toujours tout autoriser"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"Autoriser une fois"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"Toujours autoriser"</string>
@@ -228,11 +239,11 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"Fermer"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"Ne plus demander"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"MV Linux"</string>
-    <string name="guest_documents_unavailable" msgid="4010049223287701145">"Les fichiers ne sont actuellement pas accessibles"</string>
+    <string name="guest_documents_unavailable" msgid="2781906702424962145">"Démarrer Terminal pour accéder aux fichiers de la MV Linux"</string>
+    <string name="guest_documents_failed_to_load" msgid="8732703922161166626">"Échec du chargement des fichiers"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"Dossiers partagés"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"Aucun dossier n\'est partagé avec la MV invitée."</string>
-    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
-    <skip />
+    <string name="settings_shared_folders_btn_add_folder" msgid="7788822312525492672">"Ajouter"</string>
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"Arrêter le partage"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"Les dossiers ajoutés ici seront visibles dans /mnt/shared dans le système d\'exploitation invité."</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"Échec du partage de <xliff:g id="PATH">%1$s</xliff:g> : <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -250,8 +261,6 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"Avertissement"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"Copier la commande"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Cela déclenchera également l\'installation de l\'image du terminal."</string>
-    <!-- no translation found for security_blocked_title (440894692816242342) -->
-    <skip />
-    <!-- no translation found for security_blocked_message (8865764636528856862) -->
-    <skip />
+    <string name="security_blocked_title" msgid="440894692816242342">"Commande bloquée"</string>
+    <string name="security_blocked_message" msgid="8865764636528856862">"L\'exécution de la commande <xliff:g id="COMMAND">%1$s</xliff:g> a été bloquée dans le terminal invité, et l\'exécution sécurisée n\'a pas pu être déterminée"</string>
 </resources>
