@@ -52,13 +52,26 @@ import androidx.annotation.CallSuper;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.compatibility.common.util.FileUtils;
+import com.android.internal.os.nano.StatsdConfigProto.AtomMatcher;
+import com.android.internal.os.nano.StatsdConfigProto.EventMetric;
+import com.android.internal.os.nano.StatsdConfigProto.FieldValueMatcher;
+import com.android.internal.os.nano.StatsdConfigProto.SimpleAtomMatcher;
+import com.android.internal.os.nano.StatsdConfigProto.StatsdConfig;
 import com.android.microdroid.test.common.DeviceProperties;
 import com.android.microdroid.test.common.MetricsProcessor;
 import com.android.microdroid.testservice.ITestService;
+import com.android.os.nano.AtomsProto;
+import com.android.os.nano.StatsLog.ConfigMetricsReport;
+import com.android.os.nano.StatsLog.ConfigMetricsReportList;
+import com.android.os.nano.StatsLog.EventMetricData;
+import com.android.os.nano.StatsLog.StatsLogReport;
 import com.android.system.virtualmachine.flags.Flags;
 import com.android.virt.vm_attestation.testservice.IAttestationService;
 import com.android.virt.vm_attestation.testservice.IAttestationService.SigningResult;
 import com.android.virt.vm_attestation.util.X509Utils;
+
+import com.google.protobuf.nano.CodedOutputByteBufferNano;
 
 import org.junit.function.ThrowingRunnable;
 
@@ -141,6 +154,170 @@ public abstract class MicrodroidDeviceTestBase {
                 + "uR2zh/80lQyu9vAFCj6E4AXc+osmRg==\n"
                 + "-----END CERTIFICATE-----"
     };
+    private static final long CONFIG_ID = "cts_config".hashCode();
+    private static final String CONFIG_ID_STRING = String.valueOf(CONFIG_ID);
+    private static final String SHELL_UID_STRING = String.valueOf(android.os.Process.SHELL_UID);
+
+    protected static void uploadConfigForPushedAtoms(
+            UiAutomation uiAutomation, String pkgName, int[] atomIds) throws Exception {
+        StatsdConfig config = new StatsdConfig();
+        config.id = CONFIG_ID;
+        config.allowedLogSource = new String[] {"AID_SYSTEM", "AID_ROOT", "AID_STATSD", pkgName};
+
+        List<AtomMatcher> atomMatchers = new ArrayList<>();
+        List<EventMetric> eventMetrics = new ArrayList<>();
+
+        for (int i = 0; i < atomIds.length; i++) {
+            int atomId = atomIds[i];
+            long nanoTime = System.nanoTime() + i;
+            String matcherName = "Atom matcher " + nanoTime;
+            String eventName = "Event " + nanoTime;
+
+            SimpleAtomMatcher sam = new SimpleAtomMatcher();
+            sam.atomId = atomId;
+            sam.fieldValueMatcher = new FieldValueMatcher[0];
+
+            AtomMatcher atomMatcher = new AtomMatcher();
+            atomMatcher.id = matcherName.hashCode();
+            atomMatcher.setSimpleAtomMatcher(sam);
+            atomMatchers.add(atomMatcher);
+
+            EventMetric eventMetric = new EventMetric();
+            eventMetric.id = eventName.hashCode();
+            eventMetric.what = matcherName.hashCode();
+            eventMetrics.add(eventMetric);
+        }
+
+        config.atomMatcher = atomMatchers.toArray(new AtomMatcher[0]);
+        config.eventMetric = eventMetrics.toArray(new EventMetric[0]);
+
+        byte[] bytes = new byte[config.getSerializedSize()];
+        CodedOutputByteBufferNano buffer = CodedOutputByteBufferNano.newInstance(bytes);
+        config.writeTo(buffer);
+        buffer.checkNoSpaceLeft();
+
+        String cmd =
+                String.join(" ", "cmd stats config update", SHELL_UID_STRING, CONFIG_ID_STRING);
+        byte[] output = executeStatsdShellCommand(uiAutomation, cmd, bytes);
+        assertThat(output).isEmpty();
+    }
+
+    protected static int getAtomId(AtomsProto.Atom atom) {
+        if (atom.hasVmCreationRequested())
+            return AtomsProto.Atom.VM_CREATION_REQUESTED_FIELD_NUMBER;
+        if (atom.hasVmBooted()) return AtomsProto.Atom.VM_BOOTED_FIELD_NUMBER;
+        if (atom.hasVmExited()) return AtomsProto.Atom.VM_EXITED_FIELD_NUMBER;
+        return 0;
+    }
+
+    protected static void removeConfig(UiAutomation uiAutomation) {
+        String cmd =
+                String.join(" ", "cmd stats config remove", SHELL_UID_STRING, CONFIG_ID_STRING);
+        try {
+            byte[] output = executeStatsdShellCommand(uiAutomation, cmd, null);
+            assertThat(output).isEmpty();
+        } catch (Exception e) {
+            throw new RuntimeException("Failed removeConfig", e);
+        }
+    }
+
+    protected static void clearReports(UiAutomation uiAutomation) throws Exception {
+        getReportList(uiAutomation);
+    }
+
+    private static ConfigMetricsReportList getReportList(UiAutomation uiAutomation)
+            throws Exception {
+        String cmd =
+                String.join(
+                        " ",
+                        "cmd stats dump-report",
+                        SHELL_UID_STRING,
+                        CONFIG_ID_STRING,
+                        "--include_current_bucket",
+                        "--proto");
+        byte[] output = executeStatsdShellCommand(uiAutomation, cmd, null);
+        return ConfigMetricsReportList.parseFrom(output);
+    }
+
+    protected static List<EventMetricData> getEventMetricDataList(UiAutomation uiAutomation)
+            throws Exception {
+        ConfigMetricsReportList reportList = getReportList(uiAutomation);
+        if (reportList.reports == null || reportList.reports.length == 0) {
+            return new ArrayList<>();
+        }
+        List<EventMetricData> data = new ArrayList<>();
+        for (ConfigMetricsReport report : reportList.reports) {
+            if (report.metrics == null) {
+                continue;
+            }
+            for (StatsLogReport metric : report.metrics) {
+                if (metric.getEventMetrics() == null || metric.getEventMetrics().data == null) {
+                    continue;
+                }
+                for (EventMetricData eventMetricData : metric.getEventMetrics().data) {
+                    if (eventMetricData.atom != null) {
+                        data.add(eventMetricData);
+                    } else {
+                        data.addAll(backfillAggregatedAtomsInEventMetric(eventMetricData));
+                    }
+                }
+            }
+        }
+        data.sort(java.util.Comparator.comparing(e -> e.elapsedTimestampNanos));
+        return data;
+    }
+
+    private static List<EventMetricData> backfillAggregatedAtomsInEventMetric(
+            EventMetricData metricData) {
+        if (metricData.aggregatedAtomInfo == null) {
+            return new ArrayList<>();
+        }
+        List<EventMetricData> data = new ArrayList<>();
+        com.android.os.nano.StatsLog.AggregatedAtomInfo atomInfo = metricData.aggregatedAtomInfo;
+        for (long timestamp : atomInfo.elapsedTimestampNanos) {
+            EventMetricData newMetricData = new EventMetricData();
+            newMetricData.atom = atomInfo.atom;
+            newMetricData.elapsedTimestampNanos = timestamp;
+            data.add(newMetricData);
+        }
+        return data;
+    }
+
+    private static byte[] executeStatsdShellCommand(
+            UiAutomation automation, String cmd, byte[] stdInBytes) throws Exception {
+        ParcelFileDescriptor[] fds = automation.executeShellCommandRwe(cmd);
+        ParcelFileDescriptor fdOut = fds[0];
+        ParcelFileDescriptor fdIn = fds[1];
+        ParcelFileDescriptor fdErr = fds[2];
+
+        if (fdIn != null) {
+            if (stdInBytes != null && stdInBytes.length > 0) {
+                try (java.io.OutputStream fos =
+                        new ParcelFileDescriptor.AutoCloseOutputStream(fdIn)) {
+                    fos.write(stdInBytes);
+                } catch (Exception e) {
+                    Log.w(TAG, "Failed to write stdin for shell command: " + cmd, e);
+                }
+            } else {
+                fdIn.close();
+            }
+        }
+
+        byte[] out;
+        try (InputStream fis = new ParcelFileDescriptor.AutoCloseInputStream(fdOut)) {
+            out = FileUtils.readInputStreamFully(fis);
+        }
+
+        String err;
+        try (InputStream fis = new ParcelFileDescriptor.AutoCloseInputStream(fdErr)) {
+            err = new String(FileUtils.readInputStreamFully(fis));
+        }
+
+        if (!err.isEmpty()) {
+            throw new RuntimeException("Command failed: " + cmd + "\nstderr: " + err);
+        }
+        return out;
+    }
 
     private static final List<String> getSupportedOSes() {
         List<String> ret = new ArrayList<>();
@@ -183,6 +360,10 @@ public abstract class MicrodroidDeviceTestBase {
 
     public static boolean isUserBuild() {
         return getDeviceProperties().isUserBuild();
+    }
+
+    public static boolean isPkvmHypervisor() {
+        return "kvm.arm-protected".equals(SystemProperties.get("ro.boot.hypervisor.version"));
     }
 
     public static String getMetricPrefix() {

@@ -12,7 +12,6 @@ java_defaults {
     static_libs: [
         "MicrodroidHostTestLib",
         "compatibility-host-util",
-        "cts-statsd-atom-host-test-utils",
         "microdroid_payload_metadata",
     ],
     per_testcase_directory: true,
