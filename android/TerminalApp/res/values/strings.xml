@@ -417,20 +417,22 @@
     <!-- Settings menu title for theming options [CHAR LIMIT=none] -->
     <string name="settings_theming_title">Appearance</string>
     <!-- Header title for color scheme [CHAR LIMIT=none] -->
-    <string name="settings_color_scheme_title">Color scheme</string>
+    <string name="settings_color_scheme_title">Color theme</string>
     <!-- Label for dark mode theme selection [CHAR LIMIT=none] -->
-    <string name="settings_theming_dark_title">Dark</string>
+    <string name="settings_theming_dark_title">In dark mode</string>
     <!-- Label for light mode theme selection [CHAR LIMIT=none] -->
-    <string name="settings_theming_light_title">Light</string>
+    <string name="settings_theming_light_title">In light mode</string>
+    <!-- Title for color switching setting [CHAR LIMIT=none] -->
+    <string name="settings_theming_color_switching_title">Switch color themes based on system theme</string>
     <!-- Option to use the theme selected for dark mode [CHAR LIMIT=none] -->
     <string name="settings_theming_follow_dark">Use theme selected for Dark mode</string>
     <!-- Option to use the theme selected for light mode [CHAR LIMIT=none] -->
     <string name="settings_theming_follow_light">Use theme selected for Light mode</string>
 
     <!-- Button to download themes from terminalcolors.com [CHAR LIMIT=none] -->
-    <string name="settings_theming_btn_download">Download more color schemes</string>
+    <string name="settings_theming_btn_download">Explore color themes</string>
     <!-- Hint shown below the download button to guide users to Alacritty themes [CHAR LIMIT=none] -->
-    <string name="settings_theming_download_hint">Please download color schemes in Alacritty format.</string>
+    <string name="settings_theming_download_hint">You can download more color themes in Alacritty format. The download file has a .toml extension.</string>
 
     <!-- Content description for delete theme button [CHAR LIMIT=none] -->
 
