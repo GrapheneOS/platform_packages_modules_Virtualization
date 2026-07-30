@@ -20,6 +20,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
 import android.util.Log
+import androidx.core.content.edit
 import com.android.virtualization.terminal.R
 import java.io.File
 import java.nio.file.Files
@@ -40,6 +41,8 @@ object ThemeRepository {
     private const val PREFS_NAME = "terminal_themes"
     private const val KEY_SELECTED_DARK_THEME = "selected_dark_theme"
     private const val KEY_SELECTED_LIGHT_THEME = "selected_light_theme"
+    private const val KEY_COLOR_SWITCHING_ENABLED = "color_switching_enabled"
+    private const val KEY_SELECTED_PERSISTENT_THEME = "selected_persistent_theme"
 
     private const val FOLLOW_LIGHT_NAME = "USE_LIGHT_THEME"
     private const val FOLLOW_DARK_NAME = "USE_DARK_THEME"
@@ -267,11 +270,31 @@ object ThemeRepository {
     }
 
     fun setSelectedDarkTheme(theme: TerminalTheme) {
-        sharedPref?.edit()?.putString(KEY_SELECTED_DARK_THEME, theme.name)?.apply()
+        sharedPref?.edit { putString(KEY_SELECTED_DARK_THEME, theme.name) }
     }
 
     fun setSelectedLightTheme(theme: TerminalTheme) {
-        sharedPref?.edit()?.putString(KEY_SELECTED_LIGHT_THEME, theme.name)?.apply()
+        sharedPref?.edit { putString(KEY_SELECTED_LIGHT_THEME, theme.name) }
+    }
+
+    fun isColorSwitchingEnabled(): Boolean {
+        return sharedPref?.getBoolean(KEY_COLOR_SWITCHING_ENABLED, true) ?: true
+    }
+
+    fun setColorSwitchingEnabled(enabled: Boolean) {
+        sharedPref?.edit { putBoolean(KEY_COLOR_SWITCHING_ENABLED, enabled) }
+    }
+
+    fun getSelectedPersistentTheme(): TerminalTheme {
+        val name =
+            sharedPref?.getString(KEY_SELECTED_PERSISTENT_THEME, defaultDarkName) ?: defaultDarkName
+        return findThemeByName(name)
+            ?: _themePresets.value.firstOrNull()
+            ?: TerminalTheme(name = defaultDarkName, background = "#1d1f21", foreground = "#c5c8c6")
+    }
+
+    fun setSelectedPersistentTheme(theme: TerminalTheme) {
+        sharedPref?.edit { putString(KEY_SELECTED_PERSISTENT_THEME, theme.name) }
     }
 
     fun findThemeByName(name: String): TerminalTheme? {
