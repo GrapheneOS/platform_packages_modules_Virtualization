@@ -1416,6 +1416,7 @@ pub struct SwiotlbEstimateInputs {
     pub block_count: u32,
     pub console_count: u32,
     pub balloon: bool,
+    pub vcpu_count: u32,
 }
 
 /// Estimate needed size of SWIOTLB based on crosvm and Linux kernel implementation details and
@@ -1484,24 +1485,29 @@ pub fn estimate_swiotlb_usage_mib(inputs: SwiotlbEstimateInputs) -> u32 {
 
     // Guess at workload dependant peak memory needs.
     //
-    // This was chosen by making it just large enough to boot Microdroid, then adding 2 MiB. Maybe
-    // should add more based on vCPU count and/or page size.
-    total += 4 * 1024 * 1024;
+    // This was chosen by making it just large enough to boot Microdroid, then adding 2 MiB.
+    // Scale with vCPU count above 10 to avoid swiotlb buffer exhaustion on high core count hosts
+    // without regressing memory usage for standard <= 10 vCPU devices.
+    // TODO: Take guest_page_size into account as it might impact 16k VMs.
+    let extra_vcpus = inputs.vcpu_count.saturating_sub(10);
+    total += 4 * 1024 * 1024 + extra_vcpus * 2 * 1024 * 1024;
 
     total.div_ceil(1024 * 1024)
 }
 
-pub fn get_swiotlb_mib(config: &I::VirtualMachineRawConfig) -> u32 {
+pub fn get_swiotlb_mib(config: &I::VirtualMachineRawConfig, sched_profile: &VmSchedProfile) -> u32 {
     if !config.protectedVm {
         0
     } else if config.swiotlbMib > 0 {
         config.swiotlbMib.try_into().unwrap()
     } else {
+        let vcpu_count = sched_profile.get_num_vcpus().unwrap() as u32;
         estimate_swiotlb_usage_mib(SwiotlbEstimateInputs {
             guest_page_size: 4096, // TODO: Use real page size.
             block_count: config.disks.len().try_into().unwrap(),
             console_count: 3,
             balloon: config.balloon,
+            vcpu_count,
         })
     }
 }
@@ -1521,7 +1527,7 @@ pub fn get_ramdump_mib(config: &I::VirtualMachineRawConfig, debug_config: &Debug
         } else {
             if cfg!(microdroid_kernel_618) { 19 } else { 17 }
         };
-        base + get_swiotlb_mib(config)
+        base + get_swiotlb_mib(config, &VmSchedProfile::default())
     } else {
         0
     }
@@ -1532,26 +1538,86 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_estimate_swiotlb() {
-        // Basic microdroid configuration.
+    fn test_estimate_swiotlb_basic_1vcpu() {
         assert_eq!(
             estimate_swiotlb_usage_mib(SwiotlbEstimateInputs {
                 guest_page_size: 4096,
                 block_count: 3,
                 console_count: 3,
                 balloon: true,
+                vcpu_count: 1,
             }),
             6
         );
-        // Basic 16k microdroid configuration.
+    }
+
+    #[test]
+    fn test_estimate_swiotlb_4vcpus() {
+        assert_eq!(
+            estimate_swiotlb_usage_mib(SwiotlbEstimateInputs {
+                guest_page_size: 4096,
+                block_count: 3,
+                console_count: 3,
+                balloon: true,
+                vcpu_count: 4,
+            }),
+            6
+        );
+    }
+
+    #[test]
+    fn test_estimate_swiotlb_10vcpus() {
+        assert_eq!(
+            estimate_swiotlb_usage_mib(SwiotlbEstimateInputs {
+                guest_page_size: 4096,
+                block_count: 3,
+                console_count: 3,
+                balloon: true,
+                vcpu_count: 10,
+            }),
+            6
+        );
+    }
+
+    #[test]
+    fn test_estimate_swiotlb_12vcpus() {
+        assert_eq!(
+            estimate_swiotlb_usage_mib(SwiotlbEstimateInputs {
+                guest_page_size: 4096,
+                block_count: 3,
+                console_count: 3,
+                balloon: true,
+                vcpu_count: 12,
+            }),
+            10
+        );
+    }
+
+    #[test]
+    fn test_estimate_swiotlb_16k_page_size() {
         assert_eq!(
             estimate_swiotlb_usage_mib(SwiotlbEstimateInputs {
                 guest_page_size: 16 * 1024,
                 block_count: 3,
                 console_count: 3,
                 balloon: true,
+                vcpu_count: 1,
             }),
             10
+        );
+    }
+
+    #[test]
+    fn test_estimate_swiotlb_large_vcpu_overflow_safety() {
+        assert_eq!(
+            estimate_swiotlb_usage_mib(SwiotlbEstimateInputs {
+                guest_page_size: 4096,
+                block_count: 3,
+                console_count: 3,
+                balloon: true,
+                vcpu_count: 5000,
+            }),
+            4096
         );
     }
 
