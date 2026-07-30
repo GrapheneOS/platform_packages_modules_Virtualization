@@ -132,6 +132,22 @@
     <string name="settings_port_message_empty" msgid="9197003967311264281">"ਕੋਈ ਪੋਰਟ ਨਹੀਂ ਖੋਲ੍ਹਿਆ ਗਿਆ"</string>
     <string name="settings_port_auto_forward_title" msgid="6137595987731540055">"ਸਾਰੇ ਪੋਰਟਾਂ ਨੂੰ ਸਵੈ-ਅੱਗੇ ਭੇਜੋ"</string>
     <string name="settings_port_auto_forward_summary" msgid="5612315113900737152">"VM ਤੋਂ ਸਾਰੀਆਂ ਪੋਰਟ ਬੇਨਤੀਆਂ ਨੂੰ ਸਵੈਚਲਿਤ ਤੌਰ \'ਤੇ ਅੱਗੇ ਭੇਜੋ। ਇਸਨੂੰ ਚਾਲੂ ਕਰਨ ਨਾਲ ਸੁਰੱਖਿਆ ਸੰਬੰਧੀ ਜੋਖਮ ਹੋ ਸਕਦੇ ਹਨ।"</string>
+    <!-- no translation found for settings_link_handling_title (8702978146064022269) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_vm_browser_title (2235223166488474738) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_vm_browser_summary (3333244382122211602) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_host_browser_title (7205697018147419322) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_host_browser_summary (9113915204464303435) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_title (154079169321878660) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_message (945685307039732801) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_btn_save (527798185493094343) -->
+    <skip />
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"ਹਮੇਸ਼ਾਂ ਸਭ ਦੀ ਇਜਾਜ਼ਤ ਹੈ"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"ਇੱਕ ਵਾਰ ਆਗਿਆ ਦਿਓ"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"ਹਮੇਸ਼ਾਂ ਆਗਿਆ ਦਿਓ"</string>
@@ -228,11 +244,13 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"ਬੰਦ ਕਰੋ"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"ਦੁਬਾਰਾ ਨਾ ਪੁੱਛੋ"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux VM"</string>
-    <string name="guest_documents_unavailable" msgid="4010049223287701145">"ਫ਼ਾਈਲਾਂ ਫ਼ਿਲਹਾਲ ਉਪਲਬਧ ਨਹੀਂ ਹਨ"</string>
+    <!-- no translation found for guest_documents_unavailable (2781906702424962145) -->
+    <skip />
+    <!-- no translation found for guest_documents_failed_to_load (8732703922161166626) -->
+    <skip />
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"ਸਾਂਝੇ ਫੋਲਡਰ"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"ਮਹਿਮਾਨ VM ਨਾਲ ਕੋਈ ਫੋਲਡਰ ਸਾਂਝਾ ਨਹੀਂ ਕੀਤਾ ਗਿਆ।"</string>
-    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
-    <skip />
+    <string name="settings_shared_folders_btn_add_folder" msgid="7788822312525492672">"ਸ਼ਾਮਲ ਕਰੋ"</string>
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"ਸਾਂਝਾਕਰਨ ਬੰਦ ਕਰੋ"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"ਇੱਥੇ ਸ਼ਾਮਲ ਕੀਤੇ ਗਏ ਫੋਲਡਰ ਮਹਿਮਾਨ ਵਿੱਚ /mnt/shared ਦੇ ਅੰਦਰ ਦਿਖਾਈ ਦੇਣਗੇ।"</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"<xliff:g id="PATH">%1$s</xliff:g> ਨੂੰ ਸਾਂਝਾ ਕਰਨਾ ਅਸਫਲ ਰਿਹਾ: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -250,8 +268,6 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"ਚਿਤਾਵਨੀ"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"ਕਮਾਂਡ ਕਾਪੀ ਕਰੋ"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"ਇਸ ਨਾਲ ਟਰਮੀਨਲ ਚਿੱਤਰ ਦੀ ਸਥਾਪਨਾ ਵੀ ਟ੍ਰਿਗਰ ਹੋ ਜਾਵੇਗੀ।"</string>
-    <!-- no translation found for security_blocked_title (440894692816242342) -->
-    <skip />
-    <!-- no translation found for security_blocked_message (8865764636528856862) -->
-    <skip />
+    <string name="security_blocked_title" msgid="440894692816242342">"ਕਮਾਂਡ ਬਲਾਕ ਕੀਤੀ ਗਈ"</string>
+    <string name="security_blocked_message" msgid="8865764636528856862">"ਟਰਮੀਨਲ ਮਹਿਮਾਨ ਵਿੱਚ ਕਮਾਂਡ <xliff:g id="COMMAND">%1$s</xliff:g> ਨੂੰ ਲਾਗੂ ਕਰਨ ਤੋਂ ਬਲਾਕ ਕਰ ਦਿੱਤਾ ਗਿਆ ਹੈ, ਸੁਰੱਖਿਅਤ ਲਾਗੂਕਰਨ ਨਿਰਧਾਰਿਤ ਨਹੀਂ ਕੀਤਾ ਜਾ ਸਕਿਆ"</string>
 </resources>

@@ -132,6 +132,22 @@
     <string name="settings_port_message_empty" msgid="9197003967311264281">"Није отворен ниједан порт"</string>
     <string name="settings_port_auto_forward_title" msgid="6137595987731540055">"Аутоматски прослеђуј све портове"</string>
     <string name="settings_port_auto_forward_summary" msgid="5612315113900737152">"Аутоматски прослеђуј све захтеве за портове са виртуелне машине. Ако омогућите ово, то може да представља безбедносне ризике."</string>
+    <!-- no translation found for settings_link_handling_title (8702978146064022269) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_vm_browser_title (2235223166488474738) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_vm_browser_summary (3333244382122211602) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_host_browser_title (7205697018147419322) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_host_browser_summary (9113915204464303435) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_title (154079169321878660) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_message (945685307039732801) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_btn_save (527798185493094343) -->
+    <skip />
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"Увек дозволи све"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"Дозволи једном"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"Увек дозволи"</string>
@@ -228,11 +244,13 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"Затвори"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"Не питај поново"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux виртуелна машина"</string>
-    <string name="guest_documents_unavailable" msgid="4010049223287701145">"Фајлови тренутно нису доступни"</string>
+    <!-- no translation found for guest_documents_unavailable (2781906702424962145) -->
+    <skip />
+    <!-- no translation found for guest_documents_failed_to_load (8732703922161166626) -->
+    <skip />
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"Дељени фолдери"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"Ниједан фолдер се не дели са виртуелном машином госта."</string>
-    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
-    <skip />
+    <string name="settings_shared_folders_btn_add_folder" msgid="7788822312525492672">"Додај"</string>
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"Заустави дељење"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"Фолдери које додате овде биће видљиви у /mnt/shared у виртуелној машини госта."</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"Дељење <xliff:g id="PATH">%1$s</xliff:g> није успело: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -250,8 +268,6 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"Упозорење"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"Копирај команду"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Тиме ћете покренути и инсталирање слике терминала."</string>
-    <!-- no translation found for security_blocked_title (440894692816242342) -->
-    <skip />
-    <!-- no translation found for security_blocked_message (8865764636528856862) -->
-    <skip />
+    <string name="security_blocked_title" msgid="440894692816242342">"Команда је блокирана"</string>
+    <string name="security_blocked_message" msgid="8865764636528856862">"Извршење команде <xliff:g id="COMMAND">%1$s</xliff:g> је блокирано на виртуелној машини. Безбедно извршење није могло да се утврди"</string>
 </resources>

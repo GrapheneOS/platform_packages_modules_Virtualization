@@ -132,6 +132,22 @@
     <string name="settings_port_message_empty" msgid="9197003967311264281">"未開啟任何通訊埠"</string>
     <string name="settings_port_auto_forward_title" msgid="6137595987731540055">"自動轉送所有通訊埠"</string>
     <string name="settings_port_auto_forward_summary" msgid="5612315113900737152">"自動轉送 VM 的所有通訊埠要求。啟用後可能有安全風險。"</string>
+    <!-- no translation found for settings_link_handling_title (8702978146064022269) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_vm_browser_title (2235223166488474738) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_vm_browser_summary (3333244382122211602) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_host_browser_title (7205697018147419322) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_host_browser_summary (9113915204464303435) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_title (154079169321878660) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_message (945685307039732801) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_btn_save (527798185493094343) -->
+    <skip />
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"一律全部允許"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"允許一次"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"一律允許"</string>
@@ -228,11 +244,13 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"關閉"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"不要再詢問"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux VM"</string>
-    <string name="guest_documents_unavailable" msgid="4010049223287701145">"目前無法使用檔案"</string>
+    <!-- no translation found for guest_documents_unavailable (2781906702424962145) -->
+    <skip />
+    <!-- no translation found for guest_documents_failed_to_load (8732703922161166626) -->
+    <skip />
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"共用資料夾"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"沒有與該客體 VM 共用的資料夾。"</string>
-    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
-    <skip />
+    <string name="settings_shared_folders_btn_add_folder" msgid="7788822312525492672">"新增"</string>
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"停止共用"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"這裡新增的資料夾會顯示在客體的 /mnt/shared 中。"</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"無法共用 <xliff:g id="PATH">%1$s</xliff:g>：<xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -250,8 +268,6 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"警告"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"複製指令"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"這也會觸發終端機映像檔的安裝程序。"</string>
-    <!-- no translation found for security_blocked_title (440894692816242342) -->
-    <skip />
-    <!-- no translation found for security_blocked_message (8865764636528856862) -->
-    <skip />
+    <string name="security_blocked_title" msgid="440894692816242342">"指令已封鎖"</string>
+    <string name="security_blocked_message" msgid="8865764636528856862">"無法判斷指令「<xliff:g id="COMMAND">%1$s</xliff:g>」是否安全，因此已禁止在終端機客體機器執行"</string>
 </resources>

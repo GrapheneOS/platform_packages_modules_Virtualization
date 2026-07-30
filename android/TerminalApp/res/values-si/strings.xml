@@ -132,6 +132,22 @@
     <string name="settings_port_message_empty" msgid="9197003967311264281">"කිසිදු පෝටයක් විවෘත කර නැත"</string>
     <string name="settings_port_auto_forward_title" msgid="6137595987731540055">"සියලු තොටවල් ස්වයංක්‍රීයව යොමු කරන්න"</string>
     <string name="settings_port_auto_forward_summary" msgid="5612315113900737152">"VM වෙතින් සියලු තොට ඉල්ලීම් ස්වයංක්‍රීයව යොමු කරන්න. මෙය සබල කිරීමෙන් ආරක්ෂක අවදානම් ඇති කළ හැකි ය."</string>
+    <!-- no translation found for settings_link_handling_title (8702978146064022269) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_vm_browser_title (2235223166488474738) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_vm_browser_summary (3333244382122211602) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_host_browser_title (7205697018147419322) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_host_browser_summary (9113915204464303435) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_title (154079169321878660) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_message (945685307039732801) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_btn_save (527798185493094343) -->
+    <skip />
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"සැම විටම සියල්ලට ඉඩ දෙන්න"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"එක වරක් ඉඩ දෙන්න"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"සැම විට ඉඩ දෙන්න"</string>
@@ -228,11 +244,13 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"වසන්න"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"නැවත නොවිමසන්න"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux VM"</string>
-    <string name="guest_documents_unavailable" msgid="4010049223287701145">"ගොනු දැනට ලබා ගත නොහැකි ය"</string>
+    <!-- no translation found for guest_documents_unavailable (2781906702424962145) -->
+    <skip />
+    <!-- no translation found for guest_documents_failed_to_load (8732703922161166626) -->
+    <skip />
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"බෙදාගත් ෆෝල්ඩර"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"අමුත්තන්ගේ VM සමග ෆෝල්ඩර බෙදා ගෙන නැත."</string>
-    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
-    <skip />
+    <string name="settings_shared_folders_btn_add_folder" msgid="7788822312525492672">"එක් කරන්න"</string>
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"බෙදා ගැනීම නවත්වන්න"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"මෙහි එක් කරන ලද ෆෝල්ඩර අමුත්තන්ගේ VM තුළ /mnt/shared ඇතුළත දෘශ්‍යමාන වනු ඇත."</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"<xliff:g id="PATH">%1$s</xliff:g> බෙදා ගැනීමට අසමත් විය: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -250,8 +268,6 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"අවවාදයයි"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"විධානය පිටපත් කරන්න"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"මෙය පර්යන්තය රූපය ස්ථාපනය කිරීම ද ක්‍රියාරම්භ කරයි."</string>
-    <!-- no translation found for security_blocked_title (440894692816242342) -->
-    <skip />
-    <!-- no translation found for security_blocked_message (8865764636528856862) -->
-    <skip />
+    <string name="security_blocked_title" msgid="440894692816242342">"විධානය අවහිර කර ඇත"</string>
+    <string name="security_blocked_message" msgid="8865764636528856862">"<xliff:g id="COMMAND">%1$s</xliff:g> විධානය ආරක්ෂිතව ක්‍රියාත්මක කළ හැකිදැයි තහවුරු කරගත නොහැකි බැවින්, ටර්මිනල් අමුත්තා තුළ එය ක්‍රියාත්මක කිරීම අවහිර කරන ලදී"</string>
 </resources>

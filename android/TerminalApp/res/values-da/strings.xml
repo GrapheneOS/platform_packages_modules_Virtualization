@@ -132,6 +132,17 @@
     <string name="settings_port_message_empty" msgid="9197003967311264281">"Ingen port er åben"</string>
     <string name="settings_port_auto_forward_title" msgid="6137595987731540055">"Viderestil automatisk alle porte"</string>
     <string name="settings_port_auto_forward_summary" msgid="5612315113900737152">"Viderestil automatisk alle portanmodninger fra VM. Aktivering af dette kan udgøre en sikkerhedsrisiko."</string>
+    <string name="settings_link_handling_title" msgid="8702978146064022269">"Linkhåndtering"</string>
+    <string name="settings_link_handling_vm_browser_title" msgid="2235223166488474738">"Åbn links fra VM i VM-browseren"</string>
+    <string name="settings_link_handling_vm_browser_summary" msgid="3333244382122211602">"Du skal installere en browser via VM"</string>
+    <string name="settings_link_handling_host_browser_title" msgid="7205697018147419322">"Videresend automatisk webadresser fra VM til hostbrowseren"</string>
+    <string name="settings_link_handling_host_browser_summary" msgid="9113915204464303435">"Åbn links fra VM i hostsystemets standardbrowser"</string>
+    <!-- no translation found for onboarding_url_forwarding_title (154079169321878660) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_message (945685307039732801) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_btn_save (527798185493094343) -->
+    <skip />
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"Tillad altid alle"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"Tillad én gang"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"Tillad altid"</string>
@@ -228,11 +239,11 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"Luk"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"Spørg ikke igen"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux-VM"</string>
-    <string name="guest_documents_unavailable" msgid="4010049223287701145">"Filer er ikke tilgængelige i øjeblikket"</string>
+    <string name="guest_documents_unavailable" msgid="2781906702424962145">"Start Terminal for at få adgang til Linux VM-filer"</string>
+    <string name="guest_documents_failed_to_load" msgid="8732703922161166626">"Filerne kunne ikke indlæses"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"Delte mapper"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"Der er ikke delt nogen mapper med gæste-VM\'en."</string>
-    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
-    <skip />
+    <string name="settings_shared_folders_btn_add_folder" msgid="7788822312525492672">"Tilføj"</string>
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"Stop deling"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"Mapper, der tilføjes her, vil være synlige i /mnt/shared i gæsten."</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"<xliff:g id="PATH">%1$s</xliff:g> kunne ikke deles: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -250,8 +261,6 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"Advarsel"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"Kopiér kommando"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Dette starter også installationen af terminalbilledet."</string>
-    <!-- no translation found for security_blocked_title (440894692816242342) -->
-    <skip />
-    <!-- no translation found for security_blocked_message (8865764636528856862) -->
-    <skip />
+    <string name="security_blocked_title" msgid="440894692816242342">"Kommandoen blev blokeret"</string>
+    <string name="security_blocked_message" msgid="8865764636528856862">"Kommandoen <xliff:g id="COMMAND">%1$s</xliff:g> er blevet blokeret, så den ikke kan udføres i terminalgæsten. Det var ikke muligt at afgøre, om den kunne udføres sikkert."</string>
 </resources>
