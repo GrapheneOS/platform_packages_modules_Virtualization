@@ -104,7 +104,10 @@ internal data class ConfigJson(
             .setConnectVmConsole(connect_console)
     }
 
-    fun toCustomImageConfigBuilder(context: Context): VirtualMachineCustomImageConfig.Builder {
+    fun toCustomImageConfigBuilder(
+        context: Context,
+        waylandBridgeEnabled: Boolean = false,
+    ): VirtualMachineCustomImageConfig.Builder {
         val builder = VirtualMachineCustomImageConfig.Builder()
 
         builder
@@ -135,7 +138,7 @@ internal data class ConfigJson(
         }
 
         if (gpu != null) {
-            builder.setGpuConfig(gpu.toConfig(context))
+            builder.setGpuConfig(gpu.toConfig(context, waylandBridgeEnabled))
         }
 
         if (Flags.terminalUsbSupport() && usb_config != null) {
@@ -298,7 +301,10 @@ internal data class ConfigJson(
         private val renderer_use_vulkan: Boolean?,
         private val context_types: Array<String>?,
     ) {
-        fun toConfig(context: Context): VirtualMachineCustomImageConfig.GpuConfig {
+        fun toConfig(
+            context: Context,
+            waylandBridgeEnabled: Boolean = false,
+        ): VirtualMachineCustomImageConfig.GpuConfig {
             val builder = VirtualMachineCustomImageConfig.GpuConfig.Builder()
             builder.setBackend(backend)
             builder.setPciAddress(pci_address)
@@ -311,7 +317,7 @@ internal data class ConfigJson(
             builder.setContextTypes(context_types)
 
             val pfd = Application.getWaylandSocketFileOPathFd(context)
-            if (pfd != null) {
+            if (pfd != null && waylandBridgeEnabled) {
                 builder.setWaylandSocketFd(pfd)
             }
 
