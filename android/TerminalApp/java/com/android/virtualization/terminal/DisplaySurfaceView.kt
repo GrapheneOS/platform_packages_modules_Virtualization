@@ -143,6 +143,7 @@ class DisplaySurfaceView(context: Context, attrs: AttributeSet?) : SurfaceView(c
             KeyEvent.KEYCODE_SPACE -> 0x39 // EV_KEY_SPACE
             KeyEvent.KEYCODE_ENTER -> 0x1C // EV_KEY_ENTER
             KeyEvent.KEYCODE_DEL -> 0x0E // EV_KEY_BACKSPACE (Android DEL is backspace)
+            KeyEvent.KEYCODE_FORWARD_DEL -> 0x6F // EV_KEY_DELETE
             KeyEvent.KEYCODE_TAB -> 0x0F // EV_KEY_TAB
             KeyEvent.KEYCODE_ESCAPE -> 0x01 // EV_KEY_ESC
             KeyEvent.KEYCODE_MINUS -> 0x0C // EV_KEY_MINUS
@@ -160,6 +161,8 @@ class DisplaySurfaceView(context: Context, attrs: AttributeSet?) : SurfaceView(c
             // Modifier and Navigation Keys
             KeyEvent.KEYCODE_CTRL_LEFT -> 0x1D // EV_KEY_LEFTCTRL
             KeyEvent.KEYCODE_ALT_LEFT -> 0x38 // EV_KEY_LEFTALT
+            KeyEvent.KEYCODE_SHIFT_LEFT -> 0x2A // EV_KEY_LEFTSHIFT
+            KeyEvent.KEYCODE_SHIFT_RIGHT -> 0x36 // EV_KEY_RIGHTSHIFT
             KeyEvent.KEYCODE_MOVE_HOME -> 0x66 // EV_KEY_HOME
             KeyEvent.KEYCODE_MOVE_END -> 0x6B // EV_KEY_END
             KeyEvent.KEYCODE_PAGE_UP -> 0x68 // EV_KEY_PAGEUP

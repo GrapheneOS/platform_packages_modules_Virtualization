@@ -79,6 +79,8 @@ import kotlinx.coroutines.withTimeout
 enum class ExtraKey(val label: String, val icon: ImageVector? = null, val keyCode: Int? = null) {
     ESC("Esc", keyCode = KeyEvent.KEYCODE_ESCAPE),
     TAB("Tab", keyCode = KeyEvent.KEYCODE_TAB),
+    SHIFT("Shift", keyCode = KeyEvent.KEYCODE_SHIFT_LEFT),
+    DEL("Del", keyCode = KeyEvent.KEYCODE_FORWARD_DEL),
     HOME("Home", keyCode = KeyEvent.KEYCODE_MOVE_HOME),
     UP("Up", icon = Icons.Default.KeyboardArrowUp, keyCode = KeyEvent.KEYCODE_DPAD_UP),
     END("End", keyCode = KeyEvent.KEYCODE_MOVE_END),
@@ -107,7 +109,7 @@ enum class ExtraKey(val label: String, val icon: ImageVector? = null, val keyCod
     F12("F12", keyCode = KeyEvent.KEYCODE_F12),
 }
 
-val TOGGLEABLE_KEYS = setOf(ExtraKey.CTRL, ExtraKey.ALT)
+val TOGGLEABLE_KEYS = setOf(ExtraKey.CTRL, ExtraKey.ALT, ExtraKey.SHIFT)
 
 @Composable
 fun ModifierKeys(
@@ -121,8 +123,10 @@ fun ModifierKeys(
             listOf(
                 ExtraKey.ESC,
                 ExtraKey.TAB,
+                ExtraKey.DEL,
                 ExtraKey.CTRL,
                 ExtraKey.ALT,
+                ExtraKey.SHIFT,
                 ExtraKey.HOME,
                 ExtraKey.END,
                 ExtraKey.LEFT,
@@ -134,12 +138,16 @@ fun ModifierKeys(
             )
         } else {
             listOf(
+                // Row 1
+                ExtraKey.DEL,
                 ExtraKey.ESC,
                 ExtraKey.TAB,
                 ExtraKey.HOME,
                 ExtraKey.UP,
                 ExtraKey.END,
                 ExtraKey.PGUP,
+                // Row 2
+                ExtraKey.SHIFT,
                 ExtraKey.CTRL,
                 ExtraKey.ALT,
                 ExtraKey.LEFT,
