@@ -178,8 +178,14 @@ fun MainScreen(viewModel: MainViewModel) {
         viewModel.closeTab(terminalTabs.first().id)
     }
 
+    val isRebootLoopDetected by viewModel.isRebootLoopDetected.collectAsStateWithLifecycle()
+
     var lastValidState by remember { mutableStateOf<MainUiState>(MainUiState.Ready) }
-    if (uiState !is MainUiState.Error) {
+    // Preserve previous valid UI state (such as Running) when a reboot loop resets UI state to
+    // Ready,
+    // so the tab bar and screen structure remain accessible instead of showing a blank screen.
+    val isReadyDuringRebootLoop = isRebootLoopDetected && uiState is MainUiState.Ready
+    if (uiState !is MainUiState.Error && !isReadyDuringRebootLoop) {
         lastValidState = uiState
     }
 
@@ -216,7 +222,9 @@ fun MainScreen(viewModel: MainViewModel) {
         viewModel.uiState.collect { state ->
             when (state) {
                 is MainUiState.Ready -> {
-                    snackbarHostState.currentSnackbarData?.dismiss()
+                    if (!isRebootLoopDetected) {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                    }
                 }
                 is MainUiState.Stopped -> activity.finishAndRemoveTask()
                 else -> {}
@@ -494,6 +502,12 @@ private suspend fun handleError(
                         settingsViewModel.setShowMemoryDialog(true)
                         viewModel.openSettings(SettingsDestination.Advanced)
                     },
+                )
+            is MainUiState.ErrorHandler.RebootLoopError ->
+                Triple(
+                    R.string.error_reboot_loop_message,
+                    activity.getString(R.string.error_btn_settings),
+                    { viewModel.openSettings(SettingsDestination.Recovery) },
                 )
         }
 

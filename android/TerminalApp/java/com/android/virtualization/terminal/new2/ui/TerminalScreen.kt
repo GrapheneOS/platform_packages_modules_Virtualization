@@ -913,6 +913,7 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
     // 1. Sync ViewModel state to UI (Show/Hide Keyboard)
     LaunchedEffect(tabId, storedImeVisibility, terminalUiState) {
         if (terminalUiState is TerminalUiState.Ready) {
+            mainViewModel.clearRebootLoopCounter()
             terminalView.post {
                 if (!terminalView.hasFocus()) {
                     terminalView.requestFocus()
