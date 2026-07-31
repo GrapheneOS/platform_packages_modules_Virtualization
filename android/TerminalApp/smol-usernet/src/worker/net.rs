@@ -35,25 +35,25 @@ pub const DGRAM_CHANNEL_CAPACITY: usize = 64;
 pub const DGRAM_WORKER_MAX_ITERATIONS: usize = 64;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum DgramKey {
+pub enum NetKey {
     Icmp(IcmpKey),
     Udp(UdpKey),
 }
 
-impl From<IcmpKey> for DgramKey {
+impl From<IcmpKey> for NetKey {
     fn from(key: IcmpKey) -> Self {
         Self::Icmp(key)
     }
 }
 
-impl From<UdpKey> for DgramKey {
+impl From<UdpKey> for NetKey {
     fn from(key: UdpKey) -> Self {
         Self::Udp(key)
     }
 }
 
 #[derive(Debug)]
-pub enum DgramTask {
+pub enum NetTask {
     IcmpInbound {
         src_ip: Ipv4Addr,
         guest_ip: Ipv4Addr,
@@ -67,7 +67,7 @@ pub enum DgramTask {
         payload: PacketPayload,
     },
     Exit {
-        key: DgramKey,
+        key: NetKey,
     },
 }
 
@@ -78,14 +78,14 @@ pub struct PacketPayload {
 }
 
 #[derive(Debug)]
-pub enum DgramWorkerTask {
+pub enum NetWorkerTask {
     SendOutbound { payload: PacketPayload },
 }
 
 /// A datagram worker manages a UDP/ICMP session.
-pub trait DgramWorker: Sized + for<'a> TryFrom<&'a [u8], Error = anyhow::Error> {
+pub trait NetWorker: Sized + for<'a> TryFrom<&'a [u8], Error = anyhow::Error> {
     /// The hash key to identify the worker.
-    type Key: Copy + Eq + Hash + Debug + Into<DgramKey>;
+    type Key: Copy + Eq + Hash + Debug + Into<NetKey>;
 
     /// Returns the hash key.
     fn key(&self) -> Self::Key;
@@ -96,7 +96,7 @@ pub trait DgramWorker: Sized + for<'a> TryFrom<&'a [u8], Error = anyhow::Error> 
     fn start(
         self,
         manage_task_tx: mpsc::UnboundedSender<ManageTask>,
-    ) -> Result<mpsc::Sender<DgramWorkerTask>>;
+    ) -> Result<mpsc::Sender<NetWorkerTask>>;
 }
 
 pub struct WorkerExitGuard<F: FnOnce()> {
