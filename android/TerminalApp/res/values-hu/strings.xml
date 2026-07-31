@@ -132,6 +132,17 @@
     <string name="settings_port_message_empty" msgid="9197003967311264281">"Nincs nyitott port"</string>
     <string name="settings_port_auto_forward_title" msgid="6137595987731540055">"Az összes port automatikus továbbítása"</string>
     <string name="settings_port_auto_forward_summary" msgid="5612315113900737152">"A portra vonatkozó összes kérelem automatikus továbbítása a virtuális gépről. Ennek engedélyezése biztonsági kockázatot jelenthet."</string>
+    <string name="settings_link_handling_title" msgid="8702978146064022269">"Link kezelése"</string>
+    <string name="settings_link_handling_vm_browser_title" msgid="2235223166488474738">"A VM-ből származó linkek megnyitása a VM böngészőjében"</string>
+    <string name="settings_link_handling_vm_browser_summary" msgid="3333244382122211602">"Telepítenie kell egy böngészőt a VM-re"</string>
+    <string name="settings_link_handling_host_browser_title" msgid="7205697018147419322">"A VM-ről származó URL-ek automatikus továbbítása a gazdagép böngészőjébe"</string>
+    <string name="settings_link_handling_host_browser_summary" msgid="9113915204464303435">"A VM-ről származó linkek megnyitása a gazdagép alapértelmezett böngészőjében"</string>
+    <!-- no translation found for onboarding_url_forwarding_title (154079169321878660) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_message (945685307039732801) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_btn_save (527798185493094343) -->
+    <skip />
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"Mindig az összes engedélyezése"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"Egyszer"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"Mindig"</string>
@@ -228,11 +239,11 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"Bezárás"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"Ne jelenjen meg többé"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linuxos virtuális gép"</string>
-    <string name="guest_documents_unavailable" msgid="4010049223287701145">"A fájlok jelenleg nem állnak rendelkezésre"</string>
+    <string name="guest_documents_unavailable" msgid="2781906702424962145">"A Linux VM-fájljaihoz való hozzáféréshez indítsa el a Terminált"</string>
+    <string name="guest_documents_failed_to_load" msgid="8732703922161166626">"Nem sikerült betölteni a fájlokat"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"Megosztott mappák"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"Nincs megosztva mappa a vendég virtuális géppel."</string>
-    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
-    <skip />
+    <string name="settings_shared_folders_btn_add_folder" msgid="7788822312525492672">"Hozzáadás"</string>
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"Megosztás leállítása"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"Az itt hozzáadott mappák a vendég /mnt/shared könyvtárában lesznek láthatók."</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"Nem sikerült a(z) <xliff:g id="PATH">%1$s</xliff:g> megosztása: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -250,8 +261,6 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"Figyelmeztetés"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"Parancs másolása"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Ezzel a terminálrendszerkép telepítése is elindul."</string>
-    <!-- no translation found for security_blocked_title (440894692816242342) -->
-    <skip />
-    <!-- no translation found for security_blocked_message (8865764636528856862) -->
-    <skip />
+    <string name="security_blocked_title" msgid="440894692816242342">"Parancs letiltva"</string>
+    <string name="security_blocked_message" msgid="8865764636528856862">"A(z) <xliff:g id="COMMAND">%1$s</xliff:g> parancs végrehajtása le lett tiltva a vendégterminálban. A biztonságos végrehajtás nem állapítható meg."</string>
 </resources>

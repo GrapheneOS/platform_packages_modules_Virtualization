@@ -132,6 +132,17 @@
     <string name="settings_port_message_empty" msgid="9197003967311264281">"Porttia ei ole avattu"</string>
     <string name="settings_port_auto_forward_title" msgid="6137595987731540055">"Lähetä kaikki portit automaattisesti edelleen"</string>
     <string name="settings_port_auto_forward_summary" msgid="5612315113900737152">"Lähetä kaikki porttipyynnöt automaattisesti edelleen VM:stä. Käyttöönotto voi aiheuttaa tietoturvariskejä."</string>
+    <string name="settings_link_handling_title" msgid="8702978146064022269">"Linkin käsittely"</string>
+    <string name="settings_link_handling_vm_browser_title" msgid="2235223166488474738">"Avaa VM-linkit VM-selaimessa"</string>
+    <string name="settings_link_handling_vm_browser_summary" msgid="3333244382122211602">"Sinun on asennettava selain virtuaalikoneeseen"</string>
+    <string name="settings_link_handling_host_browser_title" msgid="7205697018147419322">"Lähetä URL-osoitteet automaattisesti VM:stä isäntäselaimeen"</string>
+    <string name="settings_link_handling_host_browser_summary" msgid="9113915204464303435">"Avaa linkit VM:stä isäntäjärjestelmän oletusselaimessa"</string>
+    <!-- no translation found for onboarding_url_forwarding_title (154079169321878660) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_message (945685307039732801) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_btn_save (527798185493094343) -->
+    <skip />
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"Salli aina kaikki"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"Salli kerran"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"Salli aina"</string>
@@ -228,11 +239,11 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"Sulje"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"Älä kysy uudelleen"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux VM"</string>
-    <string name="guest_documents_unavailable" msgid="4010049223287701145">"Tiedostoja ei ole tällä hetkellä saatavilla"</string>
+    <string name="guest_documents_unavailable" msgid="2781906702424962145">"Käynnistä Terminal, jotta voit käyttää Linuxin VM-tiedostoja"</string>
+    <string name="guest_documents_failed_to_load" msgid="8732703922161166626">"Tiedostojen lataaminen epäonnistui"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"Jaetut kansiot"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"Vieras-VM:lle ei ole jaettu kansioita."</string>
-    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
-    <skip />
+    <string name="settings_shared_folders_btn_add_folder" msgid="7788822312525492672">"Lisää"</string>
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"Lopeta jakaminen"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"Tähän lisätyt kansiot näkyvät vieraassa kohdassa /mnt/shared."</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"Jakaminen epäonnistui (<xliff:g id="PATH">%1$s</xliff:g>): <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -250,8 +261,6 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"Varoitus"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"Kopioi komento"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Tämä käynnistää myös päätelaitekuvan asennuksen."</string>
-    <!-- no translation found for security_blocked_title (440894692816242342) -->
-    <skip />
-    <!-- no translation found for security_blocked_message (8865764636528856862) -->
-    <skip />
+    <string name="security_blocked_title" msgid="440894692816242342">"Komento estetty"</string>
+    <string name="security_blocked_message" msgid="8865764636528856862">"Komennon <xliff:g id="COMMAND">%1$s</xliff:g> suorittaminen on estetty terminaalin vierailijassa, turvallista suoritusta ei voitu määrittää"</string>
 </resources>

@@ -52,18 +52,24 @@ class ThemeViewModel(application: Application) : AndroidViewModel(application) {
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    private val _isColorSwitchingEnabled =
+        MutableStateFlow(ThemeRepository.isColorSwitchingEnabled())
+    val isColorSwitchingEnabled: StateFlow<Boolean> = _isColorSwitchingEnabled.asStateFlow()
+
     private val _selectedDarkTheme = MutableStateFlow(ThemeRepository.getSelectedDarkTheme())
     val selectedDarkTheme: StateFlow<TerminalTheme> = _selectedDarkTheme.asStateFlow()
 
     private val _selectedLightTheme = MutableStateFlow(ThemeRepository.getSelectedLightTheme())
     val selectedLightTheme: StateFlow<TerminalTheme> = _selectedLightTheme.asStateFlow()
 
+    private val _selectedPersistentTheme =
+        MutableStateFlow(ThemeRepository.getSelectedPersistentTheme())
+    val selectedPersistentTheme: StateFlow<TerminalTheme> = _selectedPersistentTheme.asStateFlow()
+
     private val _currentTheme = MutableStateFlow<TerminalTheme?>(null)
     val currentTheme: StateFlow<TerminalTheme?> = _currentTheme.asStateFlow()
 
     private val sharedPrefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-        _selectedDarkTheme.value = ThemeRepository.getSelectedDarkTheme()
-        _selectedLightTheme.value = ThemeRepository.getSelectedLightTheme()
         updateCurrentTheme()
     }
 
@@ -94,6 +100,10 @@ class ThemeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setColorSwitchingEnabled(enabled: Boolean) {
+        ThemeRepository.setColorSwitchingEnabled(enabled)
+    }
+
     fun setSelectedDarkTheme(theme: TerminalTheme) {
         ThemeRepository.setSelectedDarkTheme(theme)
     }
@@ -102,29 +112,39 @@ class ThemeViewModel(application: Application) : AndroidViewModel(application) {
         ThemeRepository.setSelectedLightTheme(theme)
     }
 
+    fun setSelectedPersistentTheme(theme: TerminalTheme) {
+        ThemeRepository.setSelectedPersistentTheme(theme)
+    }
+
     fun deleteImportedTheme(theme: TerminalTheme) {
         ThemeRepository.deleteImportedTheme(getApplication(), theme)
     }
 
     private fun updateCurrentTheme(config: Configuration? = null) {
+        _isColorSwitchingEnabled.value = ThemeRepository.isColorSwitchingEnabled()
         _selectedDarkTheme.value = ThemeRepository.getSelectedDarkTheme()
         _selectedLightTheme.value = ThemeRepository.getSelectedLightTheme()
+        _selectedPersistentTheme.value = ThemeRepository.getSelectedPersistentTheme()
 
-        val currentConfig = config ?: getApplication<Application>().resources.configuration
-        val uiMode = currentConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        val isSystemDark = uiMode == Configuration.UI_MODE_NIGHT_YES
+        if (_isColorSwitchingEnabled.value) {
+            val currentConfig = config ?: getApplication<Application>().resources.configuration
+            val uiMode = currentConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
+            val isSystemDark = uiMode == Configuration.UI_MODE_NIGHT_YES
 
-        val darkTheme = _selectedDarkTheme.value
-        val lightTheme = _selectedLightTheme.value
+            val darkTheme = _selectedDarkTheme.value
+            val lightTheme = _selectedLightTheme.value
 
-        val finalTheme =
-            if (isSystemDark) {
-                resolveTheme(darkTheme, isDarkRequest = true)
-            } else {
-                resolveTheme(lightTheme, isDarkRequest = false)
-            }
+            val finalTheme =
+                if (isSystemDark) {
+                    resolveTheme(darkTheme, isDarkRequest = true)
+                } else {
+                    resolveTheme(lightTheme, isDarkRequest = false)
+                }
 
-        _currentTheme.value = finalTheme
+            _currentTheme.value = finalTheme
+        } else {
+            _currentTheme.value = _selectedPersistentTheme.value
+        }
     }
 
     private fun resolveTheme(theme: TerminalTheme, isDarkRequest: Boolean): TerminalTheme? {

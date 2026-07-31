@@ -132,6 +132,17 @@
     <string name="settings_port_message_empty" msgid="9197003967311264281">"Hech qanday port ochilmagan"</string>
     <string name="settings_port_auto_forward_title" msgid="6137595987731540055">"Barcha portlarni avtomatik uzatish"</string>
     <string name="settings_port_auto_forward_summary" msgid="5612315113900737152">"Virtual mashinadan (VM) kelgan barcha port soʻrovlarini avtomatik uzatish. Buni yoqish xavfsizlikka tahdid solishi mumkin."</string>
+    <string name="settings_link_handling_title" msgid="8702978146064022269">"Havolalar qayta ishlanishi"</string>
+    <string name="settings_link_handling_vm_browser_title" msgid="2235223166488474738">"VM brauzerida VM havolalarini ochish"</string>
+    <string name="settings_link_handling_vm_browser_summary" msgid="3333244382122211602">"VMga brauzer oʻrnatish kerak"</string>
+    <string name="settings_link_handling_host_browser_title" msgid="7205697018147419322">"VMdan asosiy brauzerga veb-URL manzillarini avtomatik uzatish"</string>
+    <string name="settings_link_handling_host_browser_summary" msgid="9113915204464303435">"VM havolalarini asosiy tizimning birlamchi brauzerida ochish"</string>
+    <!-- no translation found for onboarding_url_forwarding_title (154079169321878660) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_message (945685307039732801) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_btn_save (527798185493094343) -->
+    <skip />
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"Doim hammasiga ruxsat berish"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"Bir marta ruxsat"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"Doim ruxsat berish"</string>
@@ -228,11 +239,11 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"Yopish"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"Boshqa soʻralmasin"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux VM"</string>
-    <string name="guest_documents_unavailable" msgid="4010049223287701145">"Fayllar hozirda mavjud emas"</string>
+    <string name="guest_documents_unavailable" msgid="2781906702424962145">"Linux VM fayllariga kirish uchun Terminalni ishga tushiring"</string>
+    <string name="guest_documents_failed_to_load" msgid="8732703922161166626">"Fayllar yuklanmadi"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"Umumiy jildlar"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"Mehmon VM bilan hech qanday jild ulashilmagan."</string>
-    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
-    <skip />
+    <string name="settings_shared_folders_btn_add_folder" msgid="7788822312525492672">"Kiritish"</string>
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"Ulashuvni tugatish"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"Bu yerga qoʻshilgan jildlar mehmon tizimida /mnt/shared manzilida chiqadi."</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"<xliff:g id="PATH">%1$s</xliff:g> ulashilmadi: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -250,8 +261,6 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"Ogohlantirish"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"Buyruqdan nusxa olish"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Bu amal terminal tasvirini oʻrnatishni ham boshlab yuboradi."</string>
-    <!-- no translation found for security_blocked_title (440894692816242342) -->
-    <skip />
-    <!-- no translation found for security_blocked_message (8865764636528856862) -->
-    <skip />
+    <string name="security_blocked_title" msgid="440894692816242342">"Buyruq bloklandi"</string>
+    <string name="security_blocked_message" msgid="8865764636528856862">"<xliff:g id="COMMAND">%1$s</xliff:g> buyrugʻi terminal mehmon rejimida bajarilishi bloklandi, xavfsiz bajarilishi aniqlanmadi"</string>
 </resources>

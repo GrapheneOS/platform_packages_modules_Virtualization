@@ -18,7 +18,6 @@ package com.android.virtualization.terminal.new2.ui
 import android.app.Activity
 import android.content.ContextWrapper
 import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -38,10 +37,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,6 +50,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -68,6 +69,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.virtualization.terminal.R
@@ -84,8 +86,12 @@ fun ThemingPage(
     settingsViewModel: SettingsViewModel = viewModel(),
 ) {
     val allThemes by themeViewModel.allThemes.collectAsStateWithLifecycle()
+    val isColorSwitchingEnabled by
+        themeViewModel.isColorSwitchingEnabled.collectAsStateWithLifecycle()
     val selectedDarkTheme by themeViewModel.selectedDarkTheme.collectAsStateWithLifecycle()
     val selectedLightTheme by themeViewModel.selectedLightTheme.collectAsStateWithLifecycle()
+    val selectedPersistentTheme by
+        themeViewModel.selectedPersistentTheme.collectAsStateWithLifecycle()
     val fontSize by settingsViewModel.fontSize.collectAsStateWithLifecycle()
     val fontFamily by settingsViewModel.fontFamily.collectAsStateWithLifecycle()
     val importedFonts by settingsViewModel.importedFonts.collectAsStateWithLifecycle()
@@ -117,6 +123,7 @@ fun ThemingPage(
 
     var showDarkDialog by rememberSaveable { mutableStateOf(false) }
     var showLightDialog by rememberSaveable { mutableStateOf(false) }
+    var showPersistentDialog by rememberSaveable { mutableStateOf(false) }
     var showFontDialog by rememberSaveable { mutableStateOf(false) }
 
     val fontPickerLauncher =
@@ -145,36 +152,33 @@ fun ThemingPage(
     if (showDarkDialog) {
         ThemeSelectionDialog(
             title = stringResource(R.string.settings_theming_dark_title),
-            themes = allThemes.filter { !it.isLight() || it.isInvalid },
+            themes = allThemes,
             selectedTheme = selectedDarkTheme,
             onThemeSelected = { themeViewModel.setSelectedDarkTheme(it) },
             onDismissRequest = { showDarkDialog = false },
             onDeleteTheme = { themeViewModel.deleteImportedTheme(it) },
-            followOption = ThemeViewModel.FOLLOW_LIGHT,
-            followLabel = stringResource(R.string.settings_theming_follow_light),
-            onImportThemeClick = {
-                themePickerLauncher.launch(
-                    arrayOf("text/plain", "application/octet-stream", "application/toml")
-                )
-            },
         )
     }
 
     if (showLightDialog) {
         ThemeSelectionDialog(
             title = stringResource(R.string.settings_theming_light_title),
-            themes = allThemes.filter { it.isLight() || it.isInvalid },
+            themes = allThemes,
             selectedTheme = selectedLightTheme,
             onThemeSelected = { themeViewModel.setSelectedLightTheme(it) },
             onDismissRequest = { showLightDialog = false },
             onDeleteTheme = { themeViewModel.deleteImportedTheme(it) },
-            followOption = ThemeViewModel.FOLLOW_DARK,
-            followLabel = stringResource(R.string.settings_theming_follow_dark),
-            onImportThemeClick = {
-                themePickerLauncher.launch(
-                    arrayOf("text/plain", "application/octet-stream", "application/toml")
-                )
-            },
+        )
+    }
+
+    if (showPersistentDialog) {
+        ThemeSelectionDialog(
+            title = stringResource(R.string.settings_color_scheme_title),
+            themes = allThemes,
+            selectedTheme = selectedPersistentTheme,
+            onThemeSelected = { themeViewModel.setSelectedPersistentTheme(it) },
+            onDismissRequest = { showPersistentDialog = false },
+            onDeleteTheme = { themeViewModel.deleteImportedTheme(it) },
         )
     }
 
@@ -216,53 +220,80 @@ fun ThemingPage(
             Column {
                 SettingsListItem(
                     headlineContent = {
-                        Text(stringResource(R.string.settings_theming_light_title))
+                        Text(stringResource(R.string.settings_theming_color_switching_title))
                     },
-                    supportingContent = {
-                        val label =
-                            if (selectedLightTheme == ThemeViewModel.FOLLOW_DARK) {
-                                stringResource(R.string.settings_theming_follow_dark)
-                            } else {
-                                selectedLightTheme.name
-                            }
-                        Text(label)
-                    },
-                    modifier = Modifier.clickable { showLightDialog = true },
-                )
-                HorizontalDivider()
-
-                SettingsListItem(
-                    headlineContent = {
-                        Text(stringResource(R.string.settings_theming_dark_title))
-                    },
-                    supportingContent = {
-                        val label =
-                            if (selectedDarkTheme == ThemeViewModel.FOLLOW_LIGHT) {
-                                stringResource(R.string.settings_theming_follow_light)
-                            } else {
-                                selectedDarkTheme.name
-                            }
-                        Text(label)
-                    },
-                    modifier = Modifier.clickable { showDarkDialog = true },
-                )
-                HorizontalDivider()
-
-                SettingsListItem(
-                    headlineContent = {
-                        Text(stringResource(R.string.settings_theming_btn_download))
-                    },
-                    supportingContent = {
-                        Text(stringResource(R.string.settings_theming_download_hint))
+                    trailingContent = {
+                        Switch(
+                            checked = isColorSwitchingEnabled,
+                            onCheckedChange = { themeViewModel.setColorSwitchingEnabled(it) },
+                        )
                     },
                     modifier =
                         Modifier.clickable {
-                            val intent =
-                                Intent(Intent.ACTION_VIEW, Uri.parse("https://terminalcolors.com/"))
-                            activity?.startActivity(intent)
+                            themeViewModel.setColorSwitchingEnabled(!isColorSwitchingEnabled)
                         },
                 )
+
+                if (isColorSwitchingEnabled) {
+                    HorizontalDivider()
+                    SettingsListItem(
+                        headlineContent = {
+                            Text(stringResource(R.string.settings_theming_light_title))
+                        },
+                        supportingContent = { Text(selectedLightTheme.name) },
+                        modifier = Modifier.clickable { showLightDialog = true },
+                    )
+                    HorizontalDivider()
+                    SettingsListItem(
+                        headlineContent = {
+                            Text(stringResource(R.string.settings_theming_dark_title))
+                        },
+                        supportingContent = { Text(selectedDarkTheme.name) },
+                        modifier = Modifier.clickable { showDarkDialog = true },
+                    )
+                } else {
+                    HorizontalDivider()
+                    SettingsListItem(
+                        headlineContent = {
+                            Text(stringResource(R.string.settings_color_scheme_title))
+                        },
+                        supportingContent = { Text(selectedPersistentTheme.name) },
+                        modifier = Modifier.clickable { showPersistentDialog = true },
+                    )
+                }
             }
+        }
+
+        FilledTonalButton(
+            onClick = {
+                themePickerLauncher.launch(
+                    arrayOf("text/plain", "application/octet-stream", "application/toml")
+                )
+            },
+            modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 16.dp),
+        ) {
+            Icon(imageVector = Icons.Default.Add, contentDescription = null)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(stringResource(R.string.settings_theming_import))
+        }
+
+        Text(
+            text = stringResource(R.string.settings_theming_download_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+
+        FilledTonalButton(
+            onClick = {
+                val intent = Intent(Intent.ACTION_VIEW, "https://terminalcolors.com/".toUri())
+                activity?.startActivity(intent)
+            },
+            modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 16.dp),
+        ) {
+            Icon(imageVector = Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(stringResource(R.string.settings_theming_btn_download))
         }
 
         Text(
@@ -304,9 +335,6 @@ fun ThemeSelectionDialog(
     onThemeSelected: (TerminalTheme) -> Unit,
     onDismissRequest: () -> Unit,
     onDeleteTheme: (TerminalTheme) -> Unit,
-    followOption: TerminalTheme,
-    followLabel: String,
-    onImportThemeClick: () -> Unit,
 ) {
     var tempTheme by remember { mutableStateOf(selectedTheme) }
     var themeToDelete by remember { mutableStateOf<TerminalTheme?>(null) }
@@ -317,7 +345,7 @@ fun ThemeSelectionDialog(
             onDismissRequest = { themeToDelete = null },
             onConfirm = {
                 if (tempTheme == themeToDelete) {
-                    tempTheme = followOption
+                    tempTheme = themes.firstOrNull { it != themeToDelete } ?: selectedTheme
                 }
                 onDeleteTheme(themeToDelete!!)
                 themeToDelete = null
@@ -330,18 +358,6 @@ fun ThemeSelectionDialog(
         title = { Text(title) },
         text = {
             LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
-                item {
-                    ListItem(
-                        headlineContent = { Text(followLabel) },
-                        leadingContent = {
-                            RadioButton(selected = tempTheme == followOption, onClick = null)
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.clickable { tempTheme = followOption },
-                    )
-                    HorizontalDivider()
-                }
-
                 items(themes) { theme ->
                     val isInvalid = theme.isInvalid
                     val displayName =
@@ -393,18 +409,6 @@ fun ThemeSelectionDialog(
                         modifier =
                             if (isInvalid) Modifier else Modifier.clickable { tempTheme = theme },
                     )
-                }
-
-                item {
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                    Button(
-                        onClick = onImportThemeClick,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    ) {
-                        Icon(imageVector = Icons.Default.Add, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.settings_theming_import))
-                    }
                 }
             }
         },

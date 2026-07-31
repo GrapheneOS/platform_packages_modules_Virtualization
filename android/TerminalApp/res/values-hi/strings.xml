@@ -132,6 +132,17 @@
     <string name="settings_port_message_empty" msgid="9197003967311264281">"कोई पोर्ट नहीं खोला गया"</string>
     <string name="settings_port_auto_forward_title" msgid="6137595987731540055">"सभी पोर्ट ऑटो-फ़ॉरवर्ड करें"</string>
     <string name="settings_port_auto_forward_summary" msgid="5612315113900737152">"वीएम से किए गए सभी पोर्ट अनुरोध अपने-आप फ़ॉरवर्ड हो जाएंगे. इसे चालू करने पर, सुरक्षा से जुड़े जोखिम हो सकते हैं."</string>
+    <string name="settings_link_handling_title" msgid="8702978146064022269">"लिंक मैनेज करने की सेटिंग"</string>
+    <string name="settings_link_handling_vm_browser_title" msgid="2235223166488474738">"वीएम ब्राउज़र में वीएम के लिंक खोलें"</string>
+    <string name="settings_link_handling_vm_browser_summary" msgid="3333244382122211602">"आपको वीएम में कोई ब्राउज़र इंस्टॉल करना होगा"</string>
+    <string name="settings_link_handling_host_browser_title" msgid="7205697018147419322">"वीएम से होस्ट ब्राउज़र पर वेब यूआरएल ऑटोमैटिक तरीके से फ़ॉरवर्ड करें"</string>
+    <string name="settings_link_handling_host_browser_summary" msgid="9113915204464303435">"होस्ट सिस्टम के डिफ़ॉल्ट ब्राउज़र में, वीएम के लिंक खोलें"</string>
+    <!-- no translation found for onboarding_url_forwarding_title (154079169321878660) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_message (945685307039732801) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_btn_save (527798185493094343) -->
+    <skip />
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"हमेशा के लिए सभी डेटा को ऐक्सेस करने की अनुमति दें"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"एक बार अनुमति दें"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"हमेशा अनुमति दें"</string>
@@ -228,11 +239,11 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"बंद करें"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"दोबारा न पूछें"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux वीएम"</string>
-    <string name="guest_documents_unavailable" msgid="4010049223287701145">"फ़िलहाल, फ़ाइलें उपलब्ध नहीं हैं"</string>
+    <string name="guest_documents_unavailable" msgid="2781906702424962145">"Linux वीएम फ़ाइलें ऐक्सेस करने के लिए, टर्मिनल चालू करें"</string>
+    <string name="guest_documents_failed_to_load" msgid="8732703922161166626">"फ़ाइलें लोड नहीं की जा सकीं"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"शेयर किए गए फ़ोल्डर"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"गेस्ट वीएम के साथ कोई भी फ़ोल्डर शेयर नहीं किया गया है."</string>
-    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
-    <skip />
+    <string name="settings_shared_folders_btn_add_folder" msgid="7788822312525492672">"जोड़ें"</string>
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"शेयर करना बंद करें"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"यहां जोड़े गए फ़ोल्डर, गेस्ट वीएम में /mnt/shared में दिखेंगे."</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"<xliff:g id="PATH">%1$s</xliff:g> को शेयर नहीं किया जा सका: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -250,8 +261,6 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"चेतावनी"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"निर्देश कॉपी करें"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"इससे टर्मिनल इमेज भी इंस्टॉल होनी शुरू हो जाएगी."</string>
-    <!-- no translation found for security_blocked_title (440894692816242342) -->
-    <skip />
-    <!-- no translation found for security_blocked_message (8865764636528856862) -->
-    <skip />
+    <string name="security_blocked_title" msgid="440894692816242342">"कमांड ब्लॉक की गई"</string>
+    <string name="security_blocked_message" msgid="8865764636528856862">"टर्मिनल गेस्ट में, <xliff:g id="COMMAND">%1$s</xliff:g> कमांड को ब्लॉक कर दिया गया है, क्योंकि इसके सुरक्षित होने की पुष्टि नहीं की जा सकी"</string>
 </resources>

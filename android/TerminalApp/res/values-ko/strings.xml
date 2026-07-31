@@ -132,6 +132,22 @@
     <string name="settings_port_message_empty" msgid="9197003967311264281">"열린 포트 없음"</string>
     <string name="settings_port_auto_forward_title" msgid="6137595987731540055">"모든 포트 자동 전달"</string>
     <string name="settings_port_auto_forward_summary" msgid="5612315113900737152">"VM의 모든 포트 요청을 자동으로 전달합니다. 이 기능을 사용 설정하면 보안 위험이 발생할 수 있습니다."</string>
+    <!-- no translation found for settings_link_handling_title (8702978146064022269) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_vm_browser_title (2235223166488474738) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_vm_browser_summary (3333244382122211602) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_host_browser_title (7205697018147419322) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_host_browser_summary (9113915204464303435) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_title (154079169321878660) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_message (945685307039732801) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_btn_save (527798185493094343) -->
+    <skip />
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"항상 모두 허용"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"한 번 허용"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"항상 허용"</string>
@@ -228,11 +244,13 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"닫기"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"다시 묻지 않음"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux VM"</string>
-    <string name="guest_documents_unavailable" msgid="4010049223287701145">"현재 파일에 액세스할 수 없음"</string>
+    <!-- no translation found for guest_documents_unavailable (2781906702424962145) -->
+    <skip />
+    <!-- no translation found for guest_documents_failed_to_load (8732703922161166626) -->
+    <skip />
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"공유 폴더"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"게스트 VM과 공유된 폴더가 없습니다."</string>
-    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
-    <skip />
+    <string name="settings_shared_folders_btn_add_folder" msgid="7788822312525492672">"추가"</string>
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"공유 중지"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"여기에 추가된 폴더는 게스트의 /mnt/shared 내에서 볼 수 있습니다."</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"<xliff:g id="PATH">%1$s</xliff:g> 공유할 수 없음: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -250,8 +268,6 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"경고"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"명령어 복사"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"이렇게 하면 터미널 이미지 설치도 트리거됩니다."</string>
-    <!-- no translation found for security_blocked_title (440894692816242342) -->
-    <skip />
-    <!-- no translation found for security_blocked_message (8865764636528856862) -->
-    <skip />
+    <string name="security_blocked_title" msgid="440894692816242342">"명령어 차단됨"</string>
+    <string name="security_blocked_message" msgid="8865764636528856862">"터미널 게스트에서 <xliff:g id="COMMAND">%1$s</xliff:g> 명령어가 실행되지 않도록 차단되었으며, 안전한 실행 여부를 확인할 수 없습니다."</string>
 </resources>

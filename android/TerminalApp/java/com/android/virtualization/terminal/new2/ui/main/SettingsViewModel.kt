@@ -141,8 +141,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 _waylandBridgeEnabled.value = sharedPref.getBoolean(KEY_WAYLAND_BRIDGE, false)
             }
             KEY_USERSPACE_NETWORK -> {
-                _userspaceNetworkEnabled.value =
-                    sharedPref.getBoolean(KEY_USERSPACE_NETWORK, false)
+                _userspaceNetworkEnabled.value = sharedPref.getBoolean(KEY_USERSPACE_NETWORK, false)
             }
             KEY_FONT_FAMILY -> {
                 _fontFamily.value = sharedPref.getString(KEY_FONT_FAMILY, DEFAULT_FONT_FAMILY)!!
@@ -479,7 +478,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         internal const val KEY_WAYLAND_BRIDGE = "wayland_bridge"
         internal const val KEY_USERSPACE_NETWORK = "userspace_network"
         internal const val KEY_FONT_FAMILY = "font_family"
-        const val MIN_MEMORY_MIB = 200
+        // Ensure that guest is bootable, 1G should be reasonable
+        const val MIN_MEMORY_MIB = 1024
         const val DEFAULT_CONSOLE_TYPE = "ttyd"
         const val CONSOLE_TYPE_VIRTIO_CONSOLE = "virtio_console"
         const val DEFAULT_FONT_SIZE = 13

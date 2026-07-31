@@ -115,7 +115,7 @@
     <string name="notif_action_turn_off_keep_awake" msgid="6441029303214895727">"Desaktibatu"</string>
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"Ezarpenak"</string>
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"Esperimentala: Wayland-en erabiltzaile-interfaze grafiko (GUI) bidezko aplikazioak leiho bat baino gehiagoko moduan"</string>
-    <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"Indarrean jartzeko, gailua berrabiarazi behar da."</string>
+    <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"Aldaketak aplikatzeko, gailua berrabiarazi behar da."</string>
     <string name="settings_security_title" msgid="4756388412274546313">"Segurtasuna"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"Atakak kontrolatzeko aukerak"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Entzute-atakak"</string>
@@ -132,6 +132,22 @@
     <string name="settings_port_message_empty" msgid="9197003967311264281">"Ez dago irekitako atakarik"</string>
     <string name="settings_port_auto_forward_title" msgid="6137595987731540055">"Birbideratu ataka guztiak automatikoki"</string>
     <string name="settings_port_auto_forward_summary" msgid="5612315113900737152">"Birbidali automatikoki makina birtualaren ataka-eskaera guztiak. Baliteke aukera hau gaitzeak segurtasun-arriskuak sortzea."</string>
+    <!-- no translation found for settings_link_handling_title (8702978146064022269) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_vm_browser_title (2235223166488474738) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_vm_browser_summary (3333244382122211602) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_host_browser_title (7205697018147419322) -->
+    <skip />
+    <!-- no translation found for settings_link_handling_host_browser_summary (9113915204464303435) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_title (154079169321878660) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_message (945685307039732801) -->
+    <skip />
+    <!-- no translation found for onboarding_url_forwarding_btn_save (527798185493094343) -->
+    <skip />
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"Baimendu beti guztiak"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"Baimendu behin"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"Baimendu beti"</string>
@@ -228,11 +244,13 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"Itxi"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"Ez galdetu berriro"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux-eko makina birtuala"</string>
-    <string name="guest_documents_unavailable" msgid="4010049223287701145">"Fitxategiak ez daude erabilgarri une honetan"</string>
+    <!-- no translation found for guest_documents_unavailable (2781906702424962145) -->
+    <skip />
+    <!-- no translation found for guest_documents_failed_to_load (8732703922161166626) -->
+    <skip />
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"Karpeta partekatuak"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"Ez dago karpetarik partekatuta gonbidatuaren makina birtualarekin."</string>
-    <!-- no translation found for settings_shared_folders_btn_add_folder (7788822312525492672) -->
-    <skip />
+    <string name="settings_shared_folders_btn_add_folder" msgid="7788822312525492672">"Gehitu"</string>
     <string name="settings_shared_folders_btn_remove" msgid="5922679550390032293">"Utzi partekatzeari"</string>
     <string name="settings_shared_folders_note" msgid="7510380782208138867">"Hemen gehitutako karpetak gonbidatuaren /mnt/shared karpetan ikusiko dira."</string>
     <string name="failed_to_share_folder" msgid="2384138763436692465">"Ezin izan da partekatu <xliff:g id="PATH">%1$s</xliff:g>: <xliff:g id="REASON">%2$s</xliff:g>"</string>
@@ -250,8 +268,6 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"Abisua"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"Kopiatu agindua"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Terminalaren irudiaren instalazioa ere abiaraziko da."</string>
-    <!-- no translation found for security_blocked_title (440894692816242342) -->
-    <skip />
-    <!-- no translation found for security_blocked_message (8865764636528856862) -->
-    <skip />
+    <string name="security_blocked_title" msgid="440894692816242342">"Blokeatu egin da agindua"</string>
+    <string name="security_blocked_message" msgid="8865764636528856862">"<xliff:g id="COMMAND">%1$s</xliff:g> aginduaren exekuzioa blokeatu egin da terminaleko gonbidatu-ingurunean, ezin izan baita zehaztu modu seguruan exekutatu ahal den"</string>
 </resources>
