@@ -37,8 +37,9 @@ impl WlHostApplication {
         // The only uniform that should be updated is the toplevel, ignore the others
         // as their descriptor sets will be pointing to the parents uniform buffer
         {
-            let toplevel_surface =
-                self.surface_id_map.get_mut(&id).expect("Surface Id should be present");
+            let Some(toplevel_surface) = self.surface_id_map.get_mut(&id) else {
+                return Ok(());
+            };
 
             let uniform_update = toplevel_surface.uniform_update_requested();
 
@@ -47,19 +48,20 @@ impl WlHostApplication {
         }
 
         for drawn_surface in &draw_order {
-            let surface = self.surface_id_map.get_mut(drawn_surface).unwrap();
+            if let Some(surface) = self.surface_id_map.get_mut(drawn_surface) {
+                let instance_update = surface.instance_update_requested();
 
-            let instance_update = surface.instance_update_requested();
-
-            instance_updates.push(instance_update);
-            instance_buffers
-                .push(self.surface_id_map.get_mut(drawn_surface).unwrap().instance_buffer());
+                instance_updates.push(instance_update);
+                instance_buffers.push(surface.instance_buffer());
+            }
         }
 
         // Capture a toplevel context here
         let mut toplevel_context = {
             // Using this list, generate any uniform/instance buffer updates
-            let toplevel_surface = self.surface_id_map.get_mut(&id).unwrap();
+            let Some(toplevel_surface) = self.surface_id_map.get_mut(&id) else {
+                return Ok(());
+            };
 
             // Issue the updates to the rendererer
             renderer.cmd_submit_instance_uniforms_updates(
@@ -71,16 +73,20 @@ impl WlHostApplication {
             )?;
 
             // Begin the rendering process for this toplevel
-            renderer.begin_toplevel(
-                toplevel_surface.swapchain.as_mut().unwrap(),
-                &mut toplevel_surface.surface_resources,
-            )
+            let Some(swapchain) = toplevel_surface.swapchain.as_mut() else {
+                return Ok(());
+            };
+            renderer.begin_toplevel(swapchain, &mut toplevel_surface.surface_resources)
         }?;
 
         // Draw the surfaces in the order they appear in the list
         for surface in &draw_order {
-            let draw_surface = self.surface_id_map.get_mut(surface).unwrap();
-            let backing_store = draw_surface.backing_store.as_ref().unwrap();
+            let Some(draw_surface) = self.surface_id_map.get_mut(surface) else {
+                continue;
+            };
+            let Some(backing_store) = draw_surface.backing_store.as_ref() else {
+                continue;
+            };
             let backing_store_has_alpha = backing_store.has_alpha();
 
             log::trace!("surface {} drawn to {:?}", surface, draw_surface.surface_offset);
@@ -98,10 +104,9 @@ impl WlHostApplication {
             )?;
         }
 
-        let toplevel_surface = self
-            .surface_id_map
-            .get_mut(&id)
-            .expect("Toplevel surface id should be in surface id map");
+        let Some(toplevel_surface) = self.surface_id_map.get_mut(&id) else {
+            return Ok(());
+        };
 
         // Capture any surfaces that were drawn in this composition pass
         // As we will issue frame callbacks after the swapchain image has been released back
@@ -126,7 +131,9 @@ impl WlHostApplication {
     fn drain_renderer_reparents(&mut self, id: HostSurfaceId) {
         // Perform any reparenting at the renderer level that is necessary
         let renderer_child_surfaces = {
-            let parent = self.surface_id_map.get_mut(&id).unwrap();
+            let Some(parent) = self.surface_id_map.get_mut(&id) else {
+                return;
+            };
 
             let renderer_childs = parent.reparented_surfaces.clone();
             parent.reparented_surfaces.clear();
@@ -135,7 +142,9 @@ impl WlHostApplication {
 
         let children = renderer_child_surfaces;
         let parent_uniform_buffer = {
-            let parent = self.surface_id_map.get(&id).unwrap();
+            let Some(parent) = self.surface_id_map.get(&id) else {
+                return;
+            };
 
             parent.surface_resources.uniform_buffer()
         };
@@ -162,9 +171,11 @@ impl WlHostApplication {
         log::trace!("toplevel = {}, sorted = {:?}", id, sorted_surface);
 
         // Issue a toplevel composite
-        self.toplevel_composite(id, sorted_surface).unwrap();
+        let _ = self.toplevel_composite(id, sorted_surface);
 
         // Reset the urgent update flag
-        self.surface_id_map.get_mut(&id).unwrap().reset_urgent_update_flag();
+        if let Some(surface) = self.surface_id_map.get_mut(&id) {
+            surface.reset_urgent_update_flag();
+        }
     }
 }
