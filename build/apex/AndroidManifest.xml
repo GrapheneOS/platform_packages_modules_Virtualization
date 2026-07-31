@@ -22,5 +22,8 @@
         <apex-system-service
             android:name="com.android.system.virtualmachine.VirtualizationSystemService"
         />
+        <meta-data
+            android:name="com.android.settings.limited_app_info"
+            android:value="false" />
     </application>
 </manifest>
