@@ -957,13 +957,13 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
 
         grantPermission(VirtualMachine.USE_CUSTOM_VIRTUAL_MACHINE_PERMISSION);
         // This test specifically is designed to use a lot of memory in the VM. ProtectedVMs use
-        // slightly more memory than non-protected VMs due to Pvmfw and Swiotlb. This leads to
-        // processes in a protected VM to get killed and the VM to shut down if microdroid_launcher
-        // get killed. To accommodate for this, increase the memory footprint by 16MB for protected
-        // VMs for this specific test.
+        // more memory than non-protected VMs due to Pvmfw, Swiotlb, pKVM page tables, and
+        // tenant overhead. This leads to processes in a protected VM getting OOM-killed if
+        // microdroid_launcher locks 85MB. To accommodate for this, increase the memory
+        // footprint by 32MB for protected VMs for this specific test.
         VirtualMachineConfig config =
                 newVmConfigBuilderWithPayloadConfig("assets/vm_config_tenant_cgroup.json")
-                        .setMemoryBytes(minMemoryRequired() + (mProtectedVm ? 16 * 1024 * 1024 : 0))
+                        .setMemoryBytes(minMemoryRequired() + (mProtectedVm ? 32 * 1024 * 1024 : 0))
                         .setDebugLevel(DEBUG_LEVEL_FULL)
                         .setVmOutputCaptured(true)
                         .build();
