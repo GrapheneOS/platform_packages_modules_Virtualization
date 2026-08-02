@@ -27,6 +27,7 @@ use tokio::sync::mpsc;
 
 use crate::proxy_manager::ManageTask;
 use crate::worker::icmp::IcmpKey;
+use crate::worker::tcp::TcpKey;
 use crate::worker::udp::UdpKey;
 
 pub const DGRAM_MAX_PACKET_SIZE: usize = 1500;
@@ -38,6 +39,7 @@ pub const DGRAM_WORKER_MAX_ITERATIONS: usize = 64;
 pub enum NetKey {
     Icmp(IcmpKey),
     Udp(UdpKey),
+    Tcp(TcpKey),
 }
 
 impl From<IcmpKey> for NetKey {
@@ -49,6 +51,12 @@ impl From<IcmpKey> for NetKey {
 impl From<UdpKey> for NetKey {
     fn from(key: UdpKey) -> Self {
         Self::Udp(key)
+    }
+}
+
+impl From<TcpKey> for NetKey {
+    fn from(key: TcpKey) -> Self {
+        Self::Tcp(key)
     }
 }
 
@@ -66,6 +74,17 @@ pub enum NetTask {
         guest_port: u16,
         payload: PacketPayload,
     },
+    TcpInbound {
+        key: crate::worker::tcp::TcpKey,
+        data: bytes::Bytes,
+    },
+    TcpOutboundAcked {
+        key: crate::worker::tcp::TcpKey,
+        datalen: usize,
+    },
+    TcpHostClosed {
+        key: crate::worker::tcp::TcpKey,
+    },
     Exit {
         key: NetKey,
     },
@@ -80,19 +99,22 @@ pub struct PacketPayload {
 #[derive(Debug)]
 pub enum NetWorkerTask {
     SendOutbound { payload: PacketPayload },
+    TcpSendOutbound { data: Bytes },
+    TcpInboundAcked { len: usize },
+    TcpGuestClosed,
 }
 
-/// A datagram worker manages a UDP/ICMP session.
-pub trait NetWorker: Sized + for<'a> TryFrom<&'a [u8], Error = anyhow::Error> {
+/// A network worker manages a session securely across the sandbox boundary.
+pub trait NetWorker: Sized {
     /// The hash key to identify the worker.
     type Key: Copy + Eq + Hash + Debug + Into<NetKey>;
 
     /// Returns the hash key.
     fn key(&self) -> Self::Key;
 
-    /// Start the worker thread. Must be called on a tokio runtime.
+    /// Start the worker thread(s). Must be called on a tokio runtime.
     ///
-    /// Returns a handle to send tasks to the worker thread.
+    /// Returns channels to send tasks to the worker thread(s).
     fn start(
         self,
         manage_task_tx: mpsc::UnboundedSender<ManageTask>,

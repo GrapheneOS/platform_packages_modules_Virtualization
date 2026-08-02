@@ -223,11 +223,12 @@ impl PhyDevice for SmoltcpPhyDevice {
 mod tests {
     use super::*;
     use smoltcp::phy::{Device, RxToken, TxToken};
+    use vmm_sys_util::eventfd::{EFD_CLOEXEC, EFD_SEMAPHORE, EventFd};
 
     #[test]
     fn test_device_receive() {
         let (tx, _rx) = mpsc::unbounded_channel();
-        let event_fd = Arc::new(EventFd::new(0).unwrap());
+        let event_fd = Arc::new(EventFd::new(EFD_SEMAPHORE | EFD_CLOEXEC).unwrap());
         let mut device = SmoltcpPhyDevice::new(tx, event_fd);
 
         let mem = GuestMemoryMmap::<()>::from_ranges(&[(GuestAddress(0), 0x1000)]).unwrap();
@@ -250,7 +251,7 @@ mod tests {
     #[test]
     fn test_device_transmit() {
         let (tx, mut rx) = mpsc::unbounded_channel();
-        let event_fd = Arc::new(EventFd::new(0).unwrap());
+        let event_fd = Arc::new(EventFd::new(EFD_SEMAPHORE | EFD_CLOEXEC).unwrap());
         let mut device = SmoltcpPhyDevice::new(tx, event_fd.clone());
 
         let mem = GuestMemoryMmap::<()>::from_ranges(&[(GuestAddress(0), 0x1000)]).unwrap();

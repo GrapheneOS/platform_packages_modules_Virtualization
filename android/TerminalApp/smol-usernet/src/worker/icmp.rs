@@ -139,6 +139,7 @@ impl IcmpWorker {
                         }
                     }
                     None => anyhow::bail!("Worker channel closed"),
+                    _ => {} // Ignore TCP variants
                 }
             }
             res = socket.ready(tokio::io::Interest::READABLE | tokio::io::Interest::ERROR) => {
@@ -167,7 +168,7 @@ impl IcmpWorker {
                                     guest_ip: self.guest_ip,
                                     payload,
                                 }))
-                                .map_err(|_| anyhow::anyhow!("Failed to send inbound ICMP task to proxy manager: channel closed"))?;
+                                .context("Failed to send inbound ICMP task to proxy manager: channel closed")?;
                         }
                         Ok(Some(IcmpReceiveResult::ErrorPacket(src_ip, payload))) => {
                             manage_task_tx
@@ -176,7 +177,7 @@ impl IcmpWorker {
                                     guest_ip: self.guest_ip,
                                     payload,
                                 }))
-                                .map_err(|_| anyhow::anyhow!("Failed to send inbound ICMP error task to proxy manager: channel closed"))?;
+                                .context("Failed to send inbound ICMP error task to proxy manager: channel closed")?;
                         }
                         Ok(None) => {}
                         Err(e)
