@@ -734,7 +734,8 @@ impl CrosvmCommand {
             };
 
             let path = self.add_preserved_fd(image);
-            let mut block_arg = format!("path={},ro={},lock=false", path, !disk.writable);
+            let mut block_arg =
+                format!("path={},ro={},lock=false,dontcache=true", path, !disk.writable);
             if let Some(id) = &disk.id {
                 block_arg.push_str(&format!(",id={}", id));
             }
