@@ -179,10 +179,15 @@ pub extern "system" fn Java_com_android_virtualization_terminal_Application_wayl
     log::trace!("rust: waylandSurfaceEventNoArg!");
     // event 1 means surface destroyed
     // event 2 means redraw needed, we don't handle this for now
+    // event 3 means activity finished
     if event == 1 {
         android_event_send(AndroidEvent::Surface(SurfaceEvent::Destroyed {
             app_activity_id: app_activity_id as u64,
         }));
+    } else if event == 3 {
+        android_event_send(AndroidEvent::ActivityFinished {
+            app_activity_id: app_activity_id as u64,
+        });
     }
 }
 

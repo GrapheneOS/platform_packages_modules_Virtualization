@@ -52,6 +52,7 @@ pub struct MouseEvent {
 #[derive(Debug)]
 pub enum AndroidEvent {
     Surface(SurfaceEvent),
+    ActivityFinished { app_activity_id: u64 },
     Key(KeyEvent),
     Mouse(MouseEvent),
 }

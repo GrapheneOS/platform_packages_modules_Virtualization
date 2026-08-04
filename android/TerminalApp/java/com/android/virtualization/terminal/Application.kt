@@ -233,6 +233,12 @@ public class Application : AndroidApplication() {
         }
     }
 
+    fun onWaylandActivityFinished(activityId: Long) {
+        if (waylandBridgeAvailable) {
+            waylandSurfaceEventNoArg(activityId, 3)
+        }
+    }
+
     fun onWaylandSurfaceRedrawNeeded(activityId: Long) {
         if (waylandBridgeAvailable) {
             waylandSurfaceEventNoArg(activityId, 2)

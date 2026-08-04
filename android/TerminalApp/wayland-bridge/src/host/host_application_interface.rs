@@ -121,14 +121,8 @@ impl WlHostApplication {
             self.host_destroy_window(surface_id);
 
             // Remove the surface from the map (this will unmap and destroy it)
-            let _ = self.surface_id_map.remove(&surface_id).unwrap();
+            let _ = self.surface_id_map.remove(&surface_id);
         }
-
-        // Transfer the surface over to the destroyed map
-        //self.destroyed_surface_id_map.insert(
-        //    id,
-        //    self.surface_id_map.remove(&id).unwrap()
-        //);
     }
 
     pub fn host_on_compositor_create_info(&mut self, _msg: &WlCompositorToHostMessage) {}
@@ -137,20 +131,18 @@ impl WlHostApplication {
         let (surface_id, parent_id, relative_z) = msg.deferred_surface_association();
 
         log::trace!("deferred_association: surface {} parent {}", surface_id, parent_id);
-        let parent_surface = self
-            .surface_id_map
-            .get_mut(&parent_id)
-            .expect("Undefined surface id used subsurface association");
-
-        // Add it to our pending descendants list
-        parent_surface.pending_descendants.push((surface_id, relative_z));
+        if let Some(parent_surface) = self.surface_id_map.get_mut(&parent_id) {
+            // Add it to our pending descendants list
+            parent_surface.pending_descendants.push((surface_id, relative_z));
+        }
     }
 
     pub fn host_on_deferred_surface_commit(&mut self, msg: &WlCompositorToHostMessage) {
         let surface_id = msg.surface_id();
         let surface_commit_info = msg.commit_info();
-        let host_surface =
-            self.surface_id_map.get_mut(&surface_id).expect("Undefined surface id used for commit");
+        let Some(host_surface) = self.surface_id_map.get_mut(&surface_id) else {
+            return;
+        };
 
         log::trace!("deferred: {} {:?}", surface_id, surface_commit_info);
         // Save the deferred commit for this surface
@@ -176,9 +168,6 @@ impl WlHostApplication {
 
         log::trace!("{:?} {:?}", surface_id, surface_commit_info);
 
-        // The surface id should already be defined at this point. It is a fatal error
-        // if we get a commit for an id that has not been defined just yet.
-
         let urgent_update = self.commit_state_update(surface_id, surface_commit_info);
         self.dump_surface_tree(surface_id);
 
@@ -188,7 +177,7 @@ impl WlHostApplication {
         // We can retrieve both the updatable and mapped flags
         // from the surface at this point, so we can check it
         // later.
-        let mapped = self.surface_id_map.get(&surface_id).unwrap().mapped;
+        let mapped = self.surface_id_map.get(&surface_id).map(|s| s.mapped).unwrap_or(false);
 
         // If this surface is not mapped, we do not need any render updates
         // we can bail early
@@ -202,12 +191,14 @@ impl WlHostApplication {
         //
         // Set immediate_release to true to immediately release buffers
         // and drop any pending copies
-        let toplevel_surface = self.surface_id_map.get(&surface_id).unwrap().toplevel_parent;
+        let toplevel_surface = self.surface_id_map.get(&surface_id).and_then(|s| s.toplevel_parent);
         let toplevel_id = toplevel_surface.unwrap_or(surface_id);
 
         // We need to check if our toplevel is both updatable and mapped
         let (toplevel_updatable, toplevel_mapped, swapchain_attached) = {
-            let toplevel_surface_struct = self.surface_id_map.get_mut(&toplevel_id).unwrap();
+            let Some(toplevel_surface_struct) = self.surface_id_map.get_mut(&toplevel_id) else {
+                return;
+            };
             let toplevel_updatable = toplevel_surface_struct.can_do_update();
             let toplevel_mapped = toplevel_surface_struct.mapped;
 
@@ -237,10 +228,9 @@ impl WlHostApplication {
                 } else if urgent_update {
                     let mut copies = self.pending_store_copies.clone();
                     self.pending_store_copies.clear();
-                    self.surface_id_map
-                        .get_mut(&toplevel_id)
-                        .unwrap()
-                        .set_urgent_update_flag(&mut copies);
+                    if let Some(surface) = self.surface_id_map.get_mut(&toplevel_id) {
+                        surface.set_urgent_update_flag(&mut copies);
+                    }
                 } else {
                     // We can immediately release the pending copies as we do not have an urgent
                     // update
@@ -302,9 +292,13 @@ impl WlHostApplication {
     fn swapchain_poll_request(
         surface: &mut WlHostSurface,
         surface_id: HostSurfaceId,
-    ) -> WlHostPollRequest {
-        let swap_poll_info = surface.get_swapchain_poll_info();
-        WlHostPollRequest::SwapchainPoll(swap_poll_info.fence, swap_poll_info.swapchain, surface_id)
+    ) -> Option<WlHostPollRequest> {
+        let swap_poll_info = surface.get_swapchain_poll_info()?;
+        Some(WlHostPollRequest::SwapchainPoll(
+            swap_poll_info.fence,
+            swap_poll_info.swapchain,
+            surface_id,
+        ))
     }
 
     pub fn host_req_fence_completion(&mut self, completion: WlHostFenceCompletion) {
@@ -317,9 +311,13 @@ impl WlHostApplication {
                     let poll_info = host_surface.on_swapchain_image_released(index);
 
                     if poll_info.issue_swapchain_poll {
-                        let poll =
-                            WlHostApplication::swapchain_poll_request(host_surface, surface_id);
-                        let _ = self.fence_poll_sender.as_ref().unwrap().send(poll);
+                        if let Some(poll) =
+                            WlHostApplication::swapchain_poll_request(host_surface, surface_id)
+                        {
+                            if let Some(sender) = &self.fence_poll_sender {
+                                let _ = sender.send(poll);
+                            }
+                        }
                     }
 
                     let issue_frame_cb = poll_info.issue_frame_cb;
@@ -360,9 +358,13 @@ impl WlHostApplication {
                     let poll_info = host_surface.on_surface_fence_completion(token);
 
                     if poll_info.issue_swapchain_poll {
-                        let poll =
-                            WlHostApplication::swapchain_poll_request(host_surface, surface_id);
-                        let _ = self.fence_poll_sender.as_ref().unwrap().send(poll);
+                        if let Some(poll) =
+                            WlHostApplication::swapchain_poll_request(host_surface, surface_id)
+                        {
+                            if let Some(sender) = &self.fence_poll_sender {
+                                let _ = sender.send(poll);
+                            }
+                        }
                     }
 
                     let issue_frame_cb = poll_info.issue_frame_cb;
@@ -498,7 +500,9 @@ impl WlHostApplication {
 
         match window_swapchain {
             Ok(mut swapchain) => {
-                let host_surface = self.surface_id_map.get_mut(&surface_id).unwrap();
+                let Some(host_surface) = self.surface_id_map.get_mut(&surface_id) else {
+                    return;
+                };
 
                 // Size the swapchain for the current window
                 if let Err(renderer_error) = swapchain.resize(width, height) {
@@ -518,9 +522,9 @@ impl WlHostApplication {
                 }
             }
             Err(renderer_error) => {
-                let host_surface = self.surface_id_map.get_mut(&surface_id).unwrap();
-
-                host_surface.swapchain = None;
+                if let Some(host_surface) = self.surface_id_map.get_mut(&surface_id) {
+                    host_surface.swapchain = None;
+                }
                 log::error!(
                     "Failed to create swapchain for surface {}: {}",
                     surface_id,
@@ -571,5 +575,14 @@ impl WlHostApplication {
 
     pub fn host_hide_window(&mut self, id: HostSurfaceId) {
         self.host_android_show_window(id, false);
+    }
+
+    pub fn host_force_close_window(&mut self, surface_id: HostSurfaceId) {
+        if self.surface_id_map.contains_key(&surface_id) {
+            log::warn!("Forcefully closing surface {} after 1s grace period", surface_id);
+            self.reparent_surface_before_destruction(surface_id);
+            self.host_destroy_window(surface_id);
+            let _ = self.surface_id_map.remove(&surface_id);
+        }
     }
 }

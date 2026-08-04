@@ -211,17 +211,25 @@ impl WlHostSurface {
     }
 
     pub fn on_swapchain_image_released(&mut self, image_index: u32) -> DelegateRendererPollInfo {
-        self.swapchain.as_mut().unwrap().image_finished(image_index)
+        if let Some(swapchain) = self.swapchain.as_mut() {
+            swapchain.image_finished(image_index)
+        } else {
+            DelegateRendererPollInfo::default()
+        }
     }
 
-    pub fn get_swapchain_poll_info(&mut self) -> DelegateRendererSwapchainPoll {
-        self.swapchain.as_mut().unwrap().image_poll()
+    pub fn get_swapchain_poll_info(&mut self) -> Option<DelegateRendererSwapchainPoll> {
+        self.swapchain.as_mut().map(|s| s.image_poll())
     }
 
     pub fn on_surface_fence_completion(&mut self, token: u32) -> DelegateRendererPollInfo {
         self.surface_resources.on_completion_token(token);
 
-        self.swapchain.as_mut().unwrap().on_surface_fence_completion(token)
+        if let Some(swapchain) = self.swapchain.as_mut() {
+            swapchain.on_surface_fence_completion(token)
+        } else {
+            DelegateRendererPollInfo::default()
+        }
     }
 
     pub fn host_renderer_swapchain_size(&self) -> [i32; 2] {

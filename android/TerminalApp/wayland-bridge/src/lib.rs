@@ -21,7 +21,10 @@ mod pixel_blob;
 mod renderer;
 mod wlcompositor;
 
+use std::time::Duration;
+
 use android_logger::Config;
+use calloop::timer::{TimeoutAction, Timer};
 use calloop::{EventLoop, channel};
 use core::ffi::c_void;
 use host::host_application::WlHostApplication;
@@ -69,7 +72,8 @@ pub fn compositor_native_entry(files_dir: String) {
     android_event_set_tx(evt_send_tx);
 
     // Insert the handlers from the event sender here
-    handle.insert_source(evt_send_rx, |event, _a, app| {
+    let loop_handle = handle.clone();
+    handle.insert_source(evt_send_rx, move |event, _a, app| {
         match event {
             channel::Event::Msg(event) => match event {
                 AndroidEvent::Surface(event) => match event {
@@ -91,32 +95,34 @@ pub fn compositor_native_entry(files_dir: String) {
                                     }
                                 };
 
-                                if let Some(info) = create_info {
+                                if let Some(mut info) = create_info {
+                                    let width = surface.width();
+                                    let height = surface.height();
+                                    if width > 0 && height > 0 {
+                                        info.target_window_size = [width, height];
+                                        if let Some(HostToplevelItem::Android(per_window)) = app.host_get_per_toplevel_mut(host_surface) {
+                                            per_window.create_info.target_window_size = [width, height];
+                                        }
+
+                                        // Sends the notification to the client that the window has been resized
+                                        app.host_req_resize(host_surface, WlHostPhysicalSize {
+                                            width: width.try_into().unwrap(), height: height.try_into().unwrap() });
+                                    }
+
                                     // Attach the swapchain using the ANativeWindow
                                     app.host_os_req_attach_swapchain(render_data, info);
                                     native_window_attach(app_activity_id, surface);
                                 } else {
-                                    // TODO: Panics are here for debugging purposes only
-                                    // These should be handled more gracefully
-                                    panic!("Tried to attach a swapchain to an unknown surface");
+                                    log::warn!("Tried to attach a swapchain to an unknown surface (missing create_info)");
                                 }
+                            } else {
+                                log::warn!("Tried to attach a swapchain to an unknown surface (missing toplevel info)");
                             }
-
                         } else {
-                            // Drop this (?) Should log this
-                            panic!("Tried to attach a swapchain to an unknown surface");
+                            log::warn!("Tried to attach a swapchain to an unknown surface (missing host surface id)");
                         }
                     },
                     SurfaceEvent::Destroyed { app_activity_id } => {
-                        // TODO: We need to release the swapchain from the activity window.
-                        // If no swapchain is attached, updates will be allowed but be ignored
-                        let surface_id =
-                            app.host_android_surface_id_from_activity_id(app_activity_id);
-
-                        if let Some(id) = surface_id {
-                            app.host_req_close(id);
-                        }
-
                         native_window_detach(app_activity_id);
                     },
                     SurfaceEvent::Changed { app_activity_id, format, width, height } => {
@@ -138,6 +144,20 @@ pub fn compositor_native_entry(files_dir: String) {
                             width,
                             height
                         );
+                    }
+                },
+                AndroidEvent::ActivityFinished { app_activity_id } => {
+                    let surface_id =
+                        app.host_android_surface_id_from_activity_id(app_activity_id);
+
+                    if let Some(id) = surface_id {
+                        app.host_req_close(id);
+
+                        let timer = Timer::from_duration(Duration::from_secs(1));
+                        let _ = loop_handle.insert_source(timer, move |_event, _metadata, app| {
+                            app.host_force_close_window(id);
+                            TimeoutAction::Drop
+                        });
                     }
                 },
                 AndroidEvent::Key(event) => match event {

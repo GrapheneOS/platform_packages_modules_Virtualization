@@ -71,6 +71,13 @@ impl WlHostApplication {
         self.host_per_toplevel.get(&surface_id)
     }
 
+    pub fn host_get_per_toplevel_mut(
+        &mut self,
+        surface_id: HostSurfaceId,
+    ) -> Option<&mut HostToplevelItem> {
+        self.host_per_toplevel.get_mut(&surface_id)
+    }
+
     pub fn host_remove_per_toplevel(&mut self, surface_id: HostSurfaceId) {
         self.host_per_toplevel.remove(&surface_id);
     }
@@ -88,12 +95,13 @@ impl WlHostApplication {
     pub fn shm_format_from_commit(&self, commit: &WlHostCommitInfo) -> Format {
         match &commit.buffer {
             Some(reference) => match reference {
-                HostBufferReference::NullBuffer => {
-                    panic!("No buffer attached!");
-                }
+                HostBufferReference::NullBuffer => Format::Bgra8888,
                 HostBufferReference::Buffer(buffer) => {
-                    let format = self.buffer_id_map.get(buffer).unwrap();
-                    Format::try_from(format.info.format).unwrap()
+                    if let Some(format) = self.buffer_id_map.get(buffer) {
+                        Format::try_from(format.info.format).unwrap_or(Format::Bgra8888)
+                    } else {
+                        Format::Bgra8888
+                    }
                 }
             },
             None => Format::Bgra8888,
@@ -116,8 +124,11 @@ impl WlHostApplication {
     }
 
     fn get_sorted_z_list(&self, surface_id: HostSurfaceId) -> Vec<(i32, HostSurfaceId)> {
-        let children = self.surface_id_map.get(&surface_id).unwrap().immediate_descendants.clone();
-        let mapped = self.surface_id_map.get(&surface_id).unwrap().mapped;
+        let Some(surface) = self.surface_id_map.get(&surface_id) else {
+            return vec![];
+        };
+        let children = surface.immediate_descendants.clone();
+        let mapped = surface.mapped;
 
         let mut children_and_z: Vec<(i32, HostSurfaceId)> = vec![];
         let mut combined: Vec<(i32, HostSurfaceId)> = vec![];
@@ -133,7 +144,7 @@ impl WlHostApplication {
 
         for child_id in children {
             let relative_z =
-                self.surface_id_map.get(&child_id).unwrap().relative_z.unwrap_or_default();
+                self.surface_id_map.get(&child_id).and_then(|c| c.relative_z).unwrap_or_default();
             log::trace!("{}-c{}:, relative_z = {}", surface_id, child_id, relative_z);
             children_and_z.push((relative_z, child_id));
         }
@@ -191,17 +202,22 @@ impl WlHostApplication {
             } else if let Some(host_surface) = self.surface_id_map.get_mut(&surface_id) {
                 // We can issue the copy here
                 if let Some(buffer_map) = self.buffer_id_map.get(&buffer_id) {
-                    // Import the buffer
-                    let import_result = import_buffer(
-                        &mut host_surface.surface_resources,
-                        host_surface.backing_store.as_ref().unwrap(),
-                        buffer_map,
-                    );
+                    if let Some(backing_store) = host_surface.backing_store.as_ref() {
+                        // Import the buffer
+                        let import_result = import_buffer(
+                            &mut host_surface.surface_resources,
+                            backing_store,
+                            buffer_map,
+                        );
 
-                    self.message_to_compositor(WlHostToCompositorMessage::BufferRelease(buffer_id));
-                    if let Err(err) = import_result {
-                        // TODO: Probably a better idea to fill the backing store with red instead
-                        log::error!("SHM import failure: {}", err);
+                        self.message_to_compositor(WlHostToCompositorMessage::BufferRelease(
+                            buffer_id,
+                        ));
+                        if let Err(err) = import_result {
+                            // TODO: Probably a better idea to fill the backing store with red
+                            // instead
+                            log::error!("SHM import failure: {}", err);
+                        }
                     }
                 }
             }
@@ -227,8 +243,8 @@ impl WlHostApplication {
                 )
                 .ok();
             }
-            _ => {
-                // If we already have a backing store, we do not need to create one
+            Some(_) => {
+                // Ignore backing store re-creations
             }
         }
     }
@@ -288,7 +304,9 @@ impl WlHostApplication {
     }
 
     pub fn handle_surface_unmap(&mut self, id: HostSurfaceId) {
-        let host_surface = self.surface_id_map.get_mut(&id).unwrap();
+        let Some(host_surface) = self.surface_id_map.get_mut(&id) else {
+            return;
+        };
         let surface_type = host_surface.current_commit.host_surface_type.clone();
 
         // We push this to the top level to avoid passing the necessary host OS specific
@@ -304,10 +322,15 @@ impl WlHostApplication {
     pub fn handle_surface_map(&mut self, id: HostSurfaceId, commit_info: &WlHostCommitInfo) {
         // Get the full surface size (but first we need the buffer size attached in the commit info)
         // We MUST have an actual buffer attached to get here
-        let buffer_size = self.buffer_size_from_commit(commit_info).unwrap();
+        let Some(buffer_size) = self.buffer_size_from_commit(commit_info) else {
+            return;
+        };
         let buffer_format = self.shm_format_from_commit(commit_info);
-        let target_surface_size =
-            commit_info.surface_output_size_offseted(buffer_size[0], buffer_size[1]).unwrap();
+        let Some(target_surface_size) =
+            commit_info.surface_output_size_offseted(buffer_size[0], buffer_size[1])
+        else {
+            return;
+        };
         let non_offseted_surface_size =
             commit_info.surface_output_size(buffer_size[0], buffer_size[1]);
         let raw_offset = Self::raw_surface_offset(
@@ -317,8 +340,9 @@ impl WlHostApplication {
         );
 
         {
-            let host_surface =
-                self.surface_id_map.get_mut(&id).expect("Undefined surface id used for commit");
+            let Some(host_surface) = self.surface_id_map.get_mut(&id) else {
+                return;
+            };
 
             // According to the spec, we need to take into account the offset from the commit when
             // computing the size However, it seems like setting this offset to anything
@@ -393,7 +417,8 @@ impl WlHostApplication {
         }
 
         // If we are not initialized, do it here
-        if !self.surface_id_map.get(&id).expect("Undefined surface id for commit").initialized {
+        let initialized = self.surface_id_map.get(&id).map(|s| s.initialized).unwrap_or(true);
+        if !initialized {
             // Create the backing store regardless as we need it for any surface type
             match commit_info.host_surface_type {
                 WlHostSurfaceType::Layer | WlHostSurfaceType::Popup | WlHostSurfaceType::Window => {
@@ -401,18 +426,15 @@ impl WlHostApplication {
                         target_window_size: target_surface_size,
                         surface_id: id,
                     };
-                    let host_surface = self
-                        .surface_id_map
-                        .get_mut(&id)
-                        .expect("Undefined surface id used for commit");
-
-                    Self::create_backing_store_for_surface_map(
-                        self.renderer.as_mut().unwrap(),
-                        host_surface,
-                        buffer_size[0],
-                        buffer_size[1],
-                        buffer_format,
-                    );
+                    if let Some(host_surface) = self.surface_id_map.get_mut(&id) {
+                        Self::create_backing_store_for_surface_map(
+                            self.renderer.as_mut().unwrap(),
+                            host_surface,
+                            buffer_size[0],
+                            buffer_size[1],
+                            buffer_format,
+                        );
+                    }
 
                     // We don't expect HostIgnore types to get here, so we do not need
                     // to consider that case here
@@ -427,11 +449,11 @@ impl WlHostApplication {
             }
         }
 
-        let host_surface =
-            self.surface_id_map.get_mut(&id).expect("Undefined surface id used for commit");
-        // We have finished mapping the surface, save the data
-        host_surface.mapped = true;
-        host_surface.initialized = true;
+        if let Some(host_surface) = self.surface_id_map.get_mut(&id) {
+            // We have finished mapping the surface, save the data
+            host_surface.mapped = true;
+            host_surface.initialized = true;
+        }
     }
 
     fn raw_surface_offset(
@@ -452,8 +474,11 @@ impl WlHostApplication {
 
     pub fn dump_tree_leg(&self, id: HostSurfaceId, parent_id: Option<HostSurfaceId>, level: u32) {
         // Dump the leg here
-        let descendants = self.surface_id_map.get(&id).unwrap().immediate_descendants.clone();
-        let parent = self.surface_id_map.get(&id).unwrap().immediate_parent;
+        let Some(surface) = self.surface_id_map.get(&id) else {
+            return;
+        };
+        let descendants = surface.immediate_descendants.clone();
+        let parent = surface.immediate_parent;
 
         // Quick check to see if our parents match
         if parent != parent_id {
@@ -473,14 +498,13 @@ impl WlHostApplication {
     }
 
     pub fn dump_surface_tree(&self, id: HostSurfaceId) {
-        {
-            let assigned = self.surface_id_map.get(&id).unwrap().assigned_surfaces.clone();
-            log::trace!("Assigned surfaces to {}: {:?}", id, assigned);
+        let Some(surface) = self.surface_id_map.get(&id) else {
+            return;
+        };
+        let assigned = surface.assigned_surfaces.clone();
+        log::trace!("Assigned surfaces to {}: {:?}", id, assigned);
 
-            log::trace!("Surface Tree: ");
-        }
-
-        let surface = self.surface_id_map.get(&id).unwrap();
+        log::trace!("Surface Tree: ");
         self.dump_tree_leg(id, surface.immediate_parent, 0);
     }
 }
