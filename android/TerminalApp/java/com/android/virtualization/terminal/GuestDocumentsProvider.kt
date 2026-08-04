@@ -36,6 +36,7 @@ import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +63,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class GuestDocumentsProvider : DocumentsProvider() {
 
     private val providerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
     private val activeWrites = ConcurrentHashMap<String, Job>()
     private lateinit var cleanupJob: Job
 
@@ -78,7 +80,7 @@ class GuestDocumentsProvider : DocumentsProvider() {
         // background. Deleting the entire directory guarantees that if the SELinux label was reset
         // by restorecon, it'll be recreated with the correct vmlauncher_app_shared_tmp_file label.
         cleanupJob =
-            providerScope.launch(Dispatchers.IO) {
+            providerScope.launch(ioDispatcher) {
                 val sharedTmp = File(ctx.cacheDir, SHARED_TMP_DIR_NAME)
                 if (sharedTmp.exists()) {
                     if (!sharedTmp.deleteRecursively()) {
@@ -100,6 +102,31 @@ class GuestDocumentsProvider : DocumentsProvider() {
                     null,
                 )
                 notifyChildDocumentsChange(ctx, ROOT_DOCUMENT_ID)
+            }
+        }
+
+        // Observe guest file system mutation events and notify DocumentsUI of dynamic folder
+        // updates.
+        providerScope.launch(ioDispatcher) {
+            VmController.fileSystemEvents.collect { parentPaths ->
+                try {
+                    Log.d(TAG, "Received file system events for ${parentPaths.size} directories")
+                    for (guestPath in parentPaths) {
+                        try {
+                            val validPath = getCanonicalPath(guestPath)
+                            notifyChildDocumentsChange(ctx, validPath)
+                            notifyDocumentChange(ctx, validPath)
+                        } catch (e: IllegalArgumentException) {
+                            Log.w(TAG, "Ignored unauthorized or invalid filesystem event path")
+                        }
+                    }
+                } catch (e: RuntimeException) {
+                    if (e is CancellationException) throw e
+                    Log.e(
+                        TAG,
+                        "Error updating DocumentsUI on file system event: " + e.javaClass.simpleName,
+                    )
+                }
             }
         }
         return true
@@ -508,7 +535,7 @@ class GuestDocumentsProvider : DocumentsProvider() {
                 } else {
                     Log.i(TAG, "File was deleted during write; discarding write-back")
                 }
-                providerScope.launch(Dispatchers.IO) {
+                providerScope.launch(ioDispatcher) {
                     // Clean up the temp cache file immediately
                     if (session.tmpFile.exists() && !session.tmpFile.delete()) {
                         Log.w(TAG, "Failed to delete tmp file on abort/deletion")
@@ -540,7 +567,7 @@ class GuestDocumentsProvider : DocumentsProvider() {
         client: SftpClient,
         previousJob: Job?,
     ): Job {
-        return providerScope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+        return providerScope.launch(ioDispatcher, start = CoroutineStart.LAZY) {
             // Coalesce writes sequentially. JNI writes are blocking and cannot be
             // immediately cancelled without closing the client, so we cancel the previous
             // job but join it under NonCancellable to ensure it finishes its current write.
@@ -940,12 +967,10 @@ class GuestDocumentsProvider : DocumentsProvider() {
         add(DocumentsContract.Document.COLUMN_LAST_MODIFIED, file.lastModified * MILLIS_PER_SECOND)
     }
 
-    private fun notifyDocumentChange(ctx: Context, documentId: String) {
+    private fun notifyDocumentChange(ctx: Context, documentIdOrPath: String) {
+        val docId = if (documentIdOrPath == HOME_DIR) ROOT_DOCUMENT_ID else documentIdOrPath
         val uri =
-            DocumentsContract.buildDocumentUri(
-                Constants.GUEST_DOCUMENTS_PROVIDER_AUTHORITY,
-                documentId,
-            )
+            DocumentsContract.buildDocumentUri(Constants.GUEST_DOCUMENTS_PROVIDER_AUTHORITY, docId)
         ctx.contentResolver.notifyChange(uri, null)
     }
 

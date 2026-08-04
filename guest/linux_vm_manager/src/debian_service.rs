@@ -16,6 +16,7 @@ use anyhow::anyhow;
 use debian_aidl_interface::{
     aidl::com::android::virtualization::debian::aidl::{
         IDebianService::{BnDebianService, IDebianService},
+        IFileSystemObserverCallback::IFileSystemObserverCallback,
         ISftpServerCallback::ISftpServerCallback,
         IVmActivePortListener::ActivePort::ActivePort,
         IVmActivePortListener::IVmActivePortListener,
@@ -35,6 +36,7 @@ const SFTP_SERVER_FALLBACK_PATH: &str = "/usr/libexec/openssh/sftp-server";
 
 const DROID_UID: u32 = 1000;
 const DROID_GID: u32 = 1000;
+const DROID_HOME_DIR: &str = "/home/droid";
 
 /// Compares two string slices in constant time.
 ///
@@ -106,6 +108,9 @@ fn verify_sftp_token<R: std::io::Read>(reader: &mut R, expected_token: &str) -> 
 pub struct DebianService {
     rt: Runtime,
     url_callback_tx: tokio::sync::watch::Sender<Option<Strong<dyn IVmUrlCallback>>>,
+    inotify_cancel: std::sync::Mutex<
+        Option<(std::sync::Arc<std::sync::atomic::AtomicBool>, std::thread::JoinHandle<()>)>,
+    >,
 }
 
 impl Interface for DebianService {}
@@ -122,7 +127,8 @@ impl DebianService {
             }
         });
 
-        let service = DebianService { rt, url_callback_tx: tx };
+        let service =
+            DebianService { rt, url_callback_tx: tx, inotify_cancel: std::sync::Mutex::new(None) };
 
         let binder = BnDebianService::new_binder(service, BinderFeatures::default());
         binder.as_binder()
@@ -414,6 +420,35 @@ impl IDebianService for DebianService {
             return Err(Status::new_service_specific_error(-1, None));
         }
 
+        Ok(())
+    }
+
+    fn setFileSystemObserver(
+        &self,
+        observer: Option<&Strong<dyn IFileSystemObserverCallback>>,
+    ) -> BinderResult<()> {
+        let mut cancel_guard = self.inotify_cancel.lock().unwrap();
+        if let Some((old_cancel, old_handle)) = cancel_guard.take() {
+            old_cancel.store(true, std::sync::atomic::Ordering::SeqCst);
+            info!("Signaled previous inotify observer daemon to terminate");
+            if let Err(e) = old_handle.join() {
+                warn!("Previous inotify observer thread failed to join cleanly: {e:?}");
+            }
+        }
+
+        if let Some(observer) = observer {
+            let cancel_flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+            info!("Registered file system observer callback");
+            if let Some(handle) = crate::inotify_watcher::run_inotify_observer(
+                std::path::PathBuf::from(DROID_HOME_DIR),
+                observer.clone(),
+                cancel_flag.clone(),
+            ) {
+                *cancel_guard = Some((cancel_flag, handle));
+            }
+        } else {
+            info!("Cleared file system observer callback");
+        }
         Ok(())
     }
 }

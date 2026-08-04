@@ -18,10 +18,12 @@ package com.android.virtualization.terminal.new2.core
 import android.annotation.RequiresNoPermission
 import android.content.Context
 import android.os.ParcelFileDescriptor
+import android.os.RemoteException
 import android.system.virtualizationcommon.IGuestAgent
 import android.system.virtualmachine.VirtualMachine
 import android.util.Log
 import com.android.virtualization.debian.aidl.IDebianService
+import com.android.virtualization.debian.aidl.IFileSystemObserverCallback
 import com.android.virtualization.terminal.ClipboardController
 import com.android.virtualization.terminal.DebianService
 import com.android.virtualization.terminal.DebianServiceBase
@@ -36,8 +38,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -81,6 +87,13 @@ class GuestAgentController(
     private val _ports = MutableStateFlow<List<OpenPort>>(emptyList())
     val ports: StateFlow<List<OpenPort>> = _ports.asStateFlow()
 
+    private val _fileSystemEvents =
+        MutableSharedFlow<Set<String>>(
+            extraBufferCapacity = INOTIFY_BUFFER_CAPACITY,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST,
+        )
+    val fileSystemEvents: SharedFlow<Set<String>> = _fileSystemEvents.asSharedFlow()
+
     private val portsListener =
         object : PortsStateManager.Listener {
             override fun onPortsStateUpdated(oldActivePorts: Set<Int>, newActivePorts: Set<Int>) {
@@ -114,6 +127,24 @@ class GuestAgentController(
                 serviceInstance.startStreamingLogs("dmesg")
                 StorageBalloonWorker.start(context, serviceInstance)
                 startSftpServer(serviceInstance, vm)
+            }
+
+            val fileObserver =
+                object : IFileSystemObserverCallback.Stub() {
+                    @RequiresNoPermission
+                    override fun onFileSystemEvents(parentPaths: Array<out String>?) {
+                        if (parentPaths.isNullOrEmpty()) return
+                        Log.d(
+                            TAG,
+                            "Received file system events for ${parentPaths.size} directories",
+                        )
+                        _fileSystemEvents.tryEmit(parentPaths.toSet())
+                    }
+                }
+            try {
+                service.setFileSystemObserver(fileObserver)
+            } catch (e: RemoteException) {
+                Log.e(TAG, "Failed to set file system observer", e)
             }
 
             // Check if we were stopped or restarted while suspending (defending against
@@ -293,5 +324,6 @@ class GuestAgentController(
 
     companion object {
         private const val TAG = "GuestAgentController"
+        private const val INOTIFY_BUFFER_CAPACITY = 64
     }
 }

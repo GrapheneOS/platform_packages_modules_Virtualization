@@ -69,9 +69,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -129,9 +131,7 @@ object VmController {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val sftpClient: StateFlow<SftpClient?> =
-        combine(_guestAgentController, _vmState) { controller, vmState ->
-                controller to vmState
-            }
+        combine(_guestAgentController, _vmState) { controller, vmState -> controller to vmState }
             .flatMapLatest { (controller, vmState) ->
                 if (
                     controller == null ||
@@ -143,6 +143,16 @@ object VmController {
                 }
             }
             .stateIn(scope = repositoryScope, started = SharingStarted.Eagerly, initialValue = null)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val fileSystemEvents: SharedFlow<Set<String>> =
+        _guestAgentController
+            .flatMapLatest { controller -> controller?.fileSystemEvents ?: emptyFlow() }
+            .shareIn(
+                scope = repositoryScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                replay = 0,
+            )
 
     @Volatile
     var virtualMachine: VirtualMachine? = null

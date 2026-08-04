@@ -15,6 +15,7 @@
  */
 package com.android.virtualization.debian.aidl;
 
+import com.android.virtualization.debian.aidl.IFileSystemObserverCallback;
 import com.android.virtualization.debian.aidl.ISftpServerCallback;
 import com.android.virtualization.debian.aidl.IVmActivePortListener;
 import com.android.virtualization.debian.aidl.IVmLogCallback;
@@ -55,4 +56,9 @@ interface IDebianService {
      * @param callback The callback to report the result.
      */
     oneway void startSftpServer(String sftpToken, in ISftpServerCallback callback);
+
+    /**
+     * Sets a callback to receive file system mutation events from watched guest directories.
+     */
+    oneway void setFileSystemObserver(in @nullable IFileSystemObserverCallback observer);
 }

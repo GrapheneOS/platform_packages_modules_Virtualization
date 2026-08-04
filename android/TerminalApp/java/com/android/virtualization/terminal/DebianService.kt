@@ -23,6 +23,7 @@ import android.system.virtualizationcommon.IGuestAgent
 import android.util.Log
 import androidx.annotation.Keep
 import com.android.virtualization.debian.aidl.IDebianService
+import com.android.virtualization.debian.aidl.IFileSystemObserverCallback
 import com.android.virtualization.debian.aidl.ISftpServerCallback
 import com.android.virtualization.debian.aidl.IVmActivePortListener
 import com.android.virtualization.debian.aidl.IVmLogCallback
@@ -130,6 +131,15 @@ internal class DebianService(
         }
     }
 
+    override fun setFileSystemObserver(observer: IFileSystemObserverCallback?) {
+        Log.d(TAG, "calling setFileSystemObserver")
+        try {
+            service.setFileSystemObserver(observer)
+        } catch (e: RemoteException) {
+            Log.e(TAG, "Exception from setFileSystemObserver()", e)
+        }
+    }
+
     override fun stop() {
         autoForwardUrlsJob?.cancel()
         autoForwardUrlsJob = null
@@ -139,6 +149,14 @@ internal class DebianService(
             service.setVmUrlCallback(null)
         } catch (e: RemoteException) {
             Log.e(TAG, "Failed to clear URL callback in VM on stop: " + e.javaClass.simpleName)
+        }
+        try {
+            service.setFileSystemObserver(null)
+        } catch (e: RemoteException) {
+            Log.e(
+                TAG,
+                "Failed to clear filesystem observer in VM on stop: " + e.javaClass.simpleName,
+            )
         }
         ForwarderHost.shutdown()
     }
