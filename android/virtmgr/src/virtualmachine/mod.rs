@@ -515,8 +515,6 @@ pub(crate) fn create_vm_internal(
     // TODO(ioffe): also provide a way to configure what trace events should be enabled during
     //  kernel init.
     let start_suspended = !vendor_tee_services.is_empty();
-    let swiotlb_mib = get_swiotlb_mib(config);
-    let ramdump_mib = get_ramdump_mib(config, &debug_config);
 
     let sched_profile = match vm_profile {
         Some(vm_profile) => BorrowedOrOwned::Borrowed(&vm_profile.sched),
@@ -527,6 +525,9 @@ pub(crate) fn create_vm_internal(
         .compute_actual_sched_profile()
         .context("failed to compute sched profile")
         .or_service_specific_exception(-1)?;
+
+    let swiotlb_mib = get_swiotlb_mib(config, &sched_profile);
+    let ramdump_mib = get_ramdump_mib(config, &debug_config);
 
     let context = RunContext {
         config,
