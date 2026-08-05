@@ -106,7 +106,10 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
                 @android.webkit.JavascriptInterface
                 fun onTerminalReady() {
                     isTerminalReady = true
-                    Handler(Looper.getMainLooper()).post { this@TtydView.onTerminalReady?.invoke() }
+                    Handler(Looper.getMainLooper()).post {
+                        propagateResize()
+                        this@TtydView.onTerminalReady?.invoke()
+                    }
                 }
 
                 @android.webkit.JavascriptInterface
@@ -320,6 +323,24 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
             "term.options.fontSize = $fontSize; window.dispatchEvent(new Event('resize'));",
             null,
         )
+    }
+
+    private fun propagateResize() {
+        evaluateJavascript("if (window.term) { window.dispatchEvent(new Event('resize')); }", null)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w != oldw || h != oldh) {
+            post { propagateResize() }
+        }
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        if (changed) {
+            post { propagateResize() }
+        }
     }
 
     fun load(terminalAddress: TerminalAddress) {
@@ -589,6 +610,7 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
             """
             view.evaluateJavascript(js, null)
             view.evaluateJavascript(autofocusFix, null)
+            view.post { propagateResize() }
         }
     }
 
