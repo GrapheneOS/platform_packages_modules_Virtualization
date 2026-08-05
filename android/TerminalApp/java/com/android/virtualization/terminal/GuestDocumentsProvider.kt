@@ -153,6 +153,7 @@ class GuestDocumentsProvider : DocumentsProvider() {
             add(
                 DocumentsContract.Root.COLUMN_FLAGS,
                 DocumentsContract.Root.FLAG_SUPPORTS_CREATE or
+                    DocumentsContract.Root.FLAG_SUPPORTS_IS_CHILD or
                     DocumentsContract.Root.FLAG_SUPPORTS_RECENTS or
                     DocumentsContract.Root.FLAG_SUPPORTS_SEARCH,
             )
@@ -388,6 +389,21 @@ class GuestDocumentsProvider : DocumentsProvider() {
             cursor.newRow().populateFromSearchFileInfo(file)
         }
         return cursor
+    }
+
+    override fun isChildDocument(parentDocumentId: String, documentId: String): Boolean {
+        Log.d(TAG, "isChildDocument")
+        try {
+            val parentPath = getCanonicalPath(parentDocumentId)
+            val childPath = getCanonicalPath(documentId)
+            if (parentPath == childPath) {
+                return true
+            }
+            val parentPrefix = if (parentPath.endsWith("/")) parentPath else "$parentPath/"
+            return childPath.startsWith(parentPrefix)
+        } catch (e: IllegalArgumentException) {
+            return false
+        }
     }
 
     private fun isValidDisplayName(name: String): Boolean {
