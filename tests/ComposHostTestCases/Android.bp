@@ -7,8 +7,6 @@ java_test_host {
     srcs: ["java/**/*.java"],
     libs: [
         "tradefed",
-        "compatibility-tradefed",
-        "compatibility-host-util",
     ],
     static_libs: [
         "MicrodroidHostTestLib",
