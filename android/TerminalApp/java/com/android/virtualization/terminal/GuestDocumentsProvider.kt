@@ -16,6 +16,7 @@
 
 package com.android.virtualization.terminal
 
+import android.content.ContentResolver
 import android.content.Context
 import android.database.Cursor
 import android.database.MatrixCursor
@@ -30,22 +31,27 @@ import android.provider.DocumentsProvider
 import android.util.Log
 import android.webkit.MimeTypeMap
 import com.android.system.virtualmachine.flags.Flags
+import com.android.virtualization.debian.aidl.RecentFileInfo
+import com.android.virtualization.debian.aidl.SearchFileInfo
 import com.android.virtualization.terminal.new2.core.VmController
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -62,6 +68,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class GuestDocumentsProvider : DocumentsProvider() {
 
     private val providerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
     private val activeWrites = ConcurrentHashMap<String, Job>()
     private lateinit var cleanupJob: Job
 
@@ -78,7 +85,7 @@ class GuestDocumentsProvider : DocumentsProvider() {
         // background. Deleting the entire directory guarantees that if the SELinux label was reset
         // by restorecon, it'll be recreated with the correct vmlauncher_app_shared_tmp_file label.
         cleanupJob =
-            providerScope.launch(Dispatchers.IO) {
+            providerScope.launch(ioDispatcher) {
                 val sharedTmp = File(ctx.cacheDir, SHARED_TMP_DIR_NAME)
                 if (sharedTmp.exists()) {
                     if (!sharedTmp.deleteRecursively()) {
@@ -102,6 +109,31 @@ class GuestDocumentsProvider : DocumentsProvider() {
                 notifyChildDocumentsChange(ctx, ROOT_DOCUMENT_ID)
             }
         }
+
+        // Observe guest file system mutation events and notify DocumentsUI of dynamic folder
+        // updates.
+        providerScope.launch(ioDispatcher) {
+            VmController.fileSystemEvents.collect { parentPaths ->
+                try {
+                    Log.d(TAG, "Received file system events for ${parentPaths.size} directories")
+                    for (guestPath in parentPaths) {
+                        try {
+                            val validPath = getCanonicalPath(guestPath)
+                            notifyChildDocumentsChange(ctx, validPath)
+                            notifyDocumentChange(ctx, validPath)
+                        } catch (e: IllegalArgumentException) {
+                            Log.w(TAG, "Ignored unauthorized or invalid filesystem event path")
+                        }
+                    }
+                } catch (e: RuntimeException) {
+                    if (e is CancellationException) throw e
+                    Log.e(
+                        TAG,
+                        "Error updating DocumentsUI on file system event: " + e.javaClass.simpleName,
+                    )
+                }
+            }
+        }
         return true
     }
 
@@ -118,14 +150,76 @@ class GuestDocumentsProvider : DocumentsProvider() {
         cursor.newRow().apply {
             add(DocumentsContract.Root.COLUMN_ROOT_ID, ROOT_ID)
             add(DocumentsContract.Root.COLUMN_TITLE, rootTitle)
-            add(DocumentsContract.Root.COLUMN_FLAGS, DocumentsContract.Root.FLAG_SUPPORTS_CREATE)
+            add(
+                DocumentsContract.Root.COLUMN_FLAGS,
+                DocumentsContract.Root.FLAG_SUPPORTS_CREATE or
+                    DocumentsContract.Root.FLAG_SUPPORTS_RECENTS or
+                    DocumentsContract.Root.FLAG_SUPPORTS_SEARCH,
+            )
             add(DocumentsContract.Root.COLUMN_DOCUMENT_ID, ROOT_DOCUMENT_ID)
             add(DocumentsContract.Root.COLUMN_ICON, R.drawable.ic_linux)
         }
         return cursor
     }
 
+    override fun queryRecentDocuments(
+        rootId: String,
+        projection: Array<out String>?,
+        queryArgs: Bundle?,
+        signal: CancellationSignal?,
+    ): Cursor {
+        Log.d(TAG, "queryRecentDocuments")
+        val cursor = MatrixCursor(projection ?: DEFAULT_DOCUMENT_PROJECTION)
+        val ctx = context ?: return cursor
+
+        if (rootId != ROOT_ID) {
+            return cursor
+        }
+
+        val recentsUri =
+            DocumentsContract.buildRecentDocumentsUri(
+                Constants.GUEST_DOCUMENTS_PROVIDER_AUTHORITY,
+                rootId,
+            )
+        cursor.setNotificationUri(ctx.contentResolver, recentsUri)
+
+        val limit = extractLimitAndSetHonoredArgs(cursor, queryArgs, DEFAULT_RECENT_DOCUMENTS_LIMIT)
+
+        signal?.throwIfCanceled()
+
+        val recentFiles =
+            try {
+                runBlockingWithSignal(signal, QUERY_RECENTS_TIMEOUT_MS) {
+                    VmController.queryRecentFiles(HOME_DIR, limit)
+                }
+            } catch (e: OperationCanceledException) {
+                throw e
+            } catch (e: CancellationException) {
+                throw OperationCanceledException("Query aborted by caller")
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to query recent documents: " + e.javaClass.simpleName)
+                null
+            }
+
+        if (recentFiles == null) {
+            val extras = cursor.extras ?: Bundle()
+            extras.putString(
+                DocumentsContract.EXTRA_INFO,
+                ctx.getString(R.string.guest_documents_unavailable),
+            )
+            cursor.extras = extras
+            return cursor
+        }
+
+        for (file in recentFiles) {
+            cursor.newRow().populateFromRecentFileInfo(file)
+        }
+
+        return cursor
+    }
+
     override fun queryDocument(documentId: String?, projection: Array<out String>?): Cursor {
+
         val cursor = MatrixCursor(projection ?: DEFAULT_DOCUMENT_PROJECTION)
         val ctx = context ?: return cursor
         val id = documentId ?: ROOT_DOCUMENT_ID
@@ -145,7 +239,8 @@ class GuestDocumentsProvider : DocumentsProvider() {
                 )
                 add(
                     DocumentsContract.Document.COLUMN_FLAGS,
-                    DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE,
+                    DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE or
+                        DocumentsContract.Document.FLAG_SUPPORTS_SUBTREE_SEARCH,
                 )
                 add(DocumentsContract.Document.COLUMN_SIZE, null)
                 add(DocumentsContract.Document.COLUMN_LAST_MODIFIED, 0L)
@@ -213,6 +308,84 @@ class GuestDocumentsProvider : DocumentsProvider() {
             val msg = ctx.getString(R.string.guest_documents_failed_to_load)
             extras.putString(DocumentsContract.EXTRA_INFO, msg)
             cursor.setExtras(extras)
+        }
+        return cursor
+    }
+
+    override fun querySearchDocuments(
+        rootId: String,
+        projection: Array<out String>?,
+        queryArgs: Bundle,
+    ): Cursor {
+        return querySearchDocuments(
+            parentDocumentId = rootId,
+            query = DocumentsContract.getSearchDocumentsQuery(queryArgs) ?: "",
+            projection = projection,
+            queryArgs = queryArgs,
+            signal = null,
+        )
+    }
+
+    override fun querySearchDocuments(
+        parentDocumentId: String,
+        projection: Array<out String>?,
+        queryArgs: Bundle,
+        signal: CancellationSignal?,
+    ): Cursor {
+        return querySearchDocuments(
+            parentDocumentId = parentDocumentId,
+            query = DocumentsContract.getSearchDocumentsQuery(queryArgs) ?: "",
+            projection = projection,
+            queryArgs = queryArgs,
+            signal = signal,
+        )
+    }
+
+    private fun querySearchDocuments(
+        parentDocumentId: String,
+        query: String,
+        projection: Array<out String>?,
+        queryArgs: Bundle?,
+        signal: CancellationSignal?,
+    ): Cursor {
+        Log.d(TAG, "querySearchDocuments")
+        val cursor = MatrixCursor(projection ?: DEFAULT_DOCUMENT_PROJECTION)
+        val ctx = context ?: return cursor
+
+        val searchUri =
+            DocumentsContract.buildSearchDocumentsUri(
+                Constants.GUEST_DOCUMENTS_PROVIDER_AUTHORITY,
+                ROOT_ID,
+                query,
+            )
+        cursor.setNotificationUri(ctx.contentResolver, searchUri)
+        val limit = extractLimitAndSetHonoredArgs(cursor, queryArgs, DEFAULT_SEARCH_DOCUMENTS_LIMIT)
+
+        val parentId = if (parentDocumentId == ROOT_ID) ROOT_DOCUMENT_ID else parentDocumentId
+        val resolvedPath = getCanonicalPath(parentId)
+        val searchFiles =
+            try {
+                runBlockingWithSignal(signal, QUERY_SEARCH_TIMEOUT_MS) {
+                    VmController.querySearchFiles(resolvedPath, query, limit)
+                }
+            } catch (e: OperationCanceledException) {
+                throw e
+            } catch (e: CancellationException) {
+                throw OperationCanceledException("Query aborted by caller")
+            } catch (e: OperationCanceledException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to query search documents: " + e.javaClass.simpleName)
+                null
+            }
+
+        if (searchFiles == null) {
+            attachUnavailableInfo(cursor, ctx)
+            return cursor
+        }
+
+        for (file in searchFiles) {
+            cursor.newRow().populateFromSearchFileInfo(file)
         }
         return cursor
     }
@@ -377,29 +550,18 @@ class GuestDocumentsProvider : DocumentsProvider() {
             signal?.throwIfCanceled()
             val job = activeWrites[resolvedPath] ?: break
             Log.i(TAG, "Waiting for active write to complete before opening file")
-            runBlocking {
-                val currentJob = coroutineContext[Job]!!
-                signal?.setOnCancelListener {
-                    currentJob.cancel(CancellationException("Wait cancelled by signal"))
-                }
-                try {
-                    val completed =
-                        withTimeoutOrNull(WRITE_COMPLETION_WAIT_TIMEOUT_MS) {
-                            job.join()
-                            true
-                        }
-                    if (completed == null) {
-                        Log.e(
-                            TAG,
-                            "Timed out waiting for active write to complete; aborting request",
-                        )
-                        throw FileNotFoundException("Timeout waiting for active write to complete")
+            try {
+                val completed =
+                    runBlockingWithSignal(signal, WRITE_COMPLETION_WAIT_TIMEOUT_MS) {
+                        job.join()
+                        true
                     }
-                } catch (e: CancellationException) {
-                    throw OperationCanceledException("Wait aborted by caller")
-                } finally {
-                    signal?.setOnCancelListener(null)
+                if (completed == null) {
+                    Log.e(TAG, "Timed out waiting for active write to complete; aborting request")
+                    throw FileNotFoundException("Timeout waiting for active write to complete")
                 }
+            } catch (e: CancellationException) {
+                throw OperationCanceledException("Wait aborted by caller")
             }
         }
     }
@@ -508,7 +670,7 @@ class GuestDocumentsProvider : DocumentsProvider() {
                 } else {
                     Log.i(TAG, "File was deleted during write; discarding write-back")
                 }
-                providerScope.launch(Dispatchers.IO) {
+                providerScope.launch(ioDispatcher) {
                     // Clean up the temp cache file immediately
                     if (session.tmpFile.exists() && !session.tmpFile.delete()) {
                         Log.w(TAG, "Failed to delete tmp file on abort/deletion")
@@ -540,7 +702,7 @@ class GuestDocumentsProvider : DocumentsProvider() {
         client: SftpClient,
         previousJob: Job?,
     ): Job {
-        return providerScope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+        return providerScope.launch(ioDispatcher, start = CoroutineStart.LAZY) {
             // Coalesce writes sequentially. JNI writes are blocking and cannot be
             // immediately cancelled without closing the client, so we cancel the previous
             // job but join it under NonCancellable to ensure it finishes its current write.
@@ -570,6 +732,7 @@ class GuestDocumentsProvider : DocumentsProvider() {
                 }
                 ensureActive()
                 Log.d(TAG, "Successfully written")
+                notifyParentAndRecentsChanged(resolvedPath)
             } catch (e: CancellationException) {
                 Log.d(TAG, "Write cancelled cleanly")
                 throw e
@@ -633,7 +796,7 @@ class GuestDocumentsProvider : DocumentsProvider() {
             } else {
                 client.createFile(newPath)
             }
-            notifyChildDocumentsChange(ctx, parentDocumentId)
+            notifyParentAndRecentsChanged(newPath)
             return newPath
         } catch (e: SecurityException) {
             throw e
@@ -678,8 +841,7 @@ class GuestDocumentsProvider : DocumentsProvider() {
 
             deleteDocumentRecursive(client, resolvedPath, file.isDir)
 
-            val parentPath = File(resolvedPath).parent ?: HOME_DIR
-            notifyChildDocumentsChange(ctx, parentPath)
+            notifyParentAndRecentsChanged(resolvedPath)
             notifyDocumentChange(ctx, resolvedPath)
         } catch (e: SecurityException) {
             throw e
@@ -722,7 +884,7 @@ class GuestDocumentsProvider : DocumentsProvider() {
         try {
             client.rename(oldPath, newPath)
 
-            notifyChildDocumentsChange(ctx, parentPath)
+            notifyParentAndRecentsChanged(oldPath)
             notifyDocumentChange(ctx, oldPath)
             notifyDocumentChange(ctx, newPath)
 
@@ -908,17 +1070,52 @@ class GuestDocumentsProvider : DocumentsProvider() {
         }
     }
 
-    private fun MatrixCursor.RowBuilder.populateFromFile(file: SftpFile, documentId: String) {
+    private fun extractLimitAndSetHonoredArgs(
+        cursor: MatrixCursor,
+        queryArgs: Bundle?,
+        defaultLimit: Int,
+    ): Int {
+        if (queryArgs != null && queryArgs.containsKey(ContentResolver.QUERY_ARG_LIMIT)) {
+            val limit = queryArgs.getInt(ContentResolver.QUERY_ARG_LIMIT, defaultLimit)
+            val extras = Bundle().apply { cursor.extras?.let { putAll(it) } }
+            extras.putStringArray(
+                ContentResolver.EXTRA_HONORED_ARGS,
+                arrayOf(ContentResolver.QUERY_ARG_LIMIT),
+            )
+            cursor.extras = extras
+            return limit
+        }
+        return defaultLimit
+    }
+
+    private fun attachUnavailableInfo(cursor: MatrixCursor, ctx: Context) {
+        val extras = Bundle().apply { cursor.extras?.let { putAll(it) } }
+        extras.putString(
+            DocumentsContract.EXTRA_INFO,
+            ctx.getString(R.string.guest_documents_unavailable),
+        )
+        cursor.extras = extras
+    }
+
+    private fun MatrixCursor.RowBuilder.populateDocumentRow(
+        documentId: String,
+        displayName: String,
+        isDir: Boolean,
+        size: Long,
+        lastModifiedMs: Long,
+    ) {
         add(DocumentsContract.Document.COLUMN_DOCUMENT_ID, documentId)
-        add(DocumentsContract.Document.COLUMN_DISPLAY_NAME, file.name)
+        add(DocumentsContract.Document.COLUMN_DISPLAY_NAME, displayName)
         add(
             DocumentsContract.Document.COLUMN_MIME_TYPE,
-            if (file.isDir) DocumentsContract.Document.MIME_TYPE_DIR else getMimeType(file.name),
+            if (isDir) DocumentsContract.Document.MIME_TYPE_DIR else getMimeType(displayName),
         )
         add(
             DocumentsContract.Document.COLUMN_FLAGS,
-            if (file.isDir) {
-                var flags = DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE
+            if (isDir) {
+                var flags =
+                    DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE or
+                        DocumentsContract.Document.FLAG_SUPPORTS_SUBTREE_SEARCH
                 if (documentId != HOME_DIR) {
                     flags =
                         flags or
@@ -935,17 +1132,46 @@ class GuestDocumentsProvider : DocumentsProvider() {
                     DocumentsContract.Document.FLAG_SUPPORTS_COPY
             },
         )
-
-        add(DocumentsContract.Document.COLUMN_SIZE, if (file.isDir) null else file.size)
-        add(DocumentsContract.Document.COLUMN_LAST_MODIFIED, file.lastModified * MILLIS_PER_SECOND)
+        add(DocumentsContract.Document.COLUMN_SIZE, if (isDir) null else size)
+        add(DocumentsContract.Document.COLUMN_LAST_MODIFIED, lastModifiedMs)
     }
 
-    private fun notifyDocumentChange(ctx: Context, documentId: String) {
+    private fun MatrixCursor.RowBuilder.populateFromFile(file: SftpFile, documentId: String) {
+        populateDocumentRow(
+            documentId = documentId,
+            displayName = file.name,
+            isDir = file.isDir,
+            size = file.size,
+            lastModifiedMs = file.lastModified * MILLIS_PER_SECOND,
+        )
+    }
+
+    private fun MatrixCursor.RowBuilder.populateFromSearchFileInfo(file: SearchFileInfo) {
+        val name = File(file.path).name
+        populateDocumentRow(
+            documentId = file.path,
+            displayName = name,
+            isDir = file.isDir,
+            size = file.size,
+            lastModifiedMs = file.lastModifiedMs,
+        )
+    }
+
+    private fun MatrixCursor.RowBuilder.populateFromRecentFileInfo(file: RecentFileInfo) {
+        val displayName = File(file.path).name
+        populateDocumentRow(
+            documentId = file.path,
+            displayName = displayName,
+            isDir = false,
+            size = file.size,
+            lastModifiedMs = file.lastModifiedMs,
+        )
+    }
+
+    private fun notifyDocumentChange(ctx: Context, documentIdOrPath: String) {
+        val docId = if (documentIdOrPath == HOME_DIR) ROOT_DOCUMENT_ID else documentIdOrPath
         val uri =
-            DocumentsContract.buildDocumentUri(
-                Constants.GUEST_DOCUMENTS_PROVIDER_AUTHORITY,
-                documentId,
-            )
+            DocumentsContract.buildDocumentUri(Constants.GUEST_DOCUMENTS_PROVIDER_AUTHORITY, docId)
         ctx.contentResolver.notifyChange(uri, null)
     }
 
@@ -957,6 +1183,46 @@ class GuestDocumentsProvider : DocumentsProvider() {
                 parentDocId,
             )
         ctx.contentResolver.notifyChange(uri, null)
+
+        val recentsUri =
+            DocumentsContract.buildRecentDocumentsUri(
+                Constants.GUEST_DOCUMENTS_PROVIDER_AUTHORITY,
+                ROOT_ID,
+            )
+        ctx.contentResolver.notifyChange(recentsUri, null)
+    }
+
+    private fun notifyParentAndRecentsChanged(resolvedPath: String) {
+        context?.let { ctx ->
+            val parentPath = File(resolvedPath).parent ?: HOME_DIR
+            notifyChildDocumentsChange(ctx, parentPath)
+        }
+    }
+
+    private fun <T> runBlockingWithSignal(
+        signal: CancellationSignal?,
+        timeoutMs: Long,
+        block: suspend CoroutineScope.() -> T,
+    ): T {
+        signal?.throwIfCanceled()
+        return runBlocking {
+            val currentJob = coroutineContext[Job]!!
+            signal?.setOnCancelListener {
+                currentJob.cancel(CancellationException("Query cancelled by signal"))
+            }
+            // Note: We explicitly catch only TimeoutCancellationException to translate query
+            // timeouts into FileNotFoundException (the framework-expected error for
+            // DocumentsProvider).
+            // Any other CancellationException (e.g., from signal cancellation) is allowed to
+            // propagate so callers can translate it into OperationCanceledException.
+            try {
+                withTimeout(timeoutMs) { block() }
+            } catch (e: TimeoutCancellationException) {
+                throw FileNotFoundException("Timeout executing query")
+            } finally {
+                signal?.setOnCancelListener(null)
+            }
+        }
     }
 
     private fun removeWriteSession(resolvedPath: String, session: WriteSession) {
@@ -972,11 +1238,15 @@ class GuestDocumentsProvider : DocumentsProvider() {
         private const val HOME_DIR = "/home/droid"
         private const val WRITE_COMPLETION_WAIT_TIMEOUT_MS = 15_000L
         private const val DELETE_COMPLETION_WAIT_TIMEOUT_MS = 2_000L
+        private const val QUERY_SEARCH_TIMEOUT_MS = 5_000L
+        private const val DEFAULT_SEARCH_DOCUMENTS_LIMIT = 50
         private const val SHARED_TMP_DIR_NAME = "shared_tmp"
         private const val WRITE_TMP_FILE_PREFIX = "write_"
         private const val READ_TMP_FILE_PREFIX = "read_"
         private const val TMP_FILE_SUFFIX = ".tmp"
         private const val MILLIS_PER_SECOND = 1000L
+        private const val DEFAULT_RECENT_DOCUMENTS_LIMIT = 64
+        private const val QUERY_RECENTS_TIMEOUT_MS = 5_000L
 
         private fun getSftpClient(): SftpClient? = VmController.getSftpClient()
 

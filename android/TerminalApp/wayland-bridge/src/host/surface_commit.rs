@@ -21,8 +21,9 @@ impl WlHostApplication {
         parent: Option<HostSurfaceId>,
     ) {
         if let Some(parent_id) = parent {
-            let parent_surface = self.surface_id_map.get_mut(&parent_id).unwrap();
-            parent_surface.assigned_surfaces.retain(|current_id| id != *current_id);
+            if let Some(parent_surface) = self.surface_id_map.get_mut(&parent_id) {
+                parent_surface.assigned_surfaces.retain(|current_id| id != *current_id);
+            }
         }
     }
 
@@ -32,24 +33,27 @@ impl WlHostApplication {
         parent: Option<HostSurfaceId>,
     ) {
         if let Some(parent_id) = parent {
-            let parent_surface = self.surface_id_map.get_mut(&parent_id).unwrap();
-            parent_surface.immediate_descendants.retain(|current_id| id != *current_id);
+            if let Some(parent_surface) = self.surface_id_map.get_mut(&parent_id) {
+                parent_surface.immediate_descendants.retain(|current_id| id != *current_id);
+            }
         }
     }
 
     fn add_surface_to_toplevel_parent(&mut self, id: HostSurfaceId, parent: Option<HostSurfaceId>) {
         if let Some(parent_id) = parent {
-            let parent_surface = self.surface_id_map.get_mut(&parent_id).unwrap();
-            parent_surface.assigned_surfaces.push(id);
+            if let Some(parent_surface) = self.surface_id_map.get_mut(&parent_id) {
+                parent_surface.assigned_surfaces.push(id);
 
-            // Add as a recently assigned child surface
-            // This may require updates on the renderer on the next renderer
-            // pass.
-            parent_surface.reparented_surfaces.push(id);
+                // Add as a recently assigned child surface
+                // This may require updates on the renderer on the next renderer
+                // pass.
+                parent_surface.reparented_surfaces.push(id);
+            }
         }
 
-        let surface = self.surface_id_map.get_mut(&id).unwrap();
-        surface.toplevel_parent = parent;
+        if let Some(surface) = self.surface_id_map.get_mut(&id) {
+            surface.toplevel_parent = parent;
+        }
     }
 
     fn add_surface_to_immediate_parent(
@@ -58,17 +62,21 @@ impl WlHostApplication {
         parent: Option<HostSurfaceId>,
     ) {
         if let Some(parent_id) = parent {
-            let parent_surface = self.surface_id_map.get_mut(&parent_id).unwrap();
-            parent_surface.immediate_descendants.push(id);
+            if let Some(parent_surface) = self.surface_id_map.get_mut(&parent_id) {
+                parent_surface.immediate_descendants.push(id);
+            }
         }
 
-        let surface = self.surface_id_map.get_mut(&id).unwrap();
-        surface.immediate_parent = parent;
+        if let Some(surface) = self.surface_id_map.get_mut(&id) {
+            surface.immediate_parent = parent;
+        }
     }
 
     fn commit_state_latch_child_updates(&mut self, id: HostSurfaceId) -> bool {
         let children = {
-            let children = self.surface_id_map.get_mut(&id).unwrap();
+            let Some(children) = self.surface_id_map.get_mut(&id) else {
+                return false;
+            };
             (children.latch_deferred_commit(), children.immediate_descendants.clone())
         };
 
@@ -91,9 +99,9 @@ impl WlHostApplication {
     }
 
     fn update_relative_z(&mut self, id: HostSurfaceId) {
-        let surface_info = self.surface_id_map.get_mut(&id).unwrap();
-
-        surface_info.relative_z = surface_info.current_commit.z_relative_to_parent;
+        if let Some(surface_info) = self.surface_id_map.get_mut(&id) {
+            surface_info.relative_z = surface_info.current_commit.z_relative_to_parent;
+        }
     }
 
     pub fn assume_child_surface(
@@ -108,7 +116,9 @@ impl WlHostApplication {
 
         // Add this surface as an immediate descendant of the parent and extract top level parent
         let toplevel_parent = {
-            let parent = self.surface_id_map.get_mut(&parent_id).unwrap();
+            let Some(parent) = self.surface_id_map.get_mut(&parent_id) else {
+                return;
+            };
             parent.immediate_descendants.push(child_id);
 
             parent.toplevel_parent
@@ -117,18 +127,22 @@ impl WlHostApplication {
         // Add this to the top level if necessary, if None, we can assume that our parent
         // was already the top level.
         if let Some(toplevel_id) = toplevel_parent {
-            let toplevel = self.surface_id_map.get_mut(&toplevel_id).unwrap();
-            toplevel.assigned_surfaces.push(child_id);
-            toplevel.reparented_surfaces.push(child_id);
+            if let Some(toplevel) = self.surface_id_map.get_mut(&toplevel_id) {
+                toplevel.assigned_surfaces.push(child_id);
+                toplevel.reparented_surfaces.push(child_id);
+            }
         } else {
             // Parent was top level, also add the id to the assigned_surfaces vector
-            let toplevel = self.surface_id_map.get_mut(&parent_id).unwrap();
-            toplevel.assigned_surfaces.push(child_id);
-            toplevel.reparented_surfaces.push(child_id);
+            if let Some(toplevel) = self.surface_id_map.get_mut(&parent_id) {
+                toplevel.assigned_surfaces.push(child_id);
+                toplevel.reparented_surfaces.push(child_id);
+            }
         }
 
         // Now set up the information in the child structure
-        let child_surface = self.surface_id_map.get_mut(&child_id).unwrap();
+        let Some(child_surface) = self.surface_id_map.get_mut(&child_id) else {
+            return;
+        };
 
         // TODO: What if our parent is the top level?
         // If the parent type is a HostWindow/HostPopup, etc.
@@ -139,9 +153,7 @@ impl WlHostApplication {
     }
 
     pub fn reparent_surface_before_destruction(&mut self, id: HostSurfaceId) {
-        {
-            let surface = self.surface_id_map.get_mut(&id).unwrap();
-
+        if let Some(surface) = self.surface_id_map.get_mut(&id) {
             // Set the default commit info
             surface.current_commit = WlHostCommitInfo::default();
         }
@@ -154,7 +166,9 @@ impl WlHostApplication {
         // The reparenting uses the current "commit" stored in the surface structure
         // to perform its work
         let reparent_data = {
-            let surface = self.surface_id_map.get(&id).unwrap();
+            let Some(surface) = self.surface_id_map.get(&id) else {
+                return;
+            };
 
             // Fetch the current surface data and commit info
             let new_immediate_parent = surface.current_commit.immediate_parent;
@@ -188,7 +202,9 @@ impl WlHostApplication {
 
     pub fn commit_state_update(&mut self, id: HostSurfaceId, commit: &WlHostCommitInfo) -> bool {
         let children = {
-            let parent = self.surface_id_map.get_mut(&id).unwrap();
+            let Some(parent) = self.surface_id_map.get_mut(&id) else {
+                return false;
+            };
 
             // Save our commit and handle it
             parent.current_commit = commit.clone();
@@ -224,16 +240,16 @@ impl WlHostApplication {
                 mapping_change = true;
             }
 
-            let current_child = self.surface_id_map.get_mut(&child_id).unwrap();
+            if let Some(current_child) = self.surface_id_map.get_mut(&child_id) {
+                // Perform our commits for only the immediate descendants of the surface
+                current_child.latch_from_parent_commit();
 
-            // Perform our commits for only the immediate descendants of the surface
-            current_child.latch_from_parent_commit();
-
-            // For subsurfaces, reparent the immediate children of the parent surface
-            // Also adjust the relative Z as well
-            if current_child.current_commit.role_for_surface == WlSurfaceRole::Subsurface {
-                self.reparent_surface(child_id);
-                self.update_relative_z(child_id);
+                // For subsurfaces, reparent the immediate children of the parent surface
+                // Also adjust the relative Z as well
+                if current_child.current_commit.role_for_surface == WlSurfaceRole::Subsurface {
+                    self.reparent_surface(child_id);
+                    self.update_relative_z(child_id);
+                }
             }
         }
 
@@ -244,7 +260,9 @@ impl WlHostApplication {
         let mut mapping_change: bool = false;
 
         {
-            let surface = self.surface_id_map.get(&surface_id).unwrap();
+            let Some(surface) = self.surface_id_map.get(&surface_id) else {
+                return false;
+            };
             let commit = surface.current_commit();
             let currently_mapped = surface.mapped;
 
@@ -272,15 +290,16 @@ impl WlHostApplication {
             }
         }
 
-        let surface = self.surface_id_map.get_mut(&surface_id).unwrap();
-        let commit = surface.current_commit();
+        if let Some(surface) = self.surface_id_map.get_mut(&surface_id) {
+            let commit = surface.current_commit();
 
-        // Change our surface offset in the case we are a popup surface
-        if commit.role_for_surface == WlSurfaceRole::Popup
-            || commit.host_surface_type.host_direct_type()
-        {
-            let our_offset = commit.surface_offset.unwrap_or((0, 0));
-            surface.surface_offset = [our_offset.0, our_offset.1];
+            // Change our surface offset in the case we are a popup surface
+            if commit.role_for_surface == WlSurfaceRole::Popup
+                || commit.host_surface_type.host_direct_type()
+            {
+                let our_offset = commit.surface_offset.unwrap_or((0, 0));
+                surface.surface_offset = [our_offset.0, our_offset.1];
+            }
         }
 
         mapping_change

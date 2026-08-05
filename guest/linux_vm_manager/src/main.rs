@@ -16,6 +16,7 @@
 
 mod debian_service;
 mod guest_agent;
+mod inotify_watcher;
 mod url_forwarder;
 
 use guest_agent::GuestAgent;

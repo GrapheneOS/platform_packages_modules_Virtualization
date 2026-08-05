@@ -16,25 +16,40 @@ use anyhow::anyhow;
 use debian_aidl_interface::{
     aidl::com::android::virtualization::debian::aidl::{
         IDebianService::{BnDebianService, IDebianService},
+        IFileSystemObserverCallback::IFileSystemObserverCallback,
         ISftpServerCallback::ISftpServerCallback,
         IVmActivePortListener::ActivePort::ActivePort,
         IVmActivePortListener::IVmActivePortListener,
         IVmLogCallback::IVmLogCallback,
         IVmUrlCallback::IVmUrlCallback,
+        RecentFileInfo::RecentFileInfo,
+        SearchFileInfo::SearchFileInfo,
     },
     binder::{BinderFeatures, Interface, Result as BinderResult, Status, Strong},
 };
 use log::{debug, error, info, warn};
+use std::fs;
 use std::future::Future;
+use std::os::unix::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 use tokio::runtime::Runtime;
 
 const VMADDR_PORT_ANY: u32 = u32::MAX;
 const VMADDR_CID_HOST: u32 = 2;
 const SFTP_SERVER_PRIMARY_PATH: &str = "/usr/lib/openssh/sftp-server";
 const SFTP_SERVER_FALLBACK_PATH: &str = "/usr/libexec/openssh/sftp-server";
+const SEARCH_FILES_MAX_DEPTH: usize = 10;
+const SEARCH_FILES_MAX_VALID: usize = 1000;
+const SEARCH_FILES_MAX_VISITED_ENTRIES: usize = 10000;
+const RECENT_FILES_MAX_DEPTH: usize = 5;
+const RECENT_FILES_MAX_VALID: usize = 1000;
+const RECENT_FILES_MAX_SYSCALLS: usize = 10000;
+const SFTP_AUTH_TIMEOUT_SECS: u64 = 5;
 
 const DROID_UID: u32 = 1000;
 const DROID_GID: u32 = 1000;
+const DROID_HOME_DIR: &str = "/home/droid";
 
 /// Compares two string slices in constant time.
 ///
@@ -106,6 +121,9 @@ fn verify_sftp_token<R: std::io::Read>(reader: &mut R, expected_token: &str) -> 
 pub struct DebianService {
     rt: Runtime,
     url_callback_tx: tokio::sync::watch::Sender<Option<Strong<dyn IVmUrlCallback>>>,
+    inotify_cancel: std::sync::Mutex<
+        Option<(std::sync::Arc<std::sync::atomic::AtomicBool>, std::thread::JoinHandle<()>)>,
+    >,
 }
 
 impl Interface for DebianService {}
@@ -122,7 +140,8 @@ impl DebianService {
             }
         });
 
-        let service = DebianService { rt, url_callback_tx: tx };
+        let service =
+            DebianService { rt, url_callback_tx: tx, inotify_cancel: std::sync::Mutex::new(None) };
 
         let binder = BnDebianService::new_binder(service, BinderFeatures::default());
         binder.as_binder()
@@ -416,6 +435,247 @@ impl IDebianService for DebianService {
 
         Ok(())
     }
+
+    fn setFileSystemObserver(
+        &self,
+        observer: Option<&Strong<dyn IFileSystemObserverCallback>>,
+    ) -> BinderResult<()> {
+        let mut cancel_guard = self.inotify_cancel.lock().unwrap();
+        if let Some((old_cancel, old_handle)) = cancel_guard.take() {
+            old_cancel.store(true, std::sync::atomic::Ordering::SeqCst);
+            info!("Signaled previous inotify observer daemon to terminate");
+            if let Err(e) = old_handle.join() {
+                warn!("Previous inotify observer thread failed to join cleanly: {e:?}");
+            }
+        }
+
+        if let Some(observer) = observer {
+            let cancel_flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+            info!("Registered file system observer callback");
+            if let Some(handle) = crate::inotify_watcher::run_inotify_observer(
+                std::path::PathBuf::from(DROID_HOME_DIR),
+                observer.clone(),
+                cancel_flag.clone(),
+            ) {
+                *cancel_guard = Some((cancel_flag, handle));
+            }
+        } else {
+            info!("Cleared file system observer callback");
+        }
+        Ok(())
+    }
+
+    fn querySearchFiles(
+        &self,
+        root_path: &str,
+        query: &str,
+        limit: i32,
+    ) -> BinderResult<Vec<SearchFileInfo>> {
+        debug!("querySearchFiles called: limit={limit}");
+        if limit <= 0 || query.is_empty() {
+            return Ok(Vec::new());
+        }
+        let max_results = (limit as usize).min(SEARCH_FILES_MAX_VALID);
+
+        let Some(canonical_root) = get_canonical_sandbox_path(root_path) else {
+            return Ok(Vec::new());
+        };
+
+        let mut results = Vec::new();
+        let mut total_visited_entries = 0;
+        let query_lower = query.to_lowercase();
+
+        traverse_search_files(
+            &canonical_root,
+            &query_lower,
+            &mut results,
+            max_results,
+            SEARCH_FILES_MAX_DEPTH,
+            0,
+            &mut total_visited_entries,
+        );
+
+        results.truncate(max_results);
+        Ok(results)
+    }
+
+    fn queryRecentFiles(&self, root_path: &str, limit: i32) -> BinderResult<Vec<RecentFileInfo>> {
+        debug!("queryRecentFiles called: limit={limit}");
+        if limit <= 0 {
+            return Ok(Vec::new());
+        }
+        let take_limit = (limit as usize).min(RECENT_FILES_MAX_VALID);
+
+        let Some(canonical_root) = get_canonical_sandbox_path(root_path) else {
+            return Ok(Vec::new());
+        };
+
+        let mut files = Vec::new();
+
+        let mut total_syscalls = 0;
+
+        traverse_recent_files(
+            &canonical_root,
+            &mut files,
+            RECENT_FILES_MAX_DEPTH,
+            0,
+            &mut total_syscalls,
+        );
+
+        files.sort_by(|a, b| b.1.cmp(&a.1));
+
+        let result = files
+            .into_iter()
+            .take(take_limit)
+            .map(|(path, modified, size)| {
+                let last_modified_ms = system_time_to_millis(modified);
+                let size = i64::try_from(size).unwrap_or(i64::MAX);
+                RecentFileInfo { path, lastModifiedMs: last_modified_ms, size }
+            })
+            .collect();
+
+        Ok(result)
+    }
+}
+
+fn get_canonical_sandbox_path(path: &str) -> Option<PathBuf> {
+    let canonical = match fs::canonicalize(path) {
+        Ok(p) => p,
+        Err(_) => {
+            warn!("Failed to canonicalize path: {path}");
+            return None;
+        }
+    };
+    if !canonical.starts_with(DROID_HOME_DIR) {
+        warn!("Rejected path outside guest sandbox boundary: {path}");
+        return None;
+    }
+    Some(canonical)
+}
+
+fn system_time_to_millis(time: SystemTime) -> i64 {
+    time.duration_since(SystemTime::UNIX_EPOCH)
+        .ok()
+        .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+        .unwrap_or(0)
+}
+
+fn should_skip_entry(entry: &fs::DirEntry) -> bool {
+    match entry.file_type() {
+        Ok(ft) if ft.is_symlink() => true,
+        Ok(_) => entry.file_name().as_bytes().starts_with(b"."),
+        Err(_) => true,
+    }
+}
+
+fn traverse_search_files(
+    path: &Path,
+    query_lower: &str,
+    results: &mut Vec<SearchFileInfo>,
+    max_results: usize,
+    max_depth: usize,
+    current_depth: usize,
+    total_visited_entries: &mut usize,
+) {
+    if current_depth > max_depth
+        || *total_visited_entries >= SEARCH_FILES_MAX_VISITED_ENTRIES
+        || results.len() >= max_results
+    {
+        return;
+    }
+    if let Ok(entries) = fs::read_dir(path) {
+        for entry in entries.flatten() {
+            if *total_visited_entries >= SEARCH_FILES_MAX_VISITED_ENTRIES
+                || results.len() >= max_results
+            {
+                break;
+            }
+            *total_visited_entries += 1;
+            if should_skip_entry(&entry) {
+                continue;
+            }
+            let child_path = entry.path();
+            let child_name_lower = entry.file_name().to_string_lossy().to_lowercase();
+            let is_match = child_name_lower.contains(query_lower);
+
+            if let Ok(file_type) = entry.file_type() {
+                let is_dir = file_type.is_dir();
+                if is_match {
+                    if let Ok(metadata) = fs::symlink_metadata(&child_path) {
+                        let modified_ms =
+                            metadata.modified().map(system_time_to_millis).unwrap_or(0);
+                        let size = if is_dir {
+                            0
+                        } else {
+                            i64::try_from(metadata.len()).unwrap_or(i64::MAX)
+                        };
+                        results.push(SearchFileInfo {
+                            path: child_path.to_string_lossy().into_owned(),
+                            lastModifiedMs: modified_ms,
+                            size,
+                            isDir: is_dir,
+                        });
+                    }
+                }
+                if is_dir {
+                    traverse_search_files(
+                        &child_path,
+                        query_lower,
+                        results,
+                        max_results,
+                        max_depth,
+                        current_depth + 1,
+                        total_visited_entries,
+                    );
+                }
+            }
+        }
+    }
+}
+
+fn traverse_recent_files(
+    path: &Path,
+    files: &mut Vec<(String, SystemTime, u64)>,
+    max_depth: usize,
+    current_depth: usize,
+    total_syscalls: &mut usize,
+) {
+    if current_depth > max_depth || *total_syscalls >= RECENT_FILES_MAX_SYSCALLS {
+        return;
+    }
+    if let Ok(entries) = fs::read_dir(path) {
+        for entry in entries.flatten() {
+            if *total_syscalls >= RECENT_FILES_MAX_SYSCALLS {
+                break;
+            }
+            *total_syscalls += 1;
+            if should_skip_entry(&entry) {
+                continue;
+            }
+            let child_path = entry.path();
+            if let Ok(file_type) = entry.file_type() {
+                if file_type.is_dir() {
+                    traverse_recent_files(
+                        &child_path,
+                        files,
+                        max_depth,
+                        current_depth + 1,
+                        total_syscalls,
+                    );
+                } else if file_type.is_file() {
+                    if let Ok(metadata) = fs::symlink_metadata(&child_path) {
+                        if let Ok(modified) = metadata.modified() {
+                            files.push((
+                                child_path.to_string_lossy().into_owned(),
+                                modified,
+                                metadata.len(),
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 fn accept_authenticated_client(
@@ -429,7 +689,9 @@ fn accept_authenticated_client(
 
                 // Set a read timeout to prevent the thread from hanging indefinitely
                 // if the client connects but does not send the token.
-                if let Err(e) = s.set_read_timeout(Some(std::time::Duration::from_secs(5))) {
+                if let Err(e) =
+                    s.set_read_timeout(Some(std::time::Duration::from_secs(SFTP_AUTH_TIMEOUT_SECS)))
+                {
                     error!("Failed to set read timeout on SFTP socket: {e:?}");
                     continue;
                 }

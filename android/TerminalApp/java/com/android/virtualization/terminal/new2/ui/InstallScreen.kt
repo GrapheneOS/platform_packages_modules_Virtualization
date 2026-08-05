@@ -47,7 +47,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -152,18 +151,12 @@ private fun InstallScreenHeader(
             ContextThemeWrapper(context, IllustrationThemeR.style.IllustrationTheme)
         }
 
-    Surface(
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        shadowElevation = 2.dp,
-    ) {
-        CompositionLocalProvider(LocalContext provides themedContext) {
-            Image(
-                painter = painterResource(R.drawable.illo_terminal_installdata),
-                contentDescription = null,
-                modifier = Modifier.padding(16.dp).size(80.dp),
-            )
-        }
+    CompositionLocalProvider(LocalContext provides themedContext) {
+        Image(
+            painter = painterResource(R.drawable.illo_terminal_installdata),
+            contentDescription = null,
+            modifier = Modifier.size(160.dp),
+        )
     }
 
     if (showDescription) {

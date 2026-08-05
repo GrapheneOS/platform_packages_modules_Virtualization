@@ -90,6 +90,10 @@ class WaylandActivity : ComponentActivity() {
         val activityId = intent.getLongExtra(EXTRA_WAYLAND_ACTIVITY_ID, -1)
         if (activityId != -1L) {
             Application.unregisterWaylandActivity(activityId)
+            if (isFinishing) {
+                val appContext = applicationContext as Application
+                appContext.onWaylandActivityFinished(activityId)
+            }
         }
     }
 

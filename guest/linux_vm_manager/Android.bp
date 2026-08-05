@@ -18,6 +18,8 @@ rust_binary_host {
         "libbinder_rs",
         "libenv_logger",
         "libforwarder_guest_launcher",
+        "libinotify",
+        "libnix",
         "liblog_rust",
         "librpcbinder_rs",
         "libshutdown_runner",

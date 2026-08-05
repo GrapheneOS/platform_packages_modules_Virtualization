@@ -13,7 +13,8 @@
 // limitations under the License.
 
 use android_rs::{
-    ANativeWindow, ANativeWindow_acquire, ANativeWindow_fromSurface, ANativeWindow_release,
+    ANativeWindow, ANativeWindow_acquire, ANativeWindow_fromSurface, ANativeWindow_getHeight,
+    ANativeWindow_getWidth, ANativeWindow_release,
 };
 use jni::Env;
 use jni::objects::JObject;
@@ -41,6 +42,16 @@ impl Surface {
 
     pub fn as_raw(&self) -> NonNull<ANativeWindow> {
         self.surface
+    }
+
+    pub fn width(&self) -> i32 {
+        // SAFETY: The surface pointer is guaranteed to be valid during the lifetime of this struct.
+        unsafe { ANativeWindow_getWidth(self.surface.as_ptr()) }
+    }
+
+    pub fn height(&self) -> i32 {
+        // SAFETY: The surface pointer is guaranteed to be valid during the lifetime of this struct.
+        unsafe { ANativeWindow_getHeight(self.surface.as_ptr()) }
     }
 }
 

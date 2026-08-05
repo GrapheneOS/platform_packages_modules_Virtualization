@@ -23,11 +23,14 @@ import android.system.virtualizationcommon.IGuestAgent
 import android.util.Log
 import androidx.annotation.Keep
 import com.android.virtualization.debian.aidl.IDebianService
+import com.android.virtualization.debian.aidl.IFileSystemObserverCallback
 import com.android.virtualization.debian.aidl.ISftpServerCallback
 import com.android.virtualization.debian.aidl.IVmActivePortListener
 import com.android.virtualization.debian.aidl.IVmLogCallback
 import com.android.virtualization.debian.aidl.IVmUrlCallback
 import com.android.virtualization.debian.aidl.IVmUrlResponseCallback
+import com.android.virtualization.debian.aidl.RecentFileInfo
+import com.android.virtualization.debian.aidl.SearchFileInfo
 import com.android.virtualization.terminal.Constants.TAG
 import com.android.virtualization.terminal.ForwarderHost.ForwardingCallback
 import com.android.virtualization.terminal.new2.core.VmUriHandler
@@ -130,6 +133,39 @@ internal class DebianService(
         }
     }
 
+    override fun setFileSystemObserver(observer: IFileSystemObserverCallback?) {
+        Log.d(TAG, "calling setFileSystemObserver")
+        try {
+            service.setFileSystemObserver(observer)
+        } catch (e: RemoteException) {
+            Log.e(TAG, "Exception from setFileSystemObserver()", e)
+        }
+    }
+
+    override fun querySearchFiles(
+        rootPath: String,
+        query: String,
+        limit: Int,
+    ): List<SearchFileInfo>? {
+        Log.d(TAG, "calling querySearchFiles")
+        return try {
+            service.querySearchFiles(rootPath, query, limit)
+        } catch (e: RemoteException) {
+            Log.e(TAG, "Exception from querySearchFiles(): " + e.javaClass.simpleName)
+            null
+        }
+    }
+
+    override fun queryRecentFiles(rootPath: String, limit: Int): List<RecentFileInfo>? {
+        Log.d(TAG, "calling queryRecentFiles")
+        try {
+            return service.queryRecentFiles(rootPath, limit)
+        } catch (e: RemoteException) {
+            Log.e(TAG, "Exception from queryRecentFiles(): " + e.javaClass.simpleName)
+            return null
+        }
+    }
+
     override fun stop() {
         autoForwardUrlsJob?.cancel()
         autoForwardUrlsJob = null
@@ -139,6 +175,14 @@ internal class DebianService(
             service.setVmUrlCallback(null)
         } catch (e: RemoteException) {
             Log.e(TAG, "Failed to clear URL callback in VM on stop: " + e.javaClass.simpleName)
+        }
+        try {
+            service.setFileSystemObserver(null)
+        } catch (e: RemoteException) {
+            Log.e(
+                TAG,
+                "Failed to clear filesystem observer in VM on stop: " + e.javaClass.simpleName,
+            )
         }
         ForwarderHost.shutdown()
     }
