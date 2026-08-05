@@ -91,6 +91,8 @@
     <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
     <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"क्या आपको virtio-console चालू करना है?"</string>
     <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"virtio-console को चालू करने पर, यह सीधे वीएम कंसोल से कनेक्ट हो जाता है. एक साथ कई टैब इस्तेमाल करने और अपने-आप लॉगिन की सुविधा बंद कर दी जाएगी. आपको मैन्युअल तरीके से लॉग इन करना होगा (डिफ़ॉल्ट उपयोगकर्ता नाम/पासवर्ड: droid / droid). टर्मिनल ऐप्लिकेशन को अगली बार शुरू करने पर, बदलाव लागू हो जाएंगे."</string>
+    <string name="settings_userspace_network_title" msgid="712757446374758007">"वीपीएन के साथ काम करने वाला नेटवर्क (एक्सपेरिमेंट के तौर पर)"</string>
+    <string name="settings_userspace_network_summary" msgid="3772337587697908312">"इससे वीएम के लिए वीपीएन की सुविधा चालू हो जाती है. साथ ही, यह कुछ मोबाइल नेटवर्क पर कनेक्शन से जुड़ी समस्याओं को हल करता है."</string>
     <string name="settings_display_resolution_title" msgid="2299422750697419842">"डिसप्ले का रिज़ॉल्यूशन"</string>
     <string name="settings_display_resolution_full" msgid="1934435847075952454">"फ़ुल रिज़ॉल्यूशन"</string>
     <string name="settings_display_resolution_half" msgid="8817295705374047791">"हाफ़ रिज़ॉल्यूशन"</string>
@@ -137,12 +139,9 @@
     <string name="settings_link_handling_vm_browser_summary" msgid="3333244382122211602">"आपको वीएम में कोई ब्राउज़र इंस्टॉल करना होगा"</string>
     <string name="settings_link_handling_host_browser_title" msgid="7205697018147419322">"वीएम से होस्ट ब्राउज़र पर वेब यूआरएल ऑटोमैटिक तरीके से फ़ॉरवर्ड करें"</string>
     <string name="settings_link_handling_host_browser_summary" msgid="9113915204464303435">"होस्ट सिस्टम के डिफ़ॉल्ट ब्राउज़र में, वीएम के लिंक खोलें"</string>
-    <!-- no translation found for onboarding_url_forwarding_title (154079169321878660) -->
-    <skip />
-    <!-- no translation found for onboarding_url_forwarding_message (945685307039732801) -->
-    <skip />
-    <!-- no translation found for onboarding_url_forwarding_btn_save (527798185493094343) -->
-    <skip />
+    <string name="onboarding_url_forwarding_title" msgid="154079169321878660">"लिंक खोलने का तरीका चुनें"</string>
+    <string name="onboarding_url_forwarding_message" msgid="945685307039732801">"इसे बाद में, टर्मिनल की \'सेटिंग और सुरक्षा\' में जाकर बदला जा सकता है"</string>
+    <string name="onboarding_url_forwarding_btn_save" msgid="527798185493094343">"सेव करें"</string>
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"हमेशा के लिए सभी डेटा को ऐक्सेस करने की अनुमति दें"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"एक बार अनुमति दें"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"हमेशा अनुमति दें"</string>
@@ -174,13 +173,20 @@
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"अभी रीस्टार्ट करें"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"बाद में रीस्टार्ट करें"</string>
     <string name="settings_theming_title" msgid="2242712905711972020">"थीम"</string>
-    <string name="settings_color_scheme_title" msgid="560655145914883024">"कलर स्कीम"</string>
-    <string name="settings_theming_dark_title" msgid="8197492958796819071">"गहरे रंग वाली थीम"</string>
-    <string name="settings_theming_light_title" msgid="7555080555097001973">"हल्के रंग वाली थीम"</string>
+    <!-- no translation found for settings_color_scheme_title (2860598691782109793) -->
+    <skip />
+    <!-- no translation found for settings_theming_dark_title (2725907471192621133) -->
+    <skip />
+    <!-- no translation found for settings_theming_light_title (805009283081682443) -->
+    <skip />
+    <!-- no translation found for settings_theming_color_switching_title (8708579556472085179) -->
+    <skip />
     <string name="settings_theming_follow_dark" msgid="1950894914514922618">"गहरे रंग वाले मोड के लिए चुनी गई थीम का इस्तेमाल करें"</string>
     <string name="settings_theming_follow_light" msgid="9058867046037385530">"हल्के रंग वाले मोड के लिए चुनी गई थीम का इस्तेमाल करें"</string>
-    <string name="settings_theming_btn_download" msgid="1050707570734079250">"ज़्यादा कलर स्कीम डाउनलोड करें"</string>
-    <string name="settings_theming_download_hint" msgid="2857884886104111979">"कृपया Alacritty के फ़ॉर्मैट में कलर स्कीम डाउनलोड करें."</string>
+    <!-- no translation found for settings_theming_btn_download (2040947045973342640) -->
+    <skip />
+    <!-- no translation found for settings_theming_download_hint (5716953766013070554) -->
+    <skip />
     <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"<xliff:g id="THEME_NAME">%s</xliff:g> थीम हटाएं"</string>
     <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"क्या आपको थीम मिटानी है?"</string>
     <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"क्या आपको वाकई \"<xliff:g id="THEME_NAME">%s</xliff:g>\" थीम मिटानी है?"</string>
@@ -204,6 +210,8 @@
     <string name="error_btn_report_bug" msgid="3105758036477373014">"गड़बड़ी की शिकायत करें"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"सेटिंग"</string>
     <string name="error_oom_message" msgid="6421871661085894625">"मेमोरी भर गई है. रैम का साइज़ बढ़ाकर देखें."</string>
+    <!-- no translation found for error_reboot_loop_message (835748061705237263) -->
+    <skip />
     <string name="upgrade_desc" msgid="5082726326034764623">"जिस Linux टर्मिनल का इस्तेमाल किया जा रहा था वह पुराना है. आगे बढ़ने के लिए, कृपया अपग्रेड करें.\nडेटा का बैकअप <xliff:g id="PATH">/mnt/backup</xliff:g> पर लिया जाएगा"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"अपग्रेड करें"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"माउस लॉक हटाने के लिए, Ctrl+Alt दबाएं"</string>

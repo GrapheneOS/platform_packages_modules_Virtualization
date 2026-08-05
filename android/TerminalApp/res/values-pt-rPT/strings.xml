@@ -91,6 +91,8 @@
     <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
     <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"Ativar virtio-console?"</string>
     <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"A ativação da virtio-console estabelece ligação direta à consola da VM. Vários separadores e o início de sessão automático vão ser desativados. Tem de iniciar sessão manualmente (nome de utilizador/palavra-passe predefinidos: droid/droid). As alterações vão ter efeito da próxima vez que iniciar a app Terminal."</string>
+    <string name="settings_userspace_network_title" msgid="712757446374758007">"Rede compatível com VPN (experimental)"</string>
+    <string name="settings_userspace_network_summary" msgid="3772337587697908312">"Ativa a compatibilidade com VPN para a VM e corrige problemas de ligação em determinadas redes móveis."</string>
     <string name="settings_display_resolution_title" msgid="2299422750697419842">"Resolução do ecrã"</string>
     <string name="settings_display_resolution_full" msgid="1934435847075952454">"Total"</string>
     <string name="settings_display_resolution_half" msgid="8817295705374047791">"Meia"</string>
@@ -137,12 +139,9 @@
     <string name="settings_link_handling_vm_browser_summary" msgid="3333244382122211602">"Tem de instalar um navegador na VM"</string>
     <string name="settings_link_handling_host_browser_title" msgid="7205697018147419322">"Encaminhar automaticamente URLs da Web da VM para o navegador anfitrião"</string>
     <string name="settings_link_handling_host_browser_summary" msgid="9113915204464303435">"Abrir links da VM no navegador predefinido do sistema anfitrião"</string>
-    <!-- no translation found for onboarding_url_forwarding_title (154079169321878660) -->
-    <skip />
-    <!-- no translation found for onboarding_url_forwarding_message (945685307039732801) -->
-    <skip />
-    <!-- no translation found for onboarding_url_forwarding_btn_save (527798185493094343) -->
-    <skip />
+    <string name="onboarding_url_forwarding_title" msgid="154079169321878660">"Escolha como quer abrir links"</string>
+    <string name="onboarding_url_forwarding_message" msgid="945685307039732801">"Pode alterar isto mais tarde em Definições do terminal &gt; Segurança"</string>
+    <string name="onboarding_url_forwarding_btn_save" msgid="527798185493094343">"Guardar"</string>
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"Permitir sempre tudo"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"Permitir 1 vez"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"Permitir sempre"</string>
@@ -174,13 +173,14 @@
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"Reiniciar já"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"Mais tarde"</string>
     <string name="settings_theming_title" msgid="2242712905711972020">"Aspeto"</string>
-    <string name="settings_color_scheme_title" msgid="560655145914883024">"Esquema de cores"</string>
-    <string name="settings_theming_dark_title" msgid="8197492958796819071">"Escuro"</string>
-    <string name="settings_theming_light_title" msgid="7555080555097001973">"Claro"</string>
+    <string name="settings_color_scheme_title" msgid="2860598691782109793">"Tema de cores"</string>
+    <string name="settings_theming_dark_title" msgid="2725907471192621133">"No modo escuro"</string>
+    <string name="settings_theming_light_title" msgid="805009283081682443">"No modo claro"</string>
+    <string name="settings_theming_color_switching_title" msgid="8708579556472085179">"Alternar entre temas de cores com base no tema do sistema"</string>
     <string name="settings_theming_follow_dark" msgid="1950894914514922618">"Usar tema selecionado para o modo escuro"</string>
     <string name="settings_theming_follow_light" msgid="9058867046037385530">"Usar tema selecionado para o modo claro"</string>
-    <string name="settings_theming_btn_download" msgid="1050707570734079250">"Transferir mais esquemas de cores"</string>
-    <string name="settings_theming_download_hint" msgid="2857884886104111979">"Transfira os esquemas de cores no formato Alacritty."</string>
+    <string name="settings_theming_btn_download" msgid="2040947045973342640">"Explorar temas de cores"</string>
+    <string name="settings_theming_download_hint" msgid="5716953766013070554">"Pode transferir mais temas de cores no formato Alacritty. O ficheiro de transferência tem uma extensão .toml."</string>
     <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"Eliminar tema <xliff:g id="THEME_NAME">%s</xliff:g>"</string>
     <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"Eliminar o tema?"</string>
     <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"Quer mesmo eliminar o tema \"<xliff:g id="THEME_NAME">%s</xliff:g>\"?"</string>
@@ -204,6 +204,7 @@
     <string name="error_btn_report_bug" msgid="3105758036477373014">"Comunicar erro"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"Definições"</string>
     <string name="error_oom_message" msgid="6421871661085894625">"Falta de memória detetada. Experimente aumentar o tamanho da RAM."</string>
+    <string name="error_reboot_loop_message" msgid="835748061705237263">"A VM está a reiniciar continuamente e não consegue iniciar corretamente. Quer repor o Terminal para a versão inicial?"</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"O terminal do Linux que estava a usar está desatualizado. Atualize para continuar.\nVai ser feita uma cópia de segurança dos dados em <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"Atualizar"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"Prima Ctrl + Alt para anular o bloqueio do rato"</string>
