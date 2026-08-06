@@ -132,13 +132,32 @@ aidl_interface {
     },
 }
 
+java_test_host {
+    name: "VmTerminalAppHostTests",
+    srcs: [
+        "java/com/android/virtualization/terminal/new2/core/CommandValidator.kt",
+        "tests/unit/**/*.kt",
+    ],
+    static_libs: [
+        "junit",
+        "truth",
+    ],
+    test_suites: [
+        "general-tests",
+    ],
+    auto_gen_config: true,
+    test_options: {
+        unit_test: true,
+    },
+}
+
 android_test {
     name: "VmTerminalAppTests",
     defaults: ["VmTerminalAppDefaults"],
     test_suites: ["general-tests"],
     srcs: [
-        "tests/**/*.java",
-        "tests/**/*.kt",
+        "tests/device/**/*.java",
+        "tests/device/**/*.kt",
     ],
     manifest: "AndroidManifest-tests.xml",
     libs: [
