@@ -30,6 +30,7 @@ import android.provider.DocumentsContract
 import android.provider.DocumentsProvider
 import android.util.Log
 import android.webkit.MimeTypeMap
+import com.android.internal.util.Preconditions
 import com.android.system.virtualmachine.flags.Flags
 import com.android.virtualization.debian.aidl.RecentFileInfo
 import com.android.virtualization.debian.aidl.SearchFileInfo
@@ -317,9 +318,10 @@ class GuestDocumentsProvider : DocumentsProvider() {
         projection: Array<out String>?,
         queryArgs: Bundle,
     ): Cursor {
+        Preconditions.checkNotNull(queryArgs, "queryArgs can not be null")
         return querySearchDocuments(
             parentDocumentId = rootId,
-            query = DocumentsContract.getSearchDocumentsQuery(queryArgs) ?: "",
+            query = queryArgs.getString(DocumentsContract.QUERY_ARG_DISPLAY_NAME, ""),
             projection = projection,
             queryArgs = queryArgs,
             signal = null,
@@ -332,9 +334,10 @@ class GuestDocumentsProvider : DocumentsProvider() {
         queryArgs: Bundle,
         signal: CancellationSignal?,
     ): Cursor {
+        Preconditions.checkNotNull(queryArgs, "queryArgs can not be null")
         return querySearchDocuments(
             parentDocumentId = parentDocumentId,
-            query = DocumentsContract.getSearchDocumentsQuery(queryArgs) ?: "",
+            query = queryArgs.getString(DocumentsContract.QUERY_ARG_DISPLAY_NAME, ""),
             projection = projection,
             queryArgs = queryArgs,
             signal = signal,
