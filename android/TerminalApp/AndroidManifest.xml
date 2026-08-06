@@ -38,6 +38,7 @@
     <uses-feature android:name="android.software.virtualization_framework" android:required="true" />
 
     <application
+        android:allowClearUserData="true"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/VmTerminalAppTheme"
