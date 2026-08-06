@@ -91,6 +91,8 @@
     <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
     <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"Otetaanko virtio-console käyttöön?"</string>
     <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"Virtio-consolen ottaminen muodostaa suoraan yhteyden VM-konsoliin. Useat välilehdet ja automaattinen kirjautuminen poistetaan käytöstä. Sinun on kirjauduttava sisään manuaalisesti (oletuskäyttäjätunnus/-salasana: droid/droid). Muutokset tulevat voimaan, kun käynnistät Terminal-sovelluksen seuraavan kerran."</string>
+    <string name="settings_userspace_network_title" msgid="712757446374758007">"VPN-yhteensopiva verkko (kokeellinen)"</string>
+    <string name="settings_userspace_network_summary" msgid="3772337587697908312">"Ottaa käyttöön VPN-tuen VM:lle ja korjaa yhteysongelmat tietyissä mobiiliverkoissa."</string>
     <string name="settings_display_resolution_title" msgid="2299422750697419842">"Näytön resoluutio"</string>
     <string name="settings_display_resolution_full" msgid="1934435847075952454">"Täysi"</string>
     <string name="settings_display_resolution_half" msgid="8817295705374047791">"Puolikas"</string>
@@ -137,12 +139,9 @@
     <string name="settings_link_handling_vm_browser_summary" msgid="3333244382122211602">"Sinun on asennettava selain virtuaalikoneeseen"</string>
     <string name="settings_link_handling_host_browser_title" msgid="7205697018147419322">"Lähetä URL-osoitteet automaattisesti VM:stä isäntäselaimeen"</string>
     <string name="settings_link_handling_host_browser_summary" msgid="9113915204464303435">"Avaa linkit VM:stä isäntäjärjestelmän oletusselaimessa"</string>
-    <!-- no translation found for onboarding_url_forwarding_title (154079169321878660) -->
-    <skip />
-    <!-- no translation found for onboarding_url_forwarding_message (945685307039732801) -->
-    <skip />
-    <!-- no translation found for onboarding_url_forwarding_btn_save (527798185493094343) -->
-    <skip />
+    <string name="onboarding_url_forwarding_title" msgid="154079169321878660">"Valitse, miten haluat avata linkit"</string>
+    <string name="onboarding_url_forwarding_message" msgid="945685307039732801">"Voit muuttaa tätä myöhemmin valitsemalla Terminaalin asetukset &gt; Suojaus"</string>
+    <string name="onboarding_url_forwarding_btn_save" msgid="527798185493094343">"Tallenna"</string>
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"Salli aina kaikki"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"Salli kerran"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"Salli aina"</string>
@@ -174,13 +173,14 @@
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"Käynnistä uudelleen"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"Myöhemmin"</string>
     <string name="settings_theming_title" msgid="2242712905711972020">"Ulkoasu"</string>
-    <string name="settings_color_scheme_title" msgid="560655145914883024">"Väriteema"</string>
-    <string name="settings_theming_dark_title" msgid="8197492958796819071">"Tumma"</string>
-    <string name="settings_theming_light_title" msgid="7555080555097001973">"Vaalea"</string>
+    <string name="settings_color_scheme_title" msgid="2860598691782109793">"Väriteema"</string>
+    <string name="settings_theming_dark_title" msgid="2725907471192621133">"Tummassa tilassa"</string>
+    <string name="settings_theming_light_title" msgid="805009283081682443">"Vaaleassa tilassa"</string>
+    <string name="settings_theming_color_switching_title" msgid="8708579556472085179">"Vaihda väriteemaa järjestelmän teeman perusteella"</string>
     <string name="settings_theming_follow_dark" msgid="1950894914514922618">"Käytä tummalle tilalle valittua teemaa"</string>
     <string name="settings_theming_follow_light" msgid="9058867046037385530">"Käytä vaalealle tilalle valittua teemaa"</string>
-    <string name="settings_theming_btn_download" msgid="1050707570734079250">"Lataa lisää väriteemoja"</string>
-    <string name="settings_theming_download_hint" msgid="2857884886104111979">"Lataa väriteemat Alacritty-muodossa."</string>
+    <string name="settings_theming_btn_download" msgid="2040947045973342640">"Tutustu väriteemoihin"</string>
+    <string name="settings_theming_download_hint" msgid="5716953766013070554">"Voit ladata lisää väriteemoja Alacritty-muodossa. Ladatun tiedoston pääte on .toml."</string>
     <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"Poista teema: <xliff:g id="THEME_NAME">%s</xliff:g>"</string>
     <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"Poistetaanko teema?"</string>
     <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"Haluatko varmasti poistaa teeman \"<xliff:g id="THEME_NAME">%s</xliff:g>\"?"</string>
@@ -204,6 +204,7 @@
     <string name="error_btn_report_bug" msgid="3105758036477373014">"Virheilmoitus"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"Asetukset"</string>
     <string name="error_oom_message" msgid="6421871661085894625">"Muisti on täynnä. Kokeile lisätä RAM-muistin kokoa."</string>
+    <string name="error_reboot_loop_message" msgid="835748061705237263">"VM käynnistyy jatkuvasti uudelleen, eikä se käynnisty oikein. Haluatko palauttaa Terminalin alkuperäiseen versioon?"</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"Käyttämäsi Linux-pääte on vanhentunut. Päivitä, jotta voit jatkaa.\nData varmuuskopioidaan täällä: <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"Päivitä"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"Vapauta hiiren lukitus painamalla Ctrl+Alt"</string>

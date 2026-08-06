@@ -91,6 +91,8 @@
     <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
     <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"virtio-console সক্ষম কৰিবনে?"</string>
     <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"virtio-console সক্ষম কৰিলে পোনপটীয়াকৈ VM কনছ’লৰ সৈতে সংযোগ হয়। একাধিক টেব আৰু স্বয়ংক্ৰিয় লগইন অক্ষম কৰা হ’ব। আপুনি মেনুৱেলী লগ ইন কৰিব লাগিব (ডিফ’ল্ট ব্যৱহাৰকাৰীৰ নাম/পাছৱৰ্ড: droid / droid)। আপুনি পৰৱৰ্তী সময়ত Terminal এপ্‌টো আৰম্ভ কৰিলে সালসলনিসমূহ কাৰ্যকৰী হ’ব।"</string>
+    <string name="settings_userspace_network_title" msgid="712757446374758007">"ভিপিএনৰ সৈতে সুসংগত নেটৱৰ্ক (পৰীক্ষামূলক)"</string>
+    <string name="settings_userspace_network_summary" msgid="3772337587697908312">"VMৰ বাবে ভিপিএন সমৰ্থন সক্ষম কৰে আৰু নিৰ্দিষ্ট কিছুমান ম’বাইল নেটৱৰ্কত সংযোগৰ সমস্যা সমাধান কৰে।"</string>
     <string name="settings_display_resolution_title" msgid="2299422750697419842">"ডিছপ্লে’ৰ ৰিজ’লিউশ্বন"</string>
     <string name="settings_display_resolution_full" msgid="1934435847075952454">"পূৰ্ণ"</string>
     <string name="settings_display_resolution_half" msgid="8817295705374047791">"আধা"</string>
@@ -132,22 +134,14 @@
     <string name="settings_port_message_empty" msgid="9197003967311264281">"কোনো প’ৰ্ট খোলা নাই"</string>
     <string name="settings_port_auto_forward_title" msgid="6137595987731540055">"আটাইবোৰ প’ৰ্ট স্বয়ংক্ৰিয়ভাৱে ফৰৱাৰ্ড কৰক"</string>
     <string name="settings_port_auto_forward_summary" msgid="5612315113900737152">"VMৰ পৰা অহা আটাইবোৰ প’ৰ্টৰ অনুৰোধ স্বয়ংক্ৰিয়ভাৱে ফৰৱাৰ্ড কৰক। এইটো সক্ষম কৰাটোৱে সুৰক্ষা সম্পৰ্কীয় বিপদাশংকাৰ সৃষ্টি কৰিব পাৰে।"</string>
-    <!-- no translation found for settings_link_handling_title (8702978146064022269) -->
-    <skip />
-    <!-- no translation found for settings_link_handling_vm_browser_title (2235223166488474738) -->
-    <skip />
-    <!-- no translation found for settings_link_handling_vm_browser_summary (3333244382122211602) -->
-    <skip />
-    <!-- no translation found for settings_link_handling_host_browser_title (7205697018147419322) -->
-    <skip />
-    <!-- no translation found for settings_link_handling_host_browser_summary (9113915204464303435) -->
-    <skip />
-    <!-- no translation found for onboarding_url_forwarding_title (154079169321878660) -->
-    <skip />
-    <!-- no translation found for onboarding_url_forwarding_message (945685307039732801) -->
-    <skip />
-    <!-- no translation found for onboarding_url_forwarding_btn_save (527798185493094343) -->
-    <skip />
+    <string name="settings_link_handling_title" msgid="8702978146064022269">"লিংক নিয়ন্ত্ৰণ কৰা"</string>
+    <string name="settings_link_handling_vm_browser_title" msgid="2235223166488474738">"VMৰ ব্ৰাউজাৰটোত VMৰ পৰা লিংক খোলক"</string>
+    <string name="settings_link_handling_vm_browser_summary" msgid="3333244382122211602">"আপুনি VMত এটা ব্ৰাউজাৰ ইনষ্টল কৰিব লাগিব"</string>
+    <string name="settings_link_handling_host_browser_title" msgid="7205697018147419322">"VMৰ পৰা হ’ষ্ট ব্ৰাউজাৰলৈ ৱেব URL স্বয়ংক্ৰিয়ভাৱে ফৰৱাৰ্ড কৰক"</string>
+    <string name="settings_link_handling_host_browser_summary" msgid="9113915204464303435">"হ’ষ্ট ছিষ্টেমৰ ডিফ’ল্ট ব্ৰাউজাৰত VMৰ পৰা লিংক খোলক"</string>
+    <string name="onboarding_url_forwarding_title" msgid="154079169321878660">"আপুনি লিংকসমূহ কেনেকৈ খুলিব বিচাৰে সেয়া বাছনি কৰক"</string>
+    <string name="onboarding_url_forwarding_message" msgid="945685307039732801">"আপুনি এইটো পাছত টাৰ্মিনেলৰ ছেটিং &gt; সুৰক্ষাত সলনি কৰিব পাৰে"</string>
+    <string name="onboarding_url_forwarding_btn_save" msgid="527798185493094343">"ছেভ কৰক"</string>
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"সদায় আটাইবোৰৰ অনুমতি দিয়ক"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"এবাৰ অনুমতি দিয়ক"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"সদায়ৰ বাবে অনুমতি দিয়ক"</string>
@@ -179,13 +173,20 @@
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"এতিয়াই ৰিষ্টার্ট কৰক"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"পাছত"</string>
     <string name="settings_theming_title" msgid="2242712905711972020">"ৰূপ"</string>
-    <string name="settings_color_scheme_title" msgid="560655145914883024">"ৰং বিন্যাস"</string>
-    <string name="settings_theming_dark_title" msgid="8197492958796819071">"গাঢ়"</string>
-    <string name="settings_theming_light_title" msgid="7555080555097001973">"পাতল"</string>
+    <!-- no translation found for settings_color_scheme_title (2860598691782109793) -->
+    <skip />
+    <!-- no translation found for settings_theming_dark_title (2725907471192621133) -->
+    <skip />
+    <!-- no translation found for settings_theming_light_title (805009283081682443) -->
+    <skip />
+    <!-- no translation found for settings_theming_color_switching_title (8708579556472085179) -->
+    <skip />
     <string name="settings_theming_follow_dark" msgid="1950894914514922618">"গাঢ় ম’ডৰ বাবে বাছনি কৰা থীম ব্যৱহাৰ কৰক"</string>
     <string name="settings_theming_follow_light" msgid="9058867046037385530">"উজ্জ্বল ম’ডৰ বাবে বাছনি কৰা থীম ব্যৱহাৰ কৰক"</string>
-    <string name="settings_theming_btn_download" msgid="1050707570734079250">"অধিক ৰং বিন্যাস ডাউনল’ড কৰক"</string>
-    <string name="settings_theming_download_hint" msgid="2857884886104111979">"অনুগ্ৰহ কৰি Alacritty ফৰ্মেটত ৰং বিন্যাস ডাউনল’ড কৰক।"</string>
+    <!-- no translation found for settings_theming_btn_download (2040947045973342640) -->
+    <skip />
+    <!-- no translation found for settings_theming_download_hint (5716953766013070554) -->
+    <skip />
     <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"<xliff:g id="THEME_NAME">%s</xliff:g> নামৰ থীমটো মচক"</string>
     <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"থীমটো মচিবনে?"</string>
     <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"আপুনি \"<xliff:g id="THEME_NAME">%s</xliff:g>\" নামৰ থীমটো মচিব বিচাৰে বুলি নিশ্চিতনে?"</string>
@@ -209,6 +210,8 @@
     <string name="error_btn_report_bug" msgid="3105758036477373014">"বাগৰ অভিযোগ দিয়ক"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"ছেটিং"</string>
     <string name="error_oom_message" msgid="6421871661085894625">"মেম’ৰী শেষ হোৱা বুলি চিনাক্ত কৰা হৈছে। RAMৰ আকাৰ বৃদ্ধি কৰি চাওক।"</string>
+    <!-- no translation found for error_reboot_loop_message (835748061705237263) -->
+    <skip />
     <string name="upgrade_desc" msgid="5082726326034764623">"আপুনি ব্যৱহাৰ কৰি থকা Linux টাৰ্মিনেলটো আওপুৰণি। অনুগ্ৰহ কৰি আগবাঢ়িবলৈ আপগ্ৰে’ড কৰক।\nডেটাৰ বেক আপ <xliff:g id="PATH">/mnt/backup</xliff:g>ত লোৱা হ’ব"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"আপগ্ৰে’ড কৰক"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"মাউছ লক নিষ্ক্ৰিয় কৰিবলৈ Ctrl+Alt টিপক"</string>
@@ -244,10 +247,8 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"বন্ধ কৰক"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"পুনৰাই নুসুধিব"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux VM"</string>
-    <!-- no translation found for guest_documents_unavailable (2781906702424962145) -->
-    <skip />
-    <!-- no translation found for guest_documents_failed_to_load (8732703922161166626) -->
-    <skip />
+    <string name="guest_documents_unavailable" msgid="2781906702424962145">"Linux VMৰ ফাইলসমূহ এক্সেছ কৰিবলৈ টাৰ্মিনেল আৰম্ভ কৰক"</string>
+    <string name="guest_documents_failed_to_load" msgid="8732703922161166626">"ফাইলসমূহ ল’ড কৰিব পৰা নগ’ল"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"শ্বেয়াৰ কৰা ফ’ল্ডাৰ"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"কোনো ফ’ল্ডাৰ অতিথি VMৰ সৈতে শ্বেয়াৰ কৰা হোৱা নাই।"</string>
     <string name="settings_shared_folders_btn_add_folder" msgid="7788822312525492672">"যোগ দিয়ক"</string>

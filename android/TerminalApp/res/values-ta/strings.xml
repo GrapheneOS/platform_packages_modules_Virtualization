@@ -91,6 +91,8 @@
     <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
     <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"virtio-consoleலை இயக்கவா?"</string>
     <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"virtio-consoleலை இயக்குவது VM கன்சோலுடன் நேரடியாக இணைக்கும். பல பிரிவுகளும் தானியங்கு உள்நுழைவும் முடக்கப்படும். நீங்களே நேரடியாக உள்நுழைய வேண்டும் (இயல்புப் பயனர் பெயர்/கடவுச்சொல்: droid / droid). அடுத்த முறை டெர்மினல் ஆப்ஸைத் தொடங்கும்போது மாற்றங்கள் செயல்படுத்தப்படும்."</string>
+    <string name="settings_userspace_network_title" msgid="712757446374758007">"VPN இணக்கமான நெட்வொர்க் (பரிசோதனை)"</string>
+    <string name="settings_userspace_network_summary" msgid="3772337587697908312">"VMக்கான VPN ஆதரவை ஆன் செய்யும் மற்றும் குறிப்பிட்ட மொபைல் நெட்வொர்க்குகளில் இணைப்புச் சிக்கல்களைச் சரிசெய்யும்."</string>
     <string name="settings_display_resolution_title" msgid="2299422750697419842">"டிஸ்பிளே தெளிவுத்திறன்"</string>
     <string name="settings_display_resolution_full" msgid="1934435847075952454">"முழு"</string>
     <string name="settings_display_resolution_half" msgid="8817295705374047791">"பாதி"</string>
@@ -132,22 +134,14 @@
     <string name="settings_port_message_empty" msgid="9197003967311264281">"எந்தப் போர்ட்டும் திறக்கப்படவில்லை"</string>
     <string name="settings_port_auto_forward_title" msgid="6137595987731540055">"போர்ட்டுகள் அனைத்தையும் தானாகவே அனுப்புதல்"</string>
     <string name="settings_port_auto_forward_summary" msgid="5612315113900737152">"VMமில் இருந்து வரும் போர்ட் கோரிக்கைகள் அனைத்தையும் தானாகவே அனுப்பும். இதை இயக்குவது பாதுகாப்பு அபாயங்களை ஏற்படுத்தலாம்."</string>
-    <!-- no translation found for settings_link_handling_title (8702978146064022269) -->
-    <skip />
-    <!-- no translation found for settings_link_handling_vm_browser_title (2235223166488474738) -->
-    <skip />
-    <!-- no translation found for settings_link_handling_vm_browser_summary (3333244382122211602) -->
-    <skip />
-    <!-- no translation found for settings_link_handling_host_browser_title (7205697018147419322) -->
-    <skip />
-    <!-- no translation found for settings_link_handling_host_browser_summary (9113915204464303435) -->
-    <skip />
-    <!-- no translation found for onboarding_url_forwarding_title (154079169321878660) -->
-    <skip />
-    <!-- no translation found for onboarding_url_forwarding_message (945685307039732801) -->
-    <skip />
-    <!-- no translation found for onboarding_url_forwarding_btn_save (527798185493094343) -->
-    <skip />
+    <string name="settings_link_handling_title" msgid="8702978146064022269">"இணைப்பைக் கையாளுதல்"</string>
+    <string name="settings_link_handling_vm_browser_title" msgid="2235223166488474738">"VMமில் உள்ள இணைப்புகளை VM பிரவுசரில் திறத்தல்"</string>
+    <string name="settings_link_handling_vm_browser_summary" msgid="3333244382122211602">"VMமில் பிரவுசரை நிறுவ வேண்டும்"</string>
+    <string name="settings_link_handling_host_browser_title" msgid="7205697018147419322">"VMமில் உள்ள இணைய URLகளை ஹோஸ்ட் பிரவுசருக்குத் தானாகவே ஃபார்வர்டு செய்தல்"</string>
+    <string name="settings_link_handling_host_browser_summary" msgid="9113915204464303435">"VMமில் உள்ள இணைப்புகளை ஹோஸ்ட் சிஸ்டத்தின் இயல்பு பிரவுசரில் திறக்கும்"</string>
+    <string name="onboarding_url_forwarding_title" msgid="154079169321878660">"இணைப்புகளை எப்படித் திறக்க விரும்புகிறீர்கள் என்பதைத் தேர்வுசெய்யுங்கள்"</string>
+    <string name="onboarding_url_forwarding_message" msgid="945685307039732801">"டெர்மினல் அமைப்புகள் &gt; பாதுகாப்பு என்பதற்குச் சென்று இதை நீங்கள் பிறகு மாற்றிக்கொள்ளலாம்"</string>
+    <string name="onboarding_url_forwarding_btn_save" msgid="527798185493094343">"சேமி"</string>
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"எப்போதும் அனைத்தையும் அனுமதி"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"ஒருமுறை அனுமதி"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"எப்போதும்"</string>
@@ -179,13 +173,20 @@
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"இப்போதே தொடங்கு"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"பின்னர்"</string>
     <string name="settings_theming_title" msgid="2242712905711972020">"தோற்றம்"</string>
-    <string name="settings_color_scheme_title" msgid="560655145914883024">"வண்ணத் திட்டம்"</string>
-    <string name="settings_theming_dark_title" msgid="8197492958796819071">"டார்க்"</string>
-    <string name="settings_theming_light_title" msgid="7555080555097001973">"லைட்"</string>
+    <!-- no translation found for settings_color_scheme_title (2860598691782109793) -->
+    <skip />
+    <!-- no translation found for settings_theming_dark_title (2725907471192621133) -->
+    <skip />
+    <!-- no translation found for settings_theming_light_title (805009283081682443) -->
+    <skip />
+    <!-- no translation found for settings_theming_color_switching_title (8708579556472085179) -->
+    <skip />
     <string name="settings_theming_follow_dark" msgid="1950894914514922618">"டார்க் மோடுக்குத் தேர்ந்தெடுக்கப்பட்ட தீமினைப் பயன்படுத்து"</string>
     <string name="settings_theming_follow_light" msgid="9058867046037385530">"லைட் மோடுக்குத் தேர்ந்தெடுக்கப்பட்ட தீமினைப் பயன்படுத்து"</string>
-    <string name="settings_theming_btn_download" msgid="1050707570734079250">"கூடுதல் வண்ணத் திட்டங்களைப் பதிவிறக்கு"</string>
-    <string name="settings_theming_download_hint" msgid="2857884886104111979">"வண்ணத் திட்டங்களை அலாக்ரிட்டி வடிவத்தில் பதிவிறக்குங்கள்."</string>
+    <!-- no translation found for settings_theming_btn_download (2040947045973342640) -->
+    <skip />
+    <!-- no translation found for settings_theming_download_hint (5716953766013070554) -->
+    <skip />
     <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"<xliff:g id="THEME_NAME">%s</xliff:g> தீமினை நீக்கும்"</string>
     <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"தீமினை நீக்கவா?"</string>
     <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"\"<xliff:g id="THEME_NAME">%s</xliff:g>\" தீமினை நிச்சயமாக நீக்க விரும்புகிறீர்களா?"</string>
@@ -209,6 +210,8 @@
     <string name="error_btn_report_bug" msgid="3105758036477373014">"பிழையைப் புகாரளி"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"அமைப்புகள்"</string>
     <string name="error_oom_message" msgid="6421871661085894625">"நினைவகத்தில் இடம் இல்லை. RAM அளவை அதிகரித்துப் பார்க்கவும்."</string>
+    <!-- no translation found for error_reboot_loop_message (835748061705237263) -->
+    <skip />
     <string name="upgrade_desc" msgid="5082726326034764623">"நீங்கள் பயன்படுத்தும் Linux டெர்மினல் சமீபத்தியதாக இல்லை. தொடர்வதற்கு மேம்படுத்துங்கள்.\n<xliff:g id="PATH">/mnt/backup</xliff:g> இல் தரவு காப்புப் பிரதி எடுக்கப்படும்."</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"மேம்படுத்து"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"மவுஸை அன்லாக் செய்ய Ctrl+Alt பட்டனை அழுத்தவும்"</string>
@@ -244,10 +247,8 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"மூடு"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"மீண்டும் கேட்காதே"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux VM"</string>
-    <!-- no translation found for guest_documents_unavailable (2781906702424962145) -->
-    <skip />
-    <!-- no translation found for guest_documents_failed_to_load (8732703922161166626) -->
-    <skip />
+    <string name="guest_documents_unavailable" msgid="2781906702424962145">"Linux VM ஃபைல்களை அணுக டெர்மினலைத் தொடங்குங்கள்"</string>
+    <string name="guest_documents_failed_to_load" msgid="8732703922161166626">"ஃபைல்களை ஏற்ற முடியவில்லை"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"பகிர்ந்த ஃபோல்டர்கள்"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"கெஸ்ட் VM உடன் ஃபோல்டர்கள் எதுவும் பகிரப்படவில்லை."</string>
     <string name="settings_shared_folders_btn_add_folder" msgid="7788822312525492672">"சேர்"</string>
