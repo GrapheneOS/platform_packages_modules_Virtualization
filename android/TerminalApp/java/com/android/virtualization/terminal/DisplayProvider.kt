@@ -125,6 +125,10 @@ internal class DisplayProvider(
         }
 
         override fun surfaceDestroyed(holder: SurfaceHolder) {
+            if (surfaceKind == SurfaceKind.CURSOR) {
+                cursorHandler?.stopHandler()
+                cursorHandler = null
+            }
             try {
                 displayService.removeSurface(isForCursor())
             } catch (e: DeadObjectException) {
@@ -162,7 +166,7 @@ internal class DisplayProvider(
     }
 
     private fun createNewCursorStream(): ParcelFileDescriptor? {
-        cursorHandler?.interrupt()
+        cursorHandler?.stopHandler()
         var pfds: Array<ParcelFileDescriptor> =
             try {
                 ParcelFileDescriptor.createSocketPair()
@@ -177,13 +181,29 @@ internal class DisplayProvider(
      * Thread reading cursor coordinate from a stream, and updating the position of the cursor
      * surface accordingly.
      */
-    private inner class CursorHandler(private val stream: ParcelFileDescriptor) : Thread() {
-        private val cursor: SurfaceControl = this@DisplayProvider.cursorView.surfaceControl
+    private inner class CursorHandler(private val stream: ParcelFileDescriptor) :
+        Thread("CursorHandler") {
         private val transaction: SurfaceControl.Transaction = SurfaceControl.Transaction()
 
         init {
-            val main = this@DisplayProvider.mainView.surfaceControl
-            transaction.reparent(cursor, main).apply()
+            if (cursorView.surfaceControl.isValid && mainView.surfaceControl.isValid) {
+                transaction.reparent(cursorView.surfaceControl, mainView.surfaceControl).apply()
+            }
+        }
+
+        /**
+         * Terminate the coordinate reader thread immediately. We invoke both [interrupt] and
+         * [stream.close]: [interrupt] exits Java-space execution, while [stream.close] closes the
+         * underlying file descriptor to force an immediate EOF/IOException out of native
+         * [IoBridge.read], which otherwise completely ignores Java thread interruptions.
+         */
+        fun stopHandler() {
+            interrupt()
+            try {
+                stream.close()
+            } catch (e: IOException) {
+                Log.w(TAG, "Failed to close cursor stream on stop: ${e.javaClass.simpleName}")
+            }
         }
 
         override fun run() {
@@ -209,14 +229,32 @@ internal class DisplayProvider(
                     }
                     val x = (byteBuffer.getInt() and -0x1).toFloat()
                     val y = (byteBuffer.getInt() and -0x1).toFloat()
-                    if (!cursor.isValid) {
+                    if (!cursorView.surfaceControl.isValid) {
                         Log.d(TAG, "SurfaceControl for cursor is released.")
                         return
                     }
-                    transaction.setPosition(cursor, x, y).apply()
+                    transaction.setPosition(cursorView.surfaceControl, x, y).apply()
                 }
             } catch (e: IOException) {
-                Log.e(TAG, "failed to run CursorHandler", e)
+                if (interrupted() || !stream.fileDescriptor.valid()) {
+                    Log.d(
+                        TAG,
+                        "CursorHandler terminated gracefully via stream closure or interrupt.",
+                    )
+                } else {
+                    Log.e(TAG, "Failed to run CursorHandler", e)
+                }
+            } finally {
+                try {
+                    stream.close()
+                } catch (e: IOException) {
+                    Log.w(TAG, "Error closing stream in CursorHandler finally", e)
+                }
+                try {
+                    transaction.close()
+                } catch (e: Exception) {
+                    Log.w(TAG, "Error closing surface transaction in CursorHandler finally", e)
+                }
             }
         }
     }

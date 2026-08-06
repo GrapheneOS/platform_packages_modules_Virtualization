@@ -65,8 +65,7 @@ public class TrustyVmBenchmarks {
         }
     }
 
-    private record RpcServiceLatencies(
-            long smallPayloadTime, long midPayloadTime, long largePayloadTime) {}
+    private record RpcServiceLatencies(long smallPayloadTime, long midPayloadTime) {}
 
     @Test
     public void benchmarkVmBootAndMemory() throws Exception {
@@ -124,7 +123,6 @@ public class TrustyVmBenchmarks {
         double medianBootTime = calculateMedian(bootTimeValues);
         double medianSmallPayload = calculateMedian(rpcServiceLatencies, l -> l.smallPayloadTime);
         double medianMediumPayload = calculateMedian(rpcServiceLatencies, l -> l.midPayloadTime);
-        double medianLargePayload = calculateMedian(rpcServiceLatencies, l -> l.largePayloadTime);
 
         Bundle status = new Bundle();
         status.putDouble(config.vmName + "/memory/rss_mb", medianRss);
@@ -149,10 +147,6 @@ public class TrustyVmBenchmarks {
                     config.vmName + "/rpc_binder_echo_latency_us/size_4kb", medianMediumPayload);
         }
 
-        if (medianLargePayload > 0) {
-            status.putDouble(
-                    config.vmName + "/rpc_binder_echo_latency_us/size_32kb", medianLargePayload);
-        }
 
         getInstrumentation().sendStatus(0, status);
     }
@@ -160,8 +154,10 @@ public class TrustyVmBenchmarks {
     private RpcServiceLatencies getRpcServiceLatency() throws Exception {
         long small = fetchLatencyForPayload(PAYLOAD_SIZE_SMALL_BYTES);
         long medium = fetchLatencyForPayload(PAYLOAD_SIZE_MEDIUM_BYTES);
-        long large = fetchLatencyForPayload(PAYLOAD_SIZE_LARGE_BYTES);
-        return new RpcServiceLatencies(small, medium, large);
+        // TODO(b/532913590): enable the large payload call after identifying the lib binder
+        // changes that causes payloads above 4kb to fail to send.
+        // long large = fetchLatencyForPayload(PAYLOAD_SIZE_LARGE_BYTES);
+        return new RpcServiceLatencies(small, medium);
     }
 
     private long fetchLatencyForPayload(int payloadSize) {

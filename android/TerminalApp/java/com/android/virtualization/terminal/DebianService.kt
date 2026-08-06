@@ -48,20 +48,20 @@ internal class DebianService(
     private val guestAgent: IGuestAgent,
     private val service: IDebianService,
 ) : DebianServiceBase {
-    private lateinit var portsStateManager: PortsStateManager
+    private val portsStateManager: PortsStateManager = PortsStateManager.getInstance(context)
     private val portsStateListener: PortsStateManager.Listener =
         object : PortsStateManager.Listener {
             override fun onPortsStateUpdated(oldActivePorts: Set<Int>, newActivePorts: Set<Int>) {
                 updateListeningPorts()
             }
         }
-    private val vmActivePortsListener = VmActivePortsListener()
+    private val vmActivePortsListener = VmActivePortsListener(portsStateManager)
     private val vmUriHandler = VmUriHandler.getInstance(context)
-    private val vmUrlCallback = VmUrlCallback()
+    private val vmUrlCallback = VmUrlCallback(vmUriHandler, context.applicationContext)
     private var autoForwardUrlsJob: Job? = null
+    private val activeLogSources = java.util.concurrent.CopyOnWriteArraySet<String>()
 
     init {
-        portsStateManager = PortsStateManager.getInstance(context)
         portsStateManager.registerListener(portsStateListener)
         updateListeningPorts()
 
@@ -119,6 +119,7 @@ internal class DebianService(
         Log.d(TAG, "startStreamingLogs called for source: $source")
         try {
             service.startStreamingLogs(source, VmLogCallback(source))
+            activeLogSources.add(source)
         } catch (e: RemoteException) {
             Log.e(TAG, "Exception while starting log streaming for $source", e)
         }
@@ -173,28 +174,27 @@ internal class DebianService(
         portsStateManager.unregisterListener(portsStateListener)
         try {
             service.setVmUrlCallback(null)
-        } catch (e: RemoteException) {
-            Log.e(TAG, "Failed to clear URL callback in VM on stop: " + e.javaClass.simpleName)
-        }
-        try {
             service.setFileSystemObserver(null)
+            service.setVmActivePortListener(null)
+            activeLogSources.forEach { source -> service.startStreamingLogs(source, null) }
         } catch (e: RemoteException) {
-            Log.e(
-                TAG,
-                "Failed to clear filesystem observer in VM on stop: " + e.javaClass.simpleName,
-            )
+            // Guest VM has terminated already. The kernel binder driver closed all remote handles
+            // so there's no GC leak to worry about.
+            Log.e(TAG, "Failed to unregister callbacks on stop", e)
         }
+        activeLogSources.clear()
         ForwarderHost.shutdown()
     }
 
-    inner private class VmLogCallback(private val source: String) : IVmLogCallback.Stub() {
+    private class VmLogCallback(private val source: String) : IVmLogCallback.Stub() {
         @RequiresNoPermission
         override fun onLogLine(line: String) {
             Log.i("GuestLog:$source", line)
         }
     }
 
-    inner private class VmActivePortsListener : IVmActivePortListener.Stub() {
+    private class VmActivePortsListener(private val portsStateManager: PortsStateManager) :
+        IVmActivePortListener.Stub() {
         override fun reportActivePorts(ports: List<IVmActivePortListener.ActivePort>) {
             val portsList: List<com.android.virtualization.terminal.ActivePort> = ports.map {
                 com.android.virtualization.terminal.ActivePort(it.port, it.comm)
@@ -203,7 +203,10 @@ internal class DebianService(
         }
     }
 
-    private inner class VmUrlCallback : IVmUrlCallback.Stub() {
+    private class VmUrlCallback(
+        private val vmUriHandler: VmUriHandler,
+        private val appContext: Context,
+    ) : IVmUrlCallback.Stub() {
         @RequiresNoPermission
         override fun openUrl(url: String, responseCallback: IVmUrlResponseCallback) {
             Log.d(TAG, "Received openUrl request")
@@ -222,15 +225,15 @@ internal class DebianService(
                 }
             }
         }
-    }
 
-    private fun promptUrlForwarding() {
-        val intent =
-            Intent(context, MainActivity::class.java).apply {
-                action = MainActivity.ACTION_PROMPT_URL_FORWARDING
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            }
-        context.startActivity(intent)
+        private fun promptUrlForwarding() {
+            val intent =
+                Intent(appContext, MainActivity::class.java).apply {
+                    action = MainActivity.ACTION_PROMPT_URL_FORWARDING
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                }
+            appContext.startActivity(intent)
+        }
     }
 
     @Keep

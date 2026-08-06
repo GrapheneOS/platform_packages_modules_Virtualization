@@ -74,7 +74,7 @@ class GuestAgentController(
     private val controllerJob = SupervisorJob(scope.coroutineContext[Job])
     private val controllerScope = CoroutineScope(scope.coroutineContext + controllerJob)
 
-    private val controlExecutor = Executors.newSingleThreadExecutor { r ->
+    internal val controlExecutor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "GuestAgentController-thread")
     }
     private val controlDispatcher = controlExecutor.asCoroutineDispatcher()
@@ -131,18 +131,7 @@ class GuestAgentController(
                 startSftpServer(serviceInstance, vm)
             }
 
-            val fileObserver =
-                object : IFileSystemObserverCallback.Stub() {
-                    @RequiresNoPermission
-                    override fun onFileSystemEvents(parentPaths: Array<out String>?) {
-                        if (parentPaths.isNullOrEmpty()) return
-                        Log.d(
-                            TAG,
-                            "Received file system events for ${parentPaths.size} directories",
-                        )
-                        _fileSystemEvents.tryEmit(parentPaths.toSet())
-                    }
-                }
+            val fileObserver = FileSystemObserverCallback(_fileSystemEvents)
             try {
                 service.setFileSystemObserver(fileObserver)
             } catch (e: RemoteException) {
@@ -279,18 +268,7 @@ class GuestAgentController(
 
     private fun startSftpServer(debianService: DebianServiceBase, vm: VirtualMachine) {
         val sftpToken = java.util.UUID.randomUUID().toString()
-        val callback =
-            object : com.android.virtualization.debian.aidl.ISftpServerCallback.Stub() {
-                @RequiresNoPermission
-                override fun onSftpServerStarted(port: Int) {
-                    handleSftpServerStarted(port, vm, sftpToken, debianService)
-                }
-
-                @RequiresNoPermission
-                override fun onSftpServerFailed(reason: String) {
-                    Log.e(TAG, "SFTP server failed to start: $reason")
-                }
-            }
+        val callback = SftpServerCallback(this, vm, sftpToken, debianService)
 
         try {
             debianService.startSftpServer(sftpToken, callback)
@@ -299,12 +277,16 @@ class GuestAgentController(
         }
     }
 
-    private fun handleSftpServerStarted(
+    internal fun handleSftpServerStarted(
         port: Int,
         vm: VirtualMachine,
         sftpToken: String,
         startedService: DebianServiceBase,
     ) {
+        if (debianService !== startedService) {
+            Log.w(TAG, "VM instance changed or stopped before SFTP connect; ignoring")
+            return
+        }
         Log.d(TAG, "SFTP server started successfully on port ${port.toUInt()}")
         controllerScope.launch(Dispatchers.IO) {
             var pfd: ParcelFileDescriptor? = null
@@ -339,6 +321,47 @@ class GuestAgentController(
                 pfd?.close()
                 client?.close()
             }
+        }
+    }
+
+    private class FileSystemObserverCallback(eventsFlow: MutableSharedFlow<Set<String>>) :
+        IFileSystemObserverCallback.Stub() {
+        private val flowRef = java.lang.ref.WeakReference(eventsFlow)
+
+        @RequiresNoPermission
+        override fun onFileSystemEvents(parentPaths: Array<out String>?) {
+            if (parentPaths.isNullOrEmpty()) return
+            val flow = flowRef.get() ?: return
+            Log.d(TAG, "Received file system events for ${parentPaths.size} directories")
+            flow.tryEmit(parentPaths.toSet())
+        }
+    }
+
+    private class SftpServerCallback(
+        controller: GuestAgentController,
+        private val vm: VirtualMachine,
+        private val sftpToken: String,
+        startedService: DebianServiceBase,
+    ) : com.android.virtualization.debian.aidl.ISftpServerCallback.Stub() {
+        private val controllerRef = java.lang.ref.WeakReference(controller)
+        private val serviceRef = java.lang.ref.WeakReference(startedService)
+
+        @RequiresNoPermission
+        override fun onSftpServerStarted(port: Int) {
+            val controller = controllerRef.get() ?: return
+            val service = serviceRef.get() ?: return
+            try {
+                controller.controlExecutor.execute {
+                    controller.handleSftpServerStarted(port, vm, sftpToken, service)
+                }
+            } catch (e: RejectedExecutionException) {
+                Log.w(TAG, "Control executor shut down; ignoring SFTP server start", e)
+            }
+        }
+
+        @RequiresNoPermission
+        override fun onSftpServerFailed(reason: String) {
+            Log.e(TAG, "SFTP server failed to start: $reason")
         }
     }
 
