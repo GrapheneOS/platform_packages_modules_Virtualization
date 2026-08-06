@@ -406,6 +406,57 @@ class GuestDocumentsProvider : DocumentsProvider() {
         }
     }
 
+    override fun findDocumentPath(
+        parentDocumentId: String?,
+        childDocumentId: String?,
+    ): DocumentsContract.Path? {
+        Log.d(TAG, "findDocumentPath")
+        try {
+            if (childDocumentId == null) {
+                return null
+            }
+            // Validate childDocumentId by resolving its canonical path
+            getCanonicalPath(childDocumentId)
+
+            if (parentDocumentId != null) {
+                val isIdentical =
+                    (parentDocumentId == childDocumentId) ||
+                        (getCanonicalPath(parentDocumentId) == getCanonicalPath(childDocumentId))
+                if (!isIdentical && !isChildDocument(parentDocumentId, childDocumentId)) {
+                    return null
+                }
+            }
+
+            val pathList = mutableListOf<String>()
+            var current: String = childDocumentId
+            while (true) {
+                val mappedId =
+                    if (current == HOME_DIR || current == ROOT_DOCUMENT_ID) ROOT_DOCUMENT_ID
+                    else current
+                pathList.add(mappedId)
+
+                val mappedParentId =
+                    if (parentDocumentId == HOME_DIR) ROOT_DOCUMENT_ID else parentDocumentId
+                if (mappedId == mappedParentId || mappedId == ROOT_DOCUMENT_ID) {
+                    break
+                }
+
+                val lastSlashIndex = current.lastIndexOf('/')
+                if (lastSlashIndex <= 0) {
+                    break
+                }
+                current = current.substring(0, lastSlashIndex)
+            }
+            pathList.reverse()
+
+            val rootId =
+                if (pathList.isNotEmpty() && pathList.first() == ROOT_DOCUMENT_ID) ROOT_ID else null
+            return DocumentsContract.Path(rootId, pathList)
+        } catch (e: Exception) {
+            return null
+        }
+    }
+
     private fun isValidDisplayName(name: String): Boolean {
         return name.isNotEmpty() &&
             !name.contains('/') &&
