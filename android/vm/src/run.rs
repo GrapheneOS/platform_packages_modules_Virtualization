@@ -21,7 +21,7 @@ use anyhow::{Context, Error, anyhow, bail};
 use binder::ParcelFileDescriptor;
 use glob::glob;
 use microdroid_payload_config::VmPayloadConfig;
-use rand::{distr::Alphanumeric, prelude::*};
+use rand::{Rng, distr::Alphanumeric};
 use std::fs;
 use std::fs::File;
 use std::fs::OpenOptions;
