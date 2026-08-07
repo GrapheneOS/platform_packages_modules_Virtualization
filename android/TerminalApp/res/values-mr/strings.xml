@@ -91,6 +91,8 @@
     <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
     <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"virtio-console सुरू करायचा आहे का?"</string>
     <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"virtio-console सुरू केल्याने तो थेट VM कन्सोलशी कनेक्ट होतो. एकाहून अधिक टॅब आणि ऑटोमॅटिक लॉग इन बंद केले जाईल. तुम्हाला मॅन्युअली लॉग इन करावे लागेल (डीफॉल्ट वापरकर्ता नाव/पासवर्ड: droid / droid). तुम्ही पुढील वेळी टर्मिनल ॲप सुरू कराल, तेव्हा बदल लागू होतील."</string>
+    <string name="settings_userspace_network_title" msgid="712757446374758007">"VPN शी कंपॅटिबल नेटवर्क (प्रायोगिक)"</string>
+    <string name="settings_userspace_network_summary" msgid="3772337587697908312">"VM साठी VPN सपोर्ट सुरू करते आणि ठरावीक मोबाइल नेटवर्कवरील कनेक्शनसंबंधित समस्यांचे निराकरण करते."</string>
     <string name="settings_display_resolution_title" msgid="2299422750697419842">"डिस्प्ले रेझोल्यूशन"</string>
     <string name="settings_display_resolution_full" msgid="1934435847075952454">"पूर्ण"</string>
     <string name="settings_display_resolution_half" msgid="8817295705374047791">"हाफ"</string>
@@ -137,12 +139,9 @@
     <string name="settings_link_handling_vm_browser_summary" msgid="3333244382122211602">"तुम्हाला VM मध्ये ब्राउझर इंस्टॉल करणे आवश्यक आहे"</string>
     <string name="settings_link_handling_host_browser_title" msgid="7205697018147419322">"VM वरून होस्ट ब्राउझरवर वेब URLs ऑटोमॅटिक फॉरवर्ड करा"</string>
     <string name="settings_link_handling_host_browser_summary" msgid="9113915204464303435">"होस्ट सिस्टीमच्या डीफॉल्ट ब्राउझरमध्ये VM मधील लिंक उघडा"</string>
-    <!-- no translation found for onboarding_url_forwarding_title (154079169321878660) -->
-    <skip />
-    <!-- no translation found for onboarding_url_forwarding_message (945685307039732801) -->
-    <skip />
-    <!-- no translation found for onboarding_url_forwarding_btn_save (527798185493094343) -->
-    <skip />
+    <string name="onboarding_url_forwarding_title" msgid="154079169321878660">"तुम्हाला लिंक कशा उघडायच्या आहेत हे निवडा"</string>
+    <string name="onboarding_url_forwarding_message" msgid="945685307039732801">"तुम्ही हे नंतर टर्मिनल सेटिंग्ज &gt; सुरक्षा यामध्ये बदलू शकता"</string>
+    <string name="onboarding_url_forwarding_btn_save" msgid="527798185493094343">"सेव्ह करा"</string>
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"सर्वांना नेहमी अनुमती द्या"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"एकदा अनुमती द्या"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"नेहमी अनुमती द्या"</string>
@@ -174,13 +173,14 @@
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"आताच रीस्टार्ट करा"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"नंतर"</string>
     <string name="settings_theming_title" msgid="2242712905711972020">"स्वरूप"</string>
-    <string name="settings_color_scheme_title" msgid="560655145914883024">"कलर स्‍कीम"</string>
-    <string name="settings_theming_dark_title" msgid="8197492958796819071">"गडद"</string>
-    <string name="settings_theming_light_title" msgid="7555080555097001973">"फिकट"</string>
+    <string name="settings_color_scheme_title" msgid="2860598691782109793">"रंग थीम"</string>
+    <string name="settings_theming_dark_title" msgid="2725907471192621133">"गडद मोडमध्ये"</string>
+    <string name="settings_theming_light_title" msgid="805009283081682443">"फिकट मोडमध्ये"</string>
+    <string name="settings_theming_color_switching_title" msgid="8708579556472085179">"सिस्टीम थीमवर आधारित रंग थीम स्विच करा"</string>
     <string name="settings_theming_follow_dark" msgid="1950894914514922618">"गडद मोडसाठी निवडलेली थीम वापरा"</string>
     <string name="settings_theming_follow_light" msgid="9058867046037385530">"फिकट मोडसाठी निवडलेली थीम वापरा"</string>
-    <string name="settings_theming_btn_download" msgid="1050707570734079250">"आणखी कलर स्‍कीम डाउनलोड करा"</string>
-    <string name="settings_theming_download_hint" msgid="2857884886104111979">"कृपया Alacritty फॉरमॅटमधील कलर स्कीम डाउनलोड करा."</string>
+    <string name="settings_theming_btn_download" msgid="2040947045973342640">"रंगाच्या थीम एक्सप्लोर करा"</string>
+    <string name="settings_theming_download_hint" msgid="5716953766013070554">"तुम्ही Alacritty फॉरमॅटमध्ये आणखी रंग थीम डाउनलोड करू शकता. डाउनलोड फाइलचे एक्स्टेंशन .toml असे आहे."</string>
     <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"<xliff:g id="THEME_NAME">%s</xliff:g> थीम हटवा"</string>
     <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"थीम हटवायची आहे का?"</string>
     <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"तुम्हाला \"<xliff:g id="THEME_NAME">%s</xliff:g>\" ही थीम नक्की हटवायची आहे का?"</string>
@@ -204,6 +204,7 @@
     <string name="error_btn_report_bug" msgid="3105758036477373014">"बगची तक्रार करा"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"सेटिंग्ज"</string>
     <string name="error_oom_message" msgid="6421871661085894625">"मेमरी संपल्याचे डिटेक्ट केले आहे. RAM चा आकार वाढवून पहा."</string>
+    <string name="error_reboot_loop_message" msgid="835748061705237263">"VM सतत रीस्टार्ट होत आहे आणि योग्यरीत्या लाँच करता आली नाही. तुम्हाला टर्मिनल त्याच्या सुरुवातीच्या आवृत्तीवर रीसेट करायचे आहे का?"</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"तुम्ही वापरत असलेले Linux टर्मिनल कालबाह्य झाले आहे. कृपया पुढे सुरू ठेवण्यासाठी अपग्रेड करा.\nडेटाचा बॅकअप <xliff:g id="PATH">/mnt/backup</xliff:g> वर घेतला जाईल"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"अपग्रेड करा"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"माउस लॉक रिलीझ करण्यासाठी Ctrl+Alt प्रेस करा"</string>

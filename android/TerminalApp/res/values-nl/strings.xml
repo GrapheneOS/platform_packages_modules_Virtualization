@@ -91,6 +91,8 @@
     <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
     <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"virtio-console aanzetten?"</string>
     <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"Als je virtio-console aanzet, maak je rechtstreeks verbinding met de VM-console. Meerdere tabbladen en automatisch inloggen worden uitgezet. Je moet handmatig inloggen (standaard gebruikersnaam/wachtwoord: droid/droid). Wijzigingen worden doorgevoerd als je de Terminal-app opnieuw start."</string>
+    <string name="settings_userspace_network_title" msgid="712757446374758007">"VPN-compatibel netwerk (experimenteel)"</string>
+    <string name="settings_userspace_network_summary" msgid="3772337587697908312">"Zet VPN-ondersteuning aan voor de VM en lost verbindingsproblemen met bepaalde mobiele netwerken op."</string>
     <string name="settings_display_resolution_title" msgid="2299422750697419842">"Schermresolutie"</string>
     <string name="settings_display_resolution_full" msgid="1934435847075952454">"Volledig"</string>
     <string name="settings_display_resolution_half" msgid="8817295705374047791">"Half"</string>
@@ -137,12 +139,9 @@
     <string name="settings_link_handling_vm_browser_summary" msgid="3333244382122211602">"Je moet een browser installeren in de VM"</string>
     <string name="settings_link_handling_host_browser_title" msgid="7205697018147419322">"Web-URL\'s automatisch doorsturen van de VM naar de hostbrowser"</string>
     <string name="settings_link_handling_host_browser_summary" msgid="9113915204464303435">"Links vanuit de VM openen in de standaardbrowser van het hostsysteem"</string>
-    <!-- no translation found for onboarding_url_forwarding_title (154079169321878660) -->
-    <skip />
-    <!-- no translation found for onboarding_url_forwarding_message (945685307039732801) -->
-    <skip />
-    <!-- no translation found for onboarding_url_forwarding_btn_save (527798185493094343) -->
-    <skip />
+    <string name="onboarding_url_forwarding_title" msgid="154079169321878660">"Kiezen hoe je links wilt openen"</string>
+    <string name="onboarding_url_forwarding_message" msgid="945685307039732801">"Je kunt dit later wijzigen in Terminalinstellingen &gt; Beveiliging"</string>
+    <string name="onboarding_url_forwarding_btn_save" msgid="527798185493094343">"Opslaan"</string>
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"Altijd alles toestaan"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"Eenmalig toestaan"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"Altijd toestaan"</string>
@@ -174,13 +173,20 @@
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"Nu opnieuw opstarten"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"Later"</string>
     <string name="settings_theming_title" msgid="2242712905711972020">"Vormgeving"</string>
-    <string name="settings_color_scheme_title" msgid="560655145914883024">"Kleurenschema"</string>
-    <string name="settings_theming_dark_title" msgid="8197492958796819071">"Donker"</string>
-    <string name="settings_theming_light_title" msgid="7555080555097001973">"Licht"</string>
+    <!-- no translation found for settings_color_scheme_title (2860598691782109793) -->
+    <skip />
+    <!-- no translation found for settings_theming_dark_title (2725907471192621133) -->
+    <skip />
+    <!-- no translation found for settings_theming_light_title (805009283081682443) -->
+    <skip />
+    <!-- no translation found for settings_theming_color_switching_title (8708579556472085179) -->
+    <skip />
     <string name="settings_theming_follow_dark" msgid="1950894914514922618">"Thema gebruiken dat is geselecteerd voor de donkere modus"</string>
     <string name="settings_theming_follow_light" msgid="9058867046037385530">"Thema gebruiken dat is geselecteerd voor de lichte modus"</string>
-    <string name="settings_theming_btn_download" msgid="1050707570734079250">"Meer kleurenschema\'s downloaden"</string>
-    <string name="settings_theming_download_hint" msgid="2857884886104111979">"Download kleurenschema\'s in Alacritty-indeling."</string>
+    <!-- no translation found for settings_theming_btn_download (2040947045973342640) -->
+    <skip />
+    <!-- no translation found for settings_theming_download_hint (5716953766013070554) -->
+    <skip />
     <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"Thema <xliff:g id="THEME_NAME">%s</xliff:g> verwijderen"</string>
     <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"Thema verwijderen?"</string>
     <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"Weet je zeker dat je het thema <xliff:g id="THEME_NAME">%s</xliff:g> wilt verwijderen?"</string>
@@ -204,6 +210,8 @@
     <string name="error_btn_report_bug" msgid="3105758036477373014">"Bug melden"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"Instellingen"</string>
     <string name="error_oom_message" msgid="6421871661085894625">"Te weinig geheugen. Probeer de hoeveelheid RAM te vergroten."</string>
+    <!-- no translation found for error_reboot_loop_message (835748061705237263) -->
+    <skip />
     <string name="upgrade_desc" msgid="5082726326034764623">"De Linux-terminal die je gebruikte, is verouderd. Upgrade om door te gaan.\nEr wordt een back-up van de gegevens gemaakt op <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"Upgraden"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"Druk op Ctrl+Alt om de muisvergrendeling op te heffen"</string>

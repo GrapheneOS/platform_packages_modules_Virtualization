@@ -91,6 +91,8 @@
     <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
     <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"გსურთ virtio-console-ის ჩართვა?"</string>
     <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"virtio-console-ის ჩართვა პირდაპირ აკავშირებს VM კონსოლთან. ერთდროულად რამდენიმე ჩანართი და ავტომატური შესვლა გაითიშება. თქვენ ხელით უნდა შეხვიდეთ (ნაგულისხმევი მომხმარებლის სახელი/პაროლი: droid / droid). ცვლილებები ძალაში შევა ტერმინალის აპის შემდეგი გაშვებისას."</string>
+    <string name="settings_userspace_network_title" msgid="712757446374758007">"VPN-თან თავსებადი ქსელი (ექსპერიმენტული)"</string>
+    <string name="settings_userspace_network_summary" msgid="3772337587697908312">"რთავს VPN-ის მხარდაჭერას ვირტუალური მანქანისთვის და აგვარებს კავშირის პრობლემებს გარკვეულ მობილურ ქსელებში."</string>
     <string name="settings_display_resolution_title" msgid="2299422750697419842">"ეკრანის გარჩევადობა"</string>
     <string name="settings_display_resolution_full" msgid="1934435847075952454">"სრული გარჩევადობა"</string>
     <string name="settings_display_resolution_half" msgid="8817295705374047791">"ნახევარი გარჩევადობა"</string>
@@ -137,12 +139,9 @@
     <string name="settings_link_handling_vm_browser_summary" msgid="3333244382122211602">"თქვენ უნდა დააინსტალიროთ ბრაუზერი ვირტუალურ მანქანაზე"</string>
     <string name="settings_link_handling_host_browser_title" msgid="7205697018147419322">"ვების URL-ების ავტომატური გადამისამართება ვირტუალური მანქანიდან მასპინძელ ბრაუზერში"</string>
     <string name="settings_link_handling_host_browser_summary" msgid="9113915204464303435">"გახსენით ბმულები ვირტუალური მანქანიდან მასპინძელი სისტემის ნაგულისხმევ ბრაუზერში"</string>
-    <!-- no translation found for onboarding_url_forwarding_title (154079169321878660) -->
-    <skip />
-    <!-- no translation found for onboarding_url_forwarding_message (945685307039732801) -->
-    <skip />
-    <!-- no translation found for onboarding_url_forwarding_btn_save (527798185493094343) -->
-    <skip />
+    <string name="onboarding_url_forwarding_title" msgid="154079169321878660">"აირჩიეთ, როგორ გსურთ ბმულების გახსნა"</string>
+    <string name="onboarding_url_forwarding_message" msgid="945685307039732801">"ამის შეცვლა მოგვიანებით შეგიძლიათ აქ: ტერმინალის პარამეტრები &gt; უსაფრთხოება"</string>
+    <string name="onboarding_url_forwarding_btn_save" msgid="527798185493094343">"შენახვა"</string>
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"ყოველთვის ყველას დაშვება"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"ერთხელ დაშვება"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"მუდამ დაშვება"</string>
@@ -174,13 +173,14 @@
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"ახლავე გადატვირთვა"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"მოგვიანებით"</string>
     <string name="settings_theming_title" msgid="2242712905711972020">"იერსახე"</string>
-    <string name="settings_color_scheme_title" msgid="560655145914883024">"ფერთა სქემა"</string>
-    <string name="settings_theming_dark_title" msgid="8197492958796819071">"მუქი"</string>
-    <string name="settings_theming_light_title" msgid="7555080555097001973">"ღია"</string>
+    <string name="settings_color_scheme_title" msgid="2860598691782109793">"ფერთა სქემა"</string>
+    <string name="settings_theming_dark_title" msgid="2725907471192621133">"მუქ რეჟიმში"</string>
+    <string name="settings_theming_light_title" msgid="805009283081682443">"ღია რეჟიმში"</string>
+    <string name="settings_theming_color_switching_title" msgid="8708579556472085179">"ფერთა სქემების გადართვა სისტემის თემის მიხედვით"</string>
     <string name="settings_theming_follow_dark" msgid="1950894914514922618">"მუქი რეჟიმისთვის არჩეული თემის გამოყენება"</string>
     <string name="settings_theming_follow_light" msgid="9058867046037385530">"ღია რეჟიმისთვის არჩეული თემის გამოყენება"</string>
-    <string name="settings_theming_btn_download" msgid="1050707570734079250">"მეტი ფერთა სქემის ჩამოტვირთვა"</string>
-    <string name="settings_theming_download_hint" msgid="2857884886104111979">"ფერთა სქემები ჩამოტვირთეთ Alacritty ფორმატში."</string>
+    <string name="settings_theming_btn_download" msgid="2040947045973342640">"ფერთა სქემის დათვალიერება"</string>
+    <string name="settings_theming_download_hint" msgid="5716953766013070554">"შეგიძლიათ ჩამოტვირთოთ მეტი ფერთა სქემა Alacritty ფორმატში. ჩამოსატვირთ ფაილს აქვს .toml გაფართოება."</string>
     <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"თემის (<xliff:g id="THEME_NAME">%s</xliff:g>) წაშლა"</string>
     <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"გსურთ თემის წაშლა?"</string>
     <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"ნამდვილად გსურთ „<xliff:g id="THEME_NAME">%s</xliff:g>“ თემის წაშლა?"</string>
@@ -204,6 +204,7 @@
     <string name="error_btn_report_bug" msgid="3105758036477373014">"ხარვეზის მოხსენ."</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"პარამეტრები"</string>
     <string name="error_oom_message" msgid="6421871661085894625">"ამოიწურა მეხსიერება. ცადეთ RAM-ის ზომის გაზრდა."</string>
+    <string name="error_reboot_loop_message" msgid="835748061705237263">"ვირტუალური მანქანა უწყვეტად იტვირთება და მისი სათანადოდ გაშვება ვერ ხერხდება. გსურთ ტერმინალის საწყის ვერსიაზე დაბრუნება?"</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"Linux ტერმინალის ვერსია, რომელსაც იყენებდით, მოძველებულია. განაახლეთ გასაგრძელებლად.\nმონაცემები შეინახება <xliff:g id="PATH">/mnt/backup</xliff:g>-ზე"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"განახლება"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"მაუსის დაბლოკვის მოხსნისთვის დააჭირეთ: Ctrl+Alt"</string>

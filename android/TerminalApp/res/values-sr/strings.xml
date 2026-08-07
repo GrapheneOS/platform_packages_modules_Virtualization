@@ -91,6 +91,8 @@
     <string name="settings_console_type_virtio" msgid="2271510156648416670">"virtio-console"</string>
     <string name="settings_console_type_disclaimer_title" msgid="3554642159917794369">"Желите да омогућите virtio-console?"</string>
     <string name="settings_console_type_disclaimer_message" msgid="1393292488389484519">"Омогућавање virtio-console-а повезује се директно са конзолом виртуелне машине. Више картица и аутоматско пријављивање ће бити онемогућени. Морате ручно да се пријавите (подразумевано корисничко име/лозинка: droid/droid). Промене ће ступити на снагу када следећи пут покренете апликацију Терминал."</string>
+    <string name="settings_userspace_network_title" msgid="712757446374758007">"Мрежа компатибилна са VPN-ом (експериментално)"</string>
+    <string name="settings_userspace_network_summary" msgid="3772337587697908312">"Омогућава подршку за VPN за виртуелну машину и решава проблеме са везом на одређеним мобилним мрежама."</string>
     <string name="settings_display_resolution_title" msgid="2299422750697419842">"Резолуција екрана"</string>
     <string name="settings_display_resolution_full" msgid="1934435847075952454">"Пуна"</string>
     <string name="settings_display_resolution_half" msgid="8817295705374047791">"Половична"</string>
@@ -132,22 +134,14 @@
     <string name="settings_port_message_empty" msgid="9197003967311264281">"Није отворен ниједан порт"</string>
     <string name="settings_port_auto_forward_title" msgid="6137595987731540055">"Аутоматски прослеђуј све портове"</string>
     <string name="settings_port_auto_forward_summary" msgid="5612315113900737152">"Аутоматски прослеђуј све захтеве за портове са виртуелне машине. Ако омогућите ово, то може да представља безбедносне ризике."</string>
-    <!-- no translation found for settings_link_handling_title (8702978146064022269) -->
-    <skip />
-    <!-- no translation found for settings_link_handling_vm_browser_title (2235223166488474738) -->
-    <skip />
-    <!-- no translation found for settings_link_handling_vm_browser_summary (3333244382122211602) -->
-    <skip />
-    <!-- no translation found for settings_link_handling_host_browser_title (7205697018147419322) -->
-    <skip />
-    <!-- no translation found for settings_link_handling_host_browser_summary (9113915204464303435) -->
-    <skip />
-    <!-- no translation found for onboarding_url_forwarding_title (154079169321878660) -->
-    <skip />
-    <!-- no translation found for onboarding_url_forwarding_message (945685307039732801) -->
-    <skip />
-    <!-- no translation found for onboarding_url_forwarding_btn_save (527798185493094343) -->
-    <skip />
+    <string name="settings_link_handling_title" msgid="8702978146064022269">"Идентификовање линка"</string>
+    <string name="settings_link_handling_vm_browser_title" msgid="2235223166488474738">"Отвори линкове из виртуелне машине у прегледачу виртуелне машине"</string>
+    <string name="settings_link_handling_vm_browser_summary" msgid="3333244382122211602">"Морате да инсталирате прегледач у виртуелној машини"</string>
+    <string name="settings_link_handling_host_browser_title" msgid="7205697018147419322">"Аутоматски прослеђуј URL-ове веб-сајтова са виртуелне машине у прегледач хоста"</string>
+    <string name="settings_link_handling_host_browser_summary" msgid="9113915204464303435">"Отвори линкове из виртуелне машине у подразумеваном системском прегледачу хоста"</string>
+    <string name="onboarding_url_forwarding_title" msgid="154079169321878660">"Одаберите како желите да отварате линкове"</string>
+    <string name="onboarding_url_forwarding_message" msgid="945685307039732801">"Ово можете да промените касније у Подешавањима терминала &gt; Безбедност"</string>
+    <string name="onboarding_url_forwarding_btn_save" msgid="527798185493094343">"Сачувај"</string>
     <string name="notif_port_action_always_allow" msgid="3026439735398443916">"Увек дозволи све"</string>
     <string name="notif_port_action_allow_once" msgid="486699044304627534">"Дозволи једном"</string>
     <string name="notif_port_action_always_allow_app" msgid="8089665534937239358">"Увек дозволи"</string>
@@ -179,13 +173,14 @@
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"Рестартуј"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"Касније"</string>
     <string name="settings_theming_title" msgid="2242712905711972020">"Изглед"</string>
-    <string name="settings_color_scheme_title" msgid="560655145914883024">"Комбинација боја"</string>
-    <string name="settings_theming_dark_title" msgid="8197492958796819071">"Тамна"</string>
-    <string name="settings_theming_light_title" msgid="7555080555097001973">"Светла"</string>
+    <string name="settings_color_scheme_title" msgid="2860598691782109793">"Шема боја"</string>
+    <string name="settings_theming_dark_title" msgid="2725907471192621133">"У тамном режиму"</string>
+    <string name="settings_theming_light_title" msgid="805009283081682443">"У светлом режиму"</string>
+    <string name="settings_theming_color_switching_title" msgid="8708579556472085179">"Промени шеме боја на основу теме система"</string>
     <string name="settings_theming_follow_dark" msgid="1950894914514922618">"Користи тему изабрану за тамни режим"</string>
     <string name="settings_theming_follow_light" msgid="9058867046037385530">"Користи тему изабрану за светли режим"</string>
-    <string name="settings_theming_btn_download" msgid="1050707570734079250">"Преузми још комбинација боја"</string>
-    <string name="settings_theming_download_hint" msgid="2857884886104111979">"Преузмите комбинације боја у Alacritty формату."</string>
+    <string name="settings_theming_btn_download" msgid="2040947045973342640">"Истражи шеме боја"</string>
+    <string name="settings_theming_download_hint" msgid="5716953766013070554">"Можете да преузмете још шема боја у Alacritty формату. Фајл за преузимање има екстензију .toml."</string>
     <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"Избриши тему <xliff:g id="THEME_NAME">%s</xliff:g>"</string>
     <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"Желите да избришете тему?"</string>
     <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"Желите стварно да избришете тему <xliff:g id="THEME_NAME">%s</xliff:g>?"</string>
@@ -209,6 +204,7 @@
     <string name="error_btn_report_bug" msgid="3105758036477373014">"Пријави грешку"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"Подешавања"</string>
     <string name="error_oom_message" msgid="6421871661085894625">"Откривен је недостатак меморије. Пробајте да повећате величину RAM-а."</string>
+    <string name="error_reboot_loop_message" msgid="835748061705237263">"Виртуелна машина се непрекидно рестартује и не може правилно да се покрене. Желите ли да ресетујете Терминал на почетну верзију?"</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"Linux терминал који користите је застарео. Надоградите да бисте наставили.\nРезервна копија података ће бити направљена на <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"Надогради"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"Притисните Ctrl+Alt да бисте откључали миш"</string>
@@ -244,10 +240,8 @@
     <string name="terminal_dlg_btn_stop_vm" msgid="1038087113282530744">"Затвори"</string>
     <string name="terminal_dlg_chkbox_dont_ask_again" msgid="8846243618379651246">"Не питај поново"</string>
     <string name="guest_documents_root_title" msgid="112179466280911446">"Linux виртуелна машина"</string>
-    <!-- no translation found for guest_documents_unavailable (2781906702424962145) -->
-    <skip />
-    <!-- no translation found for guest_documents_failed_to_load (8732703922161166626) -->
-    <skip />
+    <string name="guest_documents_unavailable" msgid="2781906702424962145">"Покрените Терминал да бисте приступали фајловима Linux виртуелне машине"</string>
+    <string name="guest_documents_failed_to_load" msgid="8732703922161166626">"Учитавање фајлова није успело"</string>
     <string name="settings_shared_folders_title" msgid="2208769396038352992">"Дељени фолдери"</string>
     <string name="settings_shared_folders_empty" msgid="6729858241042526843">"Ниједан фолдер се не дели са виртуелном машином госта."</string>
     <string name="settings_shared_folders_btn_add_folder" msgid="7788822312525492672">"Додај"</string>
