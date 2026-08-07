@@ -94,6 +94,22 @@ interface LinuxVmManager {
      */
     fun registerStatusListener(listener: LinuxVmStatusListener): AutoCloseable
 
+    /**
+     * Checks whether automatic port forwarding for all ports is enabled in Terminal settings.
+     *
+     * @return true if auto port forwarding is enabled, false otherwise.
+     */
+    fun isAutoPortForwardEnabled(): Boolean
+
+    /**
+     * Enables or disables automatic port forwarding for all ports in Terminal settings. Requires
+     * the [PERMISSION_MANAGE_TERMINAL] permission.
+     *
+     * @param enabled Whether to enable or disable automatic port forwarding.
+     * @return true if the setting was successfully updated, false otherwise.
+     */
+    fun setAutoPortForwardEnabled(enabled: Boolean): Boolean
+
     companion object {
         internal const val TAG: String = "LinuxVmManager"
         const val PACKAGE_NAME: String = "com.android.virtualization.terminal"
@@ -104,8 +120,12 @@ interface LinuxVmManager {
         const val PROVIDER_AUTHORITY: String = "com.android.virtualization.terminal.provider"
         const val PATH_VM_STATUS: String = "vm_status"
         const val METHOD_GET_VM_STATUS: String = "getVmStatus"
+        const val METHOD_IS_AUTO_PORT_FORWARD_ENABLED: String = "isAutoPortForwardEnabled"
+        const val METHOD_SET_AUTO_PORT_FORWARD_ENABLED: String = "setAutoPortForwardEnabled"
         const val KEY_IS_INSTALLED: String = "is_installed"
         const val KEY_IS_RUNNING: String = "is_running"
+        const val KEY_IS_AUTO_PORT_FORWARD_ENABLED: String = "is_auto_port_forward_enabled"
+        const val KEY_RESULT: String = "result"
         const val PERMISSION_MANAGE_TERMINAL: String =
             "com.android.virtualization.terminal.permission.MANAGE_TERMINAL"
 
@@ -154,6 +174,7 @@ internal class LinuxVmManagerImpl(private val context: Context) : LinuxVmManager
                     isRunning = bundle.getBoolean(LinuxVmManager.KEY_IS_RUNNING, false),
                 )
             } else {
+                Log.w(LinuxVmManager.TAG, "Failed to query Linux VM status: null bundle returned")
                 null
             }
         } catch (e: Exception) {
@@ -176,6 +197,54 @@ internal class LinuxVmManagerImpl(private val context: Context) : LinuxVmManager
         getStatus()?.let { listener.onStatusChanged(it) }
 
         return AutoCloseable { context.contentResolver.unregisterContentObserver(observer) }
+    }
+
+    override fun isAutoPortForwardEnabled(): Boolean {
+        return try {
+            val bundle =
+                context.contentResolver.call(
+                    LinuxVmManager.PROVIDER_AUTHORITY,
+                    LinuxVmManager.METHOD_IS_AUTO_PORT_FORWARD_ENABLED,
+                    null,
+                    null,
+                )
+            if (bundle == null) {
+                Log.w(
+                    LinuxVmManager.TAG,
+                    "Failed to check auto port forward status: null bundle returned",
+                )
+            }
+            bundle?.getBoolean(LinuxVmManager.KEY_IS_AUTO_PORT_FORWARD_ENABLED, false) ?: false
+        } catch (e: Exception) {
+            Log.w(LinuxVmManager.TAG, "Failed to check auto port forward status", e)
+            false
+        }
+    }
+
+    override fun setAutoPortForwardEnabled(enabled: Boolean): Boolean {
+        return try {
+            val extras =
+                android.os.Bundle().apply {
+                    putBoolean(LinuxVmManager.KEY_IS_AUTO_PORT_FORWARD_ENABLED, enabled)
+                }
+            val bundle =
+                context.contentResolver.call(
+                    LinuxVmManager.PROVIDER_AUTHORITY,
+                    LinuxVmManager.METHOD_SET_AUTO_PORT_FORWARD_ENABLED,
+                    null,
+                    extras,
+                )
+            if (bundle == null) {
+                Log.w(
+                    LinuxVmManager.TAG,
+                    "Failed to set auto port forward status: null bundle returned",
+                )
+            }
+            bundle?.getBoolean(LinuxVmManager.KEY_RESULT, false) ?: false
+        } catch (e: Exception) {
+            Log.w(LinuxVmManager.TAG, "Failed to set auto port forward status", e)
+            false
+        }
     }
 
     private fun createCommandIntent(command: String): Intent {
