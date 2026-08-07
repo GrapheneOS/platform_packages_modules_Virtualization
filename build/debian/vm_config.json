@@ -34,9 +34,7 @@
     "console_input_device": "ttyS0",
     "network": true,
     "auto_memory_balloon": true,
-    "gpu": {
-        "backend": "2d"
-    },
+    "gpu": {},
     "usb_config": {
         "controller": true
     },

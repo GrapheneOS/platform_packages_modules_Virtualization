@@ -563,13 +563,8 @@ object VmController {
             }
             val gpuConfigBuilder =
                 VirtualMachineCustomImageConfig.GpuConfig.Builder()
-                    .setBackend("gfxstream")
                     .setRendererUseEgl(false)
-                    .setRendererUseGles(false)
-                    .setRendererUseGlx(false)
-                    .setRendererUseSurfaceless(true)
-                    .setRendererUseVulkan(true)
-                    .setContextTypes(arrayOf<String>("gfxstream-vulkan", "gfxstream-composer"))
+                    .setContextTypes(arrayOf<String>("gfxstream-vulkan"))
                     // TODO(b/492372616): check if we need to set these features for kernel 6.12
                     .setRendererFeatures(
                         "VulkanDisableCoherentMemoryAndEmulate:enabled;VulkanAllocateHostVisibleAsUdmabuf:enabled;ExternalBlob:enabled"

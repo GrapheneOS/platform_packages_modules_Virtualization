@@ -291,14 +291,9 @@ internal data class ConfigJson(
     }
 
     internal data class GpuJson(
-        private val backend: String?,
         private val pci_address: String?,
         private val renderer_features: String?,
         private val renderer_use_egl: Boolean?,
-        private val renderer_use_gles: Boolean?,
-        private val renderer_use_glx: Boolean?,
-        private val renderer_use_surfaceless: Boolean?,
-        private val renderer_use_vulkan: Boolean?,
         private val context_types: Array<String>?,
     ) {
         fun toConfig(
@@ -306,14 +301,9 @@ internal data class ConfigJson(
             waylandBridgeEnabled: Boolean = false,
         ): VirtualMachineCustomImageConfig.GpuConfig {
             val builder = VirtualMachineCustomImageConfig.GpuConfig.Builder()
-            builder.setBackend(backend)
             builder.setPciAddress(pci_address)
             builder.setRendererFeatures(renderer_features)
             renderer_use_egl?.let { builder.setRendererUseEgl(it) }
-            renderer_use_gles?.let { builder.setRendererUseGles(it) }
-            renderer_use_glx?.let { builder.setRendererUseGlx(it) }
-            renderer_use_surfaceless?.let { builder.setRendererUseSurfaceless(it) }
-            renderer_use_vulkan?.let { builder.setRendererUseVulkan(it) }
             builder.setContextTypes(context_types)
 
             val pfd = Application.getWaylandSocketFileOPathFd(context)
