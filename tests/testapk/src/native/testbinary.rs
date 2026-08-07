@@ -210,6 +210,13 @@ impl ITestService for TestService {
             Err(Status::new_service_specific_error(0, Some(&message_cstr)))
         }
     }
+
+    fn getFileOwnerUid(&self, _path: &str) -> BinderResult<i32> {
+        unimplemented()
+    }
+    fn getFileOwnerGid(&self, _path: &str) -> BinderResult<i32> {
+        unimplemented()
+    }
 }
 
 fn unimplemented<T>() -> BinderResult<T> {

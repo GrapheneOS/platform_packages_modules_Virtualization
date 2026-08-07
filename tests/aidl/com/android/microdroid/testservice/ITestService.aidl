@@ -180,6 +180,22 @@ interface ITestService {
     void waitForStorageState(int target_state);
 
     /**
+     * Returns the owner UID of the specified file.
+     *
+     * @param path The absolute path to the file.
+     * @return The owner UID of the file.
+     */
+    int getFileOwnerUid(String path);
+
+    /**
+     * Returns the owner GID of the specified file.
+     *
+     * @param path The absolute path to the file.
+     * @return The owner GID of the file.
+     */
+    int getFileOwnerGid(String path);
+
+    /**
      * Returns true if /sys/devices/system/cpu/cpufreq/policy0 directory exists.
      */
     boolean hasCpufreqPolicy0();

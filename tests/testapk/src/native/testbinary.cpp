@@ -749,6 +749,24 @@ Result<void> start_test_service() {
             }
             return session;
         }
+
+        ScopedAStatus getFileOwnerUid(const std::string& in_path, int32_t* _aidl_return) override {
+            struct stat st;
+            if (stat(in_path.c_str(), &st) != 0) {
+                return ScopedAStatus::fromServiceSpecificError(errno);
+            }
+            *_aidl_return = st.st_uid;
+            return ScopedAStatus::ok();
+        }
+
+        ScopedAStatus getFileOwnerGid(const std::string& in_path, int32_t* _aidl_return) override {
+            struct stat st;
+            if (stat(in_path.c_str(), &st) != 0) {
+                return ScopedAStatus::fromServiceSpecificError(errno);
+            }
+            *_aidl_return = st.st_gid;
+            return ScopedAStatus::ok();
+        }
     };
     auto testService = ndk::SharedRefBase::make<TestService>();
 
