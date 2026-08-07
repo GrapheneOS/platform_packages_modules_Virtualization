@@ -59,6 +59,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.android.virtualization.terminal.LinuxVmManager
 import com.android.virtualization.terminal.R
 import com.android.virtualization.terminal.new2.core.CommandValidator
 import com.android.virtualization.terminal.new2.core.InstallState
@@ -70,12 +71,16 @@ class TerminalIntentActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val intentData = intent.data
-        if (intentData == null || intent.action != Intent.ACTION_VIEW) {
+        if (
+            intentData == null ||
+                intent.action != Intent.ACTION_VIEW ||
+                intentData.host != LinuxVmManager.HOST_START
+        ) {
             finish()
             return
         }
 
-        val cmd = intentData.getQueryParameter("cmd") ?: ""
+        val cmd = intentData.getQueryParameter(LinuxVmManager.PARAM_CMD) ?: ""
         if (cmd.isEmpty()) {
             finish()
             return
@@ -95,7 +100,7 @@ class TerminalIntentActivity : ComponentActivity() {
                         command = cmd,
                         sourceApp = referrerApp,
                         isInstalled = isInstalled,
-                        isDeepLink = intentData.scheme == "android-terminal",
+                        isDeepLink = intentData.scheme == LinuxVmManager.SCHEME,
                         onConfirm = {
                             launchMainActivity(cmd, referrerApp)
                             finish()
@@ -106,7 +111,7 @@ class TerminalIntentActivity : ComponentActivity() {
                     TerminalBlockedDialog(
                         command = cmd,
                         sourceApp = referrerApp,
-                        isDeepLink = intentData.scheme == "android-terminal",
+                        isDeepLink = intentData.scheme == LinuxVmManager.SCHEME,
                         onDismiss = { finish() },
                     )
                 }

@@ -82,6 +82,7 @@ terminal_android_library {
         "androidx.work_work-runtime",
         "androidx.webkit_webkit",
         "IllustrationTheme",
+        "LinuxVmManager",
     ],
     libs: [
         "androidx.annotation_annotation",
