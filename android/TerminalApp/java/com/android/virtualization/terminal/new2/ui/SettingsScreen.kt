@@ -24,6 +24,7 @@ import android.icu.util.MeasureUnit
 import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
+import android.provider.Settings
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -50,6 +51,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DisplaySettings
 import androidx.compose.material.icons.filled.Folder
@@ -958,10 +960,19 @@ private fun formatDisplayResolution(resolution: DisplayResolution): String {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SecuritySettingsPage(settingsViewModel: SettingsViewModel = viewModel()) {
+    val context = LocalContext.current
     val ports by VmController.ports.collectAsState()
     var showAddDialog by remember { mutableStateOf(false) }
     val autoForwardEnabled by settingsViewModel.autoForwardAllPorts.collectAsStateWithLifecycle()
     val autoForwardUrls by settingsViewModel.autoForwardUrls.collectAsStateWithLifecycle()
+
+    val openAppSettings = {
+        val intent =
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", context.packageName, null)
+            }
+        context.startActivity(intent)
+    }
 
     val activePorts =
         ports
@@ -983,6 +994,38 @@ fun SecuritySettingsPage(settingsViewModel: SettingsViewModel = viewModel()) {
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(modifier = Modifier.fillMaxSize()) {
+            item {
+                Text(
+                    text = stringResource(R.string.settings_permissions_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
+                )
+                Text(
+                    text = stringResource(R.string.settings_perm_manage_permissions_summary),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
+                )
+            }
+            item {
+                SettingsCard {
+                    Column {
+                        SettingsListItem(
+                            modifier = Modifier.clickable { openAppSettings() },
+                            headlineContent = {
+                                Text(stringResource(R.string.settings_perm_manage_permissions))
+                            },
+                            trailingContent = {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                    contentDescription = null,
+                                )
+                            },
+                        )
+                    }
+                }
+            }
             item {
                 Text(
                     text = stringResource(R.string.settings_link_handling_title),

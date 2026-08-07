@@ -210,7 +210,7 @@ fun MainScreen(viewModel: MainViewModel) {
         }
     }
 
-    PermissionChecker(viewModel, snackbarHostState)
+    PermissionChecker(viewModel)
 
     LaunchedEffect(Unit) {
         viewModel.errorEvent.collect { handler ->
