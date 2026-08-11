@@ -101,6 +101,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         MutableStateFlow(sharedPref.getBoolean(KEY_USERSPACE_NETWORK, false))
     val userspaceNetworkEnabled: StateFlow<Boolean> = _userspaceNetworkEnabled.asStateFlow()
 
+    private val _graphicsAccelerationType = MutableStateFlow(VmController.graphicsAccelerationType)
+    val graphicsAccelerationType: StateFlow<GraphicsManager.AccelerationType> =
+        _graphicsAccelerationType.asStateFlow()
+
     private val _fontFamily =
         MutableStateFlow(sharedPref.getString(KEY_FONT_FAMILY, DEFAULT_FONT_FAMILY)!!)
     val fontFamily: StateFlow<String> = _fontFamily.asStateFlow()
@@ -263,6 +267,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun setGraphicsAccelerationType(type: GraphicsManager.AccelerationType) {
         if (type != VmController.graphicsAccelerationType) {
             VmController.setGraphicsAccelerationType(type)
+            _graphicsAccelerationType.value = type
+            // TODO(b/539486562): Remove auto-disable when 2D+cross-domain support is fixed.
+            if (type == GraphicsManager.AccelerationType.Lavapipe) {
+                setWaylandBridgeEnabled(false)
+            }
             _showRebootDialog.value = true
         }
     }

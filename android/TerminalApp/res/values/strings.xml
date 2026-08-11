@@ -282,6 +282,8 @@
     <string name="settings_wayland_bridge_title">Experimental: Wayland GUI apps in multi-window</string>
     <!-- Settings menu summary for wayland bridge [CHAR LIMIT=none] -->
     <string name="settings_wayland_bridge_summary">Restart is required to take effect.</string>
+    <!-- Settings menu summary for wayland bridge disabled when software renderer is selected [CHAR LIMIT=none] -->
+    <string name="settings_wayland_bridge_disabled_summary">Not available when software renderer is selected.</string>
 
     <!-- ================================================================= -->
     <!-- Settings - Port                                                   -->
