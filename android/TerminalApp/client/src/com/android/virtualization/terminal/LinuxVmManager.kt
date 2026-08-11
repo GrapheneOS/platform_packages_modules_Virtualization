@@ -18,7 +18,25 @@ package com.android.virtualization.terminal
 
 import android.content.Context
 import android.content.Intent
+import android.database.ContentObserver
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+
+/**
+ * Status of the Terminal Linux VM.
+ *
+ * @property isInstalled Whether the Linux guest VM image is installed on the device.
+ * @property isRunning Whether the Linux guest VM is currently running.
+ */
+data class LinuxVmStatus(val isInstalled: Boolean, val isRunning: Boolean)
+
+/** Listener interface for receiving Linux VM status updates. */
+fun interface LinuxVmStatusListener {
+    /** Called when the Linux VM status changes or initially upon registration. */
+    fun onStatusChanged(status: LinuxVmStatus)
+}
 
 /**
  * Manager interface for interacting with the Android Linux Terminal VM.
@@ -58,16 +76,46 @@ interface LinuxVmManager {
         runCommand(command.toList())
     }
 
+    /**
+     * Queries the current status of the Linux VM.
+     *
+     * @return [LinuxVmStatus] or null if query fails.
+     */
+    fun getStatus(): LinuxVmStatus?
+
+    /**
+     * Registers a listener to observe Linux VM status changes in real-time.
+     *
+     * Immediately delivers the current status to the [listener], and notifies whenever the status
+     * changes (e.g. installation state changes or VM starts/stops).
+     *
+     * @param listener Callback listener to receive status updates.
+     * @return [AutoCloseable] handle to unregister the listener.
+     */
+    fun registerStatusListener(listener: LinuxVmStatusListener): AutoCloseable
+
     companion object {
+        internal const val TAG: String = "LinuxVmManager"
         const val PACKAGE_NAME: String = "com.android.virtualization.terminal"
         const val SCHEME: String = "android-terminal"
         const val HOST_START: String = "start"
         const val PARAM_CMD: String = "cmd"
 
+        const val PROVIDER_AUTHORITY: String = "com.android.virtualization.terminal.provider"
+        const val PATH_VM_STATUS: String = "vm_status"
+        const val METHOD_GET_VM_STATUS: String = "getVmStatus"
+        const val KEY_IS_INSTALLED: String = "is_installed"
+        const val KEY_IS_RUNNING: String = "is_running"
+        const val PERMISSION_MANAGE_TERMINAL: String =
+            "com.android.virtualization.terminal.permission.MANAGE_TERMINAL"
+
+        val STATUS_URI: Uri = Uri.parse("content://$PROVIDER_AUTHORITY/$PATH_VM_STATUS")
+
         /**
-         * Returns an instance of [LinuxVmManager].
+         * Returns an instance of [LinuxVmManager] tied to the provided [context].
          *
-         * @param context The Android context.
+         * @param context Context used to interact with the Terminal app and ContentProvider.
+         * @return [LinuxVmManager] instance.
          */
         @JvmStatic
         fun getInstance(context: Context): LinuxVmManager =
@@ -89,6 +137,45 @@ internal class LinuxVmManagerImpl(private val context: Context) : LinuxVmManager
 
         val escapedCommand = command.joinToString(" ") { escapeShellArg(it) }
         runCommand(escapedCommand)
+    }
+
+    override fun getStatus(): LinuxVmStatus? {
+        return try {
+            val bundle =
+                context.contentResolver.call(
+                    LinuxVmManager.PROVIDER_AUTHORITY,
+                    LinuxVmManager.METHOD_GET_VM_STATUS,
+                    null,
+                    null,
+                )
+            if (bundle != null) {
+                LinuxVmStatus(
+                    isInstalled = bundle.getBoolean(LinuxVmManager.KEY_IS_INSTALLED, false),
+                    isRunning = bundle.getBoolean(LinuxVmManager.KEY_IS_RUNNING, false),
+                )
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            Log.w(LinuxVmManager.TAG, "Failed to query Linux VM status", e)
+            null
+        }
+    }
+
+    override fun registerStatusListener(listener: LinuxVmStatusListener): AutoCloseable {
+        val observer =
+            object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    getStatus()?.let { listener.onStatusChanged(it) }
+                }
+            }
+
+        context.contentResolver.registerContentObserver(LinuxVmManager.STATUS_URI, false, observer)
+
+        // Deliver initial status immediately if available
+        getStatus()?.let { listener.onStatusChanged(it) }
+
+        return AutoCloseable { context.contentResolver.unregisterContentObserver(observer) }
     }
 
     private fun createCommandIntent(command: String): Intent {
