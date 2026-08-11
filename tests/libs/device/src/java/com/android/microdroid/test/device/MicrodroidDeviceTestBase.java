@@ -1335,21 +1335,4 @@ public abstract class MicrodroidDeviceTestBase {
             assertThat(e).hasMessageThat().contains(msg);
         }
     }
-
-    protected static boolean doesGuestFileExist(ITestService guestService, String absolutePath)
-            throws Exception {
-        java.util.Objects.requireNonNull(guestService, "guestService proxy must not be null");
-        java.util.Objects.requireNonNull(absolutePath, "absolutePath must not be null");
-
-        try {
-            guestService.getFilePermissions(absolutePath);
-            return true;
-        } catch (android.os.ServiceSpecificException e) {
-            if (e.errorCode == android.system.OsConstants.ENOENT
-                    || "No such file or directory".equals(e.getMessage())) {
-                return false;
-            }
-            throw e;
-        }
-    }
 }

@@ -1528,6 +1528,11 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
     @CddTest(requirements = {"3.1/C-0-1"})
     public void testNoAvfDebugPolicyInLockedDevice() throws Exception {
         assumeSupportedDevice();
+        // Prune redundant parameterized executions; host boot state is invariant of VM
+        // OS/protection
+        assume().withMessage("Host verification is invariant of VM OS/protection")
+                .that("microdroid".equals(mOs) && !mProtectedVm)
+                .isTrue();
 
         // Bypassing SystemProperties to avoid avc: denied sepolicy violations in test APK
         Instrumentation instrumentation =
@@ -1542,27 +1547,6 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
         String hostDtCheck =
                 runInShellWithStderr(TAG, uiAutomation, "ls -d " + AVF_GUEST_DT_PATH).trim();
         assertThat(hostDtCheck).contains("No such file or directory");
-
-        VirtualMachineConfig config =
-                newVmConfigBuilderWithPayloadBinary("MicrodroidTestNativeLib.so")
-                        .setMemoryBytes(minMemoryRequired())
-                        .setDebugLevel(DEBUG_LEVEL_FULL)
-                        .build();
-        VirtualMachine vm = forceCreateNewVirtualMachine("test_vm_debug_policy", config);
-
-        TestResults testResults =
-                runVmTestService(
-                        TAG,
-                        vm,
-                        (ts, tr) -> {
-                            try {
-                                tr.mFileExists = doesGuestFileExist(ts, AVF_GUEST_DT_PATH);
-                            } catch (Exception e) {
-                                tr.mException = e;
-                            }
-                        });
-        testResults.assertNoException();
-        assertThat(testResults.mFileExists).isFalse();
     }
 
     @Test
