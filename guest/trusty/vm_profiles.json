@@ -1,0 +1,10 @@
+[
+{
+  "name": "TrustyVM",
+  "sched": {
+    "use_virtfreq": false,
+    "cpu_topology": "MatchHost",
+    "boost_uclamp": true
+  }
+}
+]

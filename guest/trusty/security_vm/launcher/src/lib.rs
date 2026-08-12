@@ -73,6 +73,9 @@ pub struct VmConfig {
 
     /// Whether the VM should use Secretkeeper.
     pub enable_secretkeeper: bool,
+
+    /// Name of the scheduling profile to use for the VM.
+    pub profile_name: Option<String>,
 }
 
 /// Runs the vm and returns a VmInstance if successful
@@ -128,6 +131,7 @@ pub fn run_vm(config: VmConfig) -> Result<VmInstance> {
         teeServices: config.tee_services,
         instanceId: instance_id,
         enableSecretkeeper: config.enable_secretkeeper,
+        profileName: config.profile_name,
         ..Default::default()
     });
 

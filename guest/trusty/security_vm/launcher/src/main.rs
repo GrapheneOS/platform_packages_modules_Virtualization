@@ -79,6 +79,11 @@ pub struct Args {
     /// Whether the VM should use Secretkeeper.
     #[arg(long="disable-secretkeeper", default_value_t = true, action = clap::ArgAction::SetFalse)]
     enable_secretkeeper: bool,
+
+    /// Name of the scheduling profile to use for the VM.
+    /// This overrides the values in the cpu_topology field.
+    #[arg(long)]
+    profile_name: Option<String>,
 }
 
 impl Args {
@@ -102,6 +107,7 @@ impl Args {
             log: Some(log_out),
             early: self.early,
             enable_secretkeeper: self.enable_secretkeeper,
+            profile_name: self.profile_name.clone(),
         }
     }
 }
