@@ -153,8 +153,11 @@ pub fn command_run_app(
         ..Default::default()
     };
 
-    let cpu_options =
-        I::CpuOptions { cpuTopology: config.common.cpu_topology, ..Default::default() };
+    let cpu_options = I::CpuOptions {
+        cpuTopology: config.common.cpu_topology,
+        boostUclamp: config.common.boost_uclamp,
+        ..Default::default()
+    };
     if config.debug.enable_earlycon() {
         if config.debug.debug != I::DebugLevel::FULL {
             bail!("earlycon is only supported for debuggable VMs")
@@ -196,7 +199,6 @@ pub fn command_run_app(
         customConfig: Some(custom_config),
         osName: os_name.to_string(),
         hugePages: config.common.hugepages,
-        boostUclamp: config.common.boost_uclamp,
         hostServices: host_services,
         // If a Microdroid VM was started via vm CLI, then most likely a developer would want to
         // adb shell into it, hence automatically start the adbd service.
@@ -293,10 +295,12 @@ pub fn command_run(
     if let Some(gdb) = config.debug.gdb {
         vm_config.gdbPort = gdb.get() as i32;
     }
-    vm_config.cpuOptions =
-        I::CpuOptions { cpuTopology: config.common.cpu_topology.clone(), ..Default::default() };
+    vm_config.cpuOptions = I::CpuOptions {
+        cpuTopology: config.common.cpu_topology.clone(),
+        boostUclamp: config.common.boost_uclamp,
+        ..Default::default()
+    };
     vm_config.hugePages = config.common.hugepages;
-    vm_config.boostUclamp = config.common.boost_uclamp;
     vm_config.teeServices = config.common.tee_services;
     vm_config.ramdump = config.debug.ramdump;
     run(

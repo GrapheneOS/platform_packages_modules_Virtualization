@@ -429,7 +429,6 @@ pub fn load_app_config(
     vm_config.protectedVm = config.protectedVm;
     vm_config.cpuOptions = config.cpuOptions.clone();
     vm_config.hugePages = config.hugePages || vm_payload_config.hugepages;
-    vm_config.boostUclamp = config.boostUclamp;
     vm_config.hostServices = config.hostServices.clone();
     vm_config.osName = config.osName.clone();
     vm_config.instanceId = config.instanceId;

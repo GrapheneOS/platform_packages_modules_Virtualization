@@ -367,7 +367,7 @@ impl CrosvmCommand {
             self.args(["--cpus", &cpu_args.join(",")]);
         }
 
-        if context.config.boostUclamp {
+        if context.sched_profile.boost_uclamp {
             self.arg("--boost-uclamp");
         }
 
@@ -1147,7 +1147,11 @@ mod tests {
 
     #[test]
     fn test_add_cpu_arg_match_host_use_virtfreq() {
-        let sched = VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true };
+        let sched = VmSchedProfile {
+            cpu_topology: CpuTopology::MatchHost,
+            use_virtfreq: true,
+            boost_uclamp: false,
+        };
         // This test doesn't use VirtualMachineRawConfig
         let config = Default::default();
         // This test doesn't use DebugConfig
@@ -1173,7 +1177,11 @@ mod tests {
 
     #[test]
     fn test_add_cpu_arg_match_host_dont_use_virtfreq() {
-        let sched = VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: false };
+        let sched = VmSchedProfile {
+            cpu_topology: CpuTopology::MatchHost,
+            use_virtfreq: false,
+            boost_uclamp: false,
+        };
         // This test doesn't use VirtualMachineRawConfig
         let config = Default::default();
         // This test doesn't use DebugConfig
@@ -1200,6 +1208,7 @@ mod tests {
                 vcpu_affinity: None,
             }),
             use_virtfreq: false,
+            boost_uclamp: false,
         };
         // This test doesn't use VirtualMachineRawConfig
         let config = Default::default();
@@ -1231,6 +1240,7 @@ mod tests {
                 ])),
             }),
             use_virtfreq: false,
+            boost_uclamp: false,
         };
         // This test doesn't use VirtualMachineRawConfig
         let config = Default::default();
@@ -1250,5 +1260,22 @@ mod tests {
             expected_args.push(OsString::from("num-cores=5".to_string()));
         }
         assert_eq!(command.args, expected_args);
+    }
+
+    #[test]
+    fn test_add_cpu_arg_boost_uclamp() {
+        let sched = VmSchedProfile {
+            cpu_topology: CpuTopology::MatchHost,
+            use_virtfreq: false,
+            boost_uclamp: true,
+        };
+        let config = Default::default();
+        let debug_config = Default::default();
+        let context = create_context_for_test(&config, &debug_config, &sched);
+
+        let mut command = crosvm_command_for_test();
+        command.add_cpu_arg(&context).unwrap();
+
+        assert!(command.args.contains(&OsString::from("--boost-uclamp")));
     }
 }

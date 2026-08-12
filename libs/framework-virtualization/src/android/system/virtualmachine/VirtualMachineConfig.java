@@ -960,7 +960,7 @@ public final class VirtualMachineConfig {
         }
 
         vsConfig.customConfig = createCustomConfigIfNeeded();
-        vsConfig.boostUclamp = mShouldBoostUclamp;
+        vsConfig.cpuOptions.boostUclamp = mShouldBoostUclamp;
         vsConfig.hugePages = mShouldUseHugepages;
         vsConfig.hostServices = EMPTY_STRING_ARRAY;
         vsConfig.ramdump = mRamdumpEnabled;
