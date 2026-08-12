@@ -66,6 +66,43 @@ class TerminalStatusProvider : ContentProvider() {
                     putBoolean(LinuxVmManager.KEY_IS_RUNNING, isRunning)
                 }
             }
+            LinuxVmManager.METHOD_IS_AUTO_PORT_FORWARD_ENABLED -> {
+                val prefs =
+                    ctx.getSharedPreferences(
+                        com.android.virtualization.terminal.new2.ui.main.SettingsViewModel
+                            .PREFS_NAME,
+                        android.content.Context.MODE_PRIVATE,
+                    )
+                val enabled =
+                    prefs.getBoolean(
+                        com.android.virtualization.terminal.new2.ui.main.SettingsViewModel
+                            .KEY_AUTO_FORWARD_ALL_PORTS,
+                        false,
+                    )
+                Bundle().apply {
+                    putBoolean(LinuxVmManager.KEY_IS_AUTO_PORT_FORWARD_ENABLED, enabled)
+                }
+            }
+            LinuxVmManager.METHOD_SET_AUTO_PORT_FORWARD_ENABLED -> {
+                val enabled =
+                    extras?.getBoolean(LinuxVmManager.KEY_IS_AUTO_PORT_FORWARD_ENABLED, false)
+                        ?: false
+                val prefs =
+                    ctx.getSharedPreferences(
+                        com.android.virtualization.terminal.new2.ui.main.SettingsViewModel
+                            .PREFS_NAME,
+                        android.content.Context.MODE_PRIVATE,
+                    )
+                prefs
+                    .edit()
+                    .putBoolean(
+                        com.android.virtualization.terminal.new2.ui.main.SettingsViewModel
+                            .KEY_AUTO_FORWARD_ALL_PORTS,
+                        enabled,
+                    )
+                    .apply()
+                Bundle().apply { putBoolean(LinuxVmManager.KEY_RESULT, true) }
+            }
             else -> super.call(method, arg, extras)
         }
     }

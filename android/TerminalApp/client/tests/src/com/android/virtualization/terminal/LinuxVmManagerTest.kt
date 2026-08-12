@@ -144,6 +144,27 @@ class LinuxVmManagerTest {
             .isEqualTo("'echo' 'hello world' 'it'\\''s a test'")
     }
 
+    @Test
+    fun testIsAutoPortForwardEnabled() {
+        fakeStatusProvider.isAutoPortForwardEnabled = true
+        assertThat(manager.isAutoPortForwardEnabled()).isTrue()
+
+        fakeStatusProvider.isAutoPortForwardEnabled = false
+        assertThat(manager.isAutoPortForwardEnabled()).isFalse()
+    }
+
+    @Test
+    fun testSetAutoPortForwardEnabled() {
+        fakeStatusProvider.isAutoPortForwardEnabled = false
+
+        val result = manager.setAutoPortForwardEnabled(true)
+        assertThat(result).isTrue()
+        assertThat(fakeStatusProvider.isAutoPortForwardEnabled).isTrue()
+
+        val result2 = manager.setAutoPortForwardEnabled(false)
+        assertThat(result2).isTrue()
+        assertThat(fakeStatusProvider.isAutoPortForwardEnabled).isFalse()
+    }
     class TestableContext(base: Context, private val mockCr: MockContentResolver) :
         ContextWrapper(base) {
         var lastStartedIntent: Intent? = null
@@ -160,6 +181,7 @@ class LinuxVmManagerTest {
     class FakeStatusProvider : ContentProvider() {
         var isInstalled: Boolean = false
         var isRunning: Boolean = false
+        var isAutoPortForwardEnabled: Boolean = false
 
         fun initialize(context: Context, authority: String) {
             val info = ProviderInfo().apply { this.authority = authority }
@@ -175,6 +197,20 @@ class LinuxVmManagerTest {
                         putBoolean(LinuxVmManager.KEY_IS_INSTALLED, isInstalled)
                         putBoolean(LinuxVmManager.KEY_IS_RUNNING, isRunning)
                     }
+                }
+                LinuxVmManager.METHOD_IS_AUTO_PORT_FORWARD_ENABLED -> {
+                    Bundle().apply {
+                        putBoolean(
+                            LinuxVmManager.KEY_IS_AUTO_PORT_FORWARD_ENABLED,
+                            isAutoPortForwardEnabled,
+                        )
+                    }
+                }
+                LinuxVmManager.METHOD_SET_AUTO_PORT_FORWARD_ENABLED -> {
+                    isAutoPortForwardEnabled =
+                        extras?.getBoolean(LinuxVmManager.KEY_IS_AUTO_PORT_FORWARD_ENABLED, false)
+                            ?: false
+                    Bundle().apply { putBoolean(LinuxVmManager.KEY_RESULT, true) }
                 }
                 else -> null
             }
