@@ -51,6 +51,11 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:enabled="@bool/config_terminal_enabled"
         android:name=".Application">
+        <provider
+            android:name=".TerminalStatusProvider"
+            android:authorities="com.android.virtualization.terminal.provider"
+            android:exported="true"
+            android:permission="com.android.virtualization.terminal.permission.MANAGE_TERMINAL" />
         <meta-data
             android:name="com.android.virtualization.terminal.ENABLED_BY_DEFAULT"
             android:value="@bool/config_terminal_enabled" />

@@ -58,7 +58,23 @@ private constructor(context: Context, private val sharedPref: SharedPreferences)
         set(value) =
             synchronized(lock) {
                 sharedPref.edit().putString(ACCELERATION_TYPE_KEY, value.name).apply()
+                // TODO(b/539486562): Remove auto-disable when 2D+cross-domain support is fixed.
+                if (value == AccelerationType.Lavapipe) {
+                    sharedPref.edit().putBoolean(WAYLAND_BRIDGE_KEY, false).apply()
+                }
             }
+
+    var isWaylandBridgeEnabled: Boolean
+        get() =
+            synchronized(lock) {
+                // TODO(b/539486562): Remove restriction when 2D+cross-domain support is fixed.
+                if (accelerationType != AccelerationType.Gfxstream) {
+                    return false
+                }
+                return sharedPref.getBoolean(WAYLAND_BRIDGE_KEY, false)
+            }
+        set(value) =
+            synchronized(lock) { sharedPref.edit().putBoolean(WAYLAND_BRIDGE_KEY, value).apply() }
 
     fun isGfxstreamEnabled(): Boolean {
         if (
@@ -75,6 +91,7 @@ private constructor(context: Context, private val sharedPref: SharedPreferences)
     companion object {
         private const val PREFS_NAME = ".GRAPHICS"
         private const val ACCELERATION_TYPE_KEY = "acceleration_type"
+        private const val WAYLAND_BRIDGE_KEY = "wayland_bridge"
 
         @Volatile private var instance: GraphicsManager? = null
 
