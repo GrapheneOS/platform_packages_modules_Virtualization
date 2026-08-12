@@ -433,7 +433,7 @@ fun AdvancedPage(
     mainViewModel: MainViewModel = viewModel(),
     settingsViewModel: SettingsViewModel = viewModel(),
 ) {
-    val currentType = VmController.graphicsAccelerationType
+    val currentType by settingsViewModel.graphicsAccelerationType.collectAsStateWithLifecycle()
     var showSelectionDialog by remember { mutableStateOf(false) }
     val showRebootDialog by settingsViewModel.showRebootDialog.collectAsStateWithLifecycle()
     var selectedType by remember { mutableStateOf(currentType) }
@@ -629,24 +629,44 @@ fun AdvancedPage(
                 modifier = Modifier.clickable { settingsViewModel.setShowKeepAwakeDialog(true) },
             )
 
-            if (Application.waylandBridgeAvailable) {
+            // TODO(b/539486562): Remove restriction when 2D+cross-domain support is fixed.
+            val isGfxstreamSupported = VmController.isGraphicsAccelerationSupported
+            val isGfxstreamSelected = currentType == GraphicsManager.AccelerationType.Gfxstream
+
+            if (Application.waylandBridgeAvailable && isGfxstreamSupported) {
                 HorizontalDivider()
                 SettingsListItem(
                     modifier =
-                        Modifier.clickable {
-                            settingsViewModel.setWaylandBridgeEnabled(!waylandBridgeEnabled)
+                        if (isGfxstreamSelected) {
+                            Modifier.clickable {
+                                settingsViewModel.setWaylandBridgeEnabled(!waylandBridgeEnabled)
+                            }
+                        } else {
+                            Modifier
                         },
                     headlineContent = {
                         Text(stringResource(R.string.settings_wayland_bridge_title))
                     },
                     supportingContent = {
-                        Text(stringResource(R.string.settings_wayland_bridge_summary))
+                        Text(
+                            stringResource(
+                                if (isGfxstreamSelected) {
+                                    R.string.settings_wayland_bridge_summary
+                                } else {
+                                    R.string.settings_wayland_bridge_disabled_summary
+                                }
+                            )
+                        )
                     },
                     leadingContent = {
                         Icon(imageVector = Icons.Default.DisplaySettings, contentDescription = null)
                     },
                     trailingContent = {
-                        Switch(checked = waylandBridgeEnabled, onCheckedChange = null)
+                        Switch(
+                            checked = waylandBridgeEnabled && isGfxstreamSelected,
+                            onCheckedChange = null,
+                            enabled = isGfxstreamSelected,
+                        )
                     },
                 )
             }
