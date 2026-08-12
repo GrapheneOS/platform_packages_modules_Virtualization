@@ -109,7 +109,7 @@ fn run_test(protected: bool, golden_dt: &str) -> Result<()> {
         protectedVm: protected,
         memoryMib: 300,
         swiotlbMib: 12,
-        cpuOptions: CpuOptions { cpuTopology: CpuTopology::CpuCount(1) },
+        cpuOptions: CpuOptions { cpuTopology: CpuTopology::CpuCount(1), ..Default::default() },
         platformVersion: "~1.0".to_string(),
         ..Default::default()
     });
