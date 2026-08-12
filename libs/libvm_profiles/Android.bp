@@ -35,7 +35,11 @@ rust_test {
     rustlibs: [
         "libtempfile",
     ],
-    test_suites: ["general-tests"],
+    test_suites: [
+        "general-tests",
+        "cts",
+        "vts",
+    ],
     data: [":libvm_profiles_golden_testdata"],
 }
 
