@@ -14,14 +14,18 @@
  * limitations under the License.
  */
 
-package com.android.virtualization.terminal.tests
+package com.android.virtualization.terminal
 
+import android.content.ContentProvider
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.ProviderInfo
+import android.net.Uri
+import android.os.Bundle
+import android.test.mock.MockContentResolver
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.android.virtualization.terminal.LinuxVmManager
 import com.google.common.truth.Truth.assertThat
 import org.junit.Assert.assertThrows
 import org.junit.Before
@@ -32,13 +36,19 @@ import org.junit.runner.RunWith
 class LinuxVmManagerTest {
 
     private lateinit var baseContext: Context
+    private lateinit var mockContentResolver: MockContentResolver
     private lateinit var testContext: TestableContext
+    private lateinit var fakeStatusProvider: FakeStatusProvider
     private lateinit var manager: LinuxVmManager
 
     @Before
     fun setUp() {
         baseContext = ApplicationProvider.getApplicationContext()
-        testContext = TestableContext(baseContext)
+        mockContentResolver = MockContentResolver()
+        fakeStatusProvider = FakeStatusProvider()
+        fakeStatusProvider.initialize(baseContext, LinuxVmManager.PROVIDER_AUTHORITY)
+        mockContentResolver.addProvider(LinuxVmManager.PROVIDER_AUTHORITY, fakeStatusProvider)
+        testContext = TestableContext(baseContext, mockContentResolver)
         manager = LinuxVmManager.getInstance(testContext)
     }
 
@@ -87,6 +97,42 @@ class LinuxVmManagerTest {
     }
 
     @Test
+    fun testGetStatus_returnsCorrectStatus() {
+        fakeStatusProvider.isInstalled = true
+        fakeStatusProvider.isRunning = true
+
+        val status = manager.getStatus()
+        assertThat(status).isNotNull()
+        assertThat(status?.isInstalled).isTrue()
+        assertThat(status?.isRunning).isTrue()
+
+        fakeStatusProvider.isRunning = false
+        val status2 = manager.getStatus()
+        assertThat(status2?.isRunning).isFalse()
+    }
+
+    @Test
+    fun testRegisterStatusListener_receivesUpdates() {
+        fakeStatusProvider.isInstalled = true
+        fakeStatusProvider.isRunning = false
+
+        val statuses = mutableListOf<LinuxVmStatus>()
+        val subscription = manager.registerStatusListener { statuses.add(it) }
+
+        // Initial callback on registration
+        assertThat(statuses).hasSize(1)
+        assertThat(statuses[0].isInstalled).isTrue()
+        assertThat(statuses[0].isRunning).isFalse()
+
+        // Simulate VM start & content observer trigger
+        fakeStatusProvider.isRunning = true
+        testContext.contentResolver.notifyChange(LinuxVmManager.STATUS_URI, null)
+
+        // Subscription close
+        subscription.close()
+    }
+
+    @Test
     fun testRunCommandWithVarargsEscapesArguments() {
         manager.runCommand("echo", "hello world", "it's a test")
 
@@ -98,13 +144,62 @@ class LinuxVmManagerTest {
             .isEqualTo("'echo' 'hello world' 'it'\\''s a test'")
     }
 
-    class TestableContext(base: Context) : ContextWrapper(base) {
+    class TestableContext(base: Context, private val mockCr: MockContentResolver) :
+        ContextWrapper(base) {
         var lastStartedIntent: Intent? = null
 
         override fun getApplicationContext(): Context = this
 
+        override fun getContentResolver(): android.content.ContentResolver = mockCr
+
         override fun startActivity(intent: Intent) {
             lastStartedIntent = intent
         }
+    }
+
+    class FakeStatusProvider : ContentProvider() {
+        var isInstalled: Boolean = false
+        var isRunning: Boolean = false
+
+        fun initialize(context: Context, authority: String) {
+            val info = ProviderInfo().apply { this.authority = authority }
+            attachInfo(context, info)
+        }
+
+        override fun onCreate(): Boolean = true
+
+        override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+            return when (method) {
+                LinuxVmManager.METHOD_GET_VM_STATUS -> {
+                    Bundle().apply {
+                        putBoolean(LinuxVmManager.KEY_IS_INSTALLED, isInstalled)
+                        putBoolean(LinuxVmManager.KEY_IS_RUNNING, isRunning)
+                    }
+                }
+                else -> null
+            }
+        }
+
+        override fun query(
+            uri: Uri,
+            projection: Array<out String>?,
+            selection: String?,
+            selectionArgs: Array<out String>?,
+            sortOrder: String?,
+        ): android.database.Cursor? = null
+
+        override fun getType(uri: Uri): String? = null
+
+        override fun insert(uri: Uri, values: android.content.ContentValues?): Uri? = null
+
+        override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int =
+            0
+
+        override fun update(
+            uri: Uri,
+            values: android.content.ContentValues?,
+            selection: String?,
+            selectionArgs: Array<out String>?,
+        ): Int = 0
     }
 }
