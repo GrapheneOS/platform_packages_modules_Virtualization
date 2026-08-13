@@ -75,9 +75,3 @@
 -keep class com.android.virtualization.terminal.new2.ui.MainActivity { *; }
 -keep class com.android.virtualization.terminal.Application { *; }
 
-
-##--------------Begin: proguard for test ------
-
--keep class kotlin.** { *; }
--keep class kotlinx.** { *; }
-
