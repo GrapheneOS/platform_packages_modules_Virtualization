@@ -176,7 +176,7 @@ fun TerminalTabBar(
             }
 
             key(tabs.size) {
-                val selectedTabIndex = tabs.indexOfFirst { it.id == selectedTabId }.coerceAtLeast(0)
+                val selectedTabIndex = tabs.indexOfFirst { it.id == selectedTabId }
                 val dropDownButtonWidth = 0.dp
                 val btnAddWidth =
                     if (isDesktopWindowingMode) DESKTOP_BTN_ADD_WIDTH else MOBILE_BTN_ADD_WIDTH
@@ -220,7 +220,8 @@ fun TerminalTabBar(
                     }
                     previousTabsSize = tabs.size
 
-                    val index = tabs.indexOfFirst { it.id == selectedTabId }.coerceAtLeast(0)
+                    val index = tabs.indexOfFirst { it.id == selectedTabId }
+                    if (index < 0) return@LaunchedEffect
                     when (index) {
                         0 -> scrollState.animateScrollTo(0)
                         tabs.lastIndex -> scrollState.animateScrollTo(scrollState.maxValue)
@@ -541,7 +542,8 @@ fun TerminalTabBar(
                             contentAlignment = Alignment.BottomStart,
                         ) {
                             if (
-                                selectedTabIndex == tabs.lastIndex &&
+                                selectedTabIndex != -1 &&
+                                    selectedTabIndex == tabs.lastIndex &&
                                     tabs.isNotEmpty() &&
                                     tabs.last().id != movingTabId
                             ) {
@@ -613,7 +615,8 @@ fun TerminalTabBar(
 
                 val addButtonShape =
                     if (
-                        selectedTabIndex == tabs.lastIndex &&
+                        selectedTabIndex != -1 &&
+                            selectedTabIndex == tabs.lastIndex &&
                             tabs.isNotEmpty() &&
                             tabs.last().id != movingTabId
                     ) {
