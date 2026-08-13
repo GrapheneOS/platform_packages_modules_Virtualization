@@ -55,8 +55,8 @@ pub struct Args {
     rpc_services_config: Vec<PathBuf>,
 
     /// CPU Topology exposed to the VM <one-cpu|match-host>
-    #[arg(long, default_value = "one-cpu", value_parser = parse_cpu_topology)]
-    cpu_topology: CpuTopology,
+    #[arg(long, value_parser = parse_cpu_topology, conflicts_with="profile_name")]
+    cpu_topology: Option<CpuTopology>,
 
     /// Custom VM firmware to use (test & development only).
     #[arg(long)]
