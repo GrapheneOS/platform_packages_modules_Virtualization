@@ -715,7 +715,7 @@ impl IVirtualizationServiceInternal for VirtualizationServiceInternal {
 
     fn allocateInstanceId(&self) -> binder::Result<[u8; 64]> {
         let mut id = [0u8; 64];
-        id.fill(&mut rand::rng());
+        Fill::fill_slice(&mut id, &mut rand::rng());
         // Randomly allocated IDs always start with all 7s to avoid colliding with statically
         // assigned IDs.
         id[..4].fill(0x77);
