@@ -367,7 +367,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
             if (current.none { it is SettingsTabInfo }) {
                 updateTabs(current + SettingsTabInfo)
             }
-            _selectedTabId.value = SettingsTabInfo.ID
+            selectTab(SettingsTabInfo.ID)
         }
     }
 
@@ -520,9 +520,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
     fun selectTab(id: String) {
         if (_tabBarState.value.tabs.any { it.id == id }) {
             _selectedTabId.value = id
-            if (id != SettingsTabInfo.ID) {
-                _displayState.value = DisplayState.Hidden
-            }
+            _displayState.value = DisplayState.Hidden
         }
     }
 
