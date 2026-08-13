@@ -22,6 +22,7 @@ use compos_bindgen::{
     ACompOs_KeyCache_Status_ACOMPOS_KEY_CACHE_STATUS_SIGNING_FAILURE as KEY_CACHE_STATUS_SIGNING_FAILURE,
     ACompOs_KeyCache_Status_ACOMPOS_KEY_CACHE_STATUS_SUCCESS as KEY_CACHE_STATUS_SUCCESS,
     ACompOs_KeyCache_Status_ACOMPOS_KEY_CACHE_STATUS_UNABLE_TO_RETRIEVE_PUBLIC_KEY as KEY_CACHE_STATUS_UNABLE_TO_RETRIEVE_PUBLIC_KEY,
+    ACompOs_KeyCache_Status_ACOMPOS_KEY_CACHE_STATUS_UNABLE_TO_SET_SYSTEM_PROPERTY as KEY_CACHE_STATUS_UNABLE_TO_SET_SYSTEM_PROPERTY,
     ACompOs_KeyCache_Status_ACOMPOS_KEY_CACHE_STATUS_UNABLE_TO_VALIDATE_KEY_CACHE as KEY_CACHE_STATUS_UNABLE_TO_VALIDATE_KEY_CACHE,
     ACompOs_KeyCache_Type,
     ACompOs_KeyCache_Type_ACOMPOS_KEY_CACHE_TYPE_VERIFIED_DEX2OAT as KEY_CACHE_TYPE_VERIFIED_DEX2OAT,
@@ -29,20 +30,20 @@ use compos_bindgen::{
 };
 
 #[cfg(not(test))]
-use compos_bindgen::{
-    ACompOs_KeyCache_Status_ACOMPOS_KEY_CACHE_STATUS_UNABLE_TO_SET_SYSTEM_PROPERTY as KEY_CACHE_STATUS_UNABLE_TO_SET_SYSTEM_PROPERTY,
-    ACompOs_KeyCache_Status_ACOMPOS_KEY_CACHE_STATUS_UNABLE_TO_START_VM as KEY_CACHE_STATUS_UNABLE_TO_START_VM,
-};
+use compos_bindgen::ACompOs_KeyCache_Status_ACOMPOS_KEY_CACHE_STATUS_UNABLE_TO_START_VM as KEY_CACHE_STATUS_UNABLE_TO_START_VM;
 
 use compos_common::compos_client::{CompOsType, CompOsVmProfile, VmCpuTopology, VmParameters};
 use compos_common::{DEX2OAT_KEY_CACHE_PATH, DEX2OAT_KEY_CACHE_TMP_PATH, get_vm_config_path};
 use compos_manifest_proto::compos_key_cache::{CompOSKeyDetails, ComposKeyCache};
 #[cfg(not(test))]
 use compos_wrappers::paths::root_rebase;
+#[cfg(not(test))]
+use compos_wrappers::system_properties;
 #[cfg(test)]
 use compos_wrappers_with_mocks::mock_paths::root_rebase;
+#[cfg(test)]
+use compos_wrappers_with_mocks::mock_system_properties as system_properties;
 use protobuf::Message;
-use rustutils::android::system_properties;
 use serde::Deserialize;
 use std::collections::HashSet;
 use std::ffi::c_void;
@@ -255,15 +256,15 @@ pub unsafe extern "C" fn ACompOs_KeyCache_validate(
         Err(status) => return status,
     };
 
-    let current_hash = match calculate_environment_hash(cache_type) {
-        Ok(h) => h,
-        Err(status) => return status,
-    };
-
     let cache_path = root_rebase(config.cache_path);
     if !cache_path.exists() {
         return KEY_CACHE_STATUS_UNABLE_TO_VALIDATE_KEY_CACHE;
     }
+
+    let current_hash = match calculate_environment_hash(cache_type) {
+        Ok(h) => h,
+        Err(status) => return status,
+    };
 
     let data = match std::fs::read(&cache_path) {
         Ok(d) => d,
@@ -305,7 +306,6 @@ pub unsafe extern "C" fn ACompOs_KeyCache_validate(
         return KEY_CACHE_STATUS_FAILURE;
     }
 
-    #[cfg(not(test))]
     if system_properties::write(config.done_prop, "true").is_err() {
         return KEY_CACHE_STATUS_UNABLE_TO_SET_SYSTEM_PROPERTY;
     }
@@ -324,6 +324,8 @@ pub unsafe extern "C" fn ACompOs_KeyCache_regenerate(
     sign_cb: ACompOs_KeyCache_SignCallback,
     user_data: *mut c_void,
 ) -> ACompOs_KeyCache_Status {
+    let _ = ACompOs_KeyCache_delete(cache_type);
+
     let config = match get_config(cache_type) {
         Ok(c) => c,
         Err(status) => return status,
@@ -392,7 +394,6 @@ pub unsafe extern "C" fn ACompOs_KeyCache_regenerate(
         let _ = std::fs::set_permissions(&cache_path, Permissions::from_mode(0o444));
     }
 
-    #[cfg(not(test))]
     if system_properties::write(config.done_prop, "true").is_err() {
         return KEY_CACHE_STATUS_UNABLE_TO_SET_SYSTEM_PROPERTY;
     }
@@ -431,9 +432,8 @@ fn retrieve_public_key_from_pvm(
         .open(&tmp_key_path)
         .map_err(|_| KEY_CACHE_STATUS_FAILURE)?;
 
-    use std::os::unix::io::AsRawFd;
+    use std::os::fd::AsRawFd;
     use std::os::unix::process::CommandExt;
-    let fd = tmp_key_file.as_raw_fd();
     let mut cmd = std::process::Command::new(COMPOS_VERIFY_PATH);
     cmd.args([
         "--instance",
@@ -442,16 +442,19 @@ fn retrieve_public_key_from_pvm(
         "--compos-type",
         config.compos_verify_type,
         "--out-fd",
-        &fd.to_string(),
+        &tmp_key_file.as_raw_fd().to_string(),
     ]);
-    // SAFETY: We are clearing the CLOEXEC flag on a file descriptor we just opened,
-    // to ensure it is passed to the child process. The FD is valid and belongs to us.
+    let cloned_file = tmp_key_file.try_clone().map_err(|_| KEY_CACHE_STATUS_FAILURE)?;
+    let closure = move || {
+        if let Ok(flags) = rustix::io::fcntl_getfd(&cloned_file) {
+            let _ = rustix::io::fcntl_setfd(&cloned_file, flags & !rustix::io::FdFlags::CLOEXEC);
+        }
+        Ok(())
+    };
+    // SAFETY: Spawning a child process with a pre-exec hook is unsafe due to post-fork constraints.
+    // The registered closure only performs async-signal-safe fcntl operations.
     unsafe {
-        cmd.pre_exec(move || {
-            let flags = libc::fcntl(fd, libc::F_GETFD);
-            libc::fcntl(fd, libc::F_SETFD, flags & !libc::FD_CLOEXEC);
-            Ok(())
-        });
+        cmd.pre_exec(closure);
     }
 
     let status = cmd.status().map_err(|_| KEY_CACHE_STATUS_UNABLE_TO_START_VM)?;
@@ -480,10 +483,9 @@ fn retrieve_public_key_from_pvm(
 
 /// Deletes a CompOS compilation key cache of the specified type.
 ///
-/// # Safety
-/// No unsafe blocks.
+/// Refer to the public C API header for the full documentation.
 #[no_mangle]
-pub unsafe extern "C" fn ACompOs_KeyCache_delete(
+pub extern "C" fn ACompOs_KeyCache_delete(
     cache_type: ACompOs_KeyCache_Type,
 ) -> ACompOs_KeyCache_Status {
     let config = match get_config(cache_type) {
@@ -498,7 +500,6 @@ pub unsafe extern "C" fn ACompOs_KeyCache_delete(
     if std::fs::remove_file(cache_path).is_err() {
         return KEY_CACHE_STATUS_FAILURE;
     }
-    #[cfg(not(test))]
     if system_properties::write(config.done_prop, "false").is_err() {
         return KEY_CACHE_STATUS_UNABLE_TO_SET_SYSTEM_PROPERTY;
     }
@@ -549,6 +550,13 @@ mod tests {
         root_rebase_ctx
             .expect()
             .returning(move |p: &str| base_dir_clone.join(p.trim_start_matches('/')));
+
+        let sys_props_read_ctx = compos_wrappers_with_mocks::mock_system_properties::read_context();
+        sys_props_read_ctx.expect().returning(|_| Ok(None));
+
+        let sys_props_write_ctx =
+            compos_wrappers_with_mocks::mock_system_properties::write_context();
+        sys_props_write_ctx.expect().returning(|_, _| Ok(()));
 
         // Create the expected directory structure.
         let apex_data_dir = base_dir.join("data/misc/apexdata/com.android.compos");
@@ -607,8 +615,7 @@ mod tests {
         assert_eq!(status, KEY_CACHE_STATUS_SUCCESS);
 
         // 3. Delete
-        // SAFETY: No parameters needed.
-        let status = unsafe { ACompOs_KeyCache_delete(cache_type) };
+        let status = ACompOs_KeyCache_delete(cache_type);
         assert_eq!(status, KEY_CACHE_STATUS_SUCCESS);
         assert!(!root_rebase(CONFIGS[0].cache_path).exists());
     }
@@ -623,6 +630,9 @@ mod tests {
         root_rebase_ctx
             .expect()
             .returning(move |p: &str| base_dir_clone.join(p.trim_start_matches('/')));
+
+        let sys_props_read_ctx = compos_wrappers_with_mocks::mock_system_properties::read_context();
+        sys_props_read_ctx.expect().returning(|_| Ok(None));
 
         let content = r#"{
   "version": 1,

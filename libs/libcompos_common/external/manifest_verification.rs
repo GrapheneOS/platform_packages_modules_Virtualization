@@ -46,8 +46,12 @@ use compos_manifest_proto::manifest::secure_compile_manifest::CompilerArgument;
 use compos_manifest_proto::manifest::signature::Signature as SignatureOneof;
 #[cfg(not(test))]
 use compos_wrappers::fsverity;
+#[cfg(not(test))]
+use compos_wrappers::system_properties;
 #[cfg(test)]
 use compos_wrappers_with_mocks::mock_fsverity as fsverity;
+#[cfg(test)]
+use compos_wrappers_with_mocks::mock_system_properties as system_properties;
 use libc;
 use log::error;
 use protobuf::Message;
@@ -129,6 +133,20 @@ fn read_digest_from_verity_or_fsv_meta(fd: BorrowedFd) -> Result<Vec<u8>> {
 fn get_composd_public_key(
     dex2oat_public_key_path: &str,
 ) -> Result<[u8; ED25519_PUBLIC_KEY_LEN], FFIVerifierStatus> {
+    // Fallback to vm retrieval if file does not work.
+    match get_composd_public_key_from_file(dex2oat_public_key_path) {
+        Ok(key) => Ok(key),
+        Err(e) => {
+            error!("Failed to read key from file: {e:?}, falling back to VM");
+            let _ = std::fs::remove_file(dex2oat_public_key_path);
+            get_composd_public_key_from_vm()
+        }
+    }
+}
+
+fn get_composd_public_key_from_file(
+    dex2oat_public_key_path: &str,
+) -> Result<[u8; ED25519_PUBLIC_KEY_LEN], FFIVerifierStatus> {
     let path = std::path::Path::new(dex2oat_public_key_path);
     if !path.exists() {
         error!("dex2oat_public_key_path does not exist: {:?}", path);
@@ -168,6 +186,85 @@ fn get_composd_public_key(
     }
     let mut key_array = [0u8; ED25519_PUBLIC_KEY_LEN];
     key_array.copy_from_slice(key_vec);
+    Ok(key_array)
+}
+
+fn get_composd_public_key_from_vm() -> Result<[u8; ED25519_PUBLIC_KEY_LEN], FFIVerifierStatus> {
+    use std::io::Read;
+    use std::os::fd::AsRawFd;
+    use std::os::unix::process::CommandExt;
+
+    let (reader, writer) = rustix::pipe::pipe().map_err(|e| {
+        error!("pipe system call failed: {:?}", e);
+        FFIVerifierStatus_UNABLE_TO_RETRIEVE_PUBLIC_KEY
+    })?;
+
+    let mut reader = std::fs::File::from(reader);
+
+    let mut cmd = std::process::Command::new("/apex/com.android.compos/bin/compos_verify");
+    cmd.args([
+        "retrieve-public-key",
+        "--compos-type",
+        "dex2oat",
+        "--out-fd",
+        &writer.as_raw_fd().to_string(),
+    ]);
+
+    // We must clear CLOEXEC in the child (pre_exec) rather than the parent to avoid
+    // leaking the file descriptor to other processes spawned concurrently in other threads.
+    let closure = move || {
+        if let Ok(flags) = rustix::io::fcntl_getfd(&writer) {
+            let _ = rustix::io::fcntl_setfd(&writer, flags & !rustix::io::FdFlags::CLOEXEC);
+        }
+        Ok(())
+    };
+
+    // SAFETY: Spawning a child process with a pre-exec hook is unsafe due to post-fork constraints.
+    // The registered closure only performs async-signal-safe fcntl operations.
+    unsafe {
+        cmd.pre_exec(closure);
+    }
+
+    let mut child = match cmd.spawn() {
+        Ok(c) => c,
+        Err(e) => {
+            error!("Failed to spawn compos_verify: {:?}", e);
+            return Err(FFIVerifierStatus_UNABLE_TO_RETRIEVE_PUBLIC_KEY);
+        }
+    };
+
+    // Drop cmd so that the captured `writer` OwnedFd inside closure is dropped in the parent
+    // process, ensuring `reader.read_to_end()` receives EOF when the child process finishes and
+    // closes its fd.
+    std::mem::drop(cmd);
+
+    let mut key = Vec::new();
+    if let Err(e) = reader.read_to_end(&mut key) {
+        error!("Failed to read public key from pipe: {:?}", e);
+        let _ = child.kill();
+        return Err(FFIVerifierStatus_UNABLE_TO_RETRIEVE_PUBLIC_KEY);
+    }
+
+    let status = match child.wait() {
+        Ok(s) => s,
+        Err(e) => {
+            error!("Failed to wait for compos_verify child process: {:?}", e);
+            return Err(FFIVerifierStatus_UNABLE_TO_RETRIEVE_PUBLIC_KEY);
+        }
+    };
+
+    if !status.success() {
+        error!("compos_verify exited with failure status: {:?}", status);
+        return Err(FFIVerifierStatus_UNABLE_TO_RETRIEVE_PUBLIC_KEY);
+    }
+
+    if key.len() != ED25519_PUBLIC_KEY_LEN {
+        error!("Retrieved public key has unexpected length: {}", key.len());
+        return Err(FFIVerifierStatus_UNABLE_TO_RETRIEVE_PUBLIC_KEY);
+    }
+
+    let mut key_array = [0u8; ED25519_PUBLIC_KEY_LEN];
+    key_array.copy_from_slice(&key);
     Ok(key_array)
 }
 
@@ -489,7 +586,7 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_verify(
     context.error_message = None;
 
     // Verify that the key cache has been successfully validated on this boot.
-    match rustutils::android::system_properties::read("odsign.compos-app-public-key.done") {
+    match system_properties::read("odsign.compos-app-public-key.done") {
         Ok(Some(val)) if val == "true" => {
             // Success, proceed!
         }
@@ -606,6 +703,7 @@ pub unsafe extern "C" fn AVerifiedDex2Oat_Verifier_Expectation_verify(
     };
 
     if let Err(e) = public_key.verify(&msg_to_verify, &signature) {
+        let _ = std::fs::remove_file(&context.dex2oat_public_key_path);
         set_error_and_return!(
             context,
             FFIVerifierStatus_INVALID_MANIFEST_SIGNATURE,
@@ -735,9 +833,15 @@ mod tests {
         (key_pair, tmpfile)
     }
 
-    fn setup_test_context()
-    -> (*mut FFIExpectationContext, NamedTempFile, NamedTempFile, CString, ed25519::PrivateKey)
-    {
+    fn setup_test_context() -> (
+        *mut FFIExpectationContext,
+        NamedTempFile,
+        NamedTempFile,
+        CString,
+        ed25519::PrivateKey,
+        compos_wrappers_with_mocks::mock_system_properties::__read::Context,
+        compos_wrappers_with_mocks::mock_system_properties::__write::Context,
+    ) {
         // SAFETY: The function AVerifiedDex2Oat_Verifier_Expectation_create is a C function
         // that returns a pointer to a new ExpectationContext.
         let ctx = unsafe { AVerifiedDex2Oat_Verifier_Expectation_create() };
@@ -747,14 +851,33 @@ mod tests {
         let context = unsafe { &mut *(ctx as *mut ExpectationContext) };
         context.dex2oat_public_key_path = tmp_pubkey_file.path().to_str().unwrap().to_string();
 
-        // Set the system property required by the verifier.
-        rustutils::android::system_properties::write("odsign.compos-app-public-key.done", "true")
-            .unwrap();
+        let sys_props_read_ctx = compos_wrappers_with_mocks::mock_system_properties::read_context();
+        sys_props_read_ctx
+            .expect()
+            .returning(|prop| {
+                if prop == "odsign.compos-app-public-key.done" {
+                    Ok(Some("true".to_string()))
+                } else {
+                    Ok(None)
+                }
+            })
+            .times(..);
+        let sys_props_write_ctx =
+            compos_wrappers_with_mocks::mock_system_properties::write_context();
+        sys_props_write_ctx.expect().returning(|_, _| Ok(())).times(..);
 
         let tmp_manifest = NamedTempFile::new().unwrap();
         let manifest_path_cstr = CString::new(tmp_manifest.path().to_str().unwrap()).unwrap();
 
-        (ctx, tmp_pubkey_file, tmp_manifest, manifest_path_cstr, key_pair)
+        (
+            ctx,
+            tmp_pubkey_file,
+            tmp_manifest,
+            manifest_path_cstr,
+            key_pair,
+            sys_props_read_ctx,
+            sys_props_write_ctx,
+        )
     }
 
     fn create_dummy_manifest(
@@ -785,8 +908,15 @@ mod tests {
 
     #[test]
     fn test_create_destroy_expectation() {
-        let (ctx, _tmp_pubkey_file, _tmp_manifest, _manifest_path, _key_pair) =
-            setup_test_context();
+        let (
+            ctx,
+            _tmp_pubkey_file,
+            _tmp_manifest,
+            _manifest_path,
+            _key_pair,
+            _sys_read,
+            _sys_write,
+        ) = setup_test_context();
 
         // SAFETY: ctx is a valid pointer to an ExpectationContext.
         unsafe { AVerifiedDex2Oat_Verifier_Expectation_destroy(ctx) };
@@ -800,8 +930,15 @@ mod tests {
 
     #[test]
     fn test_add_exact_match_rule() {
-        let (ctx, _tmp_pubkey_file, _tmp_manifest, _manifest_path, _key_pair) =
-            setup_test_context();
+        let (
+            ctx,
+            _tmp_pubkey_file,
+            _tmp_manifest,
+            _manifest_path,
+            _key_pair,
+            _sys_read,
+            _sys_write,
+        ) = setup_test_context();
 
         // SAFETY: ctx is a valid pointer to an ExpectationContext.
         let context = unsafe { &mut *(ctx as *mut ExpectationContext) };
@@ -832,8 +969,15 @@ mod tests {
 
     #[test]
     fn test_add_exact_match_rule_with_fds() {
-        let (ctx, _tmp_pubkey_file, _tmp_manifest, _manifest_path, _key_pair) =
-            setup_test_context();
+        let (
+            ctx,
+            _tmp_pubkey_file,
+            _tmp_manifest,
+            _manifest_path,
+            _key_pair,
+            _sys_read,
+            _sys_write,
+        ) = setup_test_context();
 
         let dummy_digest = [0u8; 32];
         let _read_digest_ctx = {
@@ -877,8 +1021,15 @@ mod tests {
 
     #[test]
     fn test_add_disallowed_argument_rule() {
-        let (ctx, _tmp_pubkey_file, _tmp_manifest, _manifest_path, _key_pair) =
-            setup_test_context();
+        let (
+            ctx,
+            _tmp_pubkey_file,
+            _tmp_manifest,
+            _manifest_path,
+            _key_pair,
+            _sys_read,
+            _sys_write,
+        ) = setup_test_context();
 
         let arg = CString::new("--input-vdex-fd=-1").unwrap();
         // SAFETY: ctx is a valid pointer to an ExpectationContext, arg.as_ptr() is a valid pointer
@@ -900,8 +1051,15 @@ mod tests {
 
     #[test]
     fn test_add_ignored_argument_rule() {
-        let (ctx, _tmp_pubkey_file, _tmp_manifest, _manifest_path, _key_pair) =
-            setup_test_context();
+        let (
+            ctx,
+            _tmp_pubkey_file,
+            _tmp_manifest,
+            _manifest_path,
+            _key_pair,
+            _sys_read,
+            _sys_write,
+        ) = setup_test_context();
         let arg = CString::new("--ignore-me").unwrap();
         // SAFETY: ctx is a valid pointer to an ExpectationContext, arg.as_ptr() is a valid pointer
         // to a null-terminated C string.
@@ -922,8 +1080,15 @@ mod tests {
 
     #[test]
     fn test_combine_with_previous_match_rule() {
-        let (ctx, _tmp_pubkey_file, _tmp_manifest, _manifest_path, _key_pair) =
-            setup_test_context();
+        let (
+            ctx,
+            _tmp_pubkey_file,
+            _tmp_manifest,
+            _manifest_path,
+            _key_pair,
+            _sys_read,
+            _sys_write,
+        ) = setup_test_context();
 
         let arg1 = CString::new("--no_blah").unwrap();
         // SAFETY: ctx is a valid pointer to an ExpectationContext, arg1.as_ptr() is a valid pointer
@@ -957,8 +1122,15 @@ mod tests {
 
     #[test]
     fn test_verify_expectation_no_manifest() {
-        let (ctx, _tmp_pubkey_file, _tmp_manifest, _manifest_path, _key_pair) =
-            setup_test_context();
+        let (
+            ctx,
+            _tmp_pubkey_file,
+            _tmp_manifest,
+            _manifest_path,
+            _key_pair,
+            _sys_read,
+            _sys_write,
+        ) = setup_test_context();
 
         let manifest_path = CString::new("non_existent_manifest.bin").unwrap();
 
@@ -980,7 +1152,8 @@ mod tests {
 
     #[test]
     fn test_verify_expectation_unmatched_argument() {
-        let (ctx, _tmp_pubkey_file, _tmp_manifest, manifest_path, key_pair) = setup_test_context();
+        let (ctx, _tmp_pubkey_file, _tmp_manifest, manifest_path, key_pair, _sys_read, _sys_write) =
+            setup_test_context();
 
         let arg = CString::new("-Xexact").unwrap();
         // SAFETY: ctx is a valid pointer to an ExpectationContext, arg.as_ptr() is a valid pointer
@@ -1019,7 +1192,8 @@ mod tests {
 
     #[test]
     fn test_verify_expectation_exact_match_not_found() {
-        let (ctx, _tmp_pubkey_file, _tmp_manifest, manifest_path, key_pair) = setup_test_context();
+        let (ctx, _tmp_pubkey_file, _tmp_manifest, manifest_path, key_pair, _sys_read, _sys_write) =
+            setup_test_context();
 
         // Rule: Exact match for "-Xexact"
         let arg = CString::new("-Xexact").unwrap();
@@ -1054,7 +1228,8 @@ mod tests {
 
     #[test]
     fn test_verify_expectation_success() {
-        let (ctx, _tmp_pubkey_file, _tmp_manifest, manifest_path, key_pair) = setup_test_context();
+        let (ctx, _tmp_pubkey_file, _tmp_manifest, manifest_path, key_pair, _sys_read, _sys_write) =
+            setup_test_context();
 
         // Exact match without fds.
         let arg1 = CString::new("-Xexact1").unwrap();
@@ -1126,7 +1301,8 @@ mod tests {
 
     #[test]
     fn test_verify_empty_rules_fail_on_non_empty_manifest() {
-        let (ctx, _tmp_pubkey_file, _tmp_manifest, manifest_path, key_pair) = setup_test_context();
+        let (ctx, _tmp_pubkey_file, _tmp_manifest, manifest_path, key_pair, _sys_read, _sys_write) =
+            setup_test_context();
 
         let mut compiler_args = Vec::new();
         compiler_args.push({
@@ -1154,7 +1330,8 @@ mod tests {
 
     #[test]
     fn test_verify_invalid_signature() {
-        let (ctx, _tmp_pubkey_file, tmp_manifest, manifest_path, key_pair) = setup_test_context();
+        let (ctx, _tmp_pubkey_file, tmp_manifest, manifest_path, key_pair, _sys_read, _sys_write) =
+            setup_test_context();
 
         // Create a valid manifest first
         let mut compiler_arg = CompilerArgument::new();
@@ -1192,7 +1369,8 @@ mod tests {
 
     #[test]
     fn test_verify_rule_consumption() {
-        let (ctx, _tmp_pubkey_file, _tmp_manifest, manifest_path, key_pair) = setup_test_context();
+        let (ctx, _tmp_pubkey_file, _tmp_manifest, manifest_path, key_pair, _sys_read, _sys_write) =
+            setup_test_context();
 
         // Manifest has TWO "--foo" arguments
         let mut compiler_arg = CompilerArgument::new();
@@ -1222,7 +1400,8 @@ mod tests {
     #[test]
     fn test_combined_ignored_rule_sequence_match() {
         // 1. Verify Success: Sequence matches ["--ignore1", "--ignore2"]
-        let (ctx, _tmp_pubkey_file, _tmp_manifest, manifest_path, key_pair) = setup_test_context();
+        let (ctx, _tmp_pubkey_file, _tmp_manifest, manifest_path, key_pair, _sys_read, _sys_write) =
+            setup_test_context();
 
         let mut compiler_args_success = Vec::new();
         compiler_args_success.push({
@@ -1269,6 +1448,8 @@ mod tests {
             _tmp_manifest_fail,
             manifest_path_fail,
             key_pair_fail,
+            _sys_read_fail,
+            _sys_write_fail,
         ) = setup_test_context();
 
         let mut compiler_args_fail = Vec::new();
@@ -1343,7 +1524,8 @@ mod tests {
             arg
         });
 
-        let (ctx, _tmp_pubkey_file, _tmp_manifest, manifest_path, key_pair) = setup_test_context();
+        let (ctx, _tmp_pubkey_file, _tmp_manifest, manifest_path, key_pair, _sys_read, _sys_write) =
+            setup_test_context();
 
         create_dummy_manifest(manifest_path.to_str().unwrap(), &compiler_args_success, &key_pair);
 
@@ -1414,6 +1596,8 @@ mod tests {
             _tmp_manifest_fail,
             manifest_path_fail,
             key_pair_fail,
+            _sys_read_fail,
+            _sys_write_fail,
         ) = setup_test_context();
 
         create_dummy_manifest(
