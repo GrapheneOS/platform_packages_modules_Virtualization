@@ -17,13 +17,14 @@
 
 use anyhow::Result;
 use compos_bindgen::{
-    ACompOs_KeyCache_SignCallback, ACompOs_KeyCache_Status,
+    ACompOs_KeyCache_OdsignMetrics, ACompOs_KeyCache_SignCallback, ACompOs_KeyCache_Status,
     ACompOs_KeyCache_Status_ACOMPOS_KEY_CACHE_STATUS_FAILURE as KEY_CACHE_STATUS_FAILURE,
     ACompOs_KeyCache_Status_ACOMPOS_KEY_CACHE_STATUS_SIGNING_FAILURE as KEY_CACHE_STATUS_SIGNING_FAILURE,
     ACompOs_KeyCache_Status_ACOMPOS_KEY_CACHE_STATUS_SUCCESS as KEY_CACHE_STATUS_SUCCESS,
     ACompOs_KeyCache_Status_ACOMPOS_KEY_CACHE_STATUS_UNABLE_TO_RETRIEVE_PUBLIC_KEY as KEY_CACHE_STATUS_UNABLE_TO_RETRIEVE_PUBLIC_KEY,
     ACompOs_KeyCache_Status_ACOMPOS_KEY_CACHE_STATUS_UNABLE_TO_SET_SYSTEM_PROPERTY as KEY_CACHE_STATUS_UNABLE_TO_SET_SYSTEM_PROPERTY,
     ACompOs_KeyCache_Status_ACOMPOS_KEY_CACHE_STATUS_UNABLE_TO_VALIDATE_KEY_CACHE as KEY_CACHE_STATUS_UNABLE_TO_VALIDATE_KEY_CACHE,
+    ACompOs_KeyCache_Status_ACOMPOS_KEY_CACHE_STATUS_UNSET as KEY_CACHE_STATUS_UNSET,
     ACompOs_KeyCache_Type,
     ACompOs_KeyCache_Type_ACOMPOS_KEY_CACHE_TYPE_VERIFIED_DEX2OAT as KEY_CACHE_TYPE_VERIFIED_DEX2OAT,
     ACompOs_KeyCache_VerifyCallback,
@@ -239,34 +240,14 @@ fn find_vm_config_in_apk() -> Result<(String, String), ACompOs_KeyCache_Status> 
     Err(KEY_CACHE_STATUS_UNABLE_TO_VALIDATE_KEY_CACHE)
 }
 
-/// Validates a CompOS compilation key cache of the specified type.
-///
-/// Refer to the public C API header for the full documentation.
-///
-/// # Safety
-/// The caller must ensure that user_data is a valid context pointer for the verify_cb callback.
-#[no_mangle]
-pub unsafe extern "C" fn ACompOs_KeyCache_validate(
-    cache_type: ACompOs_KeyCache_Type,
+fn validate_key_cache_internal(
+    cache_path: &std::path::Path,
+    current_hash: &str,
     verify_cb: ACompOs_KeyCache_VerifyCallback,
     user_data: *mut c_void,
+    done_prop: &str,
 ) -> ACompOs_KeyCache_Status {
-    let config = match get_config(cache_type) {
-        Ok(c) => c,
-        Err(status) => return status,
-    };
-
-    let cache_path = root_rebase(config.cache_path);
-    if !cache_path.exists() {
-        return KEY_CACHE_STATUS_UNABLE_TO_VALIDATE_KEY_CACHE;
-    }
-
-    let current_hash = match calculate_environment_hash(cache_type) {
-        Ok(h) => h,
-        Err(status) => return status,
-    };
-
-    let data = match std::fs::read(&cache_path) {
+    let data = match std::fs::read(cache_path) {
         Ok(d) => d,
         Err(_) => return KEY_CACHE_STATUS_UNABLE_TO_VALIDATE_KEY_CACHE,
     };
@@ -306,40 +287,110 @@ pub unsafe extern "C" fn ACompOs_KeyCache_validate(
         return KEY_CACHE_STATUS_FAILURE;
     }
 
-    if system_properties::write(config.done_prop, "true").is_err() {
+    if system_properties::write(done_prop, "true").is_err() {
         return KEY_CACHE_STATUS_UNABLE_TO_SET_SYSTEM_PROPERTY;
     }
     KEY_CACHE_STATUS_SUCCESS
 }
 
-/// Regenerates a CompOS compilation key cache of the specified type.
+fn init_out_metrics(out_metrics: &mut ACompOs_KeyCache_OdsignMetrics) {
+    *out_metrics = ACompOs_KeyCache_OdsignMetrics {
+        hashing_time_ms: -1,
+        key_validation_time_ms: -1,
+        key_retrieval_time_ms: -1,
+        key_regeneration_time_ms: -1,
+        key_validation_status: KEY_CACHE_STATUS_UNSET,
+        key_regeneration_status: KEY_CACHE_STATUS_UNSET,
+    };
+}
+
+/// Validates a CompOS compilation key cache of the specified type.
 ///
 /// Refer to the public C API header for the full documentation.
 ///
 /// # Safety
-/// The caller must ensure that user_data is a valid context pointer for the sign_cb callback.
+/// - `user_data` must be a valid context pointer for the `verify_cb` callback.
+/// - `out_metrics` must be null or point to a valid, properly aligned, and writable
+///   `ACompOs_KeyCache_OdsignMetrics` struct.
 #[no_mangle]
-pub unsafe extern "C" fn ACompOs_KeyCache_regenerate(
+pub unsafe extern "C" fn ACompOs_KeyCache_validate(
     cache_type: ACompOs_KeyCache_Type,
-    sign_cb: ACompOs_KeyCache_SignCallback,
+    verify_cb: ACompOs_KeyCache_VerifyCallback,
     user_data: *mut c_void,
+    out_metrics: *mut ACompOs_KeyCache_OdsignMetrics,
 ) -> ACompOs_KeyCache_Status {
-    let _ = ACompOs_KeyCache_delete(cache_type);
+    // SAFETY: The caller guarantees out_metrics is valid or null.
+    let mut out_metrics = unsafe { out_metrics.as_mut() };
+    if let Some(metrics) = out_metrics.as_deref_mut() {
+        init_out_metrics(metrics);
+    }
 
     let config = match get_config(cache_type) {
         Ok(c) => c,
-        Err(status) => return status,
+        Err(status) => {
+            if let Some(metrics) = out_metrics {
+                metrics.key_validation_status = status;
+            }
+            return status;
+        }
     };
 
+    let cache_path = root_rebase(config.cache_path);
+    if !cache_path.exists() {
+        if let Some(metrics) = out_metrics {
+            metrics.key_validation_status = KEY_CACHE_STATUS_UNABLE_TO_VALIDATE_KEY_CACHE;
+        }
+        return KEY_CACHE_STATUS_UNABLE_TO_VALIDATE_KEY_CACHE;
+    }
+
+    let start_hashing = std::time::Instant::now();
     let current_hash = match calculate_environment_hash(cache_type) {
         Ok(h) => h,
-        Err(status) => return status,
+        Err(status) => {
+            if let Some(metrics) = out_metrics {
+                metrics.hashing_time_ms = start_hashing.elapsed().as_millis() as i64;
+                metrics.key_validation_status = status;
+            }
+            return status;
+        }
     };
+    let hashing_ms = start_hashing.elapsed().as_millis() as i64;
 
+    let start_validation = std::time::Instant::now();
+    let status = validate_key_cache_internal(
+        &cache_path,
+        &current_hash,
+        verify_cb,
+        user_data,
+        config.done_prop,
+    );
+    let validation_ms = start_validation.elapsed().as_millis() as i64;
+
+    if let Some(metrics) = out_metrics {
+        metrics.hashing_time_ms = hashing_ms;
+        metrics.key_validation_time_ms = validation_ms;
+        metrics.key_validation_status = status;
+    }
+
+    status
+}
+
+fn regenerate_key_cache_internal(
+    config: &KeyCacheConfig,
+    current_hash: String,
+    sign_cb: ACompOs_KeyCache_SignCallback,
+    user_data: *mut c_void,
+    retrieval_ms: &mut i64,
+) -> ACompOs_KeyCache_Status {
+    let start_pvm = std::time::Instant::now();
     let public_key = match retrieve_public_key_from_pvm(config) {
-        Ok(bytes) => bytes,
-        Err(status) => return status,
+        Ok(k) => k,
+        Err(err) => {
+            *retrieval_ms = start_pvm.elapsed().as_millis() as i64;
+            return err;
+        }
     };
+    *retrieval_ms = start_pvm.elapsed().as_millis() as i64;
 
     let mut key = CompOSKeyDetails::new();
     key.public_key = public_key;
@@ -355,9 +406,9 @@ pub unsafe extern "C" fn ACompOs_KeyCache_regenerate(
         let mut sig_len = sig.len();
         // SAFETY: The caller provided callback is a valid callback that takes in the respective
         // arguments.
-        let status =
+        let cb_status =
             unsafe { cb(user_data, blob.as_ptr(), blob.len(), sig.as_mut_ptr(), &mut sig_len) };
-        if status == KEY_CACHE_STATUS_SUCCESS {
+        if cb_status == KEY_CACHE_STATUS_SUCCESS {
             sig.truncate(sig_len);
             sig
         } else {
@@ -400,6 +451,69 @@ pub unsafe extern "C" fn ACompOs_KeyCache_regenerate(
     KEY_CACHE_STATUS_SUCCESS
 }
 
+/// Regenerates a CompOS compilation key cache of the specified type.
+///
+/// Refer to the public C API header for the full documentation.
+///
+/// # Safety
+/// - `user_data` must be a valid context pointer for the `sign_cb` callback.
+/// - `out_metrics` must be null or point to a valid, properly aligned, and writable
+///   `ACompOs_KeyCache_OdsignMetrics` struct.
+#[no_mangle]
+pub unsafe extern "C" fn ACompOs_KeyCache_regenerate(
+    cache_type: ACompOs_KeyCache_Type,
+    sign_cb: ACompOs_KeyCache_SignCallback,
+    user_data: *mut c_void,
+    out_metrics: *mut ACompOs_KeyCache_OdsignMetrics,
+) -> ACompOs_KeyCache_Status {
+    // SAFETY: The caller guarantees out_metrics is valid or null.
+    let mut out_metrics = unsafe { out_metrics.as_mut() };
+    if let Some(metrics) = out_metrics.as_deref_mut() {
+        init_out_metrics(metrics);
+    }
+
+    let _ = ACompOs_KeyCache_delete(cache_type);
+
+    let start_total = std::time::Instant::now();
+    let config = match get_config(cache_type) {
+        Ok(c) => c,
+        Err(status) => {
+            if let Some(metrics) = out_metrics {
+                metrics.key_regeneration_status = status;
+            }
+            return status;
+        }
+    };
+
+    let start_hashing = std::time::Instant::now();
+    let current_hash = match calculate_environment_hash(cache_type) {
+        Ok(h) => h,
+        Err(status) => {
+            if let Some(metrics) = out_metrics {
+                metrics.hashing_time_ms = start_hashing.elapsed().as_millis() as i64;
+                metrics.key_regeneration_time_ms = start_total.elapsed().as_millis() as i64;
+                metrics.key_regeneration_status = status;
+            }
+            return status;
+        }
+    };
+    let hashing_ms = start_hashing.elapsed().as_millis() as i64;
+
+    let mut retrieval_ms = -1;
+    let status =
+        regenerate_key_cache_internal(config, current_hash, sign_cb, user_data, &mut retrieval_ms);
+
+    let regeneration_ms = start_total.elapsed().as_millis() as i64;
+    if let Some(metrics) = out_metrics {
+        metrics.hashing_time_ms = hashing_ms;
+        metrics.key_retrieval_time_ms = retrieval_ms;
+        metrics.key_regeneration_time_ms = regeneration_ms;
+        metrics.key_regeneration_status = status;
+    }
+
+    status
+}
+
 #[cfg(test)]
 fn retrieve_public_key_from_pvm(
     _config: &KeyCacheConfig,
@@ -424,16 +538,6 @@ fn retrieve_public_key_from_pvm(
         std::fs::create_dir_all(parent).map_err(|_| KEY_CACHE_STATUS_FAILURE)?;
     }
 
-    let mut tmp_key_file = std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .open(&tmp_key_path)
-        .map_err(|_| KEY_CACHE_STATUS_FAILURE)?;
-
-    use std::os::fd::AsRawFd;
-    use std::os::unix::process::CommandExt;
     let mut cmd = std::process::Command::new(COMPOS_VERIFY_PATH);
     cmd.args([
         "--instance",
@@ -441,21 +545,9 @@ fn retrieve_public_key_from_pvm(
         "retrieve-public-key",
         "--compos-type",
         config.compos_verify_type,
-        "--out-fd",
-        &tmp_key_file.as_raw_fd().to_string(),
+        "--out-file-name",
+        tmp_key_path.to_str().ok_or(KEY_CACHE_STATUS_FAILURE)?,
     ]);
-    let cloned_file = tmp_key_file.try_clone().map_err(|_| KEY_CACHE_STATUS_FAILURE)?;
-    let closure = move || {
-        if let Ok(flags) = rustix::io::fcntl_getfd(&cloned_file) {
-            let _ = rustix::io::fcntl_setfd(&cloned_file, flags & !rustix::io::FdFlags::CLOEXEC);
-        }
-        Ok(())
-    };
-    // SAFETY: Spawning a child process with a pre-exec hook is unsafe due to post-fork constraints.
-    // The registered closure only performs async-signal-safe fcntl operations.
-    unsafe {
-        cmd.pre_exec(closure);
-    }
 
     let status = cmd.status().map_err(|_| KEY_CACHE_STATUS_UNABLE_TO_START_VM)?;
 
@@ -464,14 +556,10 @@ fn retrieve_public_key_from_pvm(
         return Err(KEY_CACHE_STATUS_UNABLE_TO_START_VM);
     }
 
-    // Seek back to start of file to read the key.
-    use std::io::Seek;
-    tmp_key_file.rewind().map_err(|_| KEY_CACHE_STATUS_FAILURE)?;
-    let mut key_content = Vec::new();
-    if tmp_key_file.read_to_end(&mut key_content).is_err() {
+    let key_content = std::fs::read(&tmp_key_path).map_err(|_| {
         let _ = std::fs::remove_file(&tmp_key_path);
-        return Err(KEY_CACHE_STATUS_UNABLE_TO_RETRIEVE_PUBLIC_KEY);
-    }
+        KEY_CACHE_STATUS_UNABLE_TO_RETRIEVE_PUBLIC_KEY
+    })?;
     let _ = std::fs::remove_file(&tmp_key_path);
 
     if key_content.is_empty() {
@@ -589,9 +677,14 @@ mod tests {
             KEY_CACHE_STATUS_SUCCESS
         }
 
-        // SAFETY: Callback and user_data are valid.
+        // SAFETY: Callback is valid, user_data is null, and out_metrics is null.
         let status = unsafe {
-            ACompOs_KeyCache_regenerate(cache_type, Some(mock_sign), std::ptr::null_mut())
+            ACompOs_KeyCache_regenerate(
+                cache_type,
+                Some(mock_sign),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
         };
         assert_eq!(status, KEY_CACHE_STATUS_SUCCESS);
 
@@ -608,9 +701,14 @@ mod tests {
             if signature == [1u8; 64] { KEY_CACHE_STATUS_SUCCESS } else { KEY_CACHE_STATUS_FAILURE }
         }
 
-        // SAFETY: Callback is valid and user_data is null.
+        // SAFETY: Callback is valid, user_data is null, and out_metrics is null.
         let status = unsafe {
-            ACompOs_KeyCache_validate(cache_type, Some(mock_verify), std::ptr::null_mut())
+            ACompOs_KeyCache_validate(
+                cache_type,
+                Some(mock_verify),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
         };
         assert_eq!(status, KEY_CACHE_STATUS_SUCCESS);
 
