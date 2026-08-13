@@ -191,6 +191,9 @@ android_test {
         // Resources reachable from AndroidManifest.xml are also shrunk for tests.
         // Just disable resource optimization.
         shrink_resources: false,
+
+        // Append test specific proguard rules.
+        proguard_flags_files: ["proguard-test.flags"],
     },
     use_embedded_native_libs: true,
     platform_apis: true,
