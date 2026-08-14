@@ -114,3 +114,17 @@ genrule {
     ],
     cmd: "$(location gen_instance_id_for_vm_with_trusted_hal) -i $(in) -o $(out)",
 }
+
+prebuilt_etc {
+    name: "desktop_trusty_security_vm_instance_id",
+    src: ":desktop_security_vm_instance_id",
+    system_ext_specific: true,
+    relative_install_path: "vm/trusty_vm",
+    filename: "desktop_trusty_security_vm_instance_id",
+}
+
+genrule {
+    name: "desktop_security_vm_instance_id",
+    out: ["desktop_security_vm_instance_id"],
+    cmd: "dd if=/dev/zero of=$(out) bs=1 count=64 status=none",
+}
