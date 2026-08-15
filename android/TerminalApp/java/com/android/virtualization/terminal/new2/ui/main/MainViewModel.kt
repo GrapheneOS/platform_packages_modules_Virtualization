@@ -15,7 +15,6 @@
  */
 package com.android.virtualization.terminal.new2.ui.main
 
-import android.Manifest
 import android.app.Application
 import android.content.Context
 import android.content.Intent
@@ -39,8 +38,8 @@ import com.android.virtualization.terminal.new2.core.ThemeRepository
 import com.android.virtualization.terminal.new2.core.VmController
 import com.android.virtualization.terminal.new2.core.VmState
 import com.android.virtualization.terminal.new2.core.VmUriHandler
+import com.android.virtualization.terminal.new2.ui.MANDATORY_PERMISSIONS
 import com.android.virtualization.terminal.new2.ui.MainActivity
-import com.android.virtualization.terminal.new2.ui.PERMISSIONS
 import com.android.virtualization.terminal.new2.ui.SettingsDestination
 import com.android.virtualization.terminal.new2.ui.TerminalIntentActivity
 import java.util.UUID
@@ -289,10 +288,9 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
 
     fun refreshPermissionState() {
         val context = getApplication<Application>()
-        // TODO(b/492409159): Remove this check if local network is no longer mandatory
-        _hasMandatoryPermissions.value =
-            context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) ==
-                PackageManager.PERMISSION_GRANTED
+        _hasMandatoryPermissions.value = MANDATORY_PERMISSIONS.all {
+            context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
+        }
     }
 
     fun handleIntent(intent: Intent) {
@@ -669,12 +667,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
         viewModelScope.launch { VmController.start(customConfigPath) }
     }
 
-    fun onPermissionGranted() {
-        refreshPermissionState()
-        _permissionRequired.value = false
-    }
-
-    fun onPermissionDenied() {
+    fun onPermissionResult() {
         refreshPermissionState()
         _permissionRequired.value = false
     }
@@ -685,7 +678,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
 
     fun checkAndRequestPermissions() {
         val context = getApplication<Application>()
-        _permissionRequired.value = PERMISSIONS.any {
+        _permissionRequired.value = MANDATORY_PERMISSIONS.any {
             context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
         }
         refreshPermissionState()
@@ -904,8 +897,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
 
                                 // Once installed, start observing UI state and trigger VM startup
                                 // whenever it returns to a Ready state, ensuring intent processing
-                                // is complete
-                                // and no security warning is pending.
+                                // is complete and no security warning is pending.
                                 combine(uiState, isIntentProcessed, isRebootLoopDetected) {
                                         state,
                                         processed,

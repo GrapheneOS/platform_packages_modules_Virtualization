@@ -15,7 +15,10 @@
  */
 package com.android.virtualization.terminal.new2.ui
 
+import android.app.Activity
+import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -31,6 +34,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -43,9 +47,27 @@ import com.android.virtualization.terminal.new2.ui.main.MainViewModel
 @Composable
 fun PermissionScreen(viewModel: MainViewModel) {
     val context = LocalContext.current
-    val settingsLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            viewModel.onPermissionGranted()
+    val activity =
+        remember(context) {
+            var currentContext = context
+            while (currentContext is ContextWrapper) {
+                if (currentContext is Activity) break
+                currentContext = currentContext.baseContext
+            }
+            currentContext as? Activity
+        }
+
+    val openAppSettings = {
+        val intent =
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", context.packageName, null)
+            }
+        context.startActivity(intent)
+    }
+
+    val permissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            viewModel.onPermissionResult()
         }
 
     Box(
@@ -55,14 +77,14 @@ fun PermissionScreen(viewModel: MainViewModel) {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = stringResource(R.string.permission_screen_title_required_nearby_devices),
+                text = stringResource(R.string.permission_screen_title_required),
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = stringResource(R.string.permission_screen_message_required_nearby_devices),
+                text = stringResource(R.string.permission_screen_message_required),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -70,14 +92,22 @@ fun PermissionScreen(viewModel: MainViewModel) {
             Spacer(modifier = Modifier.height(32.dp))
             Button(
                 onClick = {
-                    val intent =
-                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                            data = Uri.fromParts("package", context.packageName, null)
-                        }
-                    settingsLauncher.launch(intent)
+                    val missingMandatory = MANDATORY_PERMISSIONS.filter { perm ->
+                        context.checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED
+                    }
+                    val permanentlyDenied =
+                        missingMandatory.isNotEmpty() &&
+                            missingMandatory.all { perm ->
+                                activity?.shouldShowRequestPermissionRationale(perm) == false
+                            }
+                    if (!permanentlyDenied) {
+                        permissionLauncher.launch(MANDATORY_PERMISSIONS)
+                    } else {
+                        openAppSettings()
+                    }
                 }
             ) {
-                Text(text = stringResource(R.string.action_settings))
+                Text(text = stringResource(R.string.permission_screen_btn_grant))
             }
         }
     }
