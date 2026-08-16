@@ -73,10 +73,14 @@ TEST_F(KeyCacheApiTest, Lifecycle) {
         return ACOMPOS_KEY_CACHE_STATUS_SUCCESS;
     };
 
+    ACompOs_KeyCache_OdsignMetrics regen_metrics{};
     auto status = ACompOs_KeyCache_regenerate(ACOMPOS_KEY_CACHE_TYPE_VERIFIED_DEX2OAT, sign_cb,
-                                              &dummy_data_);
+                                              &dummy_data_, &regen_metrics);
 
     ASSERT_EQ(status, ACOMPOS_KEY_CACHE_STATUS_SUCCESS);
+    EXPECT_GE(regen_metrics.hashing_time_ms, 0);
+    EXPECT_GE(regen_metrics.key_regeneration_time_ms, 0);
+    EXPECT_EQ(regen_metrics.key_regeneration_status, ACOMPOS_KEY_CACHE_STATUS_SUCCESS);
 
     // 2. Validate
     auto verify_cb = [](void* user_data, const uint8_t* data [[maybe_unused]],
@@ -90,9 +94,13 @@ TEST_F(KeyCacheApiTest, Lifecycle) {
         return ACOMPOS_KEY_CACHE_STATUS_UNABLE_TO_VALIDATE_KEY_CACHE;
     };
 
+    ACompOs_KeyCache_OdsignMetrics val_metrics{};
     ASSERT_EQ(ACompOs_KeyCache_validate(ACOMPOS_KEY_CACHE_TYPE_VERIFIED_DEX2OAT, verify_cb,
-                                        &dummy_data_),
+                                        &dummy_data_, &val_metrics),
               ACOMPOS_KEY_CACHE_STATUS_SUCCESS);
+    EXPECT_GE(val_metrics.hashing_time_ms, 0);
+    EXPECT_GE(val_metrics.key_validation_time_ms, 0);
+    EXPECT_EQ(val_metrics.key_validation_status, ACOMPOS_KEY_CACHE_STATUS_SUCCESS);
 
     // 3. Delete
     ASSERT_EQ(ACompOs_KeyCache_delete(ACOMPOS_KEY_CACHE_TYPE_VERIFIED_DEX2OAT),
@@ -100,7 +108,7 @@ TEST_F(KeyCacheApiTest, Lifecycle) {
 
     // 4. Validate fails after delete
     ASSERT_NE(ACompOs_KeyCache_validate(ACOMPOS_KEY_CACHE_TYPE_VERIFIED_DEX2OAT, verify_cb,
-                                        &dummy_data_),
+                                        &dummy_data_, nullptr),
               ACOMPOS_KEY_CACHE_STATUS_SUCCESS);
 }
 
@@ -116,7 +124,7 @@ TEST_F(KeyCacheApiTest, VerifyCallbackFailure) {
         return ACOMPOS_KEY_CACHE_STATUS_SUCCESS;
     };
     auto status = ACompOs_KeyCache_regenerate(ACOMPOS_KEY_CACHE_TYPE_VERIFIED_DEX2OAT, sign_cb,
-                                              &dummy_data_);
+                                              &dummy_data_, nullptr);
     ASSERT_EQ(status, ACOMPOS_KEY_CACHE_STATUS_SUCCESS);
 
     // Now validate with a callback that always fails.
@@ -127,7 +135,7 @@ TEST_F(KeyCacheApiTest, VerifyCallbackFailure) {
     };
 
     ASSERT_EQ(ACompOs_KeyCache_validate(ACOMPOS_KEY_CACHE_TYPE_VERIFIED_DEX2OAT, verify_cb_fail,
-                                        &dummy_data_),
+                                        &dummy_data_, nullptr),
               ACOMPOS_KEY_CACHE_STATUS_UNABLE_TO_VALIDATE_KEY_CACHE);
 }
 
@@ -140,7 +148,7 @@ TEST_F(KeyCacheApiTest, SignCallbackFailure) {
     };
 
     auto status = ACompOs_KeyCache_regenerate(ACOMPOS_KEY_CACHE_TYPE_VERIFIED_DEX2OAT, sign_cb_fail,
-                                              &dummy_data_);
+                                              &dummy_data_, nullptr);
     ASSERT_EQ(status, ACOMPOS_KEY_CACHE_STATUS_SIGNING_FAILURE);
 }
 
@@ -158,7 +166,7 @@ TEST_F(KeyCacheApiTest, EnvironmentHashMismatch) {
     };
 
     auto status = ACompOs_KeyCache_regenerate(ACOMPOS_KEY_CACHE_TYPE_VERIFIED_DEX2OAT, sign_cb,
-                                              &dummy_data_);
+                                              &dummy_data_, nullptr);
     ASSERT_EQ(status, ACOMPOS_KEY_CACHE_STATUS_SUCCESS);
 
     // Read the cache file and modify the environment hash.
@@ -197,7 +205,7 @@ TEST_F(KeyCacheApiTest, EnvironmentHashMismatch) {
 
     // Expect INVALID_CACHE_SIGNATURE because the hash mismatch invalidates the cache.
     ASSERT_EQ(ACompOs_KeyCache_validate(ACOMPOS_KEY_CACHE_TYPE_VERIFIED_DEX2OAT, verify_cb,
-                                        &dummy_data_),
+                                        &dummy_data_, nullptr),
               ACOMPOS_KEY_CACHE_STATUS_UNABLE_TO_VALIDATE_KEY_CACHE);
 }
 
