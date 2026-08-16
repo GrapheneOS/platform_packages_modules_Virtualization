@@ -21,8 +21,10 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import android.os.Bundle
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
@@ -59,23 +61,75 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.lifecycleScope
+import com.android.system.virtualmachine.flags.Flags
 import com.android.virtualization.terminal.LinuxVmManager
 import com.android.virtualization.terminal.R
 import com.android.virtualization.terminal.new2.core.CommandValidator
 import com.android.virtualization.terminal.new2.core.InstallState
 import com.android.virtualization.terminal.new2.core.Installer
+import com.android.virtualization.terminal.new2.core.SafUriResolver
+import com.android.virtualization.terminal.new2.core.ShareDirectoryIntentHelper
 import com.android.virtualization.terminal.new2.core.TerminalSessionRepository
+import com.android.virtualization.terminal.new2.core.VmController
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class TerminalIntentActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        when {
+            Flags.selectiveHostFileSharing() && intent.action == ACTION_SHARE_DIRECTORY -> {
+                handleActionShareDirectory()
+            }
+            intent.action == Intent.ACTION_VIEW -> handleActionViewCommand()
+            else -> {
+                finish()
+            }
+        }
+    }
+
+    private fun handleActionShareDirectory() {
+        val callingPkg = callingPackage
+        if (callingPkg == null) {
+            Log.w(
+                TAG,
+                "Share directory intent rejected: caller must be an activity started for" +
+                    " result",
+            )
+            setResult(RESULT_CANCELED)
+            finish()
+            return
+        }
+        val shareUri = extractShareUri(intent)
+        if (shareUri == null) {
+            setResult(RESULT_CANCELED)
+            finish()
+            return
+        }
+        val path = SafUriResolver.resolveUriToPathWithFallback(this, shareUri)
+        val rawDisplayPath = SafUriResolver.getDisplayPath(this, path)
+        val displayPath = ShareDirectoryIntentHelper.sanitizeDisplayPath(rawDisplayPath)
+        setContent {
+            MaterialTheme {
+                ShareFolderIntentDialog(
+                    displayPath = displayPath,
+                    sourceApp = callingPkg,
+                    onConfirm = { handleShareDirectoryConfirmed(shareUri, displayPath) },
+                    onDismiss = {
+                        setResult(RESULT_CANCELED)
+                        finish()
+                    },
+                )
+            }
+        }
+    }
+
+    private fun handleActionViewCommand() {
         val intentData = intent.data
-        if (
-            intentData == null ||
-                intent.action != Intent.ACTION_VIEW ||
-                intentData.host != LinuxVmManager.HOST_START
-        ) {
+        if (intentData == null || intentData.host != LinuxVmManager.HOST_START) {
             finish()
             return
         }
@@ -119,6 +173,66 @@ class TerminalIntentActivity : ComponentActivity() {
         }
     }
 
+    private fun extractShareUri(intent: Intent): Uri? {
+        if (
+            !ShareDirectoryIntentHelper.isValidShareDirectoryIntent(
+                intent.action,
+                intent.data?.scheme,
+            )
+        ) {
+            return null
+        }
+        return intent.data
+    }
+
+    private fun handleShareDirectoryConfirmed(uri: Uri, displayPath: String) {
+        val takeFlags: Int =
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        try {
+            contentResolver.takePersistableUriPermission(uri, takeFlags)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to take persistable URI permission for $uri", e)
+            Toast.makeText(
+                    this,
+                    getString(R.string.failed_to_share_folder_permission),
+                    Toast.LENGTH_SHORT,
+                )
+                .show()
+            setResult(RESULT_CANCELED)
+            finish()
+            return
+        }
+
+        lifecycleScope.launch(Dispatchers.IO) {
+            val result = VmController.shareDirectory(uri)
+            withContext(Dispatchers.Main) {
+                if (result.isSuccess) {
+                    Toast.makeText(
+                            this@TerminalIntentActivity,
+                            getString(R.string.share_folder_intent_success_toast, displayPath),
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                    setResult(RESULT_OK)
+                } else {
+                    Log.w(
+                        TAG,
+                        "Failed to share directory $uri ($displayPath)",
+                        result.exceptionOrNull(),
+                    )
+                    Toast.makeText(
+                            this@TerminalIntentActivity,
+                            getString(R.string.failed_to_share_folder_permission_error),
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                    setResult(RESULT_CANCELED)
+                }
+                finish()
+            }
+        }
+    }
+
     private fun launchMainActivity(cmd: String, referrerApp: String?) {
         Log.d(TAG, "launchMainActivity: cmd=$cmd")
         // Generate a one-time security token to verify this intent was approved by the user.
@@ -142,6 +256,7 @@ class TerminalIntentActivity : ComponentActivity() {
 
     companion object {
         private const val TAG = "TerminalIntentActivity"
+        const val ACTION_SHARE_DIRECTORY = ShareDirectoryIntentHelper.ACTION_SHARE_DIRECTORY
         const val EXTRA_APPROVED_COMMAND =
             "com.android.virtualization.terminal.EXTRA_APPROVED_COMMAND"
         const val EXTRA_COMMAND_TOKEN = "com.android.virtualization.terminal.EXTRA_COMMAND_TOKEN"
@@ -338,6 +453,70 @@ private fun TerminalBlockedDialog(
         },
         confirmButton = {
             Button(onClick = onDismiss) { Text(stringResource(android.R.string.ok)) }
+        },
+    )
+}
+
+@Composable
+private fun ShareFolderIntentDialog(
+    displayPath: String,
+    sourceApp: String?,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.share_folder_intent_dialog_title)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.share_folder_intent_dialog_message))
+
+                val (appName, appIcon) = rememberAppInfo(sourceApp, false)
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    stringResource(R.string.security_warning_requesting_app),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (appIcon != null) {
+                        AndroidView(
+                            factory = { ctx ->
+                                android.widget.ImageView(ctx).apply { setImageDrawable(appIcon) }
+                            },
+                            modifier = Modifier.size(24.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                    Text(appName, style = MaterialTheme.typography.bodyMedium)
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    stringResource(R.string.share_folder_intent_path_header),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = displayPath,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onConfirm) {
+                Text(stringResource(R.string.share_folder_intent_btn_allow))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
         },
     )
 }

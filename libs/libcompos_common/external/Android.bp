@@ -157,7 +157,6 @@ cc_library_static {
 rust_test {
     name: "libcom_android_compos_ffi_c_test",
     auto_gen_config: true,
-    require_root: true,
     defaults: ["libcomposd_c_common_defaults"],
     rustlibs: [
         "libmockall",
