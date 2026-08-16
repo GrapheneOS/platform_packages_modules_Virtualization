@@ -114,6 +114,11 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="android-terminal" android:host="start" />
             </intent-filter>
+            <intent-filter android:label="@string/settings_shared_folders_title">
+                <action android:name="com.android.virtualization.terminal.action.SHARE_DIRECTORY" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+            </intent-filter>
         </activity>
         <property
             android:name="android.window.PROPERTY_ACTIVITY_EMBEDDING_SPLITS_ENABLED"

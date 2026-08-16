@@ -653,4 +653,20 @@
     <string name="security_blocked_title">Command Blocked</string>
     <!-- Message of the security warning dialog when a command is blocked due to safety concerns. [CHAR LIMIT=none] -->
     <string name="security_blocked_message">Command <xliff:g id="command" example="rm -rf /">%1$s</xliff:g> has been blocked from execution in the terminal guest, safe execution could not be determined</string>
+
+    <!-- ================================================================= -->
+    <!-- Intent Shared Folder                                             -->
+    <!-- ================================================================= -->
+    <!-- Title of the dialog asking user to confirm sharing a folder via intent. [CHAR LIMIT=none] -->
+    <string name="share_folder_intent_dialog_title">Share Folder Request</string>
+    <!-- Message of the dialog asking user to confirm sharing a folder via intent. [CHAR LIMIT=none] -->
+    <string name="share_folder_intent_dialog_message">The application below is requesting to share a folder with the Terminal Linux VM. Files in this folder will be accessible within /mnt/shared inside the VM.</string>
+    <!-- Label for the folder path to be shared in the dialog [CHAR LIMIT=none] -->
+    <string name="share_folder_intent_path_header">Folder Path</string>
+    <!-- Button text to allow folder sharing. [CHAR LIMIT=20] -->
+    <string name="share_folder_intent_btn_allow">Allow &amp; Share</string>
+    <!-- Toast message shown when folder is successfully shared via intent [CHAR LIMIT=none] -->
+    <string name="share_folder_intent_success_toast">Shared folder <xliff:g id="path" example="/storage/emulated/0/Download">%1$s</xliff:g> with Terminal</string>
+    <!-- Error message shown when failing to take persistable URI permission for shared folder [CHAR LIMIT=none] -->
+    <string name="failed_to_share_folder_permission">Failed to obtain permission to access the selected folder.</string>
 </resources>
