@@ -101,6 +101,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         MutableStateFlow(sharedPref.getBoolean(KEY_USERSPACE_NETWORK, false))
     val userspaceNetworkEnabled: StateFlow<Boolean> = _userspaceNetworkEnabled.asStateFlow()
 
+    private val _usbPassthroughEnabled =
+        MutableStateFlow(sharedPref.getBoolean(KEY_USB_PASSTHROUGH, false))
+    val usbPassthroughEnabled: StateFlow<Boolean> = _usbPassthroughEnabled.asStateFlow()
+
     private val _graphicsAccelerationType = MutableStateFlow(VmController.graphicsAccelerationType)
     val graphicsAccelerationType: StateFlow<GraphicsManager.AccelerationType> =
         _graphicsAccelerationType.asStateFlow()
@@ -146,6 +150,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             }
             KEY_USERSPACE_NETWORK -> {
                 _userspaceNetworkEnabled.value = sharedPref.getBoolean(KEY_USERSPACE_NETWORK, false)
+            }
+            KEY_USB_PASSTHROUGH -> {
+                _usbPassthroughEnabled.value = sharedPref.getBoolean(KEY_USB_PASSTHROUGH, false)
             }
             KEY_FONT_FAMILY -> {
                 _fontFamily.value = sharedPref.getString(KEY_FONT_FAMILY, DEFAULT_FONT_FAMILY)!!
@@ -261,6 +268,13 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             sharedPref.edit().putBoolean(KEY_USERSPACE_NETWORK, enabled).apply()
             _userspaceNetworkEnabled.value = enabled
             _showRebootDialog.value = true
+        }
+    }
+
+    fun setUsbPassthroughEnabled(enabled: Boolean) {
+        if (enabled != _usbPassthroughEnabled.value) {
+            sharedPref.edit().putBoolean(KEY_USB_PASSTHROUGH, enabled).apply()
+            _usbPassthroughEnabled.value = enabled
         }
     }
 
@@ -486,6 +500,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         internal const val KEY_URL_FORWARDER_PROMPTED = VmUriHandler.KEY_URL_FORWARDER_PROMPTED
         internal const val KEY_WAYLAND_BRIDGE = "wayland_bridge"
         internal const val KEY_USERSPACE_NETWORK = "userspace_network"
+        internal const val KEY_USB_PASSTHROUGH = "usb_passthrough"
         internal const val KEY_FONT_FAMILY = "font_family"
         // Ensure that guest is bootable, 1G should be reasonable
         const val MIN_MEMORY_MIB = 1024

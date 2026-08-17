@@ -21,6 +21,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.net.nsd.NsdManager
@@ -53,6 +54,7 @@ import com.android.virtualization.terminal.SftpClient
 import com.android.virtualization.terminal.new2.ui.main.SettingsViewModel
 import com.android.virtualization.terminal.new2.util.LoggingMutableStateFlow
 import java.io.IOException
+import java.util.Collections
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -161,11 +163,22 @@ object VmController {
         private set
 
     private lateinit var usbDenylist: UsbDenylist
+    private val attachedUsbDevices = Collections.synchronizedSet(mutableSetOf<UsbDevice>())
 
     // Active reference to the network discovery countdown coroutine.
     // Explicitly cancelled on clean VM teardown or successful boot to prevent trailing timeout
     // errors.
     private var discoveryTimeoutJob: Job? = null
+    private var usbPreferenceJob: Job? = null
+
+    private val sharedPreferenceChangeListener =
+        SharedPreferences.OnSharedPreferenceChangeListener { sharedPreferences, key ->
+            if (key == SettingsViewModel.KEY_USB_PASSTHROUGH) {
+                val enabled =
+                    sharedPreferences.getBoolean(SettingsViewModel.KEY_USB_PASSTHROUGH, false)
+                onUsbPassthroughPreferenceChanged(enabled)
+            }
+        }
 
     fun initialize(context: Context) {
         this.context = context.applicationContext
@@ -364,7 +377,8 @@ object VmController {
                         sharedPref.getBoolean(SettingsViewModel.KEY_WAYLAND_BRIDGE, false)
                 }
 
-                val customImageConfigBuilder = json.toCustomImageConfigBuilder(context, waylandBridgeEnabled)
+                val customImageConfigBuilder =
+                    json.toCustomImageConfigBuilder(context, waylandBridgeEnabled)
 
                 _guestAgentController.value?.stop()
                 _guestAgentController.value =
@@ -497,11 +511,14 @@ object VmController {
                 vm.setCallback(vmExecutor, callback)
                 vm.run()
                 Log.i(TAG, "VM is running (CID: ${vm.cid})")
-                if (Flags.terminalUsbSupport()) {
-                    repositoryScope.launch(Dispatchers.IO) {
-                        attachAllUsbDevices(vm)
-                        registerUsbHotplugReceiver(vm)
-                    }
+                registerUsbPreferenceListener()
+                if (isUsbPassthroughEnabled()) {
+                    usbPreferenceJob?.cancel()
+                    usbPreferenceJob =
+                        repositoryScope.launch(Dispatchers.IO) {
+                            registerUsbHotplugReceiver(vm)
+                            attachAllUsbDevices(vm)
+                        }
                 }
 
                 if (canUseTtydOverVsock()) {
@@ -691,8 +708,11 @@ object VmController {
 
     private fun cleanup(targetState: VmState) {
         discoveryTimeoutJob?.cancel()
+        usbPreferenceJob?.cancel()
         _guestAgentController.value?.stop()
+        unregisterUsbPreferenceListener()
         unregisterUsbHotplugReceiver()
+        attachedUsbDevices.clear()
         virtualMachine = null
         _vmState.value = targetState
     }
@@ -783,8 +803,29 @@ object VmController {
 
     private const val ACTION_USB_PERMISSION = "com.android.virtualization.terminal.USB_PERMISSION"
 
-    private fun attachAllUsbDevices(vm: VirtualMachine) {
+    private fun registerUsbPreferenceListener() {
         if (!Flags.terminalUsbSupport()) return
+        val sharedPref =
+            context.getSharedPreferences(SettingsViewModel.PREFS_NAME, Context.MODE_PRIVATE)
+        sharedPref.registerOnSharedPreferenceChangeListener(sharedPreferenceChangeListener)
+    }
+
+    private fun unregisterUsbPreferenceListener() {
+        if (!Flags.terminalUsbSupport()) return
+        val sharedPref =
+            context.getSharedPreferences(SettingsViewModel.PREFS_NAME, Context.MODE_PRIVATE)
+        sharedPref.unregisterOnSharedPreferenceChangeListener(sharedPreferenceChangeListener)
+    }
+
+    private fun isUsbPassthroughEnabled(): Boolean {
+        if (!Flags.terminalUsbSupport()) return false
+        val sharedPref =
+            context.getSharedPreferences(SettingsViewModel.PREFS_NAME, Context.MODE_PRIVATE)
+        return sharedPref.getBoolean(SettingsViewModel.KEY_USB_PASSTHROUGH, false)
+    }
+
+    private fun attachAllUsbDevices(vm: VirtualMachine) {
+        if (!isUsbPassthroughEnabled()) return
         val usbManager = context.getSystemService(Context.USB_SERVICE) as? UsbManager ?: return
         val deviceList = usbManager.deviceList
         Log.i(TAG, "Scanning for USB devices... Found ${deviceList.size} devices")
@@ -829,7 +870,9 @@ object VmController {
                                     dev?.let {
                                         virtualMachine?.let { vm ->
                                             repositoryScope.launch(Dispatchers.IO) {
-                                                openAndAttachDevice(vm, usbManager, it)
+                                                if (isUsbPassthroughEnabled()) {
+                                                    openAndAttachDevice(vm, usbManager, it)
+                                                }
                                             }
                                         }
                                     }
@@ -850,6 +893,13 @@ object VmController {
     }
 
     private fun openAndAttachDevice(vm: VirtualMachine, usbManager: UsbManager, device: UsbDevice) {
+        if (!isUsbPassthroughEnabled()) return
+        synchronized(attachedUsbDevices) {
+            if (attachedUsbDevices.contains(device)) {
+                Log.i(TAG, "USB device already attached: ${device.deviceName}")
+                return
+            }
+        }
         try {
             val connection = usbManager.openDevice(device)
             if (connection != null) {
@@ -859,6 +909,7 @@ object VmController {
                         "Attaching USB device: ${device.deviceName} (VID=${device.vendorId}, PID=${device.productId})",
                     )
                     vm.attachUsbDevice(connection)
+                    attachedUsbDevices.add(device)
                 } finally {
                     connection.close()
                 }
@@ -874,13 +925,14 @@ object VmController {
         }
     }
 
+    private val usbReceiverLock = Any()
     private var usbHotplugReceiver: BroadcastReceiver? = null
 
     private fun registerUsbHotplugReceiver(vm: VirtualMachine) {
-        if (!Flags.terminalUsbSupport()) return
-        repositoryScope.launch(Dispatchers.Main) {
-            val usbManager =
-                context.getSystemService(Context.USB_SERVICE) as? UsbManager ?: return@launch
+        if (!isUsbPassthroughEnabled()) return
+        synchronized(usbReceiverLock) {
+            if (usbHotplugReceiver != null) return
+            val usbManager = context.getSystemService(Context.USB_SERVICE) as? UsbManager ?: return
             val filter =
                 IntentFilter().apply {
                     addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
@@ -899,6 +951,9 @@ object VmController {
                                         TAG,
                                         "USB Device Attached: ${dev.deviceName} (VID=${dev.vendorId}, PID=${dev.productId})",
                                     )
+                                    if (!isUsbPassthroughEnabled()) {
+                                        return@launch
+                                    }
                                     if (usbDenylist.isDenylisted(dev)) {
                                         Log.i(
                                             TAG,
@@ -924,36 +979,70 @@ object VmController {
                                         vm.detachUsbDevice(dev)
                                     } catch (e: Exception) {
                                         Log.e(TAG, "Failed to detach USB device", e)
+                                    } finally {
+                                        attachedUsbDevices.remove(dev)
                                     }
                                 }
                             }
                         }
                     }
                 }
-            context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
-            usbHotplugReceiver = receiver
-            Log.i(
-                TAG,
-                "Dynamic USB hotplug broadcast receiver registered successfully on Main thread.",
-            )
+            try {
+                context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                usbHotplugReceiver = receiver
+                Log.i(TAG, "Dynamic USB hotplug broadcast receiver registered successfully.")
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to register USB hotplug receiver", e)
+            }
         }
     }
 
     private fun unregisterUsbHotplugReceiver() {
-        repositoryScope.launch(Dispatchers.Main) {
+        synchronized(usbReceiverLock) {
             usbHotplugReceiver?.let {
                 try {
                     context.unregisterReceiver(it)
-                    Log.i(
-                        TAG,
-                        "Dynamic USB hotplug broadcast receiver unregistered from Main thread.",
-                    )
+                    Log.i(TAG, "Dynamic USB hotplug broadcast receiver unregistered.")
                 } catch (e: Exception) {
                     /* ignore */
                 }
                 usbHotplugReceiver = null
             }
         }
+    }
+
+    private fun onUsbPassthroughPreferenceChanged(enabled: Boolean) {
+        if (!Flags.terminalUsbSupport()) return
+        val vm = virtualMachine
+        if (vm == null || vm.status != VirtualMachine.STATUS_RUNNING) return
+
+        usbPreferenceJob?.cancel()
+        usbPreferenceJob =
+            repositoryScope.launch(Dispatchers.IO) {
+                if (enabled) {
+                    registerUsbHotplugReceiver(vm)
+                    attachAllUsbDevices(vm)
+                } else {
+                    unregisterUsbHotplugReceiver()
+                    val devices =
+                        synchronized(attachedUsbDevices) {
+                            val list = attachedUsbDevices.toList()
+                            attachedUsbDevices.clear()
+                            list
+                        }
+                    for (dev in devices) {
+                        try {
+                            Log.i(
+                                TAG,
+                                "Detaching USB device due to passthrough disabled: ${dev.deviceName}",
+                            )
+                            vm.detachUsbDevice(dev)
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Failed to detach USB device ${dev.deviceName}", e)
+                        }
+                    }
+                }
+            }
     }
 
     private fun updateVmStateToRunning(state: VmState.Running) {
