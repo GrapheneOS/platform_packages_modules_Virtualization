@@ -22,11 +22,12 @@
     <string name="action_new_window" msgid="3841978986190779743">"Dritare e re"</string>
     <string name="font_decrease" msgid="6406239424408858375">"Redukto"</string>
     <string name="font_increase" msgid="3229735533537314957">"Rrit"</string>
-    <string name="permission_dlg_title_required" msgid="7330907054330473886">"Kërkohet leja"</string>
-    <string name="permission_dlg_message_required" msgid="7912498378440483592">"Terminali kërkon lejet e mëposhtme për të funksionuar siç duhet: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
-    <string name="permission_snkbar_message_missing" msgid="4744825588569702643">"Mungojnë lejet e mëposhtme. Jepi ato te \"Cilësimet\": <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
-    <string name="permission_screen_title_required_nearby_devices" msgid="4359578610884771259">"Kërkohet leja \"Pajisjet në afërsi\""</string>
-    <string name="permission_screen_message_required_nearby_devices" msgid="3325660162281238504">"Terminali kërkon lejen \"Pajisjet në afërsi\" për të funksionuar siç duhet."</string>
+    <!-- no translation found for permission_screen_title_required (7391408624663288464) -->
+    <skip />
+    <!-- no translation found for permission_screen_message_required (3698974163815118202) -->
+    <skip />
+    <!-- no translation found for permission_screen_btn_grant (3723376741631899691) -->
+    <skip />
     <string name="installer_desc" msgid="3104802716504777741">"Për të hapur terminalin e Linux, duhet të shkarkosh afërsisht <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> të dhëna nëpërmjet rrjetit.\nDëshiron të vazhdosh?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"Shkarko vetëm duke përdorur Wi-Fi"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"Instalo"</string>
@@ -118,7 +119,15 @@
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"Cilësimet"</string>
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"Eksperimentale: Aplikacionet e GUI të Wayland në modalitetin me shumë dritare"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"Kërkohet rinisja që të zhabtohet."</string>
+    <!-- no translation found for settings_wayland_bridge_disabled_summary (8851567271164775820) -->
+    <skip />
     <string name="settings_security_title" msgid="4756388412274546313">"Siguria"</string>
+    <!-- no translation found for settings_permissions_title (7056803023417378165) -->
+    <skip />
+    <!-- no translation found for settings_perm_manage_permissions (2815105095484233912) -->
+    <skip />
+    <!-- no translation found for settings_perm_manage_permissions_summary (9088330629825955200) -->
+    <skip />
     <string name="settings_port_title" msgid="6973105037111811149">"Kontrolli i portës"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Portat e dëgjimit"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"Portat e lejuara të ruajtura"</string>
@@ -173,20 +182,14 @@
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"Rinise tani"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"Më vonë"</string>
     <string name="settings_theming_title" msgid="2242712905711972020">"Paraqitja"</string>
-    <!-- no translation found for settings_color_scheme_title (2860598691782109793) -->
-    <skip />
-    <!-- no translation found for settings_theming_dark_title (2725907471192621133) -->
-    <skip />
-    <!-- no translation found for settings_theming_light_title (805009283081682443) -->
-    <skip />
-    <!-- no translation found for settings_theming_color_switching_title (8708579556472085179) -->
-    <skip />
+    <string name="settings_color_scheme_title" msgid="2860598691782109793">"Tema e ngjyrës"</string>
+    <string name="settings_theming_dark_title" msgid="2725907471192621133">"Në modalitetin e errët"</string>
+    <string name="settings_theming_light_title" msgid="805009283081682443">"Në modalitetin e ndriçuar"</string>
+    <string name="settings_theming_color_switching_title" msgid="8708579556472085179">"Ndërro temat e ngjyrave bazuar në temën e sistemit"</string>
     <string name="settings_theming_follow_dark" msgid="1950894914514922618">"Përdor temën e zgjedhur për \"Modalitetin e errët\""</string>
     <string name="settings_theming_follow_light" msgid="9058867046037385530">"Përdor temën e zgjedhur për \"Modalitetin e ndriçuar\""</string>
-    <!-- no translation found for settings_theming_btn_download (2040947045973342640) -->
-    <skip />
-    <!-- no translation found for settings_theming_download_hint (5716953766013070554) -->
-    <skip />
+    <string name="settings_theming_btn_download" msgid="2040947045973342640">"Eksploro temat e ngjyrave"</string>
+    <string name="settings_theming_download_hint" msgid="5716953766013070554">"Mund të shkarkosh më shumë tema ngjyrash në formatin Alacritty. Skedari i shkarkimit ka një shtesë .toml."</string>
     <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"Fshi temën \"<xliff:g id="THEME_NAME">%s</xliff:g>\""</string>
     <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"Të fshihet tema?"</string>
     <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"E konfirmon që dëshiron ta fshish temën \"<xliff:g id="THEME_NAME">%s</xliff:g>\"?"</string>
@@ -210,8 +213,7 @@
     <string name="error_btn_report_bug" msgid="3105758036477373014">"Raporto defekt"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"Cilësimet"</string>
     <string name="error_oom_message" msgid="6421871661085894625">"U zbulua mungesë e memories. Provo të rritësh madhësinë e RAM-it."</string>
-    <!-- no translation found for error_reboot_loop_message (835748061705237263) -->
-    <skip />
+    <string name="error_reboot_loop_message" msgid="835748061705237263">"Makina virtuale po riniset vazhdimisht dhe nuk mund të niset siç duhet. Dëshiron ta rivendosësh \"Terminalin\" në versionin e tij fillestar?"</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"Terminali Linux që po përdorje është i papërditësuar. Përmirësoje për të vazhduar.\nTë dhënat do të rezervohen në <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"Përmirëso"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"Shtyp Ctrl+Alt për të hequr kyçjen e miut"</string>
