@@ -82,6 +82,9 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(viewModel) {
                     viewModel.closeWindow.collect { finishAndRemoveTask() }
                 }
+                LaunchedEffect(viewModel) {
+                    viewModel.moveToBackground.collect { moveTaskToBack(true) }
+                }
                 MainScreen(viewModel)
             }
         }
@@ -139,6 +142,7 @@ class MainActivity : ComponentActivity() {
             if (intent.hasExtra(TerminalIntentActivity.EXTRA_APPROVED_COMMAND)) {
                 Log.w("MainActivity", "Rejected unverified command intent (invalid/missing token)")
                 intent.removeExtra(TerminalIntentActivity.EXTRA_APPROVED_COMMAND)
+                intent.removeExtra(TerminalIntentActivity.EXTRA_GO_BACKGROUND)
             }
         } else {
             Log.d("MainActivity", "Successfully verified command intent via security token")

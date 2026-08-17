@@ -125,6 +125,25 @@ class LinuxVmManagerTest {
         assertThat(uri!!.scheme).isEqualTo(LinuxVmManager.SCHEME)
         assertThat(uri.host).isEqualTo(LinuxVmManager.HOST_START)
         assertThat(uri.getQueryParameter(LinuxVmManager.PARAM_CMD)).isEqualTo("uname -a")
+        assertThat(uri.getQueryParameter(LinuxVmManager.PARAM_BACKGROUND)).isEqualTo("false")
+    }
+
+    @Test
+    fun testRunCommandWithBackgroundOption() {
+        manager.runCommand(testActivity, "uname -a", background = true, requestCode = 42)
+
+        val launchedIntent = testActivity.lastStartedIntent
+        assertThat(launchedIntent).isNotNull()
+        assertThat(testActivity.lastRequestCode).isEqualTo(42)
+        assertThat(launchedIntent!!.action).isEqualTo(Intent.ACTION_VIEW)
+        assertThat(launchedIntent.`package`).isEqualTo(LinuxVmManager.PACKAGE_NAME)
+
+        val uri = launchedIntent.data
+        assertThat(uri).isNotNull()
+        assertThat(uri!!.scheme).isEqualTo(LinuxVmManager.SCHEME)
+        assertThat(uri.host).isEqualTo(LinuxVmManager.HOST_START)
+        assertThat(uri.getQueryParameter(LinuxVmManager.PARAM_CMD)).isEqualTo("uname -a")
+        assertThat(uri.getQueryParameter(LinuxVmManager.PARAM_BACKGROUND)).isEqualTo("true")
     }
 
     @Test

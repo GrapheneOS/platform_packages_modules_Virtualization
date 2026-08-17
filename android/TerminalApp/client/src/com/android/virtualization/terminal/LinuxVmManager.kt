@@ -52,10 +52,16 @@ interface LinuxVmManager {
      *
      * @param activity The calling Activity.
      * @param command The shell command to run in the Linux VM. Must not be blank.
+     * @param background Whether to send the terminal app to the background once launched.
      * @param requestCode The request code for [Activity.startActivityForResult]. Defaults to 0.
      * @throws IllegalArgumentException If [command] is empty or blank.
      */
-    fun runCommand(activity: Activity, command: String, requestCode: Int = 0)
+    fun runCommand(
+        activity: Activity,
+        command: String,
+        background: Boolean = false,
+        requestCode: Int = 0,
+    )
 
     /**
      * Executes tokenized [command] arguments safely in the Linux VM from an [Activity] for result.
@@ -64,10 +70,16 @@ interface LinuxVmManager {
      *
      * @param activity The calling Activity.
      * @param command The tokenized command and arguments to run in the Linux VM. Must not be empty.
+     * @param background Whether to send the terminal app to the background once launched.
      * @param requestCode The request code for [Activity.startActivityForResult]. Defaults to 0.
      * @throws IllegalArgumentException If [command] is empty.
      */
-    fun runCommand(activity: Activity, command: List<String>, requestCode: Int = 0)
+    fun runCommand(
+        activity: Activity,
+        command: List<String>,
+        background: Boolean = false,
+        requestCode: Int = 0,
+    )
 
     /**
      * Executes tokenized [command] arguments safely in the Linux VM from an [Activity] for result.
@@ -76,11 +88,17 @@ interface LinuxVmManager {
      *
      * @param activity The calling Activity.
      * @param command The tokenized command and arguments to run in the Linux VM. Must not be empty.
+     * @param background Whether to send the terminal app to the background once launched.
      * @param requestCode The request code for [Activity.startActivityForResult]. Defaults to 0.
      * @throws IllegalArgumentException If [command] is empty.
      */
-    fun runCommand(activity: Activity, vararg command: String, requestCode: Int = 0) {
-        runCommand(activity, command.toList(), requestCode)
+    fun runCommand(
+        activity: Activity,
+        vararg command: String,
+        background: Boolean = false,
+        requestCode: Int = 0,
+    ) {
+        runCommand(activity, command.toList(), background, requestCode)
     }
 
     /**
@@ -142,6 +160,7 @@ interface LinuxVmManager {
         const val SCHEME_CONTENT: String = "content"
         const val HOST_START: String = "start"
         const val PARAM_CMD: String = "cmd"
+        const val PARAM_BACKGROUND: String = "background"
 
         const val PROVIDER_AUTHORITY: String = "com.android.virtualization.terminal.provider"
         const val PATH_VM_STATUS: String = "vm_status"
@@ -171,14 +190,24 @@ interface LinuxVmManager {
 
 internal class LinuxVmManagerImpl(private val context: Context) : LinuxVmManager {
 
-    override fun runCommand(activity: Activity, command: String, requestCode: Int) {
-        val intent = createCommandIntent(command)
+    override fun runCommand(
+        activity: Activity,
+        command: String,
+        background: Boolean,
+        requestCode: Int,
+    ) {
+        val intent = createCommandIntent(command, background)
         activity.startActivityForResult(intent, requestCode)
     }
 
-    override fun runCommand(activity: Activity, command: List<String>, requestCode: Int) {
-        val intent = createCommandIntent(command)
-        activity.startActivityForResult(intent, requestCode)
+    override fun runCommand(
+        activity: Activity,
+        command: List<String>,
+        background: Boolean,
+        requestCode: Int,
+    ) {
+        val escapedCommand = command.joinToString(" ") { escapeShellArg(it) }
+        runCommand(activity, escapedCommand, background, requestCode)
     }
 
     override fun shareDirectory(activity: Activity, uri: Uri, requestCode: Int) {
@@ -274,7 +303,7 @@ internal class LinuxVmManagerImpl(private val context: Context) : LinuxVmManager
         }
     }
 
-    private fun createCommandIntent(command: String): Intent {
+    private fun createCommandIntent(command: String, background: Boolean = false): Intent {
         require(command.isNotBlank()) { "Command must not be blank." }
 
         val uri =
@@ -282,16 +311,17 @@ internal class LinuxVmManagerImpl(private val context: Context) : LinuxVmManager
                 .scheme(LinuxVmManager.SCHEME)
                 .authority(LinuxVmManager.HOST_START)
                 .appendQueryParameter(LinuxVmManager.PARAM_CMD, command)
+                .appendQueryParameter(LinuxVmManager.PARAM_BACKGROUND, background.toString())
                 .build()
 
         return Intent(Intent.ACTION_VIEW, uri).apply { setPackage(LinuxVmManager.PACKAGE_NAME) }
     }
 
-    private fun createCommandIntent(command: List<String>): Intent {
+    private fun createCommandIntent(command: List<String>, background: Boolean = false): Intent {
         require(command.isNotEmpty()) { "Command list must not be empty." }
 
         val escapedCommand = command.joinToString(" ") { escapeShellArg(it) }
-        return createCommandIntent(escapedCommand)
+        return createCommandIntent(escapedCommand, background)
     }
 
     private fun escapeShellArg(arg: String): String {
