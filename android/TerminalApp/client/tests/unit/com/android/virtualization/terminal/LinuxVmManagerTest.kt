@@ -72,6 +72,45 @@ class LinuxVmManagerTest {
     }
 
     @Test
+    fun testShareDirectoryThrowsOnNonContentScheme() {
+        assertThrows(IllegalArgumentException::class.java) {
+            manager.shareDirectory(testActivity, Uri.parse("file:///storage/emulated/0/Download"))
+        }
+
+        assertThrows(IllegalArgumentException::class.java) {
+            manager.shareDirectory(testActivity, Uri.parse("http://example.com/folder"))
+        }
+
+        assertThrows(IllegalArgumentException::class.java) {
+            manager.shareDirectory(testActivity, Uri.parse("android-terminal://start"))
+        }
+
+        assertThrows(IllegalArgumentException::class.java) {
+            manager.shareDirectory(testActivity, Uri.parse(""))
+        }
+    }
+
+    @Test
+    fun testShareDirectoryLaunchesActivityForResultWithCorrectIntent() {
+        val uri =
+            Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADocuments")
+        manager.shareDirectory(testActivity, uri, requestCode = 100)
+
+        val launchedIntent = testActivity.lastStartedIntent
+        assertThat(launchedIntent).isNotNull()
+        assertThat(testActivity.lastRequestCode).isEqualTo(100)
+        assertThat(launchedIntent!!.action).isEqualTo(LinuxVmManager.ACTION_SHARE_DIRECTORY)
+        assertThat(launchedIntent.`package`).isEqualTo(LinuxVmManager.PACKAGE_NAME)
+        assertThat(launchedIntent.data).isEqualTo(uri)
+        assertThat(launchedIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            .isEqualTo(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        assertThat(launchedIntent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            .isEqualTo(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        assertThat(launchedIntent.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            .isEqualTo(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+    }
+
+    @Test
     fun testRunCommandLaunchesActivityForResultWithCorrectIntent() {
         manager.runCommand(testActivity, "uname -a", requestCode = 42)
 

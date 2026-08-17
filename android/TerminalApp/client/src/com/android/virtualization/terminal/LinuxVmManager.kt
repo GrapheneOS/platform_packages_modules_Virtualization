@@ -84,6 +84,22 @@ interface LinuxVmManager {
     }
 
     /**
+     * Requests to share the directory pointed to by the given [uri] with the Terminal Linux VM from
+     * an [Activity] for result.
+     *
+     * The [uri] must have the `content` scheme (typically obtained from
+     * [Intent.ACTION_OPEN_DOCUMENT_TREE]). The calling activity's `onActivityResult` will receive
+     * [Activity.RESULT_OK] if the folder was successfully shared, or [Activity.RESULT_CANCELED] if
+     * the request was dismissed or rejected.
+     *
+     * @param activity The calling Activity.
+     * @param uri The content URI of the directory to share. Must have a `content` scheme.
+     * @param requestCode The request code for [Activity.startActivityForResult]. Defaults to 0.
+     * @throws IllegalArgumentException If [uri] has a scheme other than `content`.
+     */
+    fun shareDirectory(activity: Activity, uri: Uri, requestCode: Int = 0)
+
+    /**
      * Queries the current status of the Linux VM.
      *
      * @return [LinuxVmStatus] or null if query fails.
@@ -120,7 +136,10 @@ interface LinuxVmManager {
     companion object {
         internal const val TAG: String = "LinuxVmManager"
         const val PACKAGE_NAME: String = "com.android.virtualization.terminal"
+        const val ACTION_SHARE_DIRECTORY: String =
+            "com.android.virtualization.terminal.action.SHARE_DIRECTORY"
         const val SCHEME: String = "android-terminal"
+        const val SCHEME_CONTENT: String = "content"
         const val HOST_START: String = "start"
         const val PARAM_CMD: String = "cmd"
 
@@ -159,6 +178,11 @@ internal class LinuxVmManagerImpl(private val context: Context) : LinuxVmManager
 
     override fun runCommand(activity: Activity, command: List<String>, requestCode: Int) {
         val intent = createCommandIntent(command)
+        activity.startActivityForResult(intent, requestCode)
+    }
+
+    override fun shareDirectory(activity: Activity, uri: Uri, requestCode: Int) {
+        val intent = createShareDirectoryIntent(uri)
         activity.startActivityForResult(intent, requestCode)
     }
 
@@ -272,5 +296,18 @@ internal class LinuxVmManagerImpl(private val context: Context) : LinuxVmManager
 
     private fun escapeShellArg(arg: String): String {
         return "'" + arg.replace("'", "'\\''") + "'"
+    }
+
+    private fun createShareDirectoryIntent(uri: Uri): Intent {
+        require(uri.scheme == LinuxVmManager.SCHEME_CONTENT) {
+            "URI scheme must be '${LinuxVmManager.SCHEME_CONTENT}', but was '${uri.scheme}'."
+        }
+
+        return Intent(LinuxVmManager.ACTION_SHARE_DIRECTORY, uri).apply {
+            setPackage(LinuxVmManager.PACKAGE_NAME)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
     }
 }
