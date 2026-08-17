@@ -38,7 +38,7 @@ android_test {
     name: "LinuxVmManagerTests",
     test_suites: ["general-tests"],
     srcs: [
-        "tests/src/**/*.kt",
+        "tests/unit/**/*.kt",
     ],
     manifest: "tests/AndroidManifest.xml",
     libs: [

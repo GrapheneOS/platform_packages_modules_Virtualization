@@ -130,21 +130,31 @@ class TerminalIntentActivity : ComponentActivity() {
     private fun handleActionViewCommand() {
         val intentData = intent.data
         if (intentData == null || intentData.host != LinuxVmManager.HOST_START) {
+            setResult(RESULT_CANCELED)
             finish()
             return
         }
 
         val cmd = intentData.getQueryParameter(LinuxVmManager.PARAM_CMD) ?: ""
         if (cmd.isEmpty()) {
+            setResult(RESULT_CANCELED)
+            finish()
+            return
+        }
+
+        val callingPkg = callingPackage
+        if (callingPkg == null) {
+            Log.w(
+                TAG,
+                "Command execution intent rejected: caller must be an activity started for" +
+                    " result",
+            )
+            setResult(RESULT_CANCELED)
             finish()
             return
         }
 
         val isSafe = CommandValidator.isSafe(cmd)
-
-        // Retrieve referrer app info
-        val referrerApp = referrer?.toString()
-
         val isInstalled = Installer.installState.value is InstallState.Installed
 
         setContent {
@@ -152,21 +162,26 @@ class TerminalIntentActivity : ComponentActivity() {
                 if (isSafe) {
                     TerminalIntentDialog(
                         command = cmd,
-                        sourceApp = referrerApp,
+                        sourceApp = callingPkg,
                         isInstalled = isInstalled,
-                        isDeepLink = intentData.scheme == LinuxVmManager.SCHEME,
                         onConfirm = {
-                            launchMainActivity(cmd, referrerApp)
+                            launchMainActivity(cmd, callingPkg)
+                            setResult(RESULT_OK)
                             finish()
                         },
-                        onDismiss = { finish() },
+                        onDismiss = {
+                            setResult(RESULT_CANCELED)
+                            finish()
+                        },
                     )
                 } else {
                     TerminalBlockedDialog(
                         command = cmd,
-                        sourceApp = referrerApp,
-                        isDeepLink = intentData.scheme == LinuxVmManager.SCHEME,
-                        onDismiss = { finish() },
+                        sourceApp = callingPkg,
+                        onDismiss = {
+                            setResult(RESULT_CANCELED)
+                            finish()
+                        },
                     )
                 }
             }
@@ -264,16 +279,10 @@ class TerminalIntentActivity : ComponentActivity() {
 }
 
 @Composable
-private fun rememberAppInfo(packageName: String?, isDeepLink: Boolean): Pair<String, Drawable?> {
+private fun rememberAppInfo(packageName: String?): Pair<String, Drawable?> {
     val context = LocalContext.current
     if (packageName == null) {
-        val defaultName =
-            if (isDeepLink) {
-                stringResource(R.string.security_warning_deep_link)
-            } else {
-                stringResource(R.string.security_warning_unknown_app)
-            }
-        return defaultName to null
+        return stringResource(R.string.security_warning_unknown_app) to null
     }
     val purePackageName =
         if (packageName.startsWith("android-app://")) {
@@ -299,7 +308,6 @@ private fun TerminalIntentDialog(
     command: String,
     sourceApp: String?,
     isInstalled: Boolean,
-    isDeepLink: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -310,7 +318,7 @@ private fun TerminalIntentDialog(
             Column {
                 Text(stringResource(R.string.security_warning_message))
 
-                val (appName, appIcon) = rememberAppInfo(sourceApp, isDeepLink)
+                val (appName, appIcon) = rememberAppInfo(sourceApp)
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     stringResource(R.string.security_warning_requesting_app),
@@ -417,12 +425,7 @@ private fun TerminalIntentDialog(
 }
 
 @Composable
-private fun TerminalBlockedDialog(
-    command: String,
-    sourceApp: String?,
-    isDeepLink: Boolean,
-    onDismiss: () -> Unit,
-) {
+private fun TerminalBlockedDialog(command: String, sourceApp: String?, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.security_blocked_title)) },
@@ -430,7 +433,7 @@ private fun TerminalBlockedDialog(
             Column {
                 Text(stringResource(R.string.security_blocked_message, command))
 
-                val (appName, appIcon) = rememberAppInfo(sourceApp, isDeepLink)
+                val (appName, appIcon) = rememberAppInfo(sourceApp)
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     stringResource(R.string.security_warning_requesting_app),
@@ -471,7 +474,7 @@ private fun ShareFolderIntentDialog(
             Column {
                 Text(stringResource(R.string.share_folder_intent_dialog_message))
 
-                val (appName, appIcon) = rememberAppInfo(sourceApp, false)
+                val (appName, appIcon) = rememberAppInfo(sourceApp)
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     stringResource(R.string.security_warning_requesting_app),

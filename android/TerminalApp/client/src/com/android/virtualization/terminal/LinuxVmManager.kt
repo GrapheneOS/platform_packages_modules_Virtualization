@@ -16,6 +16,7 @@
 
 package com.android.virtualization.terminal
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.database.ContentObserver
@@ -41,40 +42,62 @@ fun interface LinuxVmStatusListener {
 /**
  * Manager interface for interacting with the Android Linux Terminal VM.
  *
- * Encapsulates the underlying Intent, ContentProvider, and deep-link protocol, allowing callers to
- * execute commands and manage VM state via high-level APIs.
+ * Encapsulates the underlying Intent protocol, allowing callers to execute commands and manage VM
+ * state via high-level APIs.
  */
 interface LinuxVmManager {
 
     /**
-     * Executes the specified shell [command] in the Linux VM.
+     * Executes the specified shell [command] in the Linux VM from an [Activity] for result.
      *
+     * @param activity The calling Activity.
      * @param command The shell command to run in the Linux VM. Must not be blank.
+     * @param requestCode The request code for [Activity.startActivityForResult]. Defaults to 0.
      * @throws IllegalArgumentException If [command] is empty or blank.
      */
-    fun runCommand(command: String)
+    fun runCommand(activity: Activity, command: String, requestCode: Int = 0)
 
     /**
-     * Executes tokenized [command] arguments safely in the Linux VM.
+     * Executes tokenized [command] arguments safely in the Linux VM from an [Activity] for result.
      *
      * Individual arguments are safely escaped to prevent shell injection.
      *
+     * @param activity The calling Activity.
      * @param command The tokenized command and arguments to run in the Linux VM. Must not be empty.
+     * @param requestCode The request code for [Activity.startActivityForResult]. Defaults to 0.
      * @throws IllegalArgumentException If [command] is empty.
      */
-    fun runCommand(command: List<String>)
+    fun runCommand(activity: Activity, command: List<String>, requestCode: Int = 0)
 
     /**
-     * Executes tokenized [command] arguments safely in the Linux VM.
+     * Executes tokenized [command] arguments safely in the Linux VM from an [Activity] for result.
      *
      * Individual arguments are safely escaped to prevent shell injection.
      *
+     * @param activity The calling Activity.
      * @param command The tokenized command and arguments to run in the Linux VM. Must not be empty.
+     * @param requestCode The request code for [Activity.startActivityForResult]. Defaults to 0.
      * @throws IllegalArgumentException If [command] is empty.
      */
-    fun runCommand(vararg command: String) {
-        runCommand(command.toList())
+    fun runCommand(activity: Activity, vararg command: String, requestCode: Int = 0) {
+        runCommand(activity, command.toList(), requestCode)
     }
+
+    /**
+     * Requests to share the directory pointed to by the given [uri] with the Terminal Linux VM from
+     * an [Activity] for result.
+     *
+     * The [uri] must have the `content` scheme (typically obtained from
+     * [Intent.ACTION_OPEN_DOCUMENT_TREE]). The calling activity's `onActivityResult` will receive
+     * [Activity.RESULT_OK] if the folder was successfully shared, or [Activity.RESULT_CANCELED] if
+     * the request was dismissed or rejected.
+     *
+     * @param activity The calling Activity.
+     * @param uri The content URI of the directory to share. Must have a `content` scheme.
+     * @param requestCode The request code for [Activity.startActivityForResult]. Defaults to 0.
+     * @throws IllegalArgumentException If [uri] has a scheme other than `content`.
+     */
+    fun shareDirectory(activity: Activity, uri: Uri, requestCode: Int = 0)
 
     /**
      * Queries the current status of the Linux VM.
@@ -113,7 +136,10 @@ interface LinuxVmManager {
     companion object {
         internal const val TAG: String = "LinuxVmManager"
         const val PACKAGE_NAME: String = "com.android.virtualization.terminal"
+        const val ACTION_SHARE_DIRECTORY: String =
+            "com.android.virtualization.terminal.action.SHARE_DIRECTORY"
         const val SCHEME: String = "android-terminal"
+        const val SCHEME_CONTENT: String = "content"
         const val HOST_START: String = "start"
         const val PARAM_CMD: String = "cmd"
 
@@ -145,18 +171,19 @@ interface LinuxVmManager {
 
 internal class LinuxVmManagerImpl(private val context: Context) : LinuxVmManager {
 
-    override fun runCommand(command: String) {
-        require(command.isNotBlank()) { "Command must not be blank." }
-
+    override fun runCommand(activity: Activity, command: String, requestCode: Int) {
         val intent = createCommandIntent(command)
-        context.startActivity(intent)
+        activity.startActivityForResult(intent, requestCode)
     }
 
-    override fun runCommand(command: List<String>) {
-        require(command.isNotEmpty()) { "Command list must not be empty." }
+    override fun runCommand(activity: Activity, command: List<String>, requestCode: Int) {
+        val intent = createCommandIntent(command)
+        activity.startActivityForResult(intent, requestCode)
+    }
 
-        val escapedCommand = command.joinToString(" ") { escapeShellArg(it) }
-        runCommand(escapedCommand)
+    override fun shareDirectory(activity: Activity, uri: Uri, requestCode: Int) {
+        val intent = createShareDirectoryIntent(uri)
+        activity.startActivityForResult(intent, requestCode)
     }
 
     override fun getStatus(): LinuxVmStatus? {
@@ -248,6 +275,8 @@ internal class LinuxVmManagerImpl(private val context: Context) : LinuxVmManager
     }
 
     private fun createCommandIntent(command: String): Intent {
+        require(command.isNotBlank()) { "Command must not be blank." }
+
         val uri =
             Uri.Builder()
                 .scheme(LinuxVmManager.SCHEME)
@@ -255,13 +284,30 @@ internal class LinuxVmManagerImpl(private val context: Context) : LinuxVmManager
                 .appendQueryParameter(LinuxVmManager.PARAM_CMD, command)
                 .build()
 
-        return Intent(Intent.ACTION_VIEW, uri).apply {
-            setPackage(LinuxVmManager.PACKAGE_NAME)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
+        return Intent(Intent.ACTION_VIEW, uri).apply { setPackage(LinuxVmManager.PACKAGE_NAME) }
+    }
+
+    private fun createCommandIntent(command: List<String>): Intent {
+        require(command.isNotEmpty()) { "Command list must not be empty." }
+
+        val escapedCommand = command.joinToString(" ") { escapeShellArg(it) }
+        return createCommandIntent(escapedCommand)
     }
 
     private fun escapeShellArg(arg: String): String {
         return "'" + arg.replace("'", "'\\''") + "'"
+    }
+
+    private fun createShareDirectoryIntent(uri: Uri): Intent {
+        require(uri.scheme == LinuxVmManager.SCHEME_CONTENT) {
+            "URI scheme must be '${LinuxVmManager.SCHEME_CONTENT}', but was '${uri.scheme}'."
+        }
+
+        return Intent(LinuxVmManager.ACTION_SHARE_DIRECTORY, uri).apply {
+            setPackage(LinuxVmManager.PACKAGE_NAME)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
     }
 }
