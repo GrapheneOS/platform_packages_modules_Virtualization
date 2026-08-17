@@ -16,6 +16,7 @@
 
 package com.android.virtualization.terminal
 
+import android.app.Activity
 import android.content.ContentProvider
 import android.content.Context
 import android.content.ContextWrapper
@@ -39,6 +40,7 @@ class LinuxVmManagerTest {
     private lateinit var mockContentResolver: MockContentResolver
     private lateinit var testContext: TestableContext
     private lateinit var fakeStatusProvider: FakeStatusProvider
+    private lateinit var testActivity: TestableActivity
     private lateinit var manager: LinuxVmManager
 
     @Before
@@ -49,33 +51,35 @@ class LinuxVmManagerTest {
         fakeStatusProvider.initialize(baseContext, LinuxVmManager.PROVIDER_AUTHORITY)
         mockContentResolver.addProvider(LinuxVmManager.PROVIDER_AUTHORITY, fakeStatusProvider)
         testContext = TestableContext(baseContext, mockContentResolver)
+        testActivity = TestableActivity()
         manager = LinuxVmManager.getInstance(testContext)
     }
 
     @Test
     fun testRunCommandThrowsOnBlankCommand() {
-        assertThrows(IllegalArgumentException::class.java) { manager.runCommand("") }
+        assertThrows(IllegalArgumentException::class.java) { manager.runCommand(testActivity, "") }
 
-        assertThrows(IllegalArgumentException::class.java) { manager.runCommand("   ") }
+        assertThrows(IllegalArgumentException::class.java) {
+            manager.runCommand(testActivity, "   ")
+        }
     }
 
     @Test
     fun testRunCommandThrowsOnEmptyList() {
         assertThrows(IllegalArgumentException::class.java) {
-            manager.runCommand(emptyList<String>())
+            manager.runCommand(testActivity, emptyList<String>())
         }
     }
 
     @Test
-    fun testRunCommandLaunchesActivityWithCorrectIntent() {
-        manager.runCommand("uname -a")
+    fun testRunCommandLaunchesActivityForResultWithCorrectIntent() {
+        manager.runCommand(testActivity, "uname -a", requestCode = 42)
 
-        val launchedIntent = testContext.lastStartedIntent
+        val launchedIntent = testActivity.lastStartedIntent
         assertThat(launchedIntent).isNotNull()
+        assertThat(testActivity.lastRequestCode).isEqualTo(42)
         assertThat(launchedIntent!!.action).isEqualTo(Intent.ACTION_VIEW)
         assertThat(launchedIntent.`package`).isEqualTo(LinuxVmManager.PACKAGE_NAME)
-        assertThat(launchedIntent.flags and Intent.FLAG_ACTIVITY_NEW_TASK)
-            .isEqualTo(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         val uri = launchedIntent.data
         assertThat(uri).isNotNull()
@@ -86,9 +90,9 @@ class LinuxVmManagerTest {
 
     @Test
     fun testRunCommandWithListEscapesArguments() {
-        manager.runCommand(listOf("echo", "hello world", "it's a test"))
+        manager.runCommand(testActivity, listOf("echo", "hello world", "it's a test"))
 
-        val launchedIntent = testContext.lastStartedIntent
+        val launchedIntent = testActivity.lastStartedIntent
         assertThat(launchedIntent).isNotNull()
         val uri = launchedIntent!!.data
         assertThat(uri).isNotNull()
@@ -134,9 +138,9 @@ class LinuxVmManagerTest {
 
     @Test
     fun testRunCommandWithVarargsEscapesArguments() {
-        manager.runCommand("echo", "hello world", "it's a test")
+        manager.runCommand(testActivity, "echo", "hello world", "it's a test")
 
-        val launchedIntent = testContext.lastStartedIntent
+        val launchedIntent = testActivity.lastStartedIntent
         assertThat(launchedIntent).isNotNull()
         val uri = launchedIntent!!.data
         assertThat(uri).isNotNull()
@@ -165,17 +169,22 @@ class LinuxVmManagerTest {
         assertThat(result2).isTrue()
         assertThat(fakeStatusProvider.isAutoPortForwardEnabled).isFalse()
     }
+
+    class TestableActivity : Activity() {
+        var lastStartedIntent: Intent? = null
+        var lastRequestCode: Int = -1
+
+        override fun startActivityForResult(intent: Intent, requestCode: Int) {
+            lastStartedIntent = intent
+            lastRequestCode = requestCode
+        }
+    }
+
     class TestableContext(base: Context, private val mockCr: MockContentResolver) :
         ContextWrapper(base) {
-        var lastStartedIntent: Intent? = null
-
         override fun getApplicationContext(): Context = this
 
         override fun getContentResolver(): android.content.ContentResolver = mockCr
-
-        override fun startActivity(intent: Intent) {
-            lastStartedIntent = intent
-        }
     }
 
     class FakeStatusProvider : ContentProvider() {
