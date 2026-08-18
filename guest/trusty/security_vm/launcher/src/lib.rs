@@ -73,6 +73,9 @@ pub struct VmConfig {
 
     /// Whether the VM should use Secretkeeper.
     pub enable_secretkeeper: bool,
+
+    /// Name of the scheduling profile to use for the VM.
+    pub profile_name: Option<String>,
 }
 
 /// Runs the vm and returns a VmInstance if successful
@@ -119,11 +122,16 @@ pub fn run_vm(config: VmConfig) -> Result<VmInstance> {
         customPvmfw: custom_pvmfw,
         memoryMib: config.memory_size_mib,
         swiotlbMib: 1,
-        cpuOptions: CpuOptions { cpuTopology: config.cpu_topology },
+        // The default implementation of `CpuOptions` yields standard AIDL defaults
+        // (e.g., false, 0, None). Using this guarantees that unassigned or newly added
+        // fields receive safe, predictable defaults without causing unintended
+        // behavior in the service.
+        cpuOptions: CpuOptions { cpuTopology: config.cpu_topology, ..Default::default() },
         platformVersion: "~1.0".to_owned(),
         teeServices: config.tee_services,
         instanceId: instance_id,
         enableSecretkeeper: config.enable_secretkeeper,
+        profileName: config.profile_name,
         ..Default::default()
     });
 

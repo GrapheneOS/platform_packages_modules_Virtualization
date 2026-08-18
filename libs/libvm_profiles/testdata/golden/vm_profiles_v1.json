@@ -42,5 +42,13 @@
       }
     }
   }
+},
+{
+  "name": "V1_BoostUclamp",
+  "sched": {
+    "use_virtfreq": false,
+    "cpu_topology": "MatchHost",
+    "boost_uclamp": true
+  }
 }
 ]

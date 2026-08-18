@@ -1038,6 +1038,7 @@ fn from_aidl_cpu_options(cpu_options: &I::CpuOptions) -> VmSchedProfile {
             // Currently CpuTopology::MatchHost implies virtcpufreq feature.
             // TODO(ioffe): this should be specified in the aidl as well.
             use_virtfreq: true,
+            boost_uclamp: cpu_options.boostUclamp,
             ..Default::default()
         },
         I::CpuTopology::CpuCount(count) => VmSchedProfile {
@@ -1047,6 +1048,7 @@ fn from_aidl_cpu_options(cpu_options: &I::CpuOptions) -> VmSchedProfile {
                 ..Default::default()
             }),
             use_virtfreq: false,
+            boost_uclamp: cpu_options.boostUclamp,
             ..Default::default()
         },
     }
@@ -1466,13 +1468,30 @@ mod tests {
 
     #[test]
     fn test_vm_sched_profile_from_aidl_cpu_options() {
-        let cpu_options = I::CpuOptions { cpuTopology: I::CpuTopology::MatchHost(true) };
+        let cpu_options =
+            I::CpuOptions { cpuTopology: I::CpuTopology::MatchHost(true), boostUclamp: false };
         assert_eq!(
             from_aidl_cpu_options(&cpu_options),
-            VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true }
+            VmSchedProfile {
+                cpu_topology: CpuTopology::MatchHost,
+                use_virtfreq: true,
+                boost_uclamp: false,
+            }
         );
 
-        let cpu_options = I::CpuOptions { cpuTopology: I::CpuTopology::CpuCount(7) };
+        let cpu_options =
+            I::CpuOptions { cpuTopology: I::CpuTopology::MatchHost(true), boostUclamp: true };
+        assert_eq!(
+            from_aidl_cpu_options(&cpu_options),
+            VmSchedProfile {
+                cpu_topology: CpuTopology::MatchHost,
+                use_virtfreq: true,
+                boost_uclamp: true,
+            }
+        );
+
+        let cpu_options =
+            I::CpuOptions { cpuTopology: I::CpuTopology::CpuCount(7), boostUclamp: false };
         assert_eq!(
             from_aidl_cpu_options(&cpu_options),
             VmSchedProfile {
@@ -1480,7 +1499,22 @@ mod tests {
                     num_cpus: 7,
                     vcpu_affinity: None
                 }),
-                use_virtfreq: false
+                use_virtfreq: false,
+                boost_uclamp: false,
+            }
+        );
+
+        let cpu_options =
+            I::CpuOptions { cpuTopology: I::CpuTopology::CpuCount(7), boostUclamp: true };
+        assert_eq!(
+            from_aidl_cpu_options(&cpu_options),
+            VmSchedProfile {
+                cpu_topology: CpuTopology::VCpuTopology(VCpuTopologyConfig {
+                    num_cpus: 7,
+                    vcpu_affinity: None
+                }),
+                use_virtfreq: false,
+                boost_uclamp: true,
             }
         );
     }

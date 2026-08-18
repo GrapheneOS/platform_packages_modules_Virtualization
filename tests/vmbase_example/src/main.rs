@@ -103,7 +103,7 @@ fn run_test(
         disks: vec![disk_image, empty_disk_image],
         protectedVm: false,
         memoryMib: 300,
-        cpuOptions: CpuOptions { cpuTopology: CpuTopology::CpuCount(1) },
+        cpuOptions: CpuOptions { cpuTopology: CpuTopology::CpuCount(1), ..Default::default() },
         platformVersion: "~1.0".to_string(),
         gdbPort: 0, // no gdb
         ..Default::default()

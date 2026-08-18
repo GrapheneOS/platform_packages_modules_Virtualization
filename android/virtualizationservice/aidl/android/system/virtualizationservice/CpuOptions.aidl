@@ -29,5 +29,8 @@ parcelable CpuOptions {
 
     CpuTopology cpuTopology;
 
+    /** Enable boost UClamp for less variance during testing/benchmarking */
+    boolean boostUclamp;
+
     // TODO(ioffe): this should also specify virtcpufreq.
 }

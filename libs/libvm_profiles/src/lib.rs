@@ -183,6 +183,9 @@ pub struct VmSchedProfile {
     pub cpu_topology: CpuTopology,
     /// Whether VM uses virtcpufreq feature. Only supported if cpu_topology="match_host".
     pub use_virtfreq: bool,
+    /// Whether UClamp boosting (`--boost-uclamp`) is enabled for the VM.
+    #[serde(default)]
+    pub boost_uclamp: bool,
 }
 
 impl VmSchedProfile {
@@ -215,6 +218,7 @@ impl VmSchedProfile {
                             vcpu_affinity: None,
                         }),
                         use_virtfreq: false,
+                        boost_uclamp: self.boost_uclamp,
                     })
                 }
             }
@@ -366,7 +370,11 @@ mod tests {
 
     #[test]
     fn test_vm_sched_profile_validate_valid_match_host() -> Result<()> {
-        let valid = VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true };
+        let valid = VmSchedProfile {
+            cpu_topology: CpuTopology::MatchHost,
+            use_virtfreq: true,
+            ..Default::default()
+        };
         valid.validate()
     }
 
@@ -378,6 +386,7 @@ mod tests {
                 vcpu_affinity: None,
             }),
             use_virtfreq: false,
+            ..Default::default()
         };
         valid.validate()
     }
@@ -390,6 +399,7 @@ mod tests {
                 vcpu_affinity: None,
             }),
             use_virtfreq: true,
+            ..Default::default()
         };
         assert!(invalid.validate().is_err());
         Ok(())
@@ -406,6 +416,7 @@ mod tests {
                 vcpu_affinity: Some(vcpu_affinity),
             }),
             use_virtfreq: false,
+            ..Default::default()
         };
         valid.validate()
     }
@@ -426,6 +437,7 @@ mod tests {
                 vcpu_affinity: Some(vcpu_affinity),
             }),
             use_virtfreq: false,
+            ..Default::default()
         };
         assert!(valid.validate().is_err());
         Ok(())
@@ -623,6 +635,7 @@ mod tests {
                 vcpu_affinity: None,
             }),
             use_virtfreq: false,
+            ..Default::default()
         };
         assert_eq!(sched_config.compute_actual_sched_profile()?, sched_config);
         Ok(())
@@ -636,8 +649,11 @@ mod tests {
             cpu_set.set(i)?;
         }
         sched_setaffinity(getpid(), &cpu_set)?;
-        let sched_config =
-            VmSchedProfile { cpu_topology: CpuTopology::MatchHost, use_virtfreq: true };
+        let sched_config = VmSchedProfile {
+            cpu_topology: CpuTopology::MatchHost,
+            use_virtfreq: true,
+            ..Default::default()
+        };
         assert_eq!(sched_config.compute_actual_sched_profile()?, sched_config);
         Ok(())
     }
@@ -743,6 +759,7 @@ mod tests {
                         vcpu_affinity: None,
                     }),
                     use_virtfreq: false,
+                    ..Default::default()
                 }
             }
         );
@@ -811,6 +828,16 @@ mod tests {
                             ..Default::default()
                         }),
                         use_virtfreq: false,
+                        ..Default::default()
+                    },
+                    ..Default::default()
+                },
+                VmProfile {
+                    name: "V1_BoostUclamp".to_string(),
+                    sched: VmSchedProfile {
+                        cpu_topology: CpuTopology::MatchHost,
+                        use_virtfreq: false,
+                        boost_uclamp: true,
                         ..Default::default()
                     },
                     ..Default::default()
