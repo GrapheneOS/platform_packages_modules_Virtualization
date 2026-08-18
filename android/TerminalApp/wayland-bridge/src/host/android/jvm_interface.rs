@@ -102,6 +102,7 @@ pub extern "system" fn Java_com_android_virtualization_terminal_Application_nati
     mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
     files_dir: JString<'local>,
+    dpi: jint,
 ) {
     let files_dir_str: String = env
         .with_env(|env| -> Result<String> { env.get_string(&files_dir).map(String::from) })
@@ -109,7 +110,7 @@ pub extern "system" fn Java_com_android_virtualization_terminal_Application_nati
 
     // with_env() initialize JavaVM::singleton()
     env.with_env(|_env| -> Result<()> {
-        compositor_native_entry(files_dir_str);
+        compositor_native_entry(files_dir_str, dpi);
         Ok(())
     })
     .resolve::<ThrowRuntimeExAndDefault>()
