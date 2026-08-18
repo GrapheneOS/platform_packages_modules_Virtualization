@@ -21,6 +21,10 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.android.virtualization.terminal.new2.core.Installer
 import com.android.virtualization.terminal.new2.core.VmController
 import com.android.virtualization.terminal.new2.core.VmState
@@ -50,6 +54,21 @@ class TerminalStatusProvider : ContentProvider() {
                 ctx.contentResolver.notifyChange(LinuxVmManager.STATUS_URI, null)
             }
         }
+        scope.launch {
+            ProcessLifecycleOwner.get()
+                .lifecycle
+                .addObserver(
+                    object : DefaultLifecycleObserver {
+                        override fun onStart(owner: LifecycleOwner) {
+                            ctx.contentResolver.notifyChange(LinuxVmManager.STATUS_URI, null)
+                        }
+
+                        override fun onStop(owner: LifecycleOwner) {
+                            ctx.contentResolver.notifyChange(LinuxVmManager.STATUS_URI, null)
+                        }
+                    }
+                )
+        }
         return true
     }
 
@@ -60,10 +79,18 @@ class TerminalStatusProvider : ContentProvider() {
                 val image = InstalledImage.getDefault(ctx)
                 val isInstalled = image.isInstalled()
                 val isRunning = VmController.vmState.value is VmState.Running
+                val isInstalling = Installer.isInstalling
+                val isForeground =
+                    ProcessLifecycleOwner.get()
+                        .lifecycle
+                        .currentState
+                        .isAtLeast(Lifecycle.State.STARTED)
 
                 Bundle().apply {
                     putBoolean(LinuxVmManager.KEY_IS_INSTALLED, isInstalled)
                     putBoolean(LinuxVmManager.KEY_IS_RUNNING, isRunning)
+                    putBoolean(LinuxVmManager.KEY_IS_INSTALLING, isInstalling)
+                    putBoolean(LinuxVmManager.KEY_IS_FOREGROUND, isForeground)
                 }
             }
             LinuxVmManager.METHOD_IS_AUTO_PORT_FORWARD_ENABLED -> {

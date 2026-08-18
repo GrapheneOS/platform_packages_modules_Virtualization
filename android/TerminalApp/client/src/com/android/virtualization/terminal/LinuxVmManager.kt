@@ -30,8 +30,15 @@ import android.util.Log
  *
  * @property isInstalled Whether the Linux guest VM image is installed on the device.
  * @property isRunning Whether the Linux guest VM is currently running.
+ * @property isInstalling Whether the Linux guest VM is currently installing or upgrading.
+ * @property isForeground Whether the Terminal App is currently visible in the foreground.
  */
-data class LinuxVmStatus(val isInstalled: Boolean, val isRunning: Boolean)
+data class LinuxVmStatus(
+    val isInstalled: Boolean,
+    val isRunning: Boolean,
+    val isInstalling: Boolean,
+    val isForeground: Boolean,
+)
 
 /** Listener interface for receiving Linux VM status updates. */
 fun interface LinuxVmStatusListener {
@@ -169,6 +176,8 @@ interface LinuxVmManager {
         const val METHOD_SET_AUTO_PORT_FORWARD_ENABLED: String = "setAutoPortForwardEnabled"
         const val KEY_IS_INSTALLED: String = "is_installed"
         const val KEY_IS_RUNNING: String = "is_running"
+        const val KEY_IS_INSTALLING: String = "is_installing"
+        const val KEY_IS_FOREGROUND: String = "is_foreground"
         const val KEY_IS_AUTO_PORT_FORWARD_ENABLED: String = "is_auto_port_forward_enabled"
         const val KEY_RESULT: String = "result"
         const val PERMISSION_MANAGE_TERMINAL: String =
@@ -228,6 +237,8 @@ internal class LinuxVmManagerImpl(private val context: Context) : LinuxVmManager
                 LinuxVmStatus(
                     isInstalled = bundle.getBoolean(LinuxVmManager.KEY_IS_INSTALLED, false),
                     isRunning = bundle.getBoolean(LinuxVmManager.KEY_IS_RUNNING, false),
+                    isInstalling = bundle.getBoolean(LinuxVmManager.KEY_IS_INSTALLING, false),
+                    isForeground = bundle.getBoolean(LinuxVmManager.KEY_IS_FOREGROUND, false),
                 )
             } else {
                 Log.w(LinuxVmManager.TAG, "Failed to query Linux VM status: null bundle returned")
