@@ -75,6 +75,7 @@ terminal_android_library {
         "androidx.compose.material_material-icons-core",
         "androidx.compose.material_material-icons-extended",
         "androidx.compose.runtime_runtime",
+        "androidx.lifecycle_lifecycle-process",
         "androidx.lifecycle_lifecycle-runtime-compose",
         "androidx.lifecycle_lifecycle-runtime-ktx",
         "androidx.lifecycle_lifecycle-service",
