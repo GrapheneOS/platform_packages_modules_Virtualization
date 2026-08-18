@@ -430,7 +430,7 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
                                     helper.dispatchEvent(new KeyboardEvent('keypress', {charCode: 13}));
                                 }
                                 if (window.TerminalApp && window.TerminalApp.onCommandInjected) {
-                                    window.TerminalApp.onCommandInjected(true);
+                                    window.TerminalApp.onCommandInjected(false);
                                 }
                             }
                         }
