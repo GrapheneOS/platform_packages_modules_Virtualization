@@ -59,6 +59,7 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
     var onSessionDiscard: (() -> Unit)? = null
     var showError: (() -> Unit)? = null
     var onTitleChanged: ((String) -> Unit)? = null
+    var onCommandInjected: ((Boolean) -> Unit)? = null
     override var onKeyProcessed: (() -> Unit)? = null
     var onFontSizeChanged: ((Int) -> Unit)? = null
     var onFontSizeResetRequested: (() -> Unit)? = null
@@ -195,6 +196,15 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
                         return true
                     }
                     return false
+                }
+
+                @android.webkit.JavascriptInterface
+                fun onCommandInjected(success: Boolean) {
+                    post {
+                        val callback = onCommandInjected
+                        onCommandInjected = null
+                        callback?.invoke(success)
+                    }
                 }
             },
             "TerminalApp",
@@ -404,6 +414,9 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
                                 helper.dispatchEvent(new KeyboardEvent('keypress', {charCode: 13}));
                             }
                             console.log("Executed command via JS injection: " + cmd);
+                            if (window.TerminalApp && window.TerminalApp.onCommandInjected) {
+                                window.TerminalApp.onCommandInjected(true);
+                            }
                         } else {
                             if (retries < maxRetries) {
                                 retries++;
@@ -416,6 +429,9 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
                                 if (helper) {
                                     helper.dispatchEvent(new KeyboardEvent('keypress', {charCode: 13}));
                                 }
+                                if (window.TerminalApp && window.TerminalApp.onCommandInjected) {
+                                    window.TerminalApp.onCommandInjected(true);
+                                }
                             }
                         }
                     } else {
@@ -425,6 +441,9 @@ class TtydView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
                             setTimeout(trySend, 200);
                         } else {
                             console.error("Timed out waiting for ttydSocket. Failed to execute command.");
+                            if (window.TerminalApp && window.TerminalApp.onCommandInjected) {
+                                window.TerminalApp.onCommandInjected(false);
+                            }
                         }
                     }
                 }

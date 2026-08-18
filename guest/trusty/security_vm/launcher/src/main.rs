@@ -55,8 +55,8 @@ pub struct Args {
     rpc_services_config: Vec<PathBuf>,
 
     /// CPU Topology exposed to the VM <one-cpu|match-host>
-    #[arg(long, default_value = "one-cpu", value_parser = parse_cpu_topology)]
-    cpu_topology: CpuTopology,
+    #[arg(long, value_parser = parse_cpu_topology, conflicts_with="profile_name")]
+    cpu_topology: Option<CpuTopology>,
 
     /// Custom VM firmware to use (test & development only).
     #[arg(long)]
@@ -79,6 +79,11 @@ pub struct Args {
     /// Whether the VM should use Secretkeeper.
     #[arg(long="disable-secretkeeper", default_value_t = true, action = clap::ArgAction::SetFalse)]
     enable_secretkeeper: bool,
+
+    /// Name of the scheduling profile to use for the VM.
+    /// This overrides the values in the cpu_topology field.
+    #[arg(long)]
+    profile_name: Option<String>,
 }
 
 impl Args {
@@ -102,6 +107,7 @@ impl Args {
             log: Some(log_out),
             early: self.early,
             enable_secretkeeper: self.enable_secretkeeper,
+            profile_name: self.profile_name.clone(),
         }
     }
 }

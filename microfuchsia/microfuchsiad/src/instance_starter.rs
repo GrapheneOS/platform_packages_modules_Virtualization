@@ -83,7 +83,11 @@ impl InstanceStarter {
             disks: vec![],
             protectedVm: false,
             memoryMib: 256,
-            cpuOptions: CpuOptions { cpuTopology: CpuTopology::CpuCount(1) },
+            // The default implementation of `CpuOptions` yields standard AIDL defaults
+            // (e.g., false, 0, None). Using this guarantees that unassigned or newly added
+            // fields receive safe, predictable defaults without causing unintended
+            // behavior in the service.
+            cpuOptions: CpuOptions { cpuTopology: CpuTopology::CpuCount(1), ..Default::default() },
             platformVersion: "1.0.0".into(),
             #[cfg(enable_console)]
             consoleInputDevice: Some("ttyS0".into()),

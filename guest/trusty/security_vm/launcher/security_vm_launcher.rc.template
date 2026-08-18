@@ -12,6 +12,7 @@ service trusty_security_vm_launcher /system_ext/bin/trusty_security_vm_launcher 
 --rpc-services-config /system_ext/etc/vm/trusty_vm/security_vm_rpc_services-base.json \
 --vm-instance-id /system_ext/etc/vm/trusty_vm/security_vm_instance_id \
 --memory-size-mib {{memory_size_mib}} \
+--profile-name TrustyVM \
 --protected {{extra_vm_launcher_args}}
 
     disabled

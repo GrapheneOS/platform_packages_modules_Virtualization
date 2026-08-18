@@ -890,11 +890,19 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
         terminalViewModel.pendingCommandToExecute.collectAsStateWithLifecycle()
 
     LaunchedEffect(pendingCommandToExecute, terminalView) {
-        val cmd = pendingCommandToExecute
-        if (cmd != null && terminalView is TtydView) {
-            Log.d("TerminalScreen", "Executing custom scheme command for tab $tabId: $cmd")
-            terminalView.executeCommand(cmd)
-            terminalViewModel.onCommandExecuted()
+        val pending = pendingCommandToExecute
+        if (pending != null && terminalView is TtydView) {
+            Log.d(
+                "TerminalScreen",
+                "Executing custom scheme command for tab $tabId: ${pending.command}, goBackground=${pending.goBackground}",
+            )
+            terminalView.onCommandInjected = { success ->
+                if (pending.goBackground && success) {
+                    mainViewModel.moveToBackground()
+                }
+            }
+            terminalView.executeCommand(pending.command)
+            terminalViewModel.clearPendingCommand()
         }
     }
 

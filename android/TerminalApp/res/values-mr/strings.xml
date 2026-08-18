@@ -22,11 +22,12 @@
     <string name="action_new_window" msgid="3841978986190779743">"नवीन विंडो"</string>
     <string name="font_decrease" msgid="6406239424408858375">"कमी करा"</string>
     <string name="font_increase" msgid="3229735533537314957">"वाढवा"</string>
-    <string name="permission_dlg_title_required" msgid="7330907054330473886">"परवानगीची आवश्‍यकता आहे"</string>
-    <string name="permission_dlg_message_required" msgid="7912498378440483592">"टर्मिनलला योग्यरीत्या काम करण्यासाठी पुढील परवानग्या आवश्यक आहेत: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
-    <string name="permission_snkbar_message_missing" msgid="4744825588569702643">"पुढील परवानग्या उपलब्ध नाहीत. कृपया सेटिंग्ज मध्ये त्यांना परवानगी द्या: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
-    <string name="permission_screen_title_required_nearby_devices" msgid="4359578610884771259">"जवळपासची डिव्हाइस यांची परवानगी आवश्यक आहे"</string>
-    <string name="permission_screen_message_required_nearby_devices" msgid="3325660162281238504">"टर्मिनलला योग्यरीत्या काम करण्यासाठी जवळपासची डिव्हाइस यांच्या परवानगीची आवश्यकता आहे."</string>
+    <!-- no translation found for permission_screen_title_required (7391408624663288464) -->
+    <skip />
+    <!-- no translation found for permission_screen_message_required (3698974163815118202) -->
+    <skip />
+    <!-- no translation found for permission_screen_btn_grant (3723376741631899691) -->
+    <skip />
     <string name="installer_desc" msgid="3104802716504777741">"Linux टर्मिनल लाँच करण्यासाठी, तुम्ही नेटवर्कवरून अंदाजे <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> डेटा डाउनलोड करणे आवश्यक आहे.\nतुम्हाला पुढे सुरू ठेवायचे आहे का?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"फक्त वाय-फाय वापरून डाउनलोड करा"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"इंस्टॉल करा"</string>
@@ -118,7 +119,14 @@
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"सेटिंग्ज"</string>
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"प्रायोगिक: मल्टी-विंडोमध्ये Wayland GUI ॲप्स"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"बदल लागू होण्यासाठी रीस्टार्ट करणे आवश्यक आहे."</string>
+    <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"सॉफ्टवेअर रेंडरर निवडलेले असताना उपलब्ध नाही."</string>
     <string name="settings_security_title" msgid="4756388412274546313">"सुरक्षा"</string>
+    <!-- no translation found for settings_permissions_title (7056803023417378165) -->
+    <skip />
+    <!-- no translation found for settings_perm_manage_permissions (2815105095484233912) -->
+    <skip />
+    <!-- no translation found for settings_perm_manage_permissions_summary (9088330629825955200) -->
+    <skip />
     <string name="settings_port_title" msgid="6973105037111811149">"पोर्ट नियंत्रण"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"ऐकण्याचे पोर्ट"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"अनुमती असलेले सेव्ह केलेले पोर्ट"</string>

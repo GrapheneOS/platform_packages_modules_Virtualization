@@ -22,11 +22,12 @@
     <string name="action_new_window" msgid="3841978986190779743">"Nuwe venster"</string>
     <string name="font_decrease" msgid="6406239424408858375">"Verminder"</string>
     <string name="font_increase" msgid="3229735533537314957">"Vermeerder"</string>
-    <string name="permission_dlg_title_required" msgid="7330907054330473886">"Toestemming word vereis"</string>
-    <string name="permission_dlg_message_required" msgid="7912498378440483592">"Terminaal vereis die volgende toestemmings om reg te werk: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
-    <string name="permission_snkbar_message_missing" msgid="4744825588569702643">"Die volgende toestemmings ontbreek. Verleen dit in Instellings: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
-    <string name="permission_screen_title_required_nearby_devices" msgid="4359578610884771259">"Toestelle in die Omtrek-toestemming word vereis"</string>
-    <string name="permission_screen_message_required_nearby_devices" msgid="3325660162281238504">"Terminaal vereis Toestelle in die Omtrek-toestemming om reg te werk."</string>
+    <!-- no translation found for permission_screen_title_required (7391408624663288464) -->
+    <skip />
+    <!-- no translation found for permission_screen_message_required (3698974163815118202) -->
+    <skip />
+    <!-- no translation found for permission_screen_btn_grant (3723376741631899691) -->
+    <skip />
     <string name="installer_desc" msgid="3104802716504777741">"Jy sal omtrent <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> se data oor die netwerk moet aflaai om Linux-terminaal te begin.\nWil jy voortgaan?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"Laai net oor wi-fi af"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"Installeer"</string>
@@ -118,7 +119,15 @@
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"Instellings"</string>
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"Eksperimenteel: Wayland GUI-apps in multivenster"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"Herbegin is nodig vir inwerkingtreding."</string>
+    <!-- no translation found for settings_wayland_bridge_disabled_summary (8851567271164775820) -->
+    <skip />
     <string name="settings_security_title" msgid="4756388412274546313">"Sekuriteit"</string>
+    <!-- no translation found for settings_permissions_title (7056803023417378165) -->
+    <skip />
+    <!-- no translation found for settings_perm_manage_permissions (2815105095484233912) -->
+    <skip />
+    <!-- no translation found for settings_perm_manage_permissions_summary (9088330629825955200) -->
+    <skip />
     <string name="settings_port_title" msgid="6973105037111811149">"Poortkontrole"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Luisterpoorte"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"Het toegelate poorte gestoor"</string>
@@ -173,20 +182,14 @@
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"Herbegin nou"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"Later"</string>
     <string name="settings_theming_title" msgid="2242712905711972020">"Voorkoms"</string>
-    <!-- no translation found for settings_color_scheme_title (2860598691782109793) -->
-    <skip />
-    <!-- no translation found for settings_theming_dark_title (2725907471192621133) -->
-    <skip />
-    <!-- no translation found for settings_theming_light_title (805009283081682443) -->
-    <skip />
-    <!-- no translation found for settings_theming_color_switching_title (8708579556472085179) -->
-    <skip />
+    <string name="settings_color_scheme_title" msgid="2860598691782109793">"Kleurtema"</string>
+    <string name="settings_theming_dark_title" msgid="2725907471192621133">"In donkermodus"</string>
+    <string name="settings_theming_light_title" msgid="805009283081682443">"In ligmodus"</string>
+    <string name="settings_theming_color_switching_title" msgid="8708579556472085179">"Skakel kleurtemas oor op grond van stelseltema"</string>
     <string name="settings_theming_follow_dark" msgid="1950894914514922618">"Gebruik tema wat vir donkermodus gekies is"</string>
     <string name="settings_theming_follow_light" msgid="9058867046037385530">"Gebruik tema wat vir ligmodus gekies is"</string>
-    <!-- no translation found for settings_theming_btn_download (2040947045973342640) -->
-    <skip />
-    <!-- no translation found for settings_theming_download_hint (5716953766013070554) -->
-    <skip />
+    <string name="settings_theming_btn_download" msgid="2040947045973342640">"Verken kleurtemas"</string>
+    <string name="settings_theming_download_hint" msgid="5716953766013070554">"Jy kan meer kleurtemas in Alacritty-formaat aflaai. Die aflaailêer het ’n .toml-uitbreiding."</string>
     <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"Vee <xliff:g id="THEME_NAME">%s</xliff:g>-tema uit"</string>
     <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"Vee tema uit?"</string>
     <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"Is jy seker jy wil die tema “<xliff:g id="THEME_NAME">%s</xliff:g>” uitvee?"</string>
@@ -210,8 +213,7 @@
     <string name="error_btn_report_bug" msgid="3105758036477373014">"Gee fout aan"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"Instellings"</string>
     <string name="error_oom_message" msgid="6421871661085894625">"Te min geheue bespeur. Probeer om die RAM-grootte te vergroot."</string>
-    <!-- no translation found for error_reboot_loop_message (835748061705237263) -->
-    <skip />
+    <string name="error_reboot_loop_message" msgid="835748061705237263">"Die VM herbegin voortdurend en kan nie behoorlik begin nie. Wil jy Terminaal na die oorspronklike weergawe terugstel?"</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"Die Linux-terminaal wat jy gebruik het, is verouderd. Gradeer op om voort te gaan.\nData sal gerugsteun word by <xliff:g id="PATH">/mnt/backup</xliff:g>"</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"Gradeer op"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"Druk Ctrl+Alt om muisslot los te maak"</string>

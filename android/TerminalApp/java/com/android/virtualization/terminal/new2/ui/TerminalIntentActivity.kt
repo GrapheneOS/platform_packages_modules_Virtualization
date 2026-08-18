@@ -27,6 +27,7 @@ import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,6 +47,7 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,7 +55,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -130,43 +135,62 @@ class TerminalIntentActivity : ComponentActivity() {
     private fun handleActionViewCommand() {
         val intentData = intent.data
         if (intentData == null || intentData.host != LinuxVmManager.HOST_START) {
+            setResult(RESULT_CANCELED)
             finish()
             return
         }
 
         val cmd = intentData.getQueryParameter(LinuxVmManager.PARAM_CMD) ?: ""
         if (cmd.isEmpty()) {
+            setResult(RESULT_CANCELED)
+            finish()
+            return
+        }
+
+        val callingPkg = callingPackage
+        if (callingPkg == null) {
+            Log.w(
+                TAG,
+                "Command execution intent rejected: caller must be an activity started for" +
+                    " result",
+            )
+            setResult(RESULT_CANCELED)
             finish()
             return
         }
 
         val isSafe = CommandValidator.isSafe(cmd)
-
-        // Retrieve referrer app info
-        val referrerApp = referrer?.toString()
-
         val isInstalled = Installer.installState.value is InstallState.Installed
+        val isBg =
+            intentData.getBooleanQueryParameter(LinuxVmManager.PARAM_BACKGROUND, false) ||
+                intent.getBooleanExtra(EXTRA_GO_BACKGROUND, false)
 
         setContent {
             MaterialTheme {
                 if (isSafe) {
                     TerminalIntentDialog(
                         command = cmd,
-                        sourceApp = referrerApp,
+                        sourceApp = callingPkg,
                         isInstalled = isInstalled,
-                        isDeepLink = intentData.scheme == LinuxVmManager.SCHEME,
-                        onConfirm = {
-                            launchMainActivity(cmd, referrerApp)
+                        initialGoBackground = isBg,
+                        onConfirm = { goBackground ->
+                            launchMainActivity(cmd, callingPkg, goBackground)
+                            setResult(RESULT_OK)
                             finish()
                         },
-                        onDismiss = { finish() },
+                        onDismiss = {
+                            setResult(RESULT_CANCELED)
+                            finish()
+                        },
                     )
                 } else {
                     TerminalBlockedDialog(
                         command = cmd,
-                        sourceApp = referrerApp,
-                        isDeepLink = intentData.scheme == LinuxVmManager.SCHEME,
-                        onDismiss = { finish() },
+                        sourceApp = callingPkg,
+                        onDismiss = {
+                            setResult(RESULT_CANCELED)
+                            finish()
+                        },
                     )
                 }
             }
@@ -233,8 +257,12 @@ class TerminalIntentActivity : ComponentActivity() {
         }
     }
 
-    private fun launchMainActivity(cmd: String, referrerApp: String?) {
-        Log.d(TAG, "launchMainActivity: cmd=$cmd")
+    private fun launchMainActivity(
+        cmd: String,
+        referrerApp: String?,
+        goBackground: Boolean = false,
+    ) {
+        Log.d(TAG, "launchMainActivity: cmd=$cmd, goBackground=$goBackground")
         // Generate a one-time security token to verify this intent was approved by the user.
         // This token will be consumed and verified in MainActivity.enrichIntent().
         val token = TerminalSessionRepository.generateAndRegisterToken()
@@ -249,6 +277,9 @@ class TerminalIntentActivity : ComponentActivity() {
                 // Explicitly flag this as an approved command from the warning activity
                 putExtra(EXTRA_APPROVED_COMMAND, cmd)
                 putExtra(EXTRA_COMMAND_TOKEN, token)
+                if (goBackground) {
+                    putExtra(EXTRA_GO_BACKGROUND, true)
+                }
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
         startActivity(nextIntent)
@@ -260,20 +291,15 @@ class TerminalIntentActivity : ComponentActivity() {
         const val EXTRA_APPROVED_COMMAND =
             "com.android.virtualization.terminal.EXTRA_APPROVED_COMMAND"
         const val EXTRA_COMMAND_TOKEN = "com.android.virtualization.terminal.EXTRA_COMMAND_TOKEN"
+        const val EXTRA_GO_BACKGROUND = "com.android.virtualization.terminal.EXTRA_GO_BACKGROUND"
     }
 }
 
 @Composable
-private fun rememberAppInfo(packageName: String?, isDeepLink: Boolean): Pair<String, Drawable?> {
+private fun rememberAppInfo(packageName: String?): Pair<String, Drawable?> {
     val context = LocalContext.current
     if (packageName == null) {
-        val defaultName =
-            if (isDeepLink) {
-                stringResource(R.string.security_warning_deep_link)
-            } else {
-                stringResource(R.string.security_warning_unknown_app)
-            }
-        return defaultName to null
+        return stringResource(R.string.security_warning_unknown_app) to null
     }
     val purePackageName =
         if (packageName.startsWith("android-app://")) {
@@ -299,10 +325,12 @@ private fun TerminalIntentDialog(
     command: String,
     sourceApp: String?,
     isInstalled: Boolean,
-    isDeepLink: Boolean,
-    onConfirm: () -> Unit,
+    initialGoBackground: Boolean = false,
+    onConfirm: (goBackground: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var goBackground by remember { mutableStateOf(initialGoBackground) }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.security_warning_title)) },
@@ -310,7 +338,7 @@ private fun TerminalIntentDialog(
             Column {
                 Text(stringResource(R.string.security_warning_message))
 
-                val (appName, appIcon) = rememberAppInfo(sourceApp, isDeepLink)
+                val (appName, appIcon) = rememberAppInfo(sourceApp)
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     stringResource(R.string.security_warning_requesting_app),
@@ -396,11 +424,24 @@ private fun TerminalIntentDialog(
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().clickable { goBackground = !goBackground },
+                ) {
+                    Checkbox(checked = goBackground, onCheckedChange = { goBackground = it })
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.security_warning_option_background),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
         },
         confirmButton = {
             Button(
-                onClick = onConfirm,
+                onClick = { onConfirm(goBackground) },
                 colors =
                     ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
@@ -417,12 +458,7 @@ private fun TerminalIntentDialog(
 }
 
 @Composable
-private fun TerminalBlockedDialog(
-    command: String,
-    sourceApp: String?,
-    isDeepLink: Boolean,
-    onDismiss: () -> Unit,
-) {
+private fun TerminalBlockedDialog(command: String, sourceApp: String?, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.security_blocked_title)) },
@@ -430,7 +466,7 @@ private fun TerminalBlockedDialog(
             Column {
                 Text(stringResource(R.string.security_blocked_message, command))
 
-                val (appName, appIcon) = rememberAppInfo(sourceApp, isDeepLink)
+                val (appName, appIcon) = rememberAppInfo(sourceApp)
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     stringResource(R.string.security_warning_requesting_app),
@@ -471,7 +507,7 @@ private fun ShareFolderIntentDialog(
             Column {
                 Text(stringResource(R.string.share_folder_intent_dialog_message))
 
-                val (appName, appIcon) = rememberAppInfo(sourceApp, false)
+                val (appName, appIcon) = rememberAppInfo(sourceApp)
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     stringResource(R.string.security_warning_requesting_app),

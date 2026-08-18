@@ -22,11 +22,12 @@
     <string name="action_new_window" msgid="3841978986190779743">"Ventana nueva"</string>
     <string name="font_decrease" msgid="6406239424408858375">"Bajada"</string>
     <string name="font_increase" msgid="3229735533537314957">"Subida"</string>
-    <string name="permission_dlg_title_required" msgid="7330907054330473886">"Se requieren permisos"</string>
-    <string name="permission_dlg_message_required" msgid="7912498378440483592">"Terminal necesita los siguientes permisos para funcionar correctamente: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
-    <string name="permission_snkbar_message_missing" msgid="4744825588569702643">"Faltan los siguientes permisos. Habilítalos en Ajustes: <xliff:g id="PERMISSION_LIST">%s</xliff:g>"</string>
-    <string name="permission_screen_title_required_nearby_devices" msgid="4359578610884771259">"Se necesita el permiso de dispositivos cercanos"</string>
-    <string name="permission_screen_message_required_nearby_devices" msgid="3325660162281238504">"Terminal necesita el permiso de dispositivos cercanos para funcionar correctamente."</string>
+    <!-- no translation found for permission_screen_title_required (7391408624663288464) -->
+    <skip />
+    <!-- no translation found for permission_screen_message_required (3698974163815118202) -->
+    <skip />
+    <!-- no translation found for permission_screen_btn_grant (3723376741631899691) -->
+    <skip />
     <string name="installer_desc" msgid="3104802716504777741">"Para iniciar el terminal de Linux, debes descargar unos <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> de datos a través de la red.\n¿Quieres continuar?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"Descargar solo con Wi‑Fi"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"Instalar"</string>
@@ -118,7 +119,15 @@
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"Ajustes"</string>
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"Experimental: aplicaciones de GUI de Wayland en multiventana"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"Debes reiniciar para que los cambios surtan efecto."</string>
+    <!-- no translation found for settings_wayland_bridge_disabled_summary (8851567271164775820) -->
+    <skip />
     <string name="settings_security_title" msgid="4756388412274546313">"Seguridad"</string>
+    <!-- no translation found for settings_permissions_title (7056803023417378165) -->
+    <skip />
+    <!-- no translation found for settings_perm_manage_permissions (2815105095484233912) -->
+    <skip />
+    <!-- no translation found for settings_perm_manage_permissions_summary (9088330629825955200) -->
+    <skip />
     <string name="settings_port_title" msgid="6973105037111811149">"Control de puertos"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Puertos de escucha"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"Puertos permitidos guardados"</string>
@@ -173,20 +182,14 @@
     <string name="settings_graphics_dlg_btn_restart" msgid="2712501905973772495">"Reiniciar ahora"</string>
     <string name="settings_graphics_dlg_btn_later" msgid="2173856969571511766">"Más tarde"</string>
     <string name="settings_theming_title" msgid="2242712905711972020">"Aspecto"</string>
-    <!-- no translation found for settings_color_scheme_title (2860598691782109793) -->
-    <skip />
-    <!-- no translation found for settings_theming_dark_title (2725907471192621133) -->
-    <skip />
-    <!-- no translation found for settings_theming_light_title (805009283081682443) -->
-    <skip />
-    <!-- no translation found for settings_theming_color_switching_title (8708579556472085179) -->
-    <skip />
+    <string name="settings_color_scheme_title" msgid="2860598691782109793">"Tema de color"</string>
+    <string name="settings_theming_dark_title" msgid="2725907471192621133">"En modo Oscuro"</string>
+    <string name="settings_theming_light_title" msgid="805009283081682443">"En modo Claro"</string>
+    <string name="settings_theming_color_switching_title" msgid="8708579556472085179">"Cambia el tema de color según el tema del sistema"</string>
     <string name="settings_theming_follow_dark" msgid="1950894914514922618">"Usar el tema seleccionado para el modo Oscuro"</string>
     <string name="settings_theming_follow_light" msgid="9058867046037385530">"Usar el tema seleccionado para el modo Claro"</string>
-    <!-- no translation found for settings_theming_btn_download (2040947045973342640) -->
-    <skip />
-    <!-- no translation found for settings_theming_download_hint (5716953766013070554) -->
-    <skip />
+    <string name="settings_theming_btn_download" msgid="2040947045973342640">"Explorar temas de color"</string>
+    <string name="settings_theming_download_hint" msgid="5716953766013070554">"Puedes descargar más temas de color en formato Alacritty. El archivo descargado tiene la extensión .toml."</string>
     <string name="settings_theming_btn_delete_desc" msgid="1131519656238195903">"Eliminar tema <xliff:g id="THEME_NAME">%s</xliff:g>"</string>
     <string name="settings_theming_dlg_delete_title" msgid="2794445024784240525">"¿Eliminar tema?"</string>
     <string name="settings_theming_dlg_delete_message" msgid="1700099392258822606">"¿Seguro que quieres eliminar el tema <xliff:g id="THEME_NAME">%s</xliff:g>?"</string>
@@ -210,8 +213,7 @@
     <string name="error_btn_report_bug" msgid="3105758036477373014">"Notificar error"</string>
     <string name="error_btn_settings" msgid="2671379594530556201">"Ajustes"</string>
     <string name="error_oom_message" msgid="6421871661085894625">"Se ha agotado la memoria disponible. Prueba a aumentar el tamaño de la RAM."</string>
-    <!-- no translation found for error_reboot_loop_message (835748061705237263) -->
-    <skip />
+    <string name="error_reboot_loop_message" msgid="835748061705237263">"La VM se reinicia todo el tiempo y no se puede iniciar correctamente. ¿Quieres restablecer Terminal a la versión inicial?"</string>
     <string name="upgrade_desc" msgid="5082726326034764623">"El terminal de Linux que estabas usando está obsoleto. Actualízalo para continuar.\nSe creará una copia de seguridad de los datos en <xliff:g id="PATH">/mnt/backup</xliff:g>."</string>
     <string name="upgrade_btn_upgrade" msgid="8400565392309325924">"Actualizar"</string>
     <string name="mouse_lock_release_hint" msgid="3568671647600437563">"Pulsa Ctrl + Alt para desbloquear el ratón"</string>

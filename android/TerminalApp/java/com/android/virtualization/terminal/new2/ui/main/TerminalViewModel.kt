@@ -25,6 +25,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.virtualization.terminal.R
 import com.android.virtualization.terminal.new2.core.ConsoleView
+import com.android.virtualization.terminal.new2.core.PendingCommand
 import com.android.virtualization.terminal.new2.core.TerminalAddress
 import com.android.virtualization.terminal.new2.core.TerminalSessionRepository
 import com.android.virtualization.terminal.new2.core.TtydView
@@ -50,10 +51,10 @@ sealed interface TerminalUiState {
 
 class TerminalViewModel(application: Application) : AndroidViewModel(application) {
     private var sessionId: String? = null
-    private val _pendingCommandToExecute = MutableStateFlow<String?>(null)
-    val pendingCommandToExecute: StateFlow<String?> = _pendingCommandToExecute.asStateFlow()
+    private val _pendingCommandToExecute = MutableStateFlow<PendingCommand?>(null)
+    val pendingCommandToExecute: StateFlow<PendingCommand?> = _pendingCommandToExecute.asStateFlow()
 
-    fun onCommandExecuted() {
+    fun clearPendingCommand() {
         val sId = sessionId ?: return
         _pendingCommandToExecute.value = null
         viewModelScope.launch {
@@ -137,21 +138,21 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
                         TerminalSessionRepository.globalPendingCommand,
                     ) { state, sessions, pendingCmds, globalCmd ->
                         if (state == TerminalUiState.Ready) {
-                            var cmd = pendingCmds[sessionId]
-                            if (cmd == null) {
+                            var pending = pendingCmds[sessionId]
+                            if (pending == null) {
                                 val isFirstTab = sessions.firstOrNull()?.id == sessionId
                                 if (isFirstTab) {
-                                    cmd = globalCmd
+                                    pending = globalCmd
                                 }
                             }
-                            cmd
+                            pending
                         } else {
                             null
                         }
                     }
-                    .collect { cmd ->
-                        if (cmd != null) {
-                            _pendingCommandToExecute.value = cmd
+                    .collect { pending ->
+                        if (pending != null) {
+                            _pendingCommandToExecute.value = pending
                         }
                     }
             }

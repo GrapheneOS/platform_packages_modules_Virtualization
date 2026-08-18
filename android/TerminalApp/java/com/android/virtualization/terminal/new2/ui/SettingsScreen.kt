@@ -997,8 +997,7 @@ fun SecuritySettingsPage(settingsViewModel: SettingsViewModel = viewModel()) {
             item {
                 Text(
                     text = stringResource(R.string.settings_permissions_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
                 )
                 Text(
@@ -1029,8 +1028,7 @@ fun SecuritySettingsPage(settingsViewModel: SettingsViewModel = viewModel()) {
             item {
                 Text(
                     text = stringResource(R.string.settings_link_handling_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
                 )
             }
@@ -1047,8 +1045,7 @@ fun SecuritySettingsPage(settingsViewModel: SettingsViewModel = viewModel()) {
             item {
                 Text(
                     text = stringResource(R.string.settings_port_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
                 )
             }
@@ -1343,7 +1340,7 @@ internal fun SettingsCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth().padding(bottom = 16.dp),
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = MaterialTheme.shapes.large,
         content = content,
     )
 }
@@ -1402,7 +1399,6 @@ internal fun SettingsListItem(
 ) {
     ListItem(
         headlineContent = headlineContent,
-        modifier = modifier,
         supportingContent = supportingContent,
         leadingContent = leadingContent,
         trailingContent = trailingContent,

@@ -20,6 +20,7 @@ TRUSTY_SYSTEM_VM_PRODUCT_PACKAGES ?= trusty_security_vm.elf \
 	trusty_security_vm_instance_id \
 	trusty_security_vm_rpc_services-base.json \
 	early_vms.xml \
+	trusty_vm_profiles.json \
 
 ifeq ($(TRUSTY_SYSTEM_VM), enabled_with_placeholder_trusted_hal)
 TRUSTY_SYSTEM_VM_PRODUCT_PACKAGES += trusty_security_vm_rpc_services-with_placeholders_thal.json
