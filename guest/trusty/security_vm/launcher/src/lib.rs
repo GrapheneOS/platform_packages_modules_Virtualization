@@ -20,7 +20,7 @@ use android_system_virtualizationservice::aidl::android::system::virtualizations
     VirtualMachineRawConfig::VirtualMachineRawConfig,
 };
 use android_system_virtualizationservice::binder::{self, ParcelFileDescriptor, Strong};
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use hypervisor_props::is_protected_vm_supported;
 use log::{info, trace, warn};
 use nix::fcntl::OFlag;
@@ -51,7 +51,7 @@ pub struct VmConfig {
     pub memory_size_mib: i32,
 
     /// CPU Topology exposed to the VM <one-cpu|match-host>
-    pub cpu_topology: CpuTopology,
+    pub cpu_topology: Option<CpuTopology>,
 
     /// Custom VM firmware to use (test & development only)
     pub custom_pvmfw: Option<PathBuf>,
@@ -114,6 +114,15 @@ pub fn run_vm(config: VmConfig) -> Result<VmInstance> {
         [0u8; INSTANCE_ID_SIZE]
     };
 
+    if config.cpu_topology.is_some() && config.profile_name.is_some() {
+        bail!(
+            "Both cpu_topology and profile_name are specified. \
+             Specify either cpu_topology or profile_name (recommended), not both."
+        );
+    } else if config.cpu_topology.is_none() && config.profile_name.is_none() {
+        info!("Neither cpu_topology nor profile_name was specified. Defaulting to one-cpu.");
+    }
+
     let vm_config = VirtualMachineConfig::RawConfig(VirtualMachineRawConfig {
         name: config.name.to_owned(),
         kernel,
@@ -122,11 +131,15 @@ pub fn run_vm(config: VmConfig) -> Result<VmInstance> {
         customPvmfw: custom_pvmfw,
         memoryMib: config.memory_size_mib,
         swiotlbMib: 1,
-        // The default implementation of `CpuOptions` yields standard AIDL defaults
-        // (e.g., false, 0, None). Using this guarantees that unassigned or newly added
-        // fields receive safe, predictable defaults without causing unintended
-        // behavior in the service.
-        cpuOptions: CpuOptions { cpuTopology: config.cpu_topology, ..Default::default() },
+        // Default to a single-CPU topology if none is specified. The default implementation
+        // of `CpuOptions` yields standard AIDL defaults (e.g., false, 0, None), guaranteeing
+        // that unassigned or newly added fields receive safe, predictable defaults without
+        // causing unintended behavior in the service.
+        // This would be overridden if profile_name is specified.
+        cpuOptions: CpuOptions {
+            cpuTopology: config.cpu_topology.unwrap_or(CpuTopology::CpuCount(1)),
+            ..Default::default()
+        },
         platformVersion: "~1.0".to_owned(),
         teeServices: config.tee_services,
         instanceId: instance_id,
