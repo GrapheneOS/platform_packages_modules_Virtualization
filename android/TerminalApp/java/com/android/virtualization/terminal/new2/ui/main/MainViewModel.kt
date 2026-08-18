@@ -32,6 +32,7 @@ import com.android.virtualization.terminal.Logger
 import com.android.virtualization.terminal.R
 import com.android.virtualization.terminal.new2.core.InstallState
 import com.android.virtualization.terminal.new2.core.Installer
+import com.android.virtualization.terminal.new2.core.PendingCommand
 import com.android.virtualization.terminal.new2.core.TerminalAddress
 import com.android.virtualization.terminal.new2.core.TerminalSessionRepository
 import com.android.virtualization.terminal.new2.core.ThemeRepository
@@ -110,8 +111,8 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
 
     var hasVmEverStarted = false
 
-    private val _approvedCommand = MutableStateFlow<String?>(null)
-    val approvedCommand: StateFlow<String?> = _approvedCommand.asStateFlow()
+    private val _approvedCommand = MutableStateFlow<PendingCommand?>(null)
+    val approvedCommand: StateFlow<PendingCommand?> = _approvedCommand.asStateFlow()
 
     private val _isIntentProcessed = MutableStateFlow(false)
     val isIntentProcessed: StateFlow<Boolean> = _isIntentProcessed.asStateFlow()
@@ -226,6 +227,18 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
         )
     val closeWindow: SharedFlow<Unit> = _closeWindow.asSharedFlow()
 
+    private val _moveToBackground =
+        MutableSharedFlow<Unit>(
+            replay = 0,
+            extraBufferCapacity = 1,
+            onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
+        )
+    val moveToBackground: SharedFlow<Unit> = _moveToBackground.asSharedFlow()
+
+    fun moveToBackground() {
+        viewModelScope.launch { _moveToBackground.emit(Unit) }
+    }
+
     private val PREF_KEY_ASK_BEFORE_EXIT = "ask_before_exit_terminal"
     private val sharedPrefs by lazy {
         getApplication<Application>()
@@ -332,10 +345,15 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
         }
 
         val approvedCmd = intent.getStringExtra(TerminalIntentActivity.EXTRA_APPROVED_COMMAND)
+        val goBackground = intent.getBooleanExtra(TerminalIntentActivity.EXTRA_GO_BACKGROUND, false)
         if (approvedCmd != null) {
-            Log.d("MainViewModel", "Received approved custom command: $approvedCmd")
+            Log.d(
+                "MainViewModel",
+                "Received approved custom command: $approvedCmd, goBackground=$goBackground",
+            )
             intent.removeExtra(TerminalIntentActivity.EXTRA_APPROVED_COMMAND)
-            executeApprovedCommand(approvedCmd)
+            intent.removeExtra(TerminalIntentActivity.EXTRA_GO_BACKGROUND)
+            executeApprovedCommand(approvedCmd, goBackground)
         }
 
         _isIntentProcessed.value = true
@@ -684,13 +702,14 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
         refreshPermissionState()
     }
 
-    fun executeApprovedCommand(cmd: String) {
-        _approvedCommand.value = cmd
+    fun executeApprovedCommand(cmd: String, goBackground: Boolean = false) {
+        val pending = PendingCommand(cmd, goBackground)
+        _approvedCommand.value = pending
         val currentInstallState = Installer.installState.value
         if (currentInstallState !is InstallState.Installed) {
             Log.d(
                 "MainViewModel",
-                "VM not installed. Triggering automatic installation for approved command.",
+                "VM not installed. Triggering automatic installation for approved command (goBackground=$goBackground).",
             )
             Installer.install()
             return
@@ -703,7 +722,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
                 "VM is already running. Creating a new tab for approved command.",
             )
             val newId = TerminalSessionRepository.addSession(windowId)
-            TerminalSessionRepository.setPendingCommand(newId, cmd)
+            TerminalSessionRepository.setPendingCommand(newId, cmd, goBackground)
             updateTabs(_tabBarState.value.tabs + TerminalTabInfo(newId))
             _selectedTabId.value = newId
             _approvedCommand.value = null
@@ -712,7 +731,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
                 "MainViewModel",
                 "VM is not running. Starting VM. Saving approved command globally.",
             )
-            TerminalSessionRepository.setGlobalPendingCommand(cmd)
+            TerminalSessionRepository.setGlobalPendingCommand(cmd, goBackground)
             _approvedCommand.value = null
             startVm()
         }
@@ -886,9 +905,12 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
                         Installer.installState.collectLatest { installState ->
                             _isInstalled.value = installState is InstallState.Installed
                             if (installState is InstallState.Installed) {
-                                val cmd = _approvedCommand.value
-                                if (cmd != null) {
-                                    TerminalSessionRepository.setGlobalPendingCommand(cmd)
+                                val pending = _approvedCommand.value
+                                if (pending != null) {
+                                    TerminalSessionRepository.setGlobalPendingCommand(
+                                        pending.command,
+                                        pending.goBackground,
+                                    )
                                     _approvedCommand.value = null
                                 }
 
