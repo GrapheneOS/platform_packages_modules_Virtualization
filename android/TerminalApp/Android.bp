@@ -137,6 +137,7 @@ aidl_interface {
 java_test_host {
     name: "VmTerminalAppHostTests",
     srcs: [
+        "client/src/com/android/virtualization/terminal/StringUtils.kt",
         "java/com/android/virtualization/terminal/new2/core/CommandValidator.kt",
         "java/com/android/virtualization/terminal/new2/core/ShareDirectoryIntentHelper.kt",
         "tests/unit/**/*.kt",
