@@ -3,6 +3,6 @@
     "kernel": "/data/local/tmp/trusty_test_vm_os/trusty_test_vm_os.elf",
     "platform_version": "1.0",
     "cpu_topology": "match_host",
-    "memory_mib": 112,
+    "memory_mib": 256,
     "protected": true
 }
