@@ -162,21 +162,31 @@ class LinuxVmManagerTest {
     fun testGetStatus_returnsCorrectStatus() {
         fakeStatusProvider.isInstalled = true
         fakeStatusProvider.isRunning = true
+        fakeStatusProvider.isInstalling = false
+        fakeStatusProvider.isForeground = false
 
         val status = manager.getStatus()
         assertThat(status).isNotNull()
         assertThat(status?.isInstalled).isTrue()
         assertThat(status?.isRunning).isTrue()
+        assertThat(status?.isInstalling).isFalse()
+        assertThat(status?.isForeground).isFalse()
 
         fakeStatusProvider.isRunning = false
+        fakeStatusProvider.isInstalling = true
+        fakeStatusProvider.isForeground = true
         val status2 = manager.getStatus()
         assertThat(status2?.isRunning).isFalse()
+        assertThat(status2?.isInstalling).isTrue()
+        assertThat(status2?.isForeground).isTrue()
     }
 
     @Test
     fun testRegisterStatusListener_receivesUpdates() {
         fakeStatusProvider.isInstalled = true
         fakeStatusProvider.isRunning = false
+        fakeStatusProvider.isInstalling = false
+        fakeStatusProvider.isForeground = false
 
         val statuses = mutableListOf<LinuxVmStatus>()
         val subscription = manager.registerStatusListener { statuses.add(it) }
@@ -185,10 +195,17 @@ class LinuxVmManagerTest {
         assertThat(statuses).hasSize(1)
         assertThat(statuses[0].isInstalled).isTrue()
         assertThat(statuses[0].isRunning).isFalse()
+        assertThat(statuses[0].isInstalling).isFalse()
+        assertThat(statuses[0].isForeground).isFalse()
 
-        // Simulate VM start & content observer trigger
+        // Simulate VM start & foreground transition & content observer trigger
         fakeStatusProvider.isRunning = true
+        fakeStatusProvider.isForeground = true
         testContext.contentResolver.notifyChange(LinuxVmManager.STATUS_URI, null)
+
+        assertThat(statuses).hasSize(2)
+        assertThat(statuses[1].isRunning).isTrue()
+        assertThat(statuses[1].isForeground).isTrue()
 
         // Subscription close
         subscription.close()
@@ -248,6 +265,8 @@ class LinuxVmManagerTest {
     class FakeStatusProvider : ContentProvider() {
         var isInstalled: Boolean = false
         var isRunning: Boolean = false
+        var isInstalling: Boolean = false
+        var isForeground: Boolean = false
         var isAutoPortForwardEnabled: Boolean = false
 
         fun initialize(context: Context, authority: String) {
@@ -263,6 +282,8 @@ class LinuxVmManagerTest {
                     Bundle().apply {
                         putBoolean(LinuxVmManager.KEY_IS_INSTALLED, isInstalled)
                         putBoolean(LinuxVmManager.KEY_IS_RUNNING, isRunning)
+                        putBoolean(LinuxVmManager.KEY_IS_INSTALLING, isInstalling)
+                        putBoolean(LinuxVmManager.KEY_IS_FOREGROUND, isForeground)
                     }
                 }
                 LinuxVmManager.METHOD_IS_AUTO_PORT_FORWARD_ENABLED -> {

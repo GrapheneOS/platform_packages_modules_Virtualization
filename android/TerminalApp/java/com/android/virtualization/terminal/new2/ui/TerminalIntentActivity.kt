@@ -277,9 +277,7 @@ class TerminalIntentActivity : ComponentActivity() {
                 // Explicitly flag this as an approved command from the warning activity
                 putExtra(EXTRA_APPROVED_COMMAND, cmd)
                 putExtra(EXTRA_COMMAND_TOKEN, token)
-                if (goBackground) {
-                    putExtra(EXTRA_GO_BACKGROUND, true)
-                }
+                putExtra(EXTRA_GO_BACKGROUND, goBackground)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
         startActivity(nextIntent)

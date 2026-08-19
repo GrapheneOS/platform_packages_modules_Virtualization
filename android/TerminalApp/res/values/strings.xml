@@ -649,7 +649,7 @@
     <!-- Warning message explaining that the action will trigger terminal image installation. [CHAR LIMIT=none] -->
     <string name="security_warning_install_trigger">This will also trigger the installation of the terminal image.</string>
     <!-- Option checkbox in security warning dialog to run command in background once launched. [CHAR LIMIT=none] -->
-    <string name="security_warning_option_background">Go to background once launched</string>
+    <string name="security_warning_option_background">Run in the background on launch</string>
 
     <!-- Title of the security warning dialog when a command is blocked. [CHAR LIMIT=none] -->
     <string name="security_blocked_title">Command Blocked</string>

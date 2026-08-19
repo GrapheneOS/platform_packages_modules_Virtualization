@@ -16,14 +16,12 @@
 
 package com.android.virtualization.terminal.new2.core
 
+import com.android.virtualization.terminal.StringUtils
 import java.util.regex.Pattern
 
 object CommandValidator {
     // Block non-ASCII characters
     private val NON_ASCII_PATTERN = Pattern.compile("\\P{ASCII}")
-
-    // Block all control characters
-    private val CONTROL_CHARS_PATTERN = Pattern.compile("\\p{Cntrl}")
 
     // Block heredoc documentation (<<)
     private val HEREDOC_PATTERN = Pattern.compile("<<")
@@ -56,7 +54,7 @@ object CommandValidator {
         if (NON_ASCII_PATTERN.matcher(command).find()) {
             return false
         }
-        if (CONTROL_CHARS_PATTERN.matcher(command).find()) {
+        if (StringUtils.containsControlChars(command)) {
             return false
         }
         if (HEREDOC_PATTERN.matcher(command).find()) {
