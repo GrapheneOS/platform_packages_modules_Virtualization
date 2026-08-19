@@ -17,10 +17,12 @@
 package com.android.virtualization.terminal
 
 import android.app.Activity
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.database.ContentObserver
 import android.net.Uri
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -158,6 +160,33 @@ interface LinuxVmManager {
      */
     fun setAutoPortForwardEnabled(enabled: Boolean): Boolean
 
+    /**
+     * Copies a file from the host [sourceUri] to [relativeDestinationPath] in the Linux VM, then
+     * executes the specified [command] in a new terminal tab.
+     *
+     * This is an asynchronous operation that launches [TerminalIntentActivity] to request user
+     * confirmation, auto-installs the VM if needed, boots the VM if stopped, copies the file via
+     * SFTP, and opens a new terminal tab.
+     *
+     * @param activity The calling Activity (must be started for result if result is expected).
+     * @param sourceUri The host content or file URI to copy from (must be readable by the caller).
+     * @param relativeDestinationPath The guest destination path relative to `/home/droid/` (e.g.
+     *   `"script.py"`).
+     * @param command The tokenized command to execute after copying (must not be empty, e.g.
+     *   `listOf("python3", "script.py")`).
+     * @param requestCode The request code for [Activity.startActivityForResult]. Defaults to 0.
+     * @throws IllegalArgumentException If [relativeDestinationPath] is invalid (starts/ends with
+     *   `'/'`, blank) or [command] is empty.
+     */
+    fun runCommand(
+        activity: Activity,
+        sourceUri: Uri,
+        relativeDestinationPath: String,
+        command: List<String>,
+        background: Boolean = false,
+        requestCode: Int = 0,
+    )
+
     companion object {
         internal const val TAG: String = "LinuxVmManager"
         const val PACKAGE_NAME: String = "com.android.virtualization.terminal"
@@ -168,6 +197,7 @@ interface LinuxVmManager {
         const val HOST_START: String = "start"
         const val PARAM_CMD: String = "cmd"
         const val PARAM_BACKGROUND: String = "background"
+        const val PARAM_DEST_PATH: String = "dest_path"
 
         const val PROVIDER_AUTHORITY: String = "com.android.virtualization.terminal.provider"
         const val PATH_VM_STATUS: String = "vm_status"
@@ -180,6 +210,7 @@ interface LinuxVmManager {
         const val KEY_IS_FOREGROUND: String = "is_foreground"
         const val KEY_IS_AUTO_PORT_FORWARD_ENABLED: String = "is_auto_port_forward_enabled"
         const val KEY_RESULT: String = "result"
+        const val KEY_ERROR_MESSAGE: String = "error_message"
         const val PERMISSION_MANAGE_TERMINAL: String =
             "com.android.virtualization.terminal.permission.MANAGE_TERMINAL"
 
@@ -221,6 +252,27 @@ internal class LinuxVmManagerImpl(private val context: Context) : LinuxVmManager
 
     override fun shareDirectory(activity: Activity, uri: Uri, requestCode: Int) {
         val intent = createShareDirectoryIntent(uri)
+        activity.startActivityForResult(intent, requestCode)
+    }
+
+    override fun runCommand(
+        activity: Activity,
+        sourceUri: Uri,
+        relativeDestinationPath: String,
+        command: List<String>,
+        background: Boolean,
+        requestCode: Int,
+    ) {
+        // Validate destination path up front so errors are thrown in the caller's process.
+        GuestPathSanitizer.sanitize(relativeDestinationPath)
+
+        val intent =
+            createCommandIntent(
+                command = command,
+                background = background,
+                relativeDestinationPath = relativeDestinationPath,
+                sourceUri = sourceUri,
+            )
         activity.startActivityForResult(intent, requestCode)
     }
 
@@ -291,7 +343,7 @@ internal class LinuxVmManagerImpl(private val context: Context) : LinuxVmManager
     override fun setAutoPortForwardEnabled(enabled: Boolean): Boolean {
         return try {
             val extras =
-                android.os.Bundle().apply {
+                Bundle().apply {
                     putBoolean(LinuxVmManager.KEY_IS_AUTO_PORT_FORWARD_ENABLED, enabled)
                 }
             val bundle =
@@ -314,25 +366,49 @@ internal class LinuxVmManagerImpl(private val context: Context) : LinuxVmManager
         }
     }
 
-    private fun createCommandIntent(command: String, background: Boolean = false): Intent {
+    private fun createCommandIntent(
+        command: String,
+        background: Boolean = false,
+        relativeDestinationPath: String? = null,
+        sourceUri: Uri? = null,
+    ): Intent {
         require(command.isNotBlank()) { "Command must not be blank." }
+        require(!StringUtils.containsControlChars(command)) {
+            "Command must not contain newlines or control characters."
+        }
 
         val uri =
             Uri.Builder()
                 .scheme(LinuxVmManager.SCHEME)
                 .authority(LinuxVmManager.HOST_START)
                 .appendQueryParameter(LinuxVmManager.PARAM_CMD, command)
+                .apply {
+                    relativeDestinationPath?.let {
+                        appendQueryParameter(LinuxVmManager.PARAM_DEST_PATH, it)
+                    }
+                }
                 .appendQueryParameter(LinuxVmManager.PARAM_BACKGROUND, background.toString())
                 .build()
 
-        return Intent(Intent.ACTION_VIEW, uri).apply { setPackage(LinuxVmManager.PACKAGE_NAME) }
+        return Intent(Intent.ACTION_VIEW, uri).apply {
+            setPackage(LinuxVmManager.PACKAGE_NAME)
+            sourceUri?.let {
+                clipData = ClipData.newRawUri("sourceUri", it)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        }
     }
 
-    private fun createCommandIntent(command: List<String>, background: Boolean = false): Intent {
+    private fun createCommandIntent(
+        command: List<String>,
+        background: Boolean = false,
+        relativeDestinationPath: String? = null,
+        sourceUri: Uri? = null,
+    ): Intent {
         require(command.isNotEmpty()) { "Command list must not be empty." }
 
         val escapedCommand = command.joinToString(" ") { escapeShellArg(it) }
-        return createCommandIntent(escapedCommand, background)
+        return createCommandIntent(escapedCommand, background, relativeDestinationPath, sourceUri)
     }
 
     private fun escapeShellArg(arg: String): String {
