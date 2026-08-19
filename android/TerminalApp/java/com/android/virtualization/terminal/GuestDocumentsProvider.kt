@@ -38,6 +38,7 @@ import com.android.virtualization.terminal.new2.core.VmController
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -460,30 +461,26 @@ class GuestDocumentsProvider : DocumentsProvider() {
         }
     }
 
-    private fun isValidDisplayName(name: String): Boolean {
-        return name.isNotEmpty() &&
-            !name.contains('/') &&
-            !name.contains('\\') &&
-            name != "." &&
-            name != ".."
-    }
+    private fun isValidDisplayName(name: String): Boolean =
+        GuestPathSanitizer.isValidSegmentName(name)
 
     private fun getCanonicalPath(documentId: String): String {
         if (documentId == ROOT_DOCUMENT_ID) {
             return HOME_DIR
         }
-        val isUnderHome = documentId == HOME_DIR || documentId.startsWith("$HOME_DIR/")
-        if (!isUnderHome) {
-            throw IllegalArgumentException("Invalid document ID")
+        if (!GuestPathSanitizer.isUnderHome(documentId)) {
+            throw IllegalArgumentException("Invalid document ID: $documentId")
         }
-        val relative = documentId.substring(HOME_DIR.length)
-        val components = relative.split('/')
-        for (c in components) {
-            if (c.isNotEmpty() && !isValidDisplayName(c)) {
-                throw IllegalArgumentException("Invalid document ID")
+        val normalized = Path.of(documentId).normalize().toString()
+        if (normalized != HOME_DIR) {
+            val relative = normalized.removePrefix("$HOME_DIR/")
+            for (c in relative.split('/')) {
+                if (!isValidDisplayName(c)) {
+                    throw IllegalArgumentException("Invalid document ID: $documentId")
+                }
             }
         }
-        return documentId
+        return normalized
     }
 
     private fun getMimeType(filename: String): String {
@@ -1305,7 +1302,7 @@ class GuestDocumentsProvider : DocumentsProvider() {
         private const val TAG = "GuestDocumentsProvider"
         private const val ROOT_ID = "guest_root"
         private const val ROOT_DOCUMENT_ID = "root"
-        private const val HOME_DIR = "/home/droid"
+        private const val HOME_DIR = GuestPathSanitizer.GUEST_HOME_DIR
         private const val WRITE_COMPLETION_WAIT_TIMEOUT_MS = 15_000L
         private const val DELETE_COMPLETION_WAIT_TIMEOUT_MS = 2_000L
         private const val QUERY_SEARCH_TIMEOUT_MS = 5_000L
