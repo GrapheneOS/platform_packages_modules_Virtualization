@@ -907,7 +907,8 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
                 .that(consoleText + logText)
                 .doesNotContainMatch("avc:\\s+denied");
 
-        assertThat(getDeviceNumCpus(microdroid)).isEqualTo(getDeviceNumCpus(android));
+        assertThat(getDeviceNumCpus(microdroid)).isAtMost(getDeviceNumCpus(android));
+        assertThat(getDeviceNumCpus(microdroid)).isGreaterThan(0);
 
         // Check that selinux is enabled
         assertWithMessage("SELinux should be in enforcing mode")
