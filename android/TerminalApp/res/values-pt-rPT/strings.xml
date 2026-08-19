@@ -22,12 +22,9 @@
     <string name="action_new_window" msgid="3841978986190779743">"Nova janela"</string>
     <string name="font_decrease" msgid="6406239424408858375">"Diminuir"</string>
     <string name="font_increase" msgid="3229735533537314957">"Aumentar"</string>
-    <!-- no translation found for permission_screen_title_required (7391408624663288464) -->
-    <skip />
-    <!-- no translation found for permission_screen_message_required (3698974163815118202) -->
-    <skip />
-    <!-- no translation found for permission_screen_btn_grant (3723376741631899691) -->
-    <skip />
+    <string name="permission_screen_title_required" msgid="7391408624663288464">"Autorizações necessárias"</string>
+    <string name="permission_screen_message_required" msgid="3698974163815118202">"O Terminal requer a autorização Notificações para mostrar os processos em execução e a autorização Dispositivos próximos para comunicar com a máquina virtual do Linux."</string>
+    <string name="permission_screen_btn_grant" msgid="3723376741631899691">"Conceder autorizações"</string>
     <string name="installer_desc" msgid="3104802716504777741">"Para iniciar o terminal do Linux, tem de transferir cerca de <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> de dados através da rede.\nQuer continuar?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"Transferir apenas através de Wi-Fi"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"Instalar"</string>
@@ -121,12 +118,9 @@
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"É necessário reiniciar para que as alterações entrem em vigor."</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"Não disponível quando o renderizador de software está selecionado."</string>
     <string name="settings_security_title" msgid="4756388412274546313">"Segurança"</string>
-    <!-- no translation found for settings_permissions_title (7056803023417378165) -->
-    <skip />
-    <!-- no translation found for settings_perm_manage_permissions (2815105095484233912) -->
-    <skip />
-    <!-- no translation found for settings_perm_manage_permissions_summary (9088330629825955200) -->
-    <skip />
+    <string name="settings_permissions_title" msgid="7056803023417378165">"Autorizações"</string>
+    <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"Faça a gestão das autorizações"</string>
+    <string name="settings_perm_manage_permissions_summary" msgid="9088330629825955200">"Notificações, Dispositivos próximos e Microfone"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"Controlo de portas"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Portas de audição"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"Portas permitidas guardadas"</string>
@@ -270,6 +264,14 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"Aviso"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"Copiar comando"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Esta ação também aciona a instalação da imagem do terminal."</string>
+    <!-- no translation found for security_warning_option_background (4037611472652370984) -->
+    <skip />
     <string name="security_blocked_title" msgid="440894692816242342">"Comando bloqueado"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"O comando <xliff:g id="COMMAND">%1$s</xliff:g> foi impedido de ser executado no convidado do terminal. Não foi possível determinar se a execução era segura"</string>
+    <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"Pedido de partilha de pasta"</string>
+    <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"A aplicação abaixo está a pedir para partilhar uma pasta com a VM do Linux do Terminal. Os ficheiros nesta pasta vão estar acessíveis em /mnt/shared na VM."</string>
+    <string name="share_folder_intent_path_header" msgid="8017634885309651051">"Caminho da pasta"</string>
+    <string name="share_folder_intent_btn_allow" msgid="7427972817177834604">"Permitir e partilhar"</string>
+    <string name="share_folder_intent_success_toast" msgid="4436257938674848025">"Pasta <xliff:g id="PATH">%1$s</xliff:g> partilhada com o Terminal"</string>
+    <string name="failed_to_share_folder_permission" msgid="1728721302502895529">"Falha ao obter autorização para aceder à pasta selecionada."</string>
 </resources>

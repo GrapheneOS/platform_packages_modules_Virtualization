@@ -22,12 +22,9 @@
     <string name="action_new_window" msgid="3841978986190779743">"Жаңа терезе"</string>
     <string name="font_decrease" msgid="6406239424408858375">"Азайту"</string>
     <string name="font_increase" msgid="3229735533537314957">"Арттыру"</string>
-    <!-- no translation found for permission_screen_title_required (7391408624663288464) -->
-    <skip />
-    <!-- no translation found for permission_screen_message_required (3698974163815118202) -->
-    <skip />
-    <!-- no translation found for permission_screen_btn_grant (3723376741631899691) -->
-    <skip />
+    <string name="permission_screen_title_required" msgid="7391408624663288464">"Рұқсат қажет"</string>
+    <string name="permission_screen_message_required" msgid="3698974163815118202">"Терминалға орындалып жатқан процестерді көрсету үшін \"Хабарландырулар\" рұқсаты, ал Linux виртуалдық машинасымен байланысу үшін \"Маңайдағы құрылғылар\" рұқсаты қажет."</string>
+    <string name="permission_screen_btn_grant" msgid="3723376741631899691">"Рұқсат беру"</string>
     <string name="installer_desc" msgid="3104802716504777741">"Linux терминалын іске қосу үшін желі арқылы шамамен <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> деректі жүктеп алу қажет.\nЖалғастырғыңыз келе ме?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"Тек Wi-Fi арқылы жүктеп алу"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"Орнату"</string>
@@ -119,15 +116,11 @@
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"Параметрлер"</string>
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"Эксперименттік: көп терезелі режимдегі Wayland GUI қолданбалары"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"Күшіне енуі үшін, өшіріп қосу қажет."</string>
-    <!-- no translation found for settings_wayland_bridge_disabled_summary (8851567271164775820) -->
-    <skip />
+    <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"Бағдарламалық құрал рендерингі таңдалған кезде қолжетімді емес."</string>
     <string name="settings_security_title" msgid="4756388412274546313">"Қауіпсіздік"</string>
-    <!-- no translation found for settings_permissions_title (7056803023417378165) -->
-    <skip />
-    <!-- no translation found for settings_perm_manage_permissions (2815105095484233912) -->
-    <skip />
-    <!-- no translation found for settings_perm_manage_permissions_summary (9088330629825955200) -->
-    <skip />
+    <string name="settings_permissions_title" msgid="7056803023417378165">"Рұқсаттар"</string>
+    <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"Рұқсаттарды басқару"</string>
+    <string name="settings_perm_manage_permissions_summary" msgid="9088330629825955200">"Хабарландырулар, Маңайдағы құрылғылар, Микрофон"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"Портты басқару"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Тыңдау порттары"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"Рұқсат берілген порттар сақталды"</string>
@@ -271,6 +264,14 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"Ескерту"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"Пәрменді көшіру"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Бұл әрекет терминал суретін орнатуды да бастайды."</string>
+    <!-- no translation found for security_warning_option_background (4037611472652370984) -->
+    <skip />
     <string name="security_blocked_title" msgid="440894692816242342">"Пәрмен блокталды"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"<xliff:g id="COMMAND">%1$s</xliff:g> пәрмені терминал қонағында орындаудан блокталды, қауіпсіз орындалуы анықталмады."</string>
+    <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"Қалтаны бөлісу туралы сұрау"</string>
+    <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"Төмендегі қолданба Terminal Linux виртуалдық машинасымен қалтаны бөлісуді сұрап жатыр. Осы қалтадағы файлдар виртуалдық машинадағы /mnt/shared жолы арқылы қолжетімді болады."</string>
+    <string name="share_folder_intent_path_header" msgid="8017634885309651051">"Қалта жолы"</string>
+    <string name="share_folder_intent_btn_allow" msgid="7427972817177834604">"Рұқсат ету, бөлісу"</string>
+    <string name="share_folder_intent_success_toast" msgid="4436257938674848025">"Terminal қолданбасымен ортақ қалта <xliff:g id="PATH">%1$s</xliff:g>"</string>
+    <string name="failed_to_share_folder_permission" msgid="1728721302502895529">"Таңдалған қалтаны пайдалануға рұқсат алынбады."</string>
 </resources>
