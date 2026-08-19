@@ -1023,10 +1023,12 @@ public class MicrodroidHostTests extends MicrodroidHostTestCaseBase {
                     stat.getValue().toString());
         }
 
+        Map<Integer, Map<String, Long>> smapsRollups =
+                ProcessUtil.getAllProcessesSmapsRollup(microdroidExec);
         for (Map.Entry<Integer, String> proc :
                 ProcessUtil.getProcessMap(microdroidExec).entrySet()) {
             for (Map.Entry<String, Long> stat :
-                    ProcessUtil.getProcessSmapsRollup(proc.getKey(), microdroidExec).entrySet()) {
+                    smapsRollups.getOrDefault(proc.getKey(), Collections.emptyMap()).entrySet()) {
                 String name = stat.getKey().toLowerCase();
                 mMetrics.addTestMetric(
                         mMetricPrefix + "smaps/" + name + "/" + proc.getValue(),

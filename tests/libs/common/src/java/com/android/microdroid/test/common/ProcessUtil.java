@@ -28,6 +28,14 @@ import java.util.stream.IntStream;
 public final class ProcessUtil {
     private static final String CROSVM_BIN = "/apex/com.android.virt/bin/crosvm";
 
+    // Dumps /proc/<pid>/smaps_rollup of every process in a single shell invocation, each as a
+    // '=== <pid>' line followed by the file contents.
+    private static final String ALL_SMAPS_ROLLUP_CMD =
+            "for p in /proc/[0-9]*; do "
+                    + "d=$(cat \"$p/smaps_rollup\" 2>/dev/null); "
+                    + "if [ -n \"$d\" ]; then echo \"=== ${p#/proc/}\"; echo \"$d\"; fi; "
+                    + "done";
+
     /** A memory map entry from /proc/{pid}/smaps */
     public static class SMapEntry {
         public String name;
@@ -58,15 +66,34 @@ public final class ProcessUtil {
     public static Map<String, Long> getProcessSmapsRollup(
             int pid, Function<String, String> shellExecutor) throws IOException {
         String path = "/proc/" + pid + "/smaps_rollup";
-        List<SMapEntry> entries = parseMemoryInfo(shellExecutor.apply("cat " + path + " || true"));
-        if (entries.size() > 1) {
-            throw new RuntimeException(
-                    "expected at most one entry in smaps_rollup, got " + entries.size());
+        return parseSmapsRollup(shellExecutor.apply("cat " + path + " || true"));
+    }
+
+    /**
+     * Gets metrics key and values mapping of all processes whose smaps_rollup is readable, keyed by
+     * pid.
+     */
+    public static Map<Integer, Map<String, Long>> getAllProcessesSmapsRollup(
+            Function<String, String> shellExecutor) throws IOException {
+        Map<Integer, Map<String, Long>> results = new HashMap<>();
+        // Each block is '<pid>\n<contents of /proc/<pid>/smaps_rollup>'. Anything before the
+        // first marker (normally nothing) lacks a valid pid line and is skipped.
+        for (String block : shellExecutor.apply(ALL_SMAPS_ROLLUP_CMD).split("(?m)^=== ")) {
+            int newline = block.indexOf("\n");
+            if (newline < 0) {
+                continue;
+            }
+            String pid = block.substring(0, newline).trim();
+            // pid_max never exceeds 2^22, so 7 digits always fits in an int.
+            if (!pid.matches("\\d{1,7}")) {
+                continue;
+            }
+            Map<String, Long> metrics = parseSmapsRollup(block.substring(newline + 1));
+            if (!metrics.isEmpty()) {
+                results.put(Integer.parseInt(pid), metrics);
+            }
         }
-        if (entries.size() == 1) {
-            return entries.get(0).metrics;
-        }
-        return new HashMap<String, Long>();
+        return results;
     }
 
     /** Gets global memory metrics key and values mapping */
@@ -136,6 +163,19 @@ public final class ProcessUtil {
 
     // To ensures that only one object is created at a time.
     private ProcessUtil() {}
+
+    /** Parses the contents of a single /proc/{pid}/smaps_rollup file. */
+    private static Map<String, Long> parseSmapsRollup(String file) {
+        List<SMapEntry> entries = parseMemoryInfo(file);
+        if (entries.size() > 1) {
+            throw new RuntimeException(
+                    "expected at most one entry in smaps_rollup, got " + entries.size());
+        }
+        if (entries.size() == 1) {
+            return entries.get(0).metrics;
+        }
+        return new HashMap<String, Long>();
+    }
 
     private static List<SMapEntry> parseMemoryInfo(String file) {
         List<SMapEntry> entries = new ArrayList<SMapEntry>();
