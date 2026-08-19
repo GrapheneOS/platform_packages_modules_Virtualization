@@ -143,6 +143,9 @@ class MainActivity : ComponentActivity() {
                 Log.w("MainActivity", "Rejected unverified command intent (invalid/missing token)")
                 intent.removeExtra(TerminalIntentActivity.EXTRA_APPROVED_COMMAND)
                 intent.removeExtra(TerminalIntentActivity.EXTRA_GO_BACKGROUND)
+                intent.removeExtra(TerminalIntentActivity.EXTRA_DESTINATION_PATH)
+                intent.removeExtra(TerminalIntentActivity.EXTRA_CALLING_UID)
+                intent.clipData = null
             }
         } else {
             Log.d("MainActivity", "Successfully verified command intent via security token")

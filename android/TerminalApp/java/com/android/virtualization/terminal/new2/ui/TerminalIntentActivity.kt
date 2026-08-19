@@ -20,9 +20,11 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Bundle
+import android.os.Process
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -68,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
 import com.android.system.virtualmachine.flags.Flags
+import com.android.virtualization.terminal.GuestPathSanitizer
 import com.android.virtualization.terminal.LinuxVmManager
 import com.android.virtualization.terminal.R
 import com.android.virtualization.terminal.new2.core.CommandValidator
@@ -75,11 +78,20 @@ import com.android.virtualization.terminal.new2.core.InstallState
 import com.android.virtualization.terminal.new2.core.Installer
 import com.android.virtualization.terminal.new2.core.SafUriResolver
 import com.android.virtualization.terminal.new2.core.ShareDirectoryIntentHelper
+import com.android.virtualization.terminal.new2.core.SourceUriVerifier
 import com.android.virtualization.terminal.new2.core.TerminalSessionRepository
 import com.android.virtualization.terminal.new2.core.VmController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private sealed interface BlockReason {
+    data class UnsafeCommand(val command: String) : BlockReason
+
+    data class UnsafeSourceUri(val uri: Uri) : BlockReason
+
+    data class UnsafeDestinationPath(val path: String) : BlockReason
+}
 
 class TerminalIntentActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -141,7 +153,38 @@ class TerminalIntentActivity : ComponentActivity() {
         }
 
         val cmd = intentData.getQueryParameter(LinuxVmManager.PARAM_CMD) ?: ""
-        if (cmd.isEmpty()) {
+        val destPath = intentData.getQueryParameter(LinuxVmManager.PARAM_DEST_PATH)
+        val sourceUri = intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+
+        val sanitizedDestPath =
+            if (destPath != null) {
+                if (sourceUri == null) {
+                    Log.w(
+                        TAG,
+                        "Copy & Run intent rejected: dest_path provided without sourceUri in ClipData",
+                    )
+                    setResult(RESULT_CANCELED)
+                    finish()
+                    return
+                }
+                try {
+                    GuestPathSanitizer.sanitize(destPath)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Copy & Run intent rejected: invalid dest_path '$destPath'", e)
+                    val callingPkg = callingPackage
+                    if (callingPkg != null) {
+                        showBlockedDialog(BlockReason.UnsafeDestinationPath(destPath), callingPkg)
+                    } else {
+                        setResult(RESULT_CANCELED)
+                        finish()
+                    }
+                    return
+                }
+            } else {
+                null
+            }
+
+        if (cmd.isEmpty() && sanitizedDestPath == null) {
             setResult(RESULT_CANCELED)
             finish()
             return
@@ -159,7 +202,34 @@ class TerminalIntentActivity : ComponentActivity() {
             return
         }
 
+        val callingUid = getCallingUid(callingPkg)
+        if (callingUid == Process.INVALID_UID) {
+            Log.w(
+                TAG,
+                "Copy & Run intent rejected: unable to determine calling UID for $callingPkg",
+            )
+            setResult(RESULT_CANCELED)
+            finish()
+            return
+        }
+
+        if (destPath != null && sourceUri != null) {
+            if (!SourceUriVerifier.isSourceUriSafe(this, sourceUri, callingUid)) {
+                Log.w(
+                    TAG,
+                    "Copy & Run intent rejected: unsafe sourceUri '$sourceUri' from UID $callingUid",
+                )
+                showBlockedDialog(BlockReason.UnsafeSourceUri(sourceUri), callingPkg)
+                return
+            }
+        }
+
         val isSafe = CommandValidator.isSafe(cmd)
+        if (!isSafe) {
+            showBlockedDialog(BlockReason.UnsafeCommand(cmd), callingPkg)
+            return
+        }
+
         val isInstalled = Installer.installState.value is InstallState.Installed
         val isBg =
             intentData.getBooleanQueryParameter(LinuxVmManager.PARAM_BACKGROUND, false) ||
@@ -167,32 +237,45 @@ class TerminalIntentActivity : ComponentActivity() {
 
         setContent {
             MaterialTheme {
-                if (isSafe) {
-                    TerminalIntentDialog(
-                        command = cmd,
-                        sourceApp = callingPkg,
-                        isInstalled = isInstalled,
-                        initialGoBackground = isBg,
-                        onConfirm = { goBackground ->
-                            launchMainActivity(cmd, callingPkg, goBackground)
-                            setResult(RESULT_OK)
-                            finish()
-                        },
-                        onDismiss = {
-                            setResult(RESULT_CANCELED)
-                            finish()
-                        },
-                    )
-                } else {
-                    TerminalBlockedDialog(
-                        command = cmd,
-                        sourceApp = callingPkg,
-                        onDismiss = {
-                            setResult(RESULT_CANCELED)
-                            finish()
-                        },
-                    )
-                }
+                TerminalIntentDialog(
+                    command = cmd,
+                    destPath = destPath,
+                    sourceUri = sourceUri,
+                    sourceApp = callingPkg,
+                    isInstalled = isInstalled,
+                    initialGoBackground = isBg,
+                    onConfirm = { goBackground ->
+                        launchMainActivity(
+                            cmd,
+                            destPath,
+                            sourceUri,
+                            callingPkg,
+                            goBackground,
+                            callingUid,
+                        )
+                        setResult(RESULT_OK)
+                        finish()
+                    },
+                    onDismiss = {
+                        setResult(RESULT_CANCELED)
+                        finish()
+                    },
+                )
+            }
+        }
+    }
+
+    private fun showBlockedDialog(reason: BlockReason, callingPkg: String) {
+        setContent {
+            MaterialTheme {
+                TerminalBlockedDialog(
+                    reason = reason,
+                    sourceApp = callingPkg,
+                    onDismiss = {
+                        setResult(RESULT_CANCELED)
+                        finish()
+                    },
+                )
             }
         }
     }
@@ -259,10 +342,13 @@ class TerminalIntentActivity : ComponentActivity() {
 
     private fun launchMainActivity(
         cmd: String,
+        destPath: String?,
+        sourceUri: Uri?,
         referrerApp: String?,
         goBackground: Boolean = false,
+        callingUid: Int = Process.INVALID_UID,
     ) {
-        Log.d(TAG, "launchMainActivity: cmd=$cmd, goBackground=$goBackground")
+        Log.d(TAG, "launchMainActivity: cmd=$cmd, destPath=$destPath, goBackground=$goBackground")
         // Generate a one-time security token to verify this intent was approved by the user.
         // This token will be consumed and verified in MainActivity.enrichIntent().
         val token = TerminalSessionRepository.generateAndRegisterToken()
@@ -278,9 +364,29 @@ class TerminalIntentActivity : ComponentActivity() {
                 putExtra(EXTRA_APPROVED_COMMAND, cmd)
                 putExtra(EXTRA_COMMAND_TOKEN, token)
                 putExtra(EXTRA_GO_BACKGROUND, goBackground)
+                putExtra(EXTRA_CALLING_UID, callingUid)
+
+                if (destPath != null && sourceUri != null) {
+                    putExtra(EXTRA_DESTINATION_PATH, destPath)
+                    clipData = ClipData.newRawUri("sourceUri", sourceUri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
         startActivity(nextIntent)
+    }
+
+    private fun getCallingUid(callingPackage: String): Int {
+        val uid = launchedFromUid
+        if (uid != Process.INVALID_UID) {
+            return uid
+        }
+        return try {
+            packageManager.getPackageUid(callingPackage, 0)
+        } catch (e: PackageManager.NameNotFoundException) {
+            Process.INVALID_UID
+        }
     }
 
     companion object {
@@ -288,8 +394,11 @@ class TerminalIntentActivity : ComponentActivity() {
         const val ACTION_SHARE_DIRECTORY = ShareDirectoryIntentHelper.ACTION_SHARE_DIRECTORY
         const val EXTRA_APPROVED_COMMAND =
             "com.android.virtualization.terminal.EXTRA_APPROVED_COMMAND"
+        const val EXTRA_DESTINATION_PATH =
+            "com.android.virtualization.terminal.EXTRA_DESTINATION_PATH"
         const val EXTRA_COMMAND_TOKEN = "com.android.virtualization.terminal.EXTRA_COMMAND_TOKEN"
         const val EXTRA_GO_BACKGROUND = "com.android.virtualization.terminal.EXTRA_GO_BACKGROUND"
+        const val EXTRA_CALLING_UID = "com.android.virtualization.terminal.EXTRA_CALLING_UID"
     }
 }
 
@@ -321,6 +430,8 @@ private fun rememberAppInfo(packageName: String?): Pair<String, Drawable?> {
 @Composable
 private fun TerminalIntentDialog(
     command: String,
+    destPath: String?,
+    sourceUri: Uri?,
     sourceApp: String?,
     isInstalled: Boolean,
     initialGoBackground: Boolean = false,
@@ -374,66 +485,106 @@ private fun TerminalIntentDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
+                if (destPath != null && sourceUri != null) {
+                    Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = stringResource(R.string.security_warning_command_header) + ":",
+                        text = stringResource(R.string.security_warning_file_to_copy_header),
                         style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.weight(1f),
                     )
-                    val context = androidx.compose.ui.platform.LocalContext.current
-                    IconButton(
-                        onClick = {
-                            val clipboard =
-                                context.getSystemService(Context.CLIPBOARD_SERVICE)
-                                    as ClipboardManager
-                            val clip = ClipData.newPlainText("Command", command)
-                            clipboard.setPrimaryClip(clip)
-                        },
-                        modifier = Modifier.size(24.dp),
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.ContentCopy,
-                            contentDescription =
-                                stringResource(R.string.security_warning_copy_desc),
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                Surface(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 150.dp),
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                ) {
-                    SelectionContainer {
-                        Column(
-                            modifier = Modifier.padding(12.dp).verticalScroll(rememberScrollState())
-                        ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
                             Text(
-                                text = command,
-                                style = MaterialTheme.typography.bodyMedium,
+                                text =
+                                    stringResource(
+                                        R.string.security_warning_source_label,
+                                        sourceUri,
+                                    ),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = FontFamily.Monospace,
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text =
+                                    stringResource(
+                                        R.string.security_warning_destination_label,
+                                        "${GuestPathSanitizer.GUEST_HOME_DIR}/$destPath",
+                                    ),
+                                style = MaterialTheme.typography.bodySmall,
                                 fontFamily = FontFamily.Monospace,
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().clickable { goBackground = !goBackground },
-                ) {
-                    Checkbox(checked = goBackground, onCheckedChange = { goBackground = it })
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.security_warning_option_background),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                if (command.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.security_warning_command_header) + ":",
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        val context = androidx.compose.ui.platform.LocalContext.current
+                        IconButton(
+                            onClick = {
+                                val clipboard =
+                                    context.getSystemService(Context.CLIPBOARD_SERVICE)
+                                        as ClipboardManager
+                                val clip = ClipData.newPlainText("Command", command)
+                                clipboard.setPrimaryClip(clip)
+                            },
+                            modifier = Modifier.size(24.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ContentCopy,
+                                contentDescription =
+                                    stringResource(R.string.security_warning_copy_desc),
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 150.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                    ) {
+                        SelectionContainer {
+                            Column(
+                                modifier =
+                                    Modifier.padding(12.dp).verticalScroll(rememberScrollState())
+                            ) {
+                                Text(
+                                    text = command,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier =
+                            Modifier.fillMaxWidth().clickable { goBackground = !goBackground },
+                    ) {
+                        Checkbox(checked = goBackground, onCheckedChange = { goBackground = it })
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.security_warning_option_background),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                 }
             }
         },
@@ -456,13 +607,30 @@ private fun TerminalIntentDialog(
 }
 
 @Composable
-private fun TerminalBlockedDialog(command: String, sourceApp: String?, onDismiss: () -> Unit) {
+private fun TerminalBlockedDialog(reason: BlockReason, sourceApp: String?, onDismiss: () -> Unit) {
+    val title =
+        when (reason) {
+            is BlockReason.UnsafeCommand -> stringResource(R.string.security_blocked_title)
+            is BlockReason.UnsafeSourceUri,
+            is BlockReason.UnsafeDestinationPath ->
+                stringResource(R.string.security_blocked_file_title)
+        }
+    val message =
+        when (reason) {
+            is BlockReason.UnsafeCommand ->
+                stringResource(R.string.security_blocked_message, reason.command)
+            is BlockReason.UnsafeSourceUri ->
+                stringResource(R.string.security_blocked_source_uri_message, reason.uri.toString())
+            is BlockReason.UnsafeDestinationPath ->
+                stringResource(R.string.security_blocked_dest_path_message, reason.path)
+        }
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.security_blocked_title)) },
+        title = { Text(title) },
         text = {
             Column {
-                Text(stringResource(R.string.security_blocked_message, command))
+                Text(message)
 
                 val (appName, appIcon) = rememberAppInfo(sourceApp)
                 Spacer(modifier = Modifier.height(12.dp))

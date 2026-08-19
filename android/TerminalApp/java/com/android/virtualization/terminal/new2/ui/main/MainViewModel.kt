@@ -21,6 +21,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.input.InputManager
 import android.os.Build
+import android.os.Process
 import android.util.Log
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -28,11 +29,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import com.android.virtualization.terminal.GuestPathSanitizer
 import com.android.virtualization.terminal.Logger
 import com.android.virtualization.terminal.R
+import com.android.virtualization.terminal.SftpClient
+import com.android.virtualization.terminal.new2.core.CopyAndRunParams
 import com.android.virtualization.terminal.new2.core.InstallState
 import com.android.virtualization.terminal.new2.core.Installer
 import com.android.virtualization.terminal.new2.core.PendingCommand
+import com.android.virtualization.terminal.new2.core.SourceUriVerifier
 import com.android.virtualization.terminal.new2.core.TerminalAddress
 import com.android.virtualization.terminal.new2.core.TerminalSessionRepository
 import com.android.virtualization.terminal.new2.core.ThemeRepository
@@ -43,7 +48,9 @@ import com.android.virtualization.terminal.new2.ui.MANDATORY_PERMISSIONS
 import com.android.virtualization.terminal.new2.ui.MainActivity
 import com.android.virtualization.terminal.new2.ui.SettingsDestination
 import com.android.virtualization.terminal.new2.ui.TerminalIntentActivity
+import java.io.IOException
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -53,10 +60,13 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface MainUiState {
     data object Ready : MainUiState
@@ -345,15 +355,27 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
         }
 
         val approvedCmd = intent.getStringExtra(TerminalIntentActivity.EXTRA_APPROVED_COMMAND)
+        val destPath = intent.getStringExtra(TerminalIntentActivity.EXTRA_DESTINATION_PATH)
+        val sourceUri = intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
         val goBackground = intent.getBooleanExtra(TerminalIntentActivity.EXTRA_GO_BACKGROUND, false)
+        val callingUid =
+            intent.getIntExtra(TerminalIntentActivity.EXTRA_CALLING_UID, Process.INVALID_UID)
+
         if (approvedCmd != null) {
-            Log.d(
-                "MainViewModel",
-                "Received approved custom command: $approvedCmd, goBackground=$goBackground",
-            )
             intent.removeExtra(TerminalIntentActivity.EXTRA_APPROVED_COMMAND)
+            intent.removeExtra(TerminalIntentActivity.EXTRA_DESTINATION_PATH)
             intent.removeExtra(TerminalIntentActivity.EXTRA_GO_BACKGROUND)
-            executeApprovedCommand(approvedCmd, goBackground)
+            intent.removeExtra(TerminalIntentActivity.EXTRA_CALLING_UID)
+
+            val copyAndRunParams =
+                if (destPath != null && sourceUri != null) {
+                    CopyAndRunParams(sourceUri, destPath, callingUid)
+                } else {
+                    null
+                }
+            val pending = PendingCommand(approvedCmd, goBackground, copyAndRunParams)
+            Log.d("MainViewModel", "Received approved command: $pending")
+            executeApprovedCommand(pending)
         }
 
         _isIntentProcessed.value = true
@@ -702,38 +724,204 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
         refreshPermissionState()
     }
 
-    fun executeApprovedCommand(cmd: String, goBackground: Boolean = false) {
-        val pending = PendingCommand(cmd, goBackground)
+    fun executeApprovedCommand(pending: PendingCommand) {
         _approvedCommand.value = pending
+
+        // 1. Check install state
         val currentInstallState = Installer.installState.value
         if (currentInstallState !is InstallState.Installed) {
-            Log.d(
-                "MainViewModel",
-                "VM not installed. Triggering automatic installation for approved command (goBackground=$goBackground).",
-            )
+            Log.d("MainViewModel", "VM not installed. Triggering automatic installation.")
             Installer.install()
             return
         }
 
-        val vmState = VmController.vmState.value
-        if (vmState is VmState.Running) {
+        // Capture whether the VM was ALREADY running at the moment this command was approved.
+        // This distinguishes a true warm start (where the user is actively using the VM) from a
+        // cold start (where the VM was booted specifically for this intent).
+        val isWarmStart = VmController.vmState.value is VmState.Running
+
+        // 2. Handle Copy & Run (if copyAndRunParams is present)
+        if (pending.copyAndRunParams != null) {
+            handleCopyAndRun(pending, isWarmStart)
+            return
+        }
+
+        // 3. Execute approved command
+        executeApprovedCommandInternal(pending, isWarmStart)
+    }
+
+    private fun handleCopyAndRun(pending: PendingCommand, isWarmStart: Boolean) {
+        val params = pending.copyAndRunParams ?: return
+        viewModelScope.launch {
+            try {
+                val currentState = VmController.vmState.value
+                if (currentState !is VmState.Running && currentState !is VmState.Starting) {
+                    startVm()
+                }
+
+                // Wait for SFTP client to become available, or abort if VM enters an error/stopped
+                // state.
+                val sftp =
+                    VmController.sftpClient
+                        .combine(VmController.vmState) { sftp, state ->
+                            if (sftp != null) {
+                                sftp
+                            } else if (
+                                state is VmState.Error ||
+                                    (state is VmState.Stopped && hasVmEverStarted)
+                            ) {
+                                throw IOException("VM failed to start or entered error state")
+                            } else {
+                                null
+                            }
+                        }
+                        .filterNotNull()
+                        .first()
+
+                performCopyAndRun(sftp, params)
+
+                // File transfer succeeded! Create tab and execute command in the guest.
+                executeApprovedCommandInternal(pending.copy(copyAndRunParams = null), isWarmStart)
+            } catch (e: Exception) {
+                Log.e("MainViewModel", "Failed to copy and run for $pending", e)
+                _approvedCommand.value = null
+                _snackbarMessage.value =
+                    getApplication<Application>().getString(R.string.copy_and_run_failed)
+            }
+        }
+    }
+
+    private fun executeApprovedCommandInternal(pending: PendingCommand, isWarmStart: Boolean) {
+        if (isWarmStart) {
             Log.d(
                 "MainViewModel",
-                "VM is already running. Creating a new tab for approved command.",
+                "Warm start: VM is already running. Creating a new tab for approved command.",
             )
             val newId = TerminalSessionRepository.addSession(windowId)
-            TerminalSessionRepository.setPendingCommand(newId, cmd, goBackground)
+            TerminalSessionRepository.setPendingCommand(newId, pending)
             updateTabs(_tabBarState.value.tabs + TerminalTabInfo(newId))
             _selectedTabId.value = newId
             _approvedCommand.value = null
         } else {
-            Log.d(
-                "MainViewModel",
-                "VM is not running. Starting VM. Saving approved command globally.",
-            )
-            TerminalSessionRepository.setGlobalPendingCommand(cmd, goBackground)
+            Log.d("MainViewModel", "Cold start: Reusing initial tab for approved command.")
+            val currentTabs = _tabBarState.value.tabs
+            val targetTabId =
+                currentTabs.firstOrNull()?.id ?: TerminalSessionRepository.addSession(windowId)
+            TerminalSessionRepository.setPendingCommand(targetTabId, pending)
+            _selectedTabId.value = targetTabId
             _approvedCommand.value = null
-            startVm()
+            if (VmController.vmState.value !is VmState.Running) {
+                startVm()
+            }
+        }
+    }
+
+    private suspend fun performCopyAndRun(sftp: SftpClient, params: CopyAndRunParams) =
+        withContext(Dispatchers.IO) {
+            val context = getApplication<Application>()
+            // 1. Security verification (confused deputy, URI spoofing, cross-user DLP)
+            SourceUriVerifier.validateSourceUri(context, params.sourceUri, params.callingUid)
+
+            // 2. Path sanitization (must resolve under /home/droid/ without .. traversal)
+            val guestPath = GuestPathSanitizer.sanitize(params.relativeDestinationPath)
+
+            // 3. Ensure parent directories exist in the guest
+            ensureGuestParentDirectoriesExist(sftp, guestPath)
+
+            // 4. Open PFD and transfer file
+            val pfd =
+                context.contentResolver.openFileDescriptor(params.sourceUri, "r")
+                    ?: throw IOException(
+                        "Failed to open file descriptor for URI: ${params.sourceUri}"
+                    )
+            pfd.use { sftp.writeFile(guestPath, it, sftp.generateTransferId()) }
+        }
+
+    private fun ensureGuestParentDirectoriesExist(sftp: SftpClient, guestPath: String) {
+        val parentPath = java.nio.file.Paths.get(guestPath).parent?.toString() ?: return
+        if (parentPath == GuestPathSanitizer.GUEST_HOME_DIR) return
+
+        val relativeParent = parentPath.removePrefix("${GuestPathSanitizer.GUEST_HOME_DIR}/")
+        val segments = relativeParent.split('/').filter { it.isNotEmpty() }
+
+        var currentPath = GuestPathSanitizer.GUEST_HOME_DIR
+        for (segment in segments) {
+            currentPath = "$currentPath/$segment"
+            // We only catch "No such file" (SFTP_STATUS_NO_SUCH_FILE) to indicate that the
+            // directory does not exist yet and must be created. All other IOExceptions
+            // (e.g. PermissionDenied, ConnectionLost, SocketClosed) are rethrown so we don't
+            // falsely assume the directory is missing and attempt a doomed createDirectory().
+            val stat =
+                try {
+                    sftp.stat(currentPath)
+                } catch (e: IOException) {
+                    if (e.message?.contains("No such file", ignoreCase = true) == true) {
+                        null
+                    } else {
+                        throw e
+                    }
+                }
+            if (stat == null) {
+                try {
+                    sftp.createDirectory(currentPath)
+                } catch (e: Exception) {
+                    val verifyStat =
+                        try {
+                            sftp.stat(currentPath)
+                        } catch (statEx: IOException) {
+                            null
+                        }
+                    if (
+                        verifyStat?.isDir != true &&
+                            !isSymlinkToDirectoryUnderHome(sftp, currentPath)
+                    ) {
+                        throw IOException("Failed to create parent directory '$currentPath'", e)
+                    }
+                }
+            } else if (stat.isDir) {
+                // Real directory inside /home/droid — safe to proceed.
+                continue
+            } else {
+                // stat.isDir is false. This path is either a file, a broken symlink,
+                // a symlink to a file, or a symlink to a directory.
+                //
+                // We test if it is a symlink to a directory inside /home/droid by attempting
+                // listDir():
+                // - If listDir() succeeds: It's a symlink to a directory inside /home/droid ->
+                // Safe!
+                // - If listDir() throws SecurityException: It's a symlink to outside /home/droid ->
+                // Security violation!
+                // - If listDir() throws IOException: It's a file, broken symlink, etc. -> Not a
+                // directory!
+                if (!isSymlinkToDirectoryUnderHome(sftp, currentPath)) {
+                    throw IOException(
+                        "Path '$currentPath' exists but is not a valid directory or allowed symlink"
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Checks if [path] is a symlink that resolves to a valid directory inside `/home/droid`.
+     *
+     * [sftp.listDir] invokes `SFTP_FXP_REALPATH` in JNI, which resolves all symlinks and verifies
+     * that the canonical path starts with `/home/droid/`.
+     *
+     * @return `true` if [path] is a symlink to a directory inside `/home/droid`.
+     * @throws SecurityException If [path] is a symlink pointing outside `/home/droid`.
+     */
+    private fun isSymlinkToDirectoryUnderHome(sftp: SftpClient, path: String): Boolean {
+        return try {
+            sftp.listDir(path)
+            true
+        } catch (e: SecurityException) {
+            // sftp_client_jni detected a path traversal outside /home/droid!
+            // Rethrow so the caller receives the SecurityException.
+            throw e
+        } catch (e: IOException) {
+            // Not a directory, broken symlink, or I/O error.
+            false
         }
     }
 
@@ -819,6 +1007,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
                     }
                 }
         }
+
         val context = getApplication<Application>()
         viewModelScope.launch {
             Logger.oomEvents.collect { emitErrorEvent(MainUiState.ErrorHandler.OomError) }
@@ -907,10 +1096,7 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
                             if (installState is InstallState.Installed) {
                                 val pending = _approvedCommand.value
                                 if (pending != null) {
-                                    TerminalSessionRepository.setGlobalPendingCommand(
-                                        pending.command,
-                                        pending.goBackground,
-                                    )
+                                    TerminalSessionRepository.setGlobalPendingCommand(pending)
                                     _approvedCommand.value = null
                                 }
 

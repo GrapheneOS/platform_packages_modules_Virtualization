@@ -15,11 +15,20 @@
  */
 package com.android.virtualization.terminal.new2.core
 
+import android.net.Uri
+import android.os.Process
 import android.util.Log
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+
+/** Parameters for copying a file to the VM before executing a command. */
+data class CopyAndRunParams(
+    val sourceUri: Uri,
+    val relativeDestinationPath: String,
+    val callingUid: Int = Process.INVALID_UID,
+)
 
 /**
  * Represents a command pending execution in a terminal session.
@@ -27,8 +36,14 @@ import kotlinx.coroutines.flow.asStateFlow
  * @property command The shell command string to execute.
  * @property goBackground Whether the application should move to the background once the command is
  *   executed.
+ * @property copyAndRunParams Optional parameters for copying a file to the VM before executing the
+ *   command.
  */
-data class PendingCommand(val command: String, val goBackground: Boolean = false)
+data class PendingCommand(
+    val command: String,
+    val goBackground: Boolean = false,
+    val copyAndRunParams: CopyAndRunParams? = null,
+)
 
 /**
  * Single source of truth for terminal sessions. Manages the list of active sessions and the
@@ -45,9 +60,9 @@ object TerminalSessionRepository {
     private val _globalPendingCommand = MutableStateFlow<PendingCommand?>(null)
     val globalPendingCommand: StateFlow<PendingCommand?> = _globalPendingCommand.asStateFlow()
 
-    fun setPendingCommand(tabId: String, command: String, goBackground: Boolean = false) {
+    fun setPendingCommand(tabId: String, pending: PendingCommand) {
         val current = _pendingCommands.value.toMutableMap()
-        current[tabId] = PendingCommand(command, goBackground)
+        current[tabId] = pending
         _pendingCommands.value = current
     }
 
@@ -57,8 +72,8 @@ object TerminalSessionRepository {
         _pendingCommands.value = current
     }
 
-    fun setGlobalPendingCommand(command: String?, goBackground: Boolean = false) {
-        _globalPendingCommand.value = command?.let { PendingCommand(it, goBackground) }
+    fun setGlobalPendingCommand(pending: PendingCommand?) {
+        _globalPendingCommand.value = pending
     }
 
     fun updateTabCount(windowId: String, count: Int) {
