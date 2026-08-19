@@ -119,8 +119,7 @@
     <string name="notif_action_keep_awake_settings" msgid="8154182202183657855">"सेटिङ"</string>
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"परीक्षणका क्रममा रहेको सुविधा: Wayland GUI एपहरू एकभन्दा बढी विन्डोमा खोल्नुहोस्"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"यी सेटिङ लागू गर्न रिस्टार्ट गर्नु पर्ने हुन्छ।"</string>
-    <!-- no translation found for settings_wayland_bridge_disabled_summary (8851567271164775820) -->
-    <skip />
+    <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"सफ्टवेयर रेन्डरर चयन गरिएका बेला उपलब्ध हुँदैन।"</string>
     <string name="settings_security_title" msgid="4756388412274546313">"सुरक्षा"</string>
     <!-- no translation found for settings_permissions_title (7056803023417378165) -->
     <skip />
@@ -271,6 +270,20 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"चेतावनी"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"कमान्ड कपी गर्नुहोस्"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"यसले टर्मिनलको फोटो इन्स्टल गर्ने प्रक्रिया पनि सुरु गर्ने छ।"</string>
+    <!-- no translation found for security_warning_option_background (4037611472652370984) -->
+    <skip />
     <string name="security_blocked_title" msgid="440894692816242342">"कमान्ड ब्लक गरिएको छ"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"कमान्ड <xliff:g id="COMMAND">%1$s</xliff:g> लाई टर्मिनल गेस्टमा कार्यान्वयन गर्न रोक लगाइएको छ, कमान्ड कार्यान्वयन गर्ने कार्य सुरक्षित छ कि छैन भन्ने कुरा निर्धारण गर्न सकिएन"</string>
+    <!-- no translation found for share_folder_intent_dialog_title (8284513033438047342) -->
+    <skip />
+    <!-- no translation found for share_folder_intent_dialog_message (2935398914077050784) -->
+    <skip />
+    <!-- no translation found for share_folder_intent_path_header (8017634885309651051) -->
+    <skip />
+    <!-- no translation found for share_folder_intent_btn_allow (7427972817177834604) -->
+    <skip />
+    <!-- no translation found for share_folder_intent_success_toast (4436257938674848025) -->
+    <skip />
+    <!-- no translation found for failed_to_share_folder_permission (1728721302502895529) -->
+    <skip />
 </resources>

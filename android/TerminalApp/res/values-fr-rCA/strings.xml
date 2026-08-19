@@ -22,12 +22,9 @@
     <string name="action_new_window" msgid="3841978986190779743">"Nouvelle fenêtre"</string>
     <string name="font_decrease" msgid="6406239424408858375">"Diminuer"</string>
     <string name="font_increase" msgid="3229735533537314957">"Augmenter"</string>
-    <!-- no translation found for permission_screen_title_required (7391408624663288464) -->
-    <skip />
-    <!-- no translation found for permission_screen_message_required (3698974163815118202) -->
-    <skip />
-    <!-- no translation found for permission_screen_btn_grant (3723376741631899691) -->
-    <skip />
+    <string name="permission_screen_title_required" msgid="7391408624663288464">"Autorisations requises"</string>
+    <string name="permission_screen_message_required" msgid="3698974163815118202">"Terminal nécessite l\'autorisation de notification pour afficher les processus en cours d\'exécution et l\'autorisation des appareils à proximité pour communiquer avec la machine virtuelle Linux."</string>
+    <string name="permission_screen_btn_grant" msgid="3723376741631899691">"Accorder les autorisations"</string>
     <string name="installer_desc" msgid="3104802716504777741">"Pour lancer un terminal Linux, vous devez télécharger environ <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> de données sur le réseau.\nSouhaitez-vous continuer?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"Télécharger par Wi-Fi seulement"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"Installer"</string>
@@ -121,12 +118,9 @@
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"Un redémarrage est nécessaire pour que la modification prenne effet."</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"Non disponible lorsque le moteur de rendu logiciel est sélectionné."</string>
     <string name="settings_security_title" msgid="4756388412274546313">"Sécurité"</string>
-    <!-- no translation found for settings_permissions_title (7056803023417378165) -->
-    <skip />
-    <!-- no translation found for settings_perm_manage_permissions (2815105095484233912) -->
-    <skip />
-    <!-- no translation found for settings_perm_manage_permissions_summary (9088330629825955200) -->
-    <skip />
+    <string name="settings_permissions_title" msgid="7056803023417378165">"Autorisations"</string>
+    <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"Gérer les autorisations"</string>
+    <string name="settings_perm_manage_permissions_summary" msgid="9088330629825955200">"Notifications, Appareils à proximité, Microphone"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"Contrôle du port"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Ports en mode Réception"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"Ports autorisés enregistrés"</string>
@@ -270,6 +264,14 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"Avertissement"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"Copier la commande"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Cela déclenchera également l\'installation de l\'image du terminal."</string>
+    <!-- no translation found for security_warning_option_background (4037611472652370984) -->
+    <skip />
     <string name="security_blocked_title" msgid="440894692816242342">"Commande bloquée"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"L\'exécution de la commande <xliff:g id="COMMAND">%1$s</xliff:g> a été bloquée dans le terminal invité, et l\'exécution sécurisée n\'a pas pu être déterminée"</string>
+    <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"Demande de partage de dossier"</string>
+    <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"L\'application ci-dessous demande à partager un dossier avec la MV Linux de Terminal. Les fichiers de ce dossier seront accessibles dans /mnt/shared à l\'intérieur de la MV."</string>
+    <string name="share_folder_intent_path_header" msgid="8017634885309651051">"Chemin d\'accès au dossier"</string>
+    <string name="share_folder_intent_btn_allow" msgid="7427972817177834604">"Autoriser et partager"</string>
+    <string name="share_folder_intent_success_toast" msgid="4436257938674848025">"Dossier <xliff:g id="PATH">%1$s</xliff:g> partagé avec Terminal"</string>
+    <string name="failed_to_share_folder_permission" msgid="1728721302502895529">"Échec de l\'obtention de l\'autorisation d\'accéder au dossier sélectionné."</string>
 </resources>

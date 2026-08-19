@@ -22,12 +22,9 @@
     <string name="action_new_window" msgid="3841978986190779743">"नई विंडो"</string>
     <string name="font_decrease" msgid="6406239424408858375">"घटाएं"</string>
     <string name="font_increase" msgid="3229735533537314957">"बढ़ाएं"</string>
-    <!-- no translation found for permission_screen_title_required (7391408624663288464) -->
-    <skip />
-    <!-- no translation found for permission_screen_message_required (3698974163815118202) -->
-    <skip />
-    <!-- no translation found for permission_screen_btn_grant (3723376741631899691) -->
-    <skip />
+    <string name="permission_screen_title_required" msgid="7391408624663288464">"अनुमतियां ज़रूरी हैं"</string>
+    <string name="permission_screen_message_required" msgid="3698974163815118202">"टर्मिनल को चल रही प्रोसेस दिखाने के लिए, सूचनाएं दिखाने की अनुमति चाहिए. साथ ही, Linux वर्चुअल मशीन से बातचीत करने के लिए, आस-पास मौजूद डिवाइसों की अनुमति चाहिए."</string>
+    <string name="permission_screen_btn_grant" msgid="3723376741631899691">"अनुमतियां दें"</string>
     <string name="installer_desc" msgid="3104802716504777741">"Linux टर्मिनल ऐप्लिकेशन को लॉन्च करने के लिए, आपको इंटरनेट का इस्तेमाल करके करीब <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> डेटा डाउनलोड करना होगा.\nक्या आपको आगे बढ़ना है?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"सिर्फ़ वाई-फ़ाई का इस्तेमाल करके डाउनलोड करें"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"इंस्टॉल करें"</string>
@@ -121,12 +118,9 @@
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"इस सेटिंग को लागू करने के लिए, डिवाइस को रीस्टार्ट करना ज़रूरी है."</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"सॉफ़्टवेयर रेंडरर चुनने पर, यह विकल्प उपलब्ध नहीं होता."</string>
     <string name="settings_security_title" msgid="4756388412274546313">"सुरक्षा"</string>
-    <!-- no translation found for settings_permissions_title (7056803023417378165) -->
-    <skip />
-    <!-- no translation found for settings_perm_manage_permissions (2815105095484233912) -->
-    <skip />
-    <!-- no translation found for settings_perm_manage_permissions_summary (9088330629825955200) -->
-    <skip />
+    <string name="settings_permissions_title" msgid="7056803023417378165">"अनुमतियां"</string>
+    <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"अनुमतियां मैनेज करें"</string>
+    <string name="settings_perm_manage_permissions_summary" msgid="9088330629825955200">"सूचनाएं, आस-पास मौजूद डिवाइस, माइक्रोफ़ोन"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"पोर्ट कंट्रोल"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"लिसनिंग पोर्ट"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"सेव किए गए सभी पोर्ट जिन्हें अनुमति मिली हुई है"</string>
@@ -270,6 +264,14 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"चेतावनी"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"निर्देश कॉपी करें"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"इससे टर्मिनल इमेज भी इंस्टॉल होनी शुरू हो जाएगी."</string>
+    <!-- no translation found for security_warning_option_background (4037611472652370984) -->
+    <skip />
     <string name="security_blocked_title" msgid="440894692816242342">"कमांड ब्लॉक की गई"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"टर्मिनल गेस्ट में, <xliff:g id="COMMAND">%1$s</xliff:g> कमांड को ब्लॉक कर दिया गया है, क्योंकि इसके सुरक्षित होने की पुष्टि नहीं की जा सकी"</string>
+    <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"फ़ोल्डर शेयर करने का अनुरोध करें"</string>
+    <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"नीचे दिया गया ऐप्लिकेशन, टर्मिनल में चल रही Linux वर्चुअल मशीन के साथ एक फ़ोल्डर शेयर करने का अनुरोध कर रहा है. इस फ़ोल्डर में मौजूद फ़ाइलें, वीएम में /mnt/shared में ऐक्सेस की जा सकेंगी."</string>
+    <string name="share_folder_intent_path_header" msgid="8017634885309651051">"फ़ोल्डर का पाथ"</string>
+    <string name="share_folder_intent_btn_allow" msgid="7427972817177834604">"अनुमति दें और शेयर करें"</string>
+    <string name="share_folder_intent_success_toast" msgid="4436257938674848025">"टर्मिनल के साथ <xliff:g id="PATH">%1$s</xliff:g> फ़ोल्डर शेयर किया गया"</string>
+    <string name="failed_to_share_folder_permission" msgid="1728721302502895529">"चुने गए फ़ोल्डर को ऐक्सेस करने की अनुमति नहीं मिली."</string>
 </resources>
