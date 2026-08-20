@@ -718,7 +718,7 @@ impl Compositor {
                     let popup_coords = Self::popup_position_in_toplevel(&kind);
                     let z_index = PopupManager::popups_for_surface(&parent)
                         .position(|kind| kind.0.wl_surface() == surface)
-                        .unwrap();
+                        .unwrap_or(0);
 
                     let parent_id = self.host_object_mapper.get_surface_id_from_surface(&parent);
 
@@ -737,8 +737,20 @@ impl Compositor {
             // Subsurface type
             // Surface MUST have a parent
             let subsurface_coords = Compositor::get_subsurface_coords(surface);
-            let parent = get_parent(surface).unwrap();
-            let toplevel_parent = Compositor::get_toplevel_parent(surface).unwrap();
+            let parent = match get_parent(surface) {
+                Some(p) => p,
+                None => {
+                    log::warn!("Subsurface does not have a parent!");
+                    return None;
+                }
+            };
+            let toplevel_parent = match Compositor::get_toplevel_parent(surface) {
+                Some(tp) => tp,
+                None => {
+                    log::warn!("Subsurface does not have a toplevel parent!");
+                    return None;
+                }
+            };
 
             // For the subsurfaces, the renderer only needs the Z-order of this particular surface
             // relative to its parent. Z of 0 will represent the parent, while values < 0 will be
@@ -792,7 +804,12 @@ impl Compositor {
         });
 
         // Should be Some(x) for a host layer surface
-        let layer_info_data = layer_info.expect("No layer info generated for host layer surface!");
+        let layer_info_data = layer_info.unwrap_or_else(|| {
+            log::warn!(
+                "No layer info generated for host layer surface! Falling back to safe defaults."
+            );
+            (None, 0, Point::from((0, 0)))
+        });
 
         // Grab the immediate parent, so a rough surface tree can be built on the renderer side
         // so we can properly support sync subsurfaces with the host layer implementation
