@@ -57,9 +57,6 @@ object TerminalSessionRepository {
     private val _pendingCommands = MutableStateFlow<Map<String, PendingCommand>>(emptyMap())
     val pendingCommands: StateFlow<Map<String, PendingCommand>> = _pendingCommands.asStateFlow()
 
-    private val _globalPendingCommand = MutableStateFlow<PendingCommand?>(null)
-    val globalPendingCommand: StateFlow<PendingCommand?> = _globalPendingCommand.asStateFlow()
-
     fun setPendingCommand(tabId: String, pending: PendingCommand) {
         val current = _pendingCommands.value.toMutableMap()
         current[tabId] = pending
@@ -70,10 +67,6 @@ object TerminalSessionRepository {
         val current = _pendingCommands.value.toMutableMap()
         current.remove(tabId)
         _pendingCommands.value = current
-    }
-
-    fun setGlobalPendingCommand(pending: PendingCommand?) {
-        _globalPendingCommand.value = pending
     }
 
     fun updateTabCount(windowId: String, count: Int) {

@@ -57,16 +57,7 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
     fun clearPendingCommand() {
         val sId = sessionId ?: return
         _pendingCommandToExecute.value = null
-        viewModelScope.launch {
-            val isGlobal =
-                TerminalSessionRepository.globalPendingCommand.value != null &&
-                    TerminalSessionRepository.sessions.value.firstOrNull()?.id == sId
-            if (isGlobal) {
-                TerminalSessionRepository.setGlobalPendingCommand(null)
-            } else {
-                TerminalSessionRepository.clearPendingCommand(sId)
-            }
-        }
+        viewModelScope.launch { TerminalSessionRepository.clearPendingCommand(sId) }
     }
 
     private val _uiState =
@@ -131,21 +122,9 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
                 }
 
             viewModelScope.launch {
-                combine(
-                        uiState,
-                        TerminalSessionRepository.sessions,
-                        TerminalSessionRepository.pendingCommands,
-                        TerminalSessionRepository.globalPendingCommand,
-                    ) { state, sessions, pendingCmds, globalCmd ->
+                combine(uiState, TerminalSessionRepository.pendingCommands) { state, pendingCmds ->
                         if (state == TerminalUiState.Ready) {
-                            var pending = pendingCmds[sessionId]
-                            if (pending == null) {
-                                val isFirstTab = sessions.firstOrNull()?.id == sessionId
-                                if (isFirstTab) {
-                                    pending = globalCmd
-                                }
-                            }
-                            pending
+                            pendingCmds[sessionId]
                         } else {
                             null
                         }
