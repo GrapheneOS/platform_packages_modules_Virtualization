@@ -1424,6 +1424,7 @@ internal fun SettingsListItem(
 ) {
     ListItem(
         headlineContent = headlineContent,
+        modifier = modifier,
         supportingContent = supportingContent,
         leadingContent = leadingContent,
         trailingContent = trailingContent,
