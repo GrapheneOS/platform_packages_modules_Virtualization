@@ -281,6 +281,11 @@
     <!-- Settings menu summary for wayland bridge disabled when software renderer is selected [CHAR LIMIT=none] -->
     <string name="settings_wayland_bridge_disabled_summary">Not available when software renderer is selected.</string>
 
+    <!-- Settings menu title for USB passthrough [CHAR LIMIT=none] -->
+    <string name="settings_usb_passthrough_title">USB passthrough (experimental)</string>
+    <!-- Settings menu summary for USB passthrough [CHAR LIMIT=none] -->
+    <string name="settings_usb_passthrough_summary">Allow connected USB devices to be accessed directly by the VM.</string>
+
     <!-- ================================================================= -->
     <!-- Settings - Port                                                   -->
     <!-- ================================================================= -->

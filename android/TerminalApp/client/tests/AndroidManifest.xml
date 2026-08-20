@@ -18,6 +18,8 @@
 
     <application>
         <uses-library android:name="android.test.runner" />
+        <activity android:name="com.android.virtualization.terminal.LinuxVmManagerTest$TestableActivity"
+                  android:exported="true" />
     </application>
 
     <instrumentation

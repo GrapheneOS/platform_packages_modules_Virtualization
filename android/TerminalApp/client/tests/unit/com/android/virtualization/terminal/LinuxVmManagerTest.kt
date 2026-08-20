@@ -25,6 +25,7 @@ import android.content.pm.ProviderInfo
 import android.net.Uri
 import android.os.Bundle
 import android.test.mock.MockContentResolver
+import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
@@ -40,8 +41,13 @@ class LinuxVmManagerTest {
     private lateinit var mockContentResolver: MockContentResolver
     private lateinit var testContext: TestableContext
     private lateinit var fakeStatusProvider: FakeStatusProvider
-    private lateinit var testActivity: TestableActivity
     private lateinit var manager: LinuxVmManager
+
+    private fun withTestableActivity(block: (TestableActivity) -> Unit) {
+        ActivityScenario.launch(TestableActivity::class.java).use { scenario ->
+            scenario.onActivity(block)
+        }
+    }
 
     @Before
     fun setUp() {
@@ -50,91 +56,105 @@ class LinuxVmManagerTest {
         fakeStatusProvider = FakeStatusProvider()
         fakeStatusProvider.initialize(baseContext, LinuxVmManager.PROVIDER_AUTHORITY)
         mockContentResolver.addProvider(LinuxVmManager.PROVIDER_AUTHORITY, fakeStatusProvider)
+
         testContext = TestableContext(baseContext, mockContentResolver)
-        testActivity = TestableActivity()
         manager = LinuxVmManager.getInstance(testContext)
     }
 
     @Test
-    fun testRunCommandThrowsOnBlankCommand() {
-        assertThrows(IllegalArgumentException::class.java) { manager.runCommand(testActivity, "") }
+    fun testRunCommandThrowsOnBlankCommand() = withTestableActivity { activity ->
+        assertThrows(IllegalArgumentException::class.java) { manager.runCommand(activity, "") }
+        assertThrows(IllegalArgumentException::class.java) { manager.runCommand(activity, "   ") }
+    }
 
+    @Test
+    fun testRunCommandThrowsOnEmptyList() = withTestableActivity { activity ->
         assertThrows(IllegalArgumentException::class.java) {
-            manager.runCommand(testActivity, "   ")
+            manager.runCommand(activity, emptyList<String>())
         }
     }
 
     @Test
-    fun testRunCommandThrowsOnEmptyList() {
+    fun testRunCommandThrowsOnNewlinesAndControlChars() = withTestableActivity { activity ->
         assertThrows(IllegalArgumentException::class.java) {
-            manager.runCommand(testActivity, emptyList<String>())
+            manager.runCommand(activity, "echo hello\nrm -rf ~")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            manager.runCommand(activity, listOf("echo", "hello\nrm -rf ~"))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            manager.runCommand(activity, listOf("echo", "hello\rrm -rf ~"))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            manager.runCommand(activity, listOf("echo", "hello\u0000world"))
         }
     }
 
     @Test
-    fun testShareDirectoryThrowsOnNonContentScheme() {
+    fun testShareDirectoryThrowsOnNonContentScheme() = withTestableActivity { activity ->
         assertThrows(IllegalArgumentException::class.java) {
-            manager.shareDirectory(testActivity, Uri.parse("file:///storage/emulated/0/Download"))
+            manager.shareDirectory(activity, Uri.parse("file:///storage/emulated/0/Download"))
         }
-
         assertThrows(IllegalArgumentException::class.java) {
-            manager.shareDirectory(testActivity, Uri.parse("http://example.com/folder"))
+            manager.shareDirectory(activity, Uri.parse("http://example.com/folder"))
         }
-
         assertThrows(IllegalArgumentException::class.java) {
-            manager.shareDirectory(testActivity, Uri.parse("android-terminal://start"))
+            manager.shareDirectory(activity, Uri.parse("android-terminal://start"))
         }
-
         assertThrows(IllegalArgumentException::class.java) {
-            manager.shareDirectory(testActivity, Uri.parse(""))
+            manager.shareDirectory(activity, Uri.parse(""))
         }
     }
 
     @Test
-    fun testShareDirectoryLaunchesActivityForResultWithCorrectIntent() {
-        val uri =
-            Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADocuments")
-        manager.shareDirectory(testActivity, uri, requestCode = 100)
+    fun testShareDirectoryLaunchesActivityForResultWithCorrectIntent() =
+        withTestableActivity { activity ->
+            val uri =
+                Uri.parse(
+                    "content://com.android.externalstorage.documents/tree/primary%3ADocuments"
+                )
+            manager.shareDirectory(activity, uri, requestCode = 100)
 
-        val launchedIntent = testActivity.lastStartedIntent
+            val launchedIntent = activity.lastStartedIntent
+            assertThat(launchedIntent).isNotNull()
+            assertThat(activity.lastRequestCode).isEqualTo(100)
+            assertThat(launchedIntent!!.action).isEqualTo(LinuxVmManager.ACTION_SHARE_DIRECTORY)
+            assertThat(launchedIntent.`package`).isEqualTo(LinuxVmManager.PACKAGE_NAME)
+            assertThat(launchedIntent.data).isEqualTo(uri)
+            assertThat(launchedIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                .isEqualTo(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            assertThat(launchedIntent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                .isEqualTo(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            assertThat(launchedIntent.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                .isEqualTo(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+
+    @Test
+    fun testRunCommandLaunchesActivityForResultWithCorrectIntent() =
+        withTestableActivity { activity ->
+            manager.runCommand(activity, "uname -a", requestCode = 42)
+
+            val launchedIntent = activity.lastStartedIntent
+            assertThat(launchedIntent).isNotNull()
+            assertThat(activity.lastRequestCode).isEqualTo(42)
+            assertThat(launchedIntent!!.action).isEqualTo(Intent.ACTION_VIEW)
+            assertThat(launchedIntent.`package`).isEqualTo(LinuxVmManager.PACKAGE_NAME)
+
+            val uri = launchedIntent.data
+            assertThat(uri).isNotNull()
+            assertThat(uri!!.scheme).isEqualTo(LinuxVmManager.SCHEME)
+            assertThat(uri.host).isEqualTo(LinuxVmManager.HOST_START)
+            assertThat(uri.getQueryParameter(LinuxVmManager.PARAM_CMD)).isEqualTo("uname -a")
+            assertThat(uri.getQueryParameter(LinuxVmManager.PARAM_BACKGROUND)).isEqualTo("false")
+        }
+
+    @Test
+    fun testRunCommandWithBackgroundOption() = withTestableActivity { activity ->
+        manager.runCommand(activity, "uname -a", background = true, requestCode = 42)
+
+        val launchedIntent = activity.lastStartedIntent
         assertThat(launchedIntent).isNotNull()
-        assertThat(testActivity.lastRequestCode).isEqualTo(100)
-        assertThat(launchedIntent!!.action).isEqualTo(LinuxVmManager.ACTION_SHARE_DIRECTORY)
-        assertThat(launchedIntent.`package`).isEqualTo(LinuxVmManager.PACKAGE_NAME)
-        assertThat(launchedIntent.data).isEqualTo(uri)
-        assertThat(launchedIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            .isEqualTo(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        assertThat(launchedIntent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-            .isEqualTo(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        assertThat(launchedIntent.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-            .isEqualTo(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-    }
-
-    @Test
-    fun testRunCommandLaunchesActivityForResultWithCorrectIntent() {
-        manager.runCommand(testActivity, "uname -a", requestCode = 42)
-
-        val launchedIntent = testActivity.lastStartedIntent
-        assertThat(launchedIntent).isNotNull()
-        assertThat(testActivity.lastRequestCode).isEqualTo(42)
-        assertThat(launchedIntent!!.action).isEqualTo(Intent.ACTION_VIEW)
-        assertThat(launchedIntent.`package`).isEqualTo(LinuxVmManager.PACKAGE_NAME)
-
-        val uri = launchedIntent.data
-        assertThat(uri).isNotNull()
-        assertThat(uri!!.scheme).isEqualTo(LinuxVmManager.SCHEME)
-        assertThat(uri.host).isEqualTo(LinuxVmManager.HOST_START)
-        assertThat(uri.getQueryParameter(LinuxVmManager.PARAM_CMD)).isEqualTo("uname -a")
-        assertThat(uri.getQueryParameter(LinuxVmManager.PARAM_BACKGROUND)).isEqualTo("false")
-    }
-
-    @Test
-    fun testRunCommandWithBackgroundOption() {
-        manager.runCommand(testActivity, "uname -a", background = true, requestCode = 42)
-
-        val launchedIntent = testActivity.lastStartedIntent
-        assertThat(launchedIntent).isNotNull()
-        assertThat(testActivity.lastRequestCode).isEqualTo(42)
+        assertThat(activity.lastRequestCode).isEqualTo(42)
         assertThat(launchedIntent!!.action).isEqualTo(Intent.ACTION_VIEW)
         assertThat(launchedIntent.`package`).isEqualTo(LinuxVmManager.PACKAGE_NAME)
 
@@ -147,10 +167,82 @@ class LinuxVmManagerTest {
     }
 
     @Test
-    fun testRunCommandWithListEscapesArguments() {
-        manager.runCommand(testActivity, listOf("echo", "hello world", "it's a test"))
+    fun testCopyAndRun_launchesActivityForResultWithCorrectIntent() =
+        withTestableActivity { activity ->
+            val sourceUri = Uri.parse("content://com.example.provider/file.py")
+            val destPath = "scripts/file.py"
+            val command = listOf("python3", "scripts/file.py", "--verbose")
 
-        val launchedIntent = testActivity.lastStartedIntent
+            manager.runCommand(activity, sourceUri, destPath, command, requestCode = 42)
+
+            val launchedIntent = activity.lastStartedIntent
+            assertThat(launchedIntent).isNotNull()
+            assertThat(activity.lastRequestCode).isEqualTo(42)
+            assertThat(launchedIntent!!.action).isEqualTo(Intent.ACTION_VIEW)
+            assertThat(launchedIntent.`package`).isEqualTo(LinuxVmManager.PACKAGE_NAME)
+
+            val uri = launchedIntent.data
+            assertThat(uri).isNotNull()
+            assertThat(uri!!.scheme).isEqualTo(LinuxVmManager.SCHEME)
+            assertThat(uri.host).isEqualTo(LinuxVmManager.HOST_START)
+            assertThat(uri.getQueryParameter(LinuxVmManager.PARAM_CMD))
+                .isEqualTo("'python3' 'scripts/file.py' '--verbose'")
+            assertThat(uri.getQueryParameter(LinuxVmManager.PARAM_DEST_PATH))
+                .isEqualTo("scripts/file.py")
+
+            val clipData = launchedIntent.clipData
+            assertThat(clipData).isNotNull()
+            assertThat(clipData!!.itemCount).isEqualTo(1)
+            assertThat(clipData.getItemAt(0).uri).isEqualTo(sourceUri)
+
+            assertThat(launchedIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                .isEqualTo(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+
+    @Test
+    fun testCopyAndRun_withBackgroundOption() = withTestableActivity { activity ->
+        val sourceUri = Uri.parse("content://com.example.provider/file.py")
+        val destPath = "scripts/file.py"
+        val command = listOf("python3", "scripts/file.py")
+
+        manager.runCommand(
+            activity,
+            sourceUri,
+            destPath,
+            command,
+            background = true,
+            requestCode = 42,
+        )
+
+        val launchedIntent = activity.lastStartedIntent
+        assertThat(launchedIntent).isNotNull()
+        val uri = launchedIntent!!.data
+        assertThat(uri).isNotNull()
+        assertThat(uri!!.getQueryParameter(LinuxVmManager.PARAM_BACKGROUND)).isEqualTo("true")
+    }
+
+    @Test
+    fun testRunCommand_withSourceUri_throwsOnNewlinesAndControlChars() =
+        withTestableActivity { activity ->
+            val uri = Uri.parse("content://com.example.provider/file.py")
+            val destPath = "scripts/file.py"
+
+            assertThrows(IllegalArgumentException::class.java) {
+                manager.runCommand(activity, uri, destPath, listOf("python3", "file.py\nrm -rf ~"))
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                manager.runCommand(activity, uri, destPath, listOf("python3", "file.py\rrm -rf ~"))
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                manager.runCommand(activity, uri, destPath, listOf("python3", "file.py\u0000world"))
+            }
+        }
+
+    @Test
+    fun testRunCommandWithListEscapesArguments() = withTestableActivity { activity ->
+        manager.runCommand(activity, listOf("echo", "hello world", "it's a test"))
+
+        val launchedIntent = activity.lastStartedIntent
         assertThat(launchedIntent).isNotNull()
         val uri = launchedIntent!!.data
         assertThat(uri).isNotNull()
@@ -212,10 +304,10 @@ class LinuxVmManagerTest {
     }
 
     @Test
-    fun testRunCommandWithVarargsEscapesArguments() {
-        manager.runCommand(testActivity, "echo", "hello world", "it's a test")
+    fun testRunCommandWithVarargsEscapesArguments() = withTestableActivity { activity ->
+        manager.runCommand(activity, "echo", "hello world", "it's a test")
 
-        val launchedIntent = testActivity.lastStartedIntent
+        val launchedIntent = activity.lastStartedIntent
         assertThat(launchedIntent).isNotNull()
         val uri = launchedIntent!!.data
         assertThat(uri).isNotNull()
@@ -244,6 +336,37 @@ class LinuxVmManagerTest {
         assertThat(result2).isTrue()
         assertThat(fakeStatusProvider.isAutoPortForwardEnabled).isFalse()
     }
+
+    @Test
+    fun testRunCommand_withSourceUri_emptyCommand_throwsException() =
+        withTestableActivity { activity ->
+            val uri = Uri.parse("content://com.android.test.fileprovider/test.sh")
+
+            assertThrows(IllegalArgumentException::class.java) {
+                manager.runCommand(activity, uri, "test.sh", emptyList())
+            }
+        }
+
+    @Test
+    fun testRunCommand_withSourceUri_invalidDestPath_throwsException() =
+        withTestableActivity { activity ->
+            val uri = Uri.parse("content://com.android.test.fileprovider/test.py")
+
+            assertThrows(IllegalArgumentException::class.java) {
+                manager.runCommand(activity, uri, "", listOf("python3", "test.py"))
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                manager.runCommand(
+                    activity,
+                    uri,
+                    "/home/droid/test.py",
+                    listOf("python3", "test.py"),
+                )
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                manager.runCommand(activity, uri, "scripts/", listOf("python3", "test.py"))
+            }
+        }
 
     class TestableActivity : Activity() {
         var lastStartedIntent: Intent? = null

@@ -22,12 +22,9 @@
     <string name="action_new_window" msgid="3841978986190779743">"नवीन विंडो"</string>
     <string name="font_decrease" msgid="6406239424408858375">"कमी करा"</string>
     <string name="font_increase" msgid="3229735533537314957">"वाढवा"</string>
-    <!-- no translation found for permission_screen_title_required (7391408624663288464) -->
-    <skip />
-    <!-- no translation found for permission_screen_message_required (3698974163815118202) -->
-    <skip />
-    <!-- no translation found for permission_screen_btn_grant (3723376741631899691) -->
-    <skip />
+    <string name="permission_screen_title_required" msgid="7391408624663288464">"परवानग्‍या आवश्‍यक आहेत"</string>
+    <string name="permission_screen_message_required" msgid="3698974163815118202">"रन होणाऱ्या प्रक्रिया दाखवण्यासाठी टर्मिनलला नोटिफिकेशन परवानगी आणि Linux व्हर्च्युअल मशीनशी संवाद साधण्यासाठी जवळपासच्या डिव्हाइसची परवानगी आवश्यक आहे."</string>
+    <string name="permission_screen_btn_grant" msgid="3723376741631899691">"परवानग्यांना मंजुरी द्या"</string>
     <string name="installer_desc" msgid="3104802716504777741">"Linux टर्मिनल लाँच करण्यासाठी, तुम्ही नेटवर्कवरून अंदाजे <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> डेटा डाउनलोड करणे आवश्यक आहे.\nतुम्हाला पुढे सुरू ठेवायचे आहे का?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"फक्त वाय-फाय वापरून डाउनलोड करा"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"इंस्टॉल करा"</string>
@@ -121,12 +118,9 @@
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"बदल लागू होण्यासाठी रीस्टार्ट करणे आवश्यक आहे."</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"सॉफ्टवेअर रेंडरर निवडलेले असताना उपलब्ध नाही."</string>
     <string name="settings_security_title" msgid="4756388412274546313">"सुरक्षा"</string>
-    <!-- no translation found for settings_permissions_title (7056803023417378165) -->
-    <skip />
-    <!-- no translation found for settings_perm_manage_permissions (2815105095484233912) -->
-    <skip />
-    <!-- no translation found for settings_perm_manage_permissions_summary (9088330629825955200) -->
-    <skip />
+    <string name="settings_permissions_title" msgid="7056803023417378165">"परवानग्या"</string>
+    <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"परवानग्या व्यवस्थापित करा"</string>
+    <string name="settings_perm_manage_permissions_summary" msgid="9088330629825955200">"नोटिफिकेशन, जवळपासची डिव्हाइस, मायक्रोफोन"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"पोर्ट नियंत्रण"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"ऐकण्याचे पोर्ट"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"अनुमती असलेले सेव्ह केलेले पोर्ट"</string>
@@ -270,6 +264,14 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"चेतावणी"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"कमांड कॉपी करा"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"यामुळे टर्मिनल इमेजचे इंस्टॉलेशनदेखील ट्रिगर करेल."</string>
+    <!-- no translation found for security_warning_option_background (4037611472652370984) -->
+    <skip />
     <string name="security_blocked_title" msgid="440894692816242342">"कमांड ब्लॉक केली आहे"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"टर्मिनल अतिथीमध्ये <xliff:g id="COMMAND">%1$s</xliff:g> कमांड ब्लॉक केली गेली आहे, सुरक्षित अंमलबजावणी निर्धारित करता आली नाही"</string>
+    <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"फोल्डर शेअर करण्याची विनंती"</string>
+    <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"खालील अ‍ॅप्लिकेशन टर्मिनल Linux VM सह फोल्डर शेअर करण्याची विनंती करत आहे. या फोल्डरमधील फाइल VM मधील /mnt/shared मध्ये अ‍ॅक्सेसिबल असतील."</string>
+    <string name="share_folder_intent_path_header" msgid="8017634885309651051">"फोल्डरचा पाथ"</string>
+    <string name="share_folder_intent_btn_allow" msgid="7427972817177834604">"परवानगी द्या आणि शेअर करा"</string>
+    <string name="share_folder_intent_success_toast" msgid="4436257938674848025">"Terminal सह <xliff:g id="PATH">%1$s</xliff:g> फोल्डर शेअर केले आहे"</string>
+    <string name="failed_to_share_folder_permission" msgid="1728721302502895529">"निवडलेले फोल्डर अ‍ॅक्सेस करण्याची परवानगी मिळवता आली नाही."</string>
 </resources>

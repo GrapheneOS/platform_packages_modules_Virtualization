@@ -64,6 +64,7 @@ import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -456,6 +457,8 @@ fun AdvancedPage(
     val waylandBridgeEnabled by settingsViewModel.waylandBridgeEnabled.collectAsStateWithLifecycle()
     val userspaceNetworkEnabled by
         settingsViewModel.userspaceNetworkEnabled.collectAsStateWithLifecycle()
+    val usbPassthroughEnabled by
+        settingsViewModel.usbPassthroughEnabled.collectAsStateWithLifecycle()
 
     val typeToName =
         mapOf(
@@ -691,6 +694,28 @@ fun AdvancedPage(
                     },
                     trailingContent = {
                         Switch(checked = userspaceNetworkEnabled, onCheckedChange = null)
+                    },
+                )
+            }
+
+            if (Flags.terminalUsbSupport()) {
+                HorizontalDivider()
+                SettingsListItem(
+                    modifier =
+                        Modifier.clickable {
+                            settingsViewModel.setUsbPassthroughEnabled(!usbPassthroughEnabled)
+                        },
+                    headlineContent = {
+                        Text(stringResource(R.string.settings_usb_passthrough_title))
+                    },
+                    supportingContent = {
+                        Text(stringResource(R.string.settings_usb_passthrough_summary))
+                    },
+                    leadingContent = {
+                        Icon(imageVector = Icons.Default.Usb, contentDescription = null)
+                    },
+                    trailingContent = {
+                        Switch(checked = usbPassthroughEnabled, onCheckedChange = null)
                     },
                 )
             }
@@ -1399,6 +1424,7 @@ internal fun SettingsListItem(
 ) {
     ListItem(
         headlineContent = headlineContent,
+        modifier = modifier,
         supportingContent = supportingContent,
         leadingContent = leadingContent,
         trailingContent = trailingContent,
