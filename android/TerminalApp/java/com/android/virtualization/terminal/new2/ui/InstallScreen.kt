@@ -79,6 +79,7 @@ fun InstallScreen(snackbarHostState: SnackbarHostState, viewModel: InstallViewMo
     val wifiOnly by viewModel.wifiOnly.collectAsStateWithLifecycle()
     val isUpgrade by viewModel.isUpgrade.collectAsStateWithLifecycle()
     val totalImageSizeBytes by viewModel.totalImageSizeBytes.collectAsStateWithLifecycle()
+    val showWifiOnly = viewModel.isMobileNetworkSupported
 
     var showCancelDialog by remember { mutableStateOf(false) }
 
@@ -120,6 +121,7 @@ fun InstallScreen(snackbarHostState: SnackbarHostState, viewModel: InstallViewMo
                 InstallScreenButtons(
                     wifiOnly = wifiOnly,
                     isUpgrade = isUpgrade,
+                    showWifiOnly = showWifiOnly,
                     onWifiOnlyChange = { viewModel.setWifiOnly(it) },
                     onInstall = { if (isUpgrade) viewModel.upgradeVm() else viewModel.installVm() },
                 )
@@ -127,6 +129,7 @@ fun InstallScreen(snackbarHostState: SnackbarHostState, viewModel: InstallViewMo
                 InstallScreenProgress(
                     state = state,
                     wifiOnly = wifiOnly,
+                    showWifiOnly = showWifiOnly,
                     autoInstall = viewModel.autoInstall,
                     onWifiOnlyChange = { viewModel.setWifiOnly(it) },
                     totalSizeBytes = totalImageSizeBytes,
@@ -180,22 +183,26 @@ private fun InstallScreenHeader(
 private fun InstallScreenButtons(
     wifiOnly: Boolean,
     isUpgrade: Boolean,
+    showWifiOnly: Boolean,
     onWifiOnlyChange: (Boolean) -> Unit,
     onInstall: () -> Unit,
 ) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        shape = MaterialTheme.shapes.large,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        WifiOnlySwitch(
-            wifiOnly = wifiOnly,
-            onCheckedChange = onWifiOnlyChange,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-        )
-    }
+    if (showWifiOnly) {
+        Card(
+            colors =
+                CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            shape = MaterialTheme.shapes.large,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            WifiOnlySwitch(
+                wifiOnly = wifiOnly,
+                onCheckedChange = onWifiOnlyChange,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+            )
+        }
 
-    Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(32.dp))
+    }
 
     Button(
         onClick = onInstall,
@@ -217,6 +224,7 @@ private fun InstallScreenButtons(
 private fun InstallScreenProgress(
     state: InstallState,
     wifiOnly: Boolean,
+    showWifiOnly: Boolean,
     autoInstall: Boolean,
     onWifiOnlyChange: (Boolean) -> Unit,
     totalSizeBytes: Long,
@@ -279,7 +287,7 @@ private fun InstallScreenProgress(
             }
         }
 
-        if (!autoInstall) {
+        if (!autoInstall && showWifiOnly) {
             Spacer(modifier = Modifier.height(16.dp))
             Card(
                 colors =
