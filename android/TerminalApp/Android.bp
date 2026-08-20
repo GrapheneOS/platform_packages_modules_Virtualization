@@ -141,7 +141,7 @@ java_test_host {
         "client/src/com/android/virtualization/terminal/GuestPathSanitizer.kt",
         "java/com/android/virtualization/terminal/new2/core/CommandValidator.kt",
         "java/com/android/virtualization/terminal/new2/core/ShareDirectoryIntentHelper.kt",
-        "tests/unit/**/*.kt",
+        "tests/host/**/*.kt",
     ],
     static_libs: [
         "junit",
@@ -205,39 +205,4 @@ android_test {
     data: [
         "TerminalAppTests-precondition-checker.sh",
     ],
-}
-
-android_app {
-    name: "VmTerminalAppRoboApp",
-    manifest: "tests/robotests/AndroidManifest.xml",
-    static_libs: ["VmTerminalApp.impl"],
-    platform_apis: true,
-    privileged: true,
-    optimize: {
-        enabled: false,
-    },
-}
-
-android_robolectric_test {
-    name: "VmTerminalAppRoboTests",
-    defaults: ["VmTerminalAppDefaults"],
-    instrumentation_for: "VmTerminalAppRoboApp",
-    auto_gen_config: true,
-    java_resource_dirs: ["tests/robotests/config"],
-    srcs: [
-        "tests/robotests/**/*.kt",
-    ],
-    static_libs: [
-        "VmTerminalApp.impl",
-        "androidx.test.core",
-        "androidx.test.ext.junit",
-        "androidx.compose.runtime_runtime",
-        "androidx.compose.ui_ui-test",
-        "androidx.compose.ui_ui-test-junit4",
-        "androidx.compose.ui_ui-test-manifest",
-        "truth",
-        "junit",
-        "mockito-target-inline",
-    ],
-    test_suites: ["general-tests"],
 }
