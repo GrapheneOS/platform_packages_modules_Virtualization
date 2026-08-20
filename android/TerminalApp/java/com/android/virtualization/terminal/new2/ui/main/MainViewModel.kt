@@ -1094,14 +1094,13 @@ class MainViewModel(application: Application, savedStateHandle: SavedStateHandle
                         Installer.installState.collectLatest { installState ->
                             _isInstalled.value = installState is InstallState.Installed
                             if (installState is InstallState.Installed) {
-                                val pending = _approvedCommand.value
-                                if (pending != null) {
-                                    TerminalSessionRepository.setGlobalPendingCommand(pending)
-                                    _approvedCommand.value = null
-                                }
-
                                 // Reset sessions to start fresh upon installation completion.
                                 resetSessions()
+
+                                val pending = _approvedCommand.value
+                                if (pending != null) {
+                                    executeApprovedCommand(pending)
+                                }
 
                                 // Once installed, start observing UI state and trigger VM startup
                                 // whenever it returns to a Ready state, ensuring intent processing
