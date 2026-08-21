@@ -16,6 +16,7 @@
 package com.android.virtualization.terminal.new2.ui
 
 import android.graphics.Color as AndroidGraphicsColor
+import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -971,7 +972,34 @@ fun TerminalScreen(terminalAddress: TerminalAddress, tabId: String, mainViewMode
                     terminalView.dispatchKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_ESCAPE))
                 }
 
-                key.keyCode?.let { terminalView.dispatchKeyEvent(KeyEvent(action, it)) }
+                val metaState =
+                    if (toggledKeys.contains(ExtraKey.SHIFT)) {
+                        KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+                    } else {
+                        0
+                    }
+
+                key.keyCode?.let { keyCode ->
+                    if (metaState != 0) {
+                        val time = SystemClock.uptimeMillis()
+                        terminalView.dispatchKeyEvent(
+                            KeyEvent(
+                                time,
+                                time,
+                                action,
+                                keyCode,
+                                0,
+                                metaState,
+                                0,
+                                0,
+                                0,
+                                android.view.InputDevice.SOURCE_KEYBOARD,
+                            )
+                        )
+                    } else {
+                        terminalView.dispatchKeyEvent(KeyEvent(action, keyCode))
+                    }
+                }
                 if (action == KeyEvent.ACTION_UP) {
                     resetToggledKeys()
                 }

@@ -655,11 +655,26 @@
     <string name="security_warning_install_trigger">This will also trigger the installation of the terminal image.</string>
     <!-- Option checkbox in security warning dialog to run command in background once launched. [CHAR LIMIT=none] -->
     <string name="security_warning_option_background">Run in the background on launch</string>
+    <!-- Label for the file to be copied in the security warning dialog [CHAR LIMIT=none] -->
+    <string name="security_warning_file_to_copy_header">File to Copy:</string>
+    <!-- Label indicating the source URI of the file to be copied [CHAR LIMIT=none] -->
+    <string name="security_warning_source_label">Source: <xliff:g id="uri" example="content://com.example/file">%1$s</xliff:g></string>
+    <!-- Label indicating the destination path in the VM of the file to be copied [CHAR LIMIT=none] -->
+    <string name="security_warning_destination_label">Destination: <xliff:g id="path" example="/home/droid/file">%1$s</xliff:g></string>
+    <!-- Error message shown in a snackbar when Copy & Run fails to copy a file to the virtual machine [CHAR LIMIT=none] -->
+    <string name="copy_and_run_failed">Failed to copy file to the virtual machine</string>
 
     <!-- Title of the security warning dialog when a command is blocked. [CHAR LIMIT=none] -->
     <string name="security_blocked_title">Command Blocked</string>
     <!-- Message of the security warning dialog when a command is blocked due to safety concerns. [CHAR LIMIT=none] -->
     <string name="security_blocked_message">Command <xliff:g id="command" example="rm -rf /">%1$s</xliff:g> has been blocked from execution in the terminal guest, safe execution could not be determined</string>
+
+    <!-- Title of the security warning dialog when a file transfer is blocked. [CHAR LIMIT=none] -->
+    <string name="security_blocked_file_title">File Transfer Blocked</string>
+    <!-- Message of the security warning dialog when a source URI is blocked due to safety concerns. [CHAR LIMIT=none] -->
+    <string name="security_blocked_source_uri_message">The requested file (<xliff:g id="uri" example="content://com.example/file">%1$s</xliff:g>) cannot be accessed or is not authorized for sharing with the Terminal app.</string>
+    <!-- Message of the security warning dialog when a destination path is blocked due to safety concerns. [CHAR LIMIT=none] -->
+    <string name="security_blocked_dest_path_message">The destination path (<xliff:g id="path" example="/etc/shadow">%1$s</xliff:g>) is invalid or resolves outside the allowed Terminal home directory.</string>
 
     <!-- ================================================================= -->
     <!-- Intent Shared Folder                                             -->

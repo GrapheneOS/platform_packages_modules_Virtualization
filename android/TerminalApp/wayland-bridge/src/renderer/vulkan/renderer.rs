@@ -80,7 +80,7 @@ impl HostRenderer {
         let instance = Instance::new(library.clone(), instance_create_info)
             .map_err(|err| RendererError::Initialization(err.to_string()))?;
 
-        // We will choose either an integrated GPU or a discrete GPU
+        // We will choose an available GPU or virtual/CPU device
         let physical_devices = instance.enumerate_physical_devices()?;
 
         let capable_devices: Vec<_> = physical_devices
@@ -88,6 +88,9 @@ impl HostRenderer {
                 let dev_type = phys.properties().device_type;
                 dev_type == PhysicalDeviceType::DiscreteGpu
                     || dev_type == PhysicalDeviceType::IntegratedGpu
+                    || dev_type == PhysicalDeviceType::VirtualGpu
+                    || dev_type == PhysicalDeviceType::Cpu
+                    || dev_type == PhysicalDeviceType::Other
             })
             .collect();
 
