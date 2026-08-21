@@ -132,8 +132,11 @@ impl Compositor {
         // We'll need to proceed down the stack and figure out which window to issue
         // the event to.
         let pointer = self.main_seat.get_pointer().unwrap();
-        let surface = self.host_object_mapper.get_surface_info_from_id(surface_id);
-        let wl_surface = WlSurface::from_id(&self.display_handle, surface.unwrap().0.clone());
+        let Some(surface) = self.host_object_mapper.get_surface_info_from_id(surface_id) else {
+            log::warn!("on_cursor_move received invalid surface_id: {}", surface_id);
+            return;
+        };
+        let wl_surface = WlSurface::from_id(&self.display_handle, surface.0.clone());
 
         if let Ok(target_surface) = wl_surface {
             // Leave this here as we can use this to handle input on surface stacks

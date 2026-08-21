@@ -161,12 +161,7 @@ pub fn compositor_native_entry(files_dir: String) {
                     }
                 },
                 AndroidEvent::Key(event) => match event {
-                    KeyEvent::Key {app_activity_id, time, key, state, meta_state}=> {
-                        let surface_id = app.host_android_surface_id_from_activity_id(app_activity_id);
-                        // HACK HACK HACK: until we have input, simulate a keyboard enter event to get keystrokes functioning
-                        if let Some(surface_id) = surface_id {
-                            app.host_req_keyboard_enter(surface_id);
-                        }
+                    KeyEvent::Key {app_activity_id: _, time, key, state, meta_state}=> {
                         app.host_req_keyboard_input(key, Some(time), state, meta_state);
                     },
                 }

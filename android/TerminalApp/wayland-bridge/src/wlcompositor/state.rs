@@ -478,6 +478,7 @@ impl Compositor {
         }
     }
 
+    #[allow(dead_code)]
     pub fn get_toplevel_parent(surface: &WlSurface) -> Option<WlSurface> {
         let mut wl_surface = surface.clone();
 
@@ -487,6 +488,34 @@ impl Compositor {
             let surface_role = Compositor::get_delegate_role_for_surface(&parent);
             if surface_role == WlSurfaceRole::TopLevel {
                 return Some(parent.clone());
+            }
+        }
+
+        None
+    }
+
+    pub fn get_toplevel_parent_with_popups(&self, surface: &WlSurface) -> Option<WlSurface> {
+        let mut wl_surface = surface.clone();
+
+        loop {
+            let role = Compositor::get_delegate_role_for_surface(&wl_surface);
+            if role == WlSurfaceRole::TopLevel {
+                return Some(wl_surface);
+            }
+
+            if role == WlSurfaceRole::Popup {
+                if let Some(kind) = self.popup_manager.find_popup(&wl_surface) {
+                    if let Ok(root) = find_popup_root_surface(&kind) {
+                        return Some(root);
+                    }
+                }
+                break;
+            }
+
+            if let Some(parent) = get_parent(&wl_surface) {
+                wl_surface = parent;
+            } else {
+                break;
             }
         }
 
@@ -744,7 +773,7 @@ impl Compositor {
                     return None;
                 }
             };
-            let toplevel_parent = match Compositor::get_toplevel_parent(surface) {
+            let toplevel_parent = match self.get_toplevel_parent_with_popups(surface) {
                 Some(tp) => tp,
                 None => {
                     log::warn!("Subsurface does not have a toplevel parent!");
@@ -786,16 +815,7 @@ impl Compositor {
             let buffer_offset = current.buffer_delta.unwrap_or_default().to_physical(1);
             let transform = WlBufferTransform::from(current.buffer_transform);
 
-            // TODO: We are going to issue the buffer release immediately
-            // Remove this once we have added proper support for host layers
             let buffer_assignment = &current.buffer;
-
-            if let Some(buffer) = buffer_assignment {
-                if let BufferAssignment::NewBuffer(wl_buffer) = buffer {
-                    // Issue the release
-                    wl_buffer.release();
-                }
-            }
             let buffer_attachment = self.get_buffer_attachment_for_buffer(buffer_assignment);
 
             // Signal that we have processed this already

@@ -411,6 +411,7 @@ impl WlHostApplication {
         self.message_to_compositor(msg);
     }
 
+    #[allow(dead_code)]
     pub fn host_req_keyboard_enter(&self, surface: HostSurfaceId) {
         let msg = WlHostToCompositorMessage::KeyboardEnter(surface);
         self.message_to_compositor(msg);

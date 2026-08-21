@@ -65,8 +65,7 @@ impl XdgShellHandler for Compositor {
     fn new_client(&mut self, _client: ShellClient) {}
 
     fn popup_destroyed(&mut self, _surface: PopupSurface) {
-        // The client MUST destroy the topmost popup at all times. This means
-        // that this popup will always have the grab (if requested).
+        self.popup_manager.cleanup();
     }
 
     fn new_popup(&mut self, surface: PopupSurface, _positioner: PositionerState) {
@@ -119,30 +118,43 @@ impl XdgShellHandler for Compositor {
                         let seat_keyboard = delegate_seat.get_keyboard();
                         let seat_pointer = delegate_seat.get_pointer();
 
-                        if let Some(keyboard) = seat_keyboard {
-                            // Drop the grab if the serial does not match
+                        // 1. Validate Keyboard ONLY
+                        if let Some(keyboard) = &seat_keyboard {
                             if keyboard.is_grabbed()
                                 && !(keyboard.has_grab(serial)
                                     || keyboard.has_grab(grab.previous_serial().unwrap_or(serial)))
                             {
-                                grab.ungrab(smithay::desktop::PopupUngrabStrategy::All);
-                                return;
+                                // If the grab was not initiated by the keyboard, don't kill it
+                                if keyboard.has_grab(serial) {
+                                    grab.ungrab(smithay::desktop::PopupUngrabStrategy::All);
+                                    return;
+                                }
                             }
-
-                            keyboard.set_focus(self, grab.current_grab(), serial);
-                            keyboard.set_grab(self, PopupKeyboardGrab::new(&grab), serial);
                         }
 
-                        if let Some(pointer) = seat_pointer {
+                        // 2. Validate Pointer ONLY
+                        if let Some(pointer) = &seat_pointer {
                             if pointer.is_grabbed()
                                 && !(pointer.has_grab(serial)
                                     || pointer.has_grab(
                                         grab.previous_serial().unwrap_or_else(|| grab.serial()),
                                     ))
                             {
-                                grab.ungrab(smithay::desktop::PopupUngrabStrategy::All);
-                                return;
+                                // If the grab was not initiated by the pointer, don't kill it
+                                if pointer.has_grab(serial) {
+                                    grab.ungrab(smithay::desktop::PopupUngrabStrategy::All);
+                                    return;
+                                }
                             }
+                        }
+
+                        // 3. Establish Grab/Focus ONLY after both validations pass!
+                        if let Some(keyboard) = seat_keyboard {
+                            keyboard.set_focus(self, grab.current_grab(), serial);
+                            keyboard.set_grab(self, PopupKeyboardGrab::new(&grab), serial);
+                        }
+
+                        if let Some(pointer) = seat_pointer {
                             pointer.set_grab(
                                 self,
                                 PopupPointerGrab::new(&grab),
