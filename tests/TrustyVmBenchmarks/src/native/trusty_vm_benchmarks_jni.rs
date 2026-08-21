@@ -184,8 +184,14 @@ fn try_rpc_service_latency(payload_size: jint) -> Result<jlong> {
         return Ok(0);
     };
 
+    const NUM_WARMUPS: usize = 5;
     let payload = vec![0u8; payload_size];
     debug!("Sending payload of size {}", payload_size);
+
+    for _ in 0..NUM_WARMUPS {
+        comm_service.echo(&payload).context("Failed to echo in CommService")?;
+    }
+
     let start = Instant::now();
     let received_payload = comm_service.echo(&payload).context("Failed to echo in CommService")?;
     let duration = start.elapsed();
