@@ -406,8 +406,15 @@ impl WlHostApplication {
         self.message_to_compositor(msg);
     }
 
-    pub fn host_req_cursor_moved(&self, surface: HostSurfaceId, x: f64, y: f64, time: u32) {
-        let msg = WlHostToCompositorMessage::CursorMoved(surface, x, y, time);
+    pub fn host_req_cursor_moved(
+        &self,
+        surface: HostSurfaceId,
+        x: f64,
+        y: f64,
+        time: u32,
+        meta_state_raw: u32,
+    ) {
+        let msg = WlHostToCompositorMessage::CursorMoved(surface, x, y, time, meta_state_raw);
         self.message_to_compositor(msg);
     }
 
@@ -433,8 +440,9 @@ impl WlHostApplication {
         state: WlHostElementState,
         button: WlHostMouseButton,
         time: u32,
+        meta_state_raw: u32,
     ) {
-        let msg = WlHostToCompositorMessage::MouseInput(0, state, button, time);
+        let msg = WlHostToCompositorMessage::MouseInput(0, state, button, time, meta_state_raw);
         self.message_to_compositor(msg);
     }
 
@@ -459,8 +467,15 @@ impl WlHostApplication {
         h_scroll: f64,
         v_scroll: f64,
         time: u32,
+        meta_state_raw: u32,
     ) {
-        let msg = WlHostToCompositorMessage::MouseWheel(surface, h_scroll, v_scroll, time);
+        let msg = WlHostToCompositorMessage::MouseWheel(
+            surface,
+            h_scroll,
+            v_scroll,
+            time,
+            meta_state_raw,
+        );
         self.message_to_compositor(msg);
     }
 

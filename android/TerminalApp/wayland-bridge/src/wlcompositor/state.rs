@@ -254,10 +254,15 @@ impl Compositor {
                                         move_x,
                                         move_y,
                                         time,
+                                        meta_state_raw,
                                     ) => {
-                                        state
-                                            .compositor
-                                            .on_cursor_move(surface_id, move_x, move_y, time);
+                                        state.compositor.on_cursor_move(
+                                            surface_id,
+                                            move_x,
+                                            move_y,
+                                            time,
+                                            meta_state_raw,
+                                        );
                                     }
                                     WlHostToCompositorMessage::CursorEntered(surface_id) => {
                                         state.compositor.on_cursor_enter(surface_id);
@@ -289,12 +294,14 @@ impl Compositor {
                                         element_state,
                                         button,
                                         time,
+                                        meta_state_raw,
                                     ) => {
                                         state.compositor.on_mouse_input(
                                             surface_id,
                                             element_state,
                                             button,
                                             time,
+                                            meta_state_raw,
                                         );
                                     }
                                     WlHostToCompositorMessage::MouseFrame => {
@@ -305,10 +312,15 @@ impl Compositor {
                                         h_scroll,
                                         v_scroll,
                                         time,
+                                        meta_state_raw,
                                     ) => {
-                                        state
-                                            .compositor
-                                            .on_mouse_wheel(surface_id, h_scroll, v_scroll, time);
+                                        state.compositor.on_mouse_wheel(
+                                            surface_id,
+                                            h_scroll,
+                                            v_scroll,
+                                            time,
+                                            meta_state_raw,
+                                        );
                                     }
                                     WlHostToCompositorMessage::CloseRequested(surface_id) => {
                                         state.compositor.on_close_requested(surface_id);

@@ -300,8 +300,8 @@ pub enum WlHostToCompositorMessage {
     FrameCallback(HostSurfaceId),
     /// X and Y in pixels relative to the top left corner of the "client"
     /// portion of the window
-    /// The u32 is the timestamp in milliseconds
-    CursorMoved(HostSurfaceId, f64, f64, u32),
+    /// The first u32 is the timestamp in milliseconds
+    CursorMoved(HostSurfaceId, f64, f64, u32, u32),
     CursorEntered(HostSurfaceId),
     CursorLeft(HostSurfaceId),
     KeyboardEnter(HostSurfaceId),
@@ -309,7 +309,7 @@ pub enum WlHostToCompositorMessage {
     /// The first value represents the raw key code to be set
     /// to the client
     Keyboard(u32, Option<u32>, WlHostElementState, MetaState),
-    MouseInput(HostSurfaceId, WlHostElementState, WlHostMouseButton, u32),
+    MouseInput(HostSurfaceId, WlHostElementState, WlHostMouseButton, u32, u32),
     /// f64 has the pixel delta of the scroll amount
     /// There is also a line delta method, that will
     /// need to be supported as well depending on
@@ -319,6 +319,7 @@ pub enum WlHostToCompositorMessage {
         f64,           //h_scroll
         f64,           //v_scroll
         u32,           //time
+        u32,           //meta_state_raw
     ),
     /// A frame event (similar to Wayland .frame) which signifies
     /// the end of a series of related mouse events
