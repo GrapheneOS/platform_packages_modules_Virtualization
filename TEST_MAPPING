@@ -97,6 +97,12 @@
       "keywords": ["internal"]
     },
     {
+      "name": "VmTerminalAppHostTests"
+    },
+    {
+      "name": "VmTerminalAppRoboTests"
+    },
+    {
       "name": "vm_accessor_test"
     },
     {
