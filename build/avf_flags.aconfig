@@ -105,3 +105,10 @@ flag {
   description: "Flag to guard platform changes for AGY hub"
   bug: "534559297"
 }
+
+flag {
+  name: "terminal_adb_debugging"
+  namespace: "virtualization"
+  description: "Flag for secure ADB debugging from guest VM / Terminal to host"
+  bug: "548840000"
+}

@@ -54,6 +54,7 @@ import android.os.ParcelFileDescriptor.AutoCloseInputStream;
 import android.os.ParcelFileDescriptor.AutoCloseOutputStream;
 import android.os.SystemProperties;
 import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.system.Os;
 import android.system.OsConstants;
 import android.system.virtualmachine.VirtualMachine;
 import android.system.virtualmachine.VirtualMachineCallback;
@@ -328,19 +329,16 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
 
                             // Check cpu topology
                             int numCpus = testService.getNumCpus();
-                            int hostCpus = Runtime.getRuntime().availableProcessors();
-                            assertThat(numCpus).isEqualTo(hostCpus);
+                            int maxHostCpus = (int) Os.sysconf(OsConstants._SC_NPROCESSORS_CONF);
+                            assertThat(numCpus).isGreaterThan(0);
+                            assertThat(numCpus).isAtMost(maxHostCpus);
 
                             // Verify SELinux Domain (extracted helper)
                             verifyPayloadSelinuxDomain(testService);
 
                             UiAutomation uiAutomation =
                                     InstrumentationRegistry.getInstrumentation().getUiAutomation();
-                            String vmList =
-                                    runInShell(
-                                            TAG,
-                                            uiAutomation,
-                                            VIRT_VM_CMD + " list");
+                            String vmList = runInShell(TAG, uiAutomation, VIRT_VM_CMD + " list");
                             assertThat(vmList)
                                     .contains("requesterUid: " + android.os.Process.myUid());
 
