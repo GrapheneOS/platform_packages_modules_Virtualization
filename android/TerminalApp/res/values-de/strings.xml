@@ -22,12 +22,9 @@
     <string name="action_new_window" msgid="3841978986190779743">"Neues Fenster"</string>
     <string name="font_decrease" msgid="6406239424408858375">"Verringern"</string>
     <string name="font_increase" msgid="3229735533537314957">"Erhöhen"</string>
-    <!-- no translation found for permission_screen_title_required (7391408624663288464) -->
-    <skip />
-    <!-- no translation found for permission_screen_message_required (3698974163815118202) -->
-    <skip />
-    <!-- no translation found for permission_screen_btn_grant (3723376741631899691) -->
-    <skip />
+    <string name="permission_screen_title_required" msgid="7391408624663288464">"Berechtigungen erforderlich"</string>
+    <string name="permission_screen_message_required" msgid="3698974163815118202">"Die App „Terminal“ benötigt die Berechtigung zum Senden von Benachrichtigungen, um laufende Prozesse anzuzeigen, und die Berechtigung „Geräte in der Nähe“, um mit der Linux-VM zu kommunizieren."</string>
+    <string name="permission_screen_btn_grant" msgid="3723376741631899691">"Berechtigungen erteilen"</string>
     <string name="installer_desc" msgid="3104802716504777741">"Damit du das Linux-Terminal starten kannst, musst du ungefähr <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> an Daten über das Netzwerk herunterladen.\nMöchtest du fortfahren?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"Nur über WLAN herunterladen"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"Installieren"</string>
@@ -120,13 +117,14 @@
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"Experimentell: Wayland-GUI-Apps im Mehrfenstermodus"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"Damit die Änderungen wirksam werden, ist ein Neustart erforderlich."</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"Nicht verfügbar, wenn Software-Renderer ausgewählt ist."</string>
+    <!-- no translation found for settings_usb_passthrough_title (3778378889708049467) -->
+    <skip />
+    <!-- no translation found for settings_usb_passthrough_summary (3658930111969784943) -->
+    <skip />
     <string name="settings_security_title" msgid="4756388412274546313">"Sicherheit"</string>
-    <!-- no translation found for settings_permissions_title (7056803023417378165) -->
-    <skip />
-    <!-- no translation found for settings_perm_manage_permissions (2815105095484233912) -->
-    <skip />
-    <!-- no translation found for settings_perm_manage_permissions_summary (9088330629825955200) -->
-    <skip />
+    <string name="settings_permissions_title" msgid="7056803023417378165">"Berechtigungen"</string>
+    <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"Berechtigungen verwalten"</string>
+    <string name="settings_perm_manage_permissions_summary" msgid="9088330629825955200">"Benachrichtigungen, Geräte in der Nähe, Mikrofon"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"Portsteuerung"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Überwachungsports"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"Gespeicherte zulässige Ports"</string>
@@ -272,18 +270,26 @@
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Dadurch wird auch die Installation des Terminal-Images ausgelöst."</string>
     <!-- no translation found for security_warning_option_background (4037611472652370984) -->
     <skip />
+    <!-- no translation found for security_warning_file_to_copy_header (5186717456939828725) -->
+    <skip />
+    <!-- no translation found for security_warning_source_label (4910778361523392805) -->
+    <skip />
+    <!-- no translation found for security_warning_destination_label (3447262809241332885) -->
+    <skip />
+    <!-- no translation found for copy_and_run_failed (4171021362999890214) -->
+    <skip />
     <string name="security_blocked_title" msgid="440894692816242342">"Befehl blockiert"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"Die Ausführung des Befehls „<xliff:g id="COMMAND">%1$s</xliff:g>“ wurde im Gastsystem blockiert. Eine sichere Ausführung konnte nicht ermittelt werden."</string>
-    <!-- no translation found for share_folder_intent_dialog_title (8284513033438047342) -->
+    <!-- no translation found for security_blocked_file_title (1656264987493020613) -->
     <skip />
-    <!-- no translation found for share_folder_intent_dialog_message (2935398914077050784) -->
+    <!-- no translation found for security_blocked_source_uri_message (8036885676861613426) -->
     <skip />
-    <!-- no translation found for share_folder_intent_path_header (8017634885309651051) -->
+    <!-- no translation found for security_blocked_dest_path_message (960810449180846171) -->
     <skip />
-    <!-- no translation found for share_folder_intent_btn_allow (7427972817177834604) -->
-    <skip />
-    <!-- no translation found for share_folder_intent_success_toast (4436257938674848025) -->
-    <skip />
-    <!-- no translation found for failed_to_share_folder_permission (1728721302502895529) -->
-    <skip />
+    <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"Anfrage zur Ordnerfreigabe"</string>
+    <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"Die folgende Anwendung fordert an, einen Ordner für die Terminal-Linux-VM freizugeben. Dateien in diesem Ordner sind in der VM unter „/mnt/shared“ zugänglich."</string>
+    <string name="share_folder_intent_path_header" msgid="8017634885309651051">"Ordnerpfad"</string>
+    <string name="share_folder_intent_btn_allow" msgid="7427972817177834604">"Zulassen und teilen"</string>
+    <string name="share_folder_intent_success_toast" msgid="4436257938674848025">"Ordner „<xliff:g id="PATH">%1$s</xliff:g>“ für Terminal freigegeben"</string>
+    <string name="failed_to_share_folder_permission" msgid="1728721302502895529">"Die Berechtigung für den Zugriff auf den ausgewählten Ordner konnte nicht eingeholt werden."</string>
 </resources>

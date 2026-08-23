@@ -22,12 +22,9 @@
     <string name="action_new_window" msgid="3841978986190779743">"പുതിയ വിൻഡോ"</string>
     <string name="font_decrease" msgid="6406239424408858375">"കുറയ്ക്കുക"</string>
     <string name="font_increase" msgid="3229735533537314957">"കൂട്ടുക"</string>
-    <!-- no translation found for permission_screen_title_required (7391408624663288464) -->
-    <skip />
-    <!-- no translation found for permission_screen_message_required (3698974163815118202) -->
-    <skip />
-    <!-- no translation found for permission_screen_btn_grant (3723376741631899691) -->
-    <skip />
+    <string name="permission_screen_title_required" msgid="7391408624663288464">"അനുമതികൾ ആവശ്യമാണ്"</string>
+    <string name="permission_screen_message_required" msgid="3698974163815118202">"റൺ ചെയ്തുകൊണ്ടിരിക്കുന്ന പ്രോസസുകൾ കാണിക്കാൻ അറിയിപ്പുകൾക്കുള്ള അനുമതിയും Linux വെർച്വൽ മെഷീനുമായി ആശയവിനിമയം നടത്താൻ സമീപമുള്ള ഉപകരണങ്ങൾക്കുള്ള അനുമതിയും Terminal-ന് ആവശ്യമാണ്."</string>
+    <string name="permission_screen_btn_grant" msgid="3723376741631899691">"അനുമതികൾ നൽകുക"</string>
     <string name="installer_desc" msgid="3104802716504777741">"Linux ടെർമിനൽ ലോഞ്ച് ചെയ്യാൻ, നിങ്ങൾക്ക് നെറ്റ്‌വർക്കിലൂടെ ഏകദേശം <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> ഡാറ്റ ഡൗൺലോഡ് ചെയ്യേണ്ടതുണ്ട്.\nനിങ്ങൾക്ക് തുടരണമെന്നുണ്ടോ?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"വൈഫൈ മാത്രം ഉപയോഗിച്ച് ഡൗൺലോഡ് ചെയ്യുക"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"ഇൻസ്റ്റാൾ ചെയ്യൂ"</string>
@@ -120,13 +117,14 @@
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"പരീക്ഷണാത്മകം: മൾട്ടി വിൻഡോയിലെ Wayland GUI ആപ്പുകൾ"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"മാറ്റങ്ങൾ ബാധകമാക്കാൻ റീസ്റ്റാർട്ട് ചെയ്യേണ്ടതുണ്ട്."</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"സോഫ്‌റ്റ്‌വെയർ റെൻഡറർ തിരഞ്ഞെടുക്കുമ്പോൾ ലഭ്യമല്ല."</string>
+    <!-- no translation found for settings_usb_passthrough_title (3778378889708049467) -->
+    <skip />
+    <!-- no translation found for settings_usb_passthrough_summary (3658930111969784943) -->
+    <skip />
     <string name="settings_security_title" msgid="4756388412274546313">"സുരക്ഷ"</string>
-    <!-- no translation found for settings_permissions_title (7056803023417378165) -->
-    <skip />
-    <!-- no translation found for settings_perm_manage_permissions (2815105095484233912) -->
-    <skip />
-    <!-- no translation found for settings_perm_manage_permissions_summary (9088330629825955200) -->
-    <skip />
+    <string name="settings_permissions_title" msgid="7056803023417378165">"അനുമതികൾ"</string>
+    <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"അനുമതികൾ മാനേജ് ചെയ്യുക"</string>
+    <string name="settings_perm_manage_permissions_summary" msgid="9088330629825955200">"അറിയിപ്പുകൾ, സമീപമുള്ള ഉപകരണങ്ങൾ, മൈക്രോഫോൺ"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"പോർട്ട് നിയന്ത്രണം"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"ലിസണിംഗ് പോർട്ടുകൾ"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"സംരക്ഷിച്ചിരിക്കുന്ന അനുവദനീയമായ പോർട്ടുകൾ"</string>
@@ -272,18 +270,26 @@
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"ഇത് ടെർമിനൽ ചിത്രത്തിന്റെ ഇൻസ്റ്റലേഷനും ട്രിഗർ ചെയ്യും."</string>
     <!-- no translation found for security_warning_option_background (4037611472652370984) -->
     <skip />
+    <!-- no translation found for security_warning_file_to_copy_header (5186717456939828725) -->
+    <skip />
+    <!-- no translation found for security_warning_source_label (4910778361523392805) -->
+    <skip />
+    <!-- no translation found for security_warning_destination_label (3447262809241332885) -->
+    <skip />
+    <!-- no translation found for copy_and_run_failed (4171021362999890214) -->
+    <skip />
     <string name="security_blocked_title" msgid="440894692816242342">"കമാൻഡ് ബ്ലോക്ക് ചെയ്തു"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"ടെർമിനൽ അതിഥിയിൽ നടപ്പിലാക്കുന്നതിൽ നിന്ന് <xliff:g id="COMMAND">%1$s</xliff:g> കമാൻഡ് ബ്ലോക്ക് ചെയ്തു, സുരക്ഷിതമായ നടപ്പിലാക്കൽ നിർണ്ണയിക്കാനായില്ല"</string>
-    <!-- no translation found for share_folder_intent_dialog_title (8284513033438047342) -->
+    <!-- no translation found for security_blocked_file_title (1656264987493020613) -->
     <skip />
-    <!-- no translation found for share_folder_intent_dialog_message (2935398914077050784) -->
+    <!-- no translation found for security_blocked_source_uri_message (8036885676861613426) -->
     <skip />
-    <!-- no translation found for share_folder_intent_path_header (8017634885309651051) -->
+    <!-- no translation found for security_blocked_dest_path_message (960810449180846171) -->
     <skip />
-    <!-- no translation found for share_folder_intent_btn_allow (7427972817177834604) -->
-    <skip />
-    <!-- no translation found for share_folder_intent_success_toast (4436257938674848025) -->
-    <skip />
-    <!-- no translation found for failed_to_share_folder_permission (1728721302502895529) -->
-    <skip />
+    <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"ഫോൾഡർ പങ്കിടാനുള്ള അഭ്യർത്ഥന"</string>
+    <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"ചുവടെയുള്ള ആപ്പ്, Terminal Linux VM-മായി ഒരു ഫോൾഡർ പങ്കിടാൻ അഭ്യർത്ഥിക്കുന്നു. ഈ ഫോൾഡറിലെ ഫയലുകൾ VM-നുള്ളിലെ /mnt/shared എന്നതിൽ ആക്‌സസ് ചെയ്യാനാകും."</string>
+    <string name="share_folder_intent_path_header" msgid="8017634885309651051">"ഫോൾഡർ പാത"</string>
+    <string name="share_folder_intent_btn_allow" msgid="7427972817177834604">"അനുവദിച്ച് പങ്കിടുക"</string>
+    <string name="share_folder_intent_success_toast" msgid="4436257938674848025">"Terminal-മായി <xliff:g id="PATH">%1$s</xliff:g> എന്ന ഫോൾഡർ പങ്കിട്ടു"</string>
+    <string name="failed_to_share_folder_permission" msgid="1728721302502895529">"തിരഞ്ഞെടുത്ത ഫോൾഡർ ആക്‌സസ് ചെയ്യാൻ അനുമതി നേടാനായില്ല."</string>
 </resources>
