@@ -59,7 +59,7 @@ private constructor(context: Context, private val sharedPref: SharedPreferences)
             synchronized(lock) {
                 sharedPref.edit().putString(ACCELERATION_TYPE_KEY, value.name).apply()
                 // TODO(b/539486562): Remove auto-disable when 2D+cross-domain support is fixed.
-                if (value == AccelerationType.Lavapipe) {
+                if (!isGfxstreamEnabled()) {
                     sharedPref.edit().putBoolean(WAYLAND_BRIDGE_KEY, false).apply()
                 }
             }
@@ -68,7 +68,7 @@ private constructor(context: Context, private val sharedPref: SharedPreferences)
         get() =
             synchronized(lock) {
                 // TODO(b/539486562): Remove restriction when 2D+cross-domain support is fixed.
-                if (accelerationType != AccelerationType.Gfxstream) {
+                if (!isGfxstreamEnabled()) {
                     return false
                 }
                 return sharedPref.getBoolean(WAYLAND_BRIDGE_KEY, false)

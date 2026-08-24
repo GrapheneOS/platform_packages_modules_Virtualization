@@ -635,8 +635,11 @@ fun AdvancedPage(
             )
 
             // TODO(b/539486562): Remove restriction when 2D+cross-domain support is fixed.
-            val isGfxstreamSupported = VmController.isGraphicsAccelerationSupported
-            val isGfxstreamSelected = currentType == GraphicsManager.AccelerationType.Gfxstream
+            val isGfxstreamSupported =
+                VmController.isGraphicsAccelerationSupported || VmController.isGfxstreamEnabled()
+            val isGfxstreamSelected =
+                (currentType == GraphicsManager.AccelerationType.Gfxstream) ||
+                    VmController.isGfxstreamEnabled()
 
             if (Application.waylandBridgeAvailable && isGfxstreamSupported) {
                 HorizontalDivider()

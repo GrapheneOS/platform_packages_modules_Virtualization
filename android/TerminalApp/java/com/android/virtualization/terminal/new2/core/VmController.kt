@@ -227,6 +227,8 @@ object VmController {
     val isGraphicsAccelerationSupported: Boolean
         get() = GraphicsManager.getInstance(context).isGfxstreamSupported
 
+    fun isGfxstreamEnabled(): Boolean = GraphicsManager.getInstance(context).isGfxstreamEnabled()
+
     fun setGraphicsAccelerationType(type: GraphicsManager.AccelerationType) {
         GraphicsManager.getInstance(context).accelerationType = type
     }
