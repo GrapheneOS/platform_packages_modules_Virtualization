@@ -22,12 +22,9 @@
     <string name="action_new_window" msgid="3841978986190779743">"វិនដូ​ថ្មី"</string>
     <string name="font_decrease" msgid="6406239424408858375">"បន្ថយ"</string>
     <string name="font_increase" msgid="3229735533537314957">"បង្កើន"</string>
-    <!-- no translation found for permission_screen_title_required (7391408624663288464) -->
-    <skip />
-    <!-- no translation found for permission_screen_message_required (3698974163815118202) -->
-    <skip />
-    <!-- no translation found for permission_screen_btn_grant (3723376741631899691) -->
-    <skip />
+    <string name="permission_screen_title_required" msgid="7391408624663288464">"តម្រូវឱ្យ​មានការ​អនុញ្ញាត"</string>
+    <string name="permission_screen_message_required" msgid="3698974163815118202">"ទែមីណាល់តម្រូវឱ្យមានការអនុញ្ញាតឱ្យជូនដំណឹង ដើម្បីបង្ហាញដំណើរការដែលកំពុងប្រព្រឹត្តទៅ និងការអនុញ្ញាតឧបករណ៍នៅជិត ដើម្បីទាក់ទងជាមួយម៉ាស៊ីននិម្មិត Linux។"</string>
+    <string name="permission_screen_btn_grant" msgid="3723376741631899691">"ផ្ដល់​ការអនុញ្ញាត"</string>
     <string name="installer_desc" msgid="3104802716504777741">"ដើម្បីបើកដំណើរការទែមីណាល់ Linux, អ្នកត្រូវទាញយកទិន្នន័យប្រហែលជា <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> នៅលើបណ្ដាញ។\nតើអ្នកចង់បន្តដែរឬទេ?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"ទាញ​យក​ដោយ​ប្រើ​តែ​ Wi-Fi"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"ដំឡើង"</string>
@@ -120,13 +117,14 @@
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"ការ​ពិសោធ៖ កម្មវិធី GUI របស់ Wayland នៅក្នុង​ពហុវិនដូ"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"តម្រូវឱ្យចាប់ផ្ដើមឡើងវិញ ដើម្បីឱ្យមានប្រសិទ្ធភាព។"</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"មិនអាចប្រើបានទេ នៅពេលជ្រើសរើសកម្មវិធីបំប្លែង។"</string>
+    <!-- no translation found for settings_usb_passthrough_title (3778378889708049467) -->
+    <skip />
+    <!-- no translation found for settings_usb_passthrough_summary (3658930111969784943) -->
+    <skip />
     <string name="settings_security_title" msgid="4756388412274546313">"សុវត្ថិភាព"</string>
-    <!-- no translation found for settings_permissions_title (7056803023417378165) -->
-    <skip />
-    <!-- no translation found for settings_perm_manage_permissions (2815105095484233912) -->
-    <skip />
-    <!-- no translation found for settings_perm_manage_permissions_summary (9088330629825955200) -->
-    <skip />
+    <string name="settings_permissions_title" msgid="7056803023417378165">"ការអនុញ្ញាត"</string>
+    <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"គ្រប់គ្រង​ការអនុញ្ញាត"</string>
+    <string name="settings_perm_manage_permissions_summary" msgid="9088330629825955200">"ការជូនដំណឹង, ឧបករណ៍នៅជិត, មីក្រូហ្វូន"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"ការគ្រប់គ្រងច្រក"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"ច្រកស្ដាប់"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"បានរក្សាទុកច្រកដែលត្រូវបានអនុញ្ញាត"</string>
@@ -272,18 +270,26 @@
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"ការធ្វើបែបនេះក៏នឹងបើកដំណើរការការដំឡើងរូបភាពទែមីណាល់ផងដែរ។"</string>
     <!-- no translation found for security_warning_option_background (4037611472652370984) -->
     <skip />
+    <!-- no translation found for security_warning_file_to_copy_header (5186717456939828725) -->
+    <skip />
+    <!-- no translation found for security_warning_source_label (4910778361523392805) -->
+    <skip />
+    <!-- no translation found for security_warning_destination_label (3447262809241332885) -->
+    <skip />
+    <!-- no translation found for copy_and_run_failed (4171021362999890214) -->
+    <skip />
     <string name="security_blocked_title" msgid="440894692816242342">"បានទប់ស្កាត់ឃ្លាបញ្ជា"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"ឃ្លាបញ្ជា <xliff:g id="COMMAND">%1$s</xliff:g> ត្រូវបានទប់ស្កាត់មិនឱ្យដំណើរការនៅក្នុងភ្ញៀវទែមីណាល់ មិនអាចកំណត់ការដំណើរការដែលមានសុវត្ថិភាពបានទេ"</string>
-    <!-- no translation found for share_folder_intent_dialog_title (8284513033438047342) -->
+    <!-- no translation found for security_blocked_file_title (1656264987493020613) -->
     <skip />
-    <!-- no translation found for share_folder_intent_dialog_message (2935398914077050784) -->
+    <!-- no translation found for security_blocked_source_uri_message (8036885676861613426) -->
     <skip />
-    <!-- no translation found for share_folder_intent_path_header (8017634885309651051) -->
+    <!-- no translation found for security_blocked_dest_path_message (960810449180846171) -->
     <skip />
-    <!-- no translation found for share_folder_intent_btn_allow (7427972817177834604) -->
-    <skip />
-    <!-- no translation found for share_folder_intent_success_toast (4436257938674848025) -->
-    <skip />
-    <!-- no translation found for failed_to_share_folder_permission (1728721302502895529) -->
-    <skip />
+    <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"សំណើសុំចែករំលែកថត"</string>
+    <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"កម្មវិធីខាងក្រោមនេះកំពុងស្នើសុំចែករំលែកថតជាមួយ Terminal Linux VM។ ឯកសារនៅក្នុងថតនេះនឹងអាចចូលប្រើបាននៅក្នុង /mnt/shared នៅក្នុង VM។"</string>
+    <string name="share_folder_intent_path_header" msgid="8017634885309651051">"ផ្លូវទៅកាន់ថត"</string>
+    <string name="share_folder_intent_btn_allow" msgid="7427972817177834604">"អនុញ្ញាត និងចែករំលែក"</string>
+    <string name="share_folder_intent_success_toast" msgid="4436257938674848025">"បានចែករំលែកថត <xliff:g id="PATH">%1$s</xliff:g> ជាមួយទែមីណាល់"</string>
+    <string name="failed_to_share_folder_permission" msgid="1728721302502895529">"មិនអាច​ទទួលបាន​ការអនុញ្ញាត​ឱ្យចូលប្រើ​ថត​ដែលបាន​ជ្រើសរើស​បានទេ។"</string>
 </resources>

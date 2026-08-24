@@ -22,12 +22,9 @@
     <string name="action_new_window" msgid="3841978986190779743">"Нов прозорец"</string>
     <string name="font_decrease" msgid="6406239424408858375">"Намаляване"</string>
     <string name="font_increase" msgid="3229735533537314957">"Увеличаване"</string>
-    <!-- no translation found for permission_screen_title_required (7391408624663288464) -->
-    <skip />
-    <!-- no translation found for permission_screen_message_required (3698974163815118202) -->
-    <skip />
-    <!-- no translation found for permission_screen_btn_grant (3723376741631899691) -->
-    <skip />
+    <string name="permission_screen_title_required" msgid="7391408624663288464">"Необходими са разрешения"</string>
+    <string name="permission_screen_message_required" msgid="3698974163815118202">"За да показва изпълняващите се процеси, „Терминал“ има нужда от разрешението за известия, а за да комуникира с виртуалната машина с Linux – от разрешението за устройства в близост."</string>
+    <string name="permission_screen_btn_grant" msgid="3723376741631899691">"Даване на разрешения"</string>
     <string name="installer_desc" msgid="3104802716504777741">"За да стартирате „Терминал“ на Linux, трябва да изтеглите около <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> данни през мрежата.\nИскате ли да продължите?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"Изтегляне само посредством Wi-Fi"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"Инсталиране"</string>
@@ -120,13 +117,14 @@
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"Експериментално: Приложения с GUI за Wayland в режим за няколко прозореца"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"За да влезе в сила промяната, се изисква рестартиране."</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"Не е налице, когато е избрана софтуерна програма за рендериране."</string>
+    <!-- no translation found for settings_usb_passthrough_title (3778378889708049467) -->
+    <skip />
+    <!-- no translation found for settings_usb_passthrough_summary (3658930111969784943) -->
+    <skip />
     <string name="settings_security_title" msgid="4756388412274546313">"Сигурност"</string>
-    <!-- no translation found for settings_permissions_title (7056803023417378165) -->
-    <skip />
-    <!-- no translation found for settings_perm_manage_permissions (2815105095484233912) -->
-    <skip />
-    <!-- no translation found for settings_perm_manage_permissions_summary (9088330629825955200) -->
-    <skip />
+    <string name="settings_permissions_title" msgid="7056803023417378165">"Разрешения"</string>
+    <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"Управление на разрешенията"</string>
+    <string name="settings_perm_manage_permissions_summary" msgid="9088330629825955200">"Известия, устройства в близост, микрофон"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"Контрол на портовете"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Портове за слушане"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"Запазени разрешени портове"</string>
@@ -272,18 +270,26 @@
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Това ще задейства и инсталирането на образа на терминала."</string>
     <!-- no translation found for security_warning_option_background (4037611472652370984) -->
     <skip />
+    <!-- no translation found for security_warning_file_to_copy_header (5186717456939828725) -->
+    <skip />
+    <!-- no translation found for security_warning_source_label (4910778361523392805) -->
+    <skip />
+    <!-- no translation found for security_warning_destination_label (3447262809241332885) -->
+    <skip />
+    <!-- no translation found for copy_and_run_failed (4171021362999890214) -->
+    <skip />
     <string name="security_blocked_title" msgid="440894692816242342">"Командата е блокирана"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"Изпълнението на командата <xliff:g id="COMMAND">%1$s</xliff:g> в терминала на госта е блокирано. Не бе установено дали изпълнението е безопасно"</string>
-    <!-- no translation found for share_folder_intent_dialog_title (8284513033438047342) -->
+    <!-- no translation found for security_blocked_file_title (1656264987493020613) -->
     <skip />
-    <!-- no translation found for share_folder_intent_dialog_message (2935398914077050784) -->
+    <!-- no translation found for security_blocked_source_uri_message (8036885676861613426) -->
     <skip />
-    <!-- no translation found for share_folder_intent_path_header (8017634885309651051) -->
+    <!-- no translation found for security_blocked_dest_path_message (960810449180846171) -->
     <skip />
-    <!-- no translation found for share_folder_intent_btn_allow (7427972817177834604) -->
-    <skip />
-    <!-- no translation found for share_folder_intent_success_toast (4436257938674848025) -->
-    <skip />
-    <!-- no translation found for failed_to_share_folder_permission (1728721302502895529) -->
-    <skip />
+    <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"Заявка за споделяне на папка"</string>
+    <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"Приложението по-долу иска да сподели папка с виртуалната машина с Linux на „Терминал“. Файловете в тази папка ще бъдат достъпни в /mnt/shared във виртуалната машина."</string>
+    <string name="share_folder_intent_path_header" msgid="8017634885309651051">"Път до папката"</string>
+    <string name="share_folder_intent_btn_allow" msgid="7427972817177834604">"Разреш. и споделяне"</string>
+    <string name="share_folder_intent_success_toast" msgid="4436257938674848025">"Папката <xliff:g id="PATH">%1$s</xliff:g> бе споделена с „Терминал“"</string>
+    <string name="failed_to_share_folder_permission" msgid="1728721302502895529">"Не бе получено разрешение за достъп до избраната папка."</string>
 </resources>
