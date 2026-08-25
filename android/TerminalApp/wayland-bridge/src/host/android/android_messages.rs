@@ -47,6 +47,7 @@ pub enum AndroidMouseEvent {
 pub struct MouseEvent {
     pub activity_id: u64,
     pub mouse_event: AndroidMouseEvent,
+    pub meta_state_raw: u32,
 }
 
 #[derive(Debug)]
@@ -64,6 +65,7 @@ pub enum SurfaceEvent {
     Destroyed { app_activity_id: u64 },
 }
 
+#[allow(dead_code)]
 #[derive(Debug)]
 pub enum KeyEvent {
     Key {

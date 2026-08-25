@@ -48,7 +48,7 @@ impl HostRendererPipelineManager {
                 // No multisampling
                 samples: vulkano::image::SampleCount::Sample1,
                 // We intend on filling the entire swapchain image
-                load_op: vulkano::render_pass::LoadOp::DontCare,
+                load_op: vulkano::render_pass::LoadOp::Clear,
                 store_op: vulkano::render_pass::StoreOp::Store,
                 // Don't care about preserving the previous contents of the swapchain
                 initial_layout: vulkano::image::ImageLayout::Undefined,
@@ -124,7 +124,8 @@ impl HostRendererPipelineManager {
             .create_frame_buffers_for_renderpass(render_pass_for_format.render_pass.clone())?;
         let image = swapchain.get_swapchain_image_at_index(image_index);
         let mut rp_begin = RenderPassBeginInfo::framebuffer(image.1);
-        rp_begin.clear_values = vec![None];
+        rp_begin.clear_values =
+            vec![Some(vulkano::format::ClearValue::Float([0.0, 0.0, 0.0, 0.0]))];
 
         cmd_buffer
             .begin_render_pass(rp_begin, SubpassContents::Inline)

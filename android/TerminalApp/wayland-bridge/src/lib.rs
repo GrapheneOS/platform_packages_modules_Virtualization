@@ -161,18 +161,14 @@ pub fn compositor_native_entry(files_dir: String, dpi: i32) {
                     }
                 },
                 AndroidEvent::Key(event) => match event {
-                    KeyEvent::Key {app_activity_id, time, key, state, meta_state}=> {
-                        let surface_id = app.host_android_surface_id_from_activity_id(app_activity_id);
-                        // HACK HACK HACK: until we have input, simulate a keyboard enter event to get keystrokes functioning
-                        if let Some(surface_id) = surface_id {
-                            app.host_req_keyboard_enter(surface_id);
-                        }
+                    KeyEvent::Key {app_activity_id: _, time, key, state, meta_state}=> {
                         app.host_req_keyboard_input(key, Some(time), state, meta_state);
                     },
                 }
                 AndroidEvent::Mouse(event) => {
                     let activity_id = event.activity_id;
                     let surface = app.host_android_surface_id_from_activity_id(activity_id);
+                    let meta_state_raw = event.meta_state_raw;
 
                     match event.mouse_event {
                         AndroidMouseEvent::Move(point) => {
@@ -183,7 +179,8 @@ pub fn compositor_native_entry(files_dir: String, dpi: i32) {
                                         surf,
                                         current.px,
                                         current.py,
-                                        current.time
+                                        current.time,
+                                        meta_state_raw,
                                     );
                                 }
 
@@ -197,7 +194,7 @@ pub fn compositor_native_entry(files_dir: String, dpi: i32) {
                             log::debug!("press list = {:?}", pressed_button_list.clone());
 
                             for button in pressed_button_list {
-                                app.host_req_mouse_input(WlHostElementState::Pressed, button, point.time);
+                                app.host_req_mouse_input(WlHostElementState::Pressed, button, point.time, meta_state_raw);
                             }
 
                             app.host_req_mouse_frame();
@@ -208,7 +205,7 @@ pub fn compositor_native_entry(files_dir: String, dpi: i32) {
                             log::debug!("release list = {:?}", released_button_list.clone());
 
                             for button in released_button_list {
-                                app.host_req_mouse_input(WlHostElementState::Released, button, point.time);
+                                app.host_req_mouse_input(WlHostElementState::Released, button, point.time, meta_state_raw);
                             }
 
                             app.host_req_mouse_frame();
@@ -229,7 +226,8 @@ pub fn compositor_native_entry(files_dir: String, dpi: i32) {
                                     app.host_req_mouse_wheel(surface_id,
                                         scroll_event.0 as f64,
                                         scroll_event.1 as f64,
-                                        scroll_event.2
+                                        scroll_event.2,
+                                        meta_state_raw
                                     );
                                 }
 

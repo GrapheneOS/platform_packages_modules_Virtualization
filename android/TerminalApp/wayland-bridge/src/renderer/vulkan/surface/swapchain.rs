@@ -419,10 +419,32 @@ impl HostRendererSwapchain {
             .surface_formats(&surface, SurfaceInfo::default())
             .map_err(|err| RendererError::VulkanValidationError(err.to_string()))?;
 
-        let position = swapchain_format_list.iter().position(|swapchain_format| {
-            swapchain_format.1 == ColorSpace::SrgbNonLinear
-                || swapchain_format.1 == ColorSpace::ExtendedSrgbLinear
-        });
+        let is_srgb = |f: Format| {
+            matches!(
+                f,
+                Format::R8_SRGB
+                    | Format::R8G8_SRGB
+                    | Format::R8G8B8_SRGB
+                    | Format::B8G8R8_SRGB
+                    | Format::R8G8B8A8_SRGB
+                    | Format::B8G8R8A8_SRGB
+                    | Format::A8B8G8R8_SRGB_PACK32
+            )
+        };
+
+        let position = swapchain_format_list
+            .iter()
+            .position(|swapchain_format| {
+                (swapchain_format.1 == ColorSpace::SrgbNonLinear
+                    || swapchain_format.1 == ColorSpace::ExtendedSrgbLinear)
+                    && is_srgb(swapchain_format.0)
+            })
+            .or_else(|| {
+                swapchain_format_list.iter().position(|swapchain_format| {
+                    swapchain_format.1 == ColorSpace::SrgbNonLinear
+                        || swapchain_format.1 == ColorSpace::ExtendedSrgbLinear
+                })
+            });
 
         let index = position.ok_or(RendererError::GenericFailure(
             "Could not find suitable swapchain format".into(),

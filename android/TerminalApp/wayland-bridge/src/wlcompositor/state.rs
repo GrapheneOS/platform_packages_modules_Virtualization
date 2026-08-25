@@ -259,10 +259,15 @@ impl Compositor {
                                         move_x,
                                         move_y,
                                         time,
+                                        meta_state_raw,
                                     ) => {
-                                        state
-                                            .compositor
-                                            .on_cursor_move(surface_id, move_x, move_y, time);
+                                        state.compositor.on_cursor_move(
+                                            surface_id,
+                                            move_x,
+                                            move_y,
+                                            time,
+                                            meta_state_raw,
+                                        );
                                     }
                                     WlHostToCompositorMessage::CursorEntered(surface_id) => {
                                         state.compositor.on_cursor_enter(surface_id);
@@ -294,12 +299,14 @@ impl Compositor {
                                         element_state,
                                         button,
                                         time,
+                                        meta_state_raw,
                                     ) => {
                                         state.compositor.on_mouse_input(
                                             surface_id,
                                             element_state,
                                             button,
                                             time,
+                                            meta_state_raw,
                                         );
                                     }
                                     WlHostToCompositorMessage::MouseFrame => {
@@ -310,10 +317,15 @@ impl Compositor {
                                         h_scroll,
                                         v_scroll,
                                         time,
+                                        meta_state_raw,
                                     ) => {
-                                        state
-                                            .compositor
-                                            .on_mouse_wheel(surface_id, h_scroll, v_scroll, time);
+                                        state.compositor.on_mouse_wheel(
+                                            surface_id,
+                                            h_scroll,
+                                            v_scroll,
+                                            time,
+                                            meta_state_raw,
+                                        );
                                     }
                                     WlHostToCompositorMessage::CloseRequested(surface_id) => {
                                         state.compositor.on_close_requested(surface_id);
@@ -484,6 +496,7 @@ impl Compositor {
         }
     }
 
+    #[allow(dead_code)]
     pub fn get_toplevel_parent(surface: &WlSurface) -> Option<WlSurface> {
         let mut wl_surface = surface.clone();
 
@@ -493,6 +506,34 @@ impl Compositor {
             let surface_role = Compositor::get_delegate_role_for_surface(&parent);
             if surface_role == WlSurfaceRole::TopLevel {
                 return Some(parent.clone());
+            }
+        }
+
+        None
+    }
+
+    pub fn get_toplevel_parent_with_popups(&self, surface: &WlSurface) -> Option<WlSurface> {
+        let mut wl_surface = surface.clone();
+
+        loop {
+            let role = Compositor::get_delegate_role_for_surface(&wl_surface);
+            if role == WlSurfaceRole::TopLevel {
+                return Some(wl_surface);
+            }
+
+            if role == WlSurfaceRole::Popup {
+                if let Some(kind) = self.popup_manager.find_popup(&wl_surface) {
+                    if let Ok(root) = find_popup_root_surface(&kind) {
+                        return Some(root);
+                    }
+                }
+                break;
+            }
+
+            if let Some(parent) = get_parent(&wl_surface) {
+                wl_surface = parent;
+            } else {
+                break;
             }
         }
 
@@ -724,7 +765,7 @@ impl Compositor {
                     let popup_coords = Self::popup_position_in_toplevel(&kind);
                     let z_index = PopupManager::popups_for_surface(&parent)
                         .position(|kind| kind.0.wl_surface() == surface)
-                        .unwrap();
+                        .unwrap_or(0);
 
                     let parent_id = self.host_object_mapper.get_surface_id_from_surface(&parent);
 
@@ -743,8 +784,20 @@ impl Compositor {
             // Subsurface type
             // Surface MUST have a parent
             let subsurface_coords = Compositor::get_subsurface_coords(surface);
-            let parent = get_parent(surface).unwrap();
-            let toplevel_parent = Compositor::get_toplevel_parent(surface).unwrap();
+            let parent = match get_parent(surface) {
+                Some(p) => p,
+                None => {
+                    log::warn!("Subsurface does not have a parent!");
+                    return None;
+                }
+            };
+            let toplevel_parent = match self.get_toplevel_parent_with_popups(surface) {
+                Some(tp) => tp,
+                None => {
+                    log::warn!("Subsurface does not have a toplevel parent!");
+                    return None;
+                }
+            };
 
             // For the subsurfaces, the renderer only needs the Z-order of this particular surface
             // relative to its parent. Z of 0 will represent the parent, while values < 0 will be
@@ -780,16 +833,7 @@ impl Compositor {
             let buffer_offset = current.buffer_delta.unwrap_or_default().to_physical(self.scale);
             let transform = WlBufferTransform::from(current.buffer_transform);
 
-            // TODO: We are going to issue the buffer release immediately
-            // Remove this once we have added proper support for host layers
             let buffer_assignment = &current.buffer;
-
-            if let Some(buffer) = buffer_assignment {
-                if let BufferAssignment::NewBuffer(wl_buffer) = buffer {
-                    // Issue the release
-                    wl_buffer.release();
-                }
-            }
             let buffer_attachment = self.get_buffer_attachment_for_buffer(buffer_assignment);
 
             // Signal that we have processed this already
@@ -798,7 +842,12 @@ impl Compositor {
         });
 
         // Should be Some(x) for a host layer surface
-        let layer_info_data = layer_info.expect("No layer info generated for host layer surface!");
+        let layer_info_data = layer_info.unwrap_or_else(|| {
+            log::warn!(
+                "No layer info generated for host layer surface! Falling back to safe defaults."
+            );
+            (None, 0, Point::from((0, 0)))
+        });
 
         // Grab the immediate parent, so a rough surface tree can be built on the renderer side
         // so we can properly support sync subsurfaces with the host layer implementation

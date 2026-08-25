@@ -56,9 +56,11 @@ pub extern "system" fn Java_com_android_virtualization_terminal_Application_moti
         if let Some(event) = handle_android_motion_event(&ndk_motion_event, app_activity_id as u64)
         {
             log::info!("activity_id: {}, motion_event: {:?}", app_activity_id, event);
+            let meta_state_raw = ndk_motion_event.meta_state();
             let mouse_event = AndroidEvent::Mouse(MouseEvent {
                 activity_id: app_activity_id as u64,
                 mouse_event: event,
+                meta_state_raw,
             });
             android_event_send(mouse_event);
         }
