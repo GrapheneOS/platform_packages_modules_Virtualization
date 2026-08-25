@@ -89,7 +89,7 @@ pub extern "system" fn Java_com_android_virtualization_terminal_Application_keyE
 
     env.with_env(|env| -> Result<()> {
         let ndk_key_event = crate::ffi::events::KeyEvent::from_java(env, &java_key_event).unwrap();
-        if let Some(event) = handle_android_key_event(&ndk_key_event, app_activity_id as u64) {
+        if let Some(event) = handle_android_key_event(&ndk_key_event) {
             log::info!("activity_id: {}, keyevent: {:?}", app_activity_id, event);
             android_event_send(event);
         }

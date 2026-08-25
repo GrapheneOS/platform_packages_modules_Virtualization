@@ -496,22 +496,6 @@ impl Compositor {
         }
     }
 
-    #[allow(dead_code)]
-    pub fn get_toplevel_parent(surface: &WlSurface) -> Option<WlSurface> {
-        let mut wl_surface = surface.clone();
-
-        while let Some(parent) = get_parent(&wl_surface) {
-            wl_surface = parent.clone();
-
-            let surface_role = Compositor::get_delegate_role_for_surface(&parent);
-            if surface_role == WlSurfaceRole::TopLevel {
-                return Some(parent.clone());
-            }
-        }
-
-        None
-    }
-
     pub fn get_toplevel_parent_with_popups(&self, surface: &WlSurface) -> Option<WlSurface> {
         let mut wl_surface = surface.clone();
 

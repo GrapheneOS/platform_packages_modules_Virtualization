@@ -65,14 +65,7 @@ pub enum SurfaceEvent {
     Destroyed { app_activity_id: u64 },
 }
 
-#[allow(dead_code)]
 #[derive(Debug)]
 pub enum KeyEvent {
-    Key {
-        app_activity_id: u64,
-        time: u32,
-        key: u32,
-        state: WlHostElementState,
-        meta_state: MetaState,
-    },
+    Key { time: u32, key: u32, state: WlHostElementState, meta_state: MetaState },
 }
