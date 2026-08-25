@@ -101,6 +101,7 @@ pub struct Compositor {
     pub display_handle: DisplayHandle,
     pub host_object_mapper: WlDelegateObjectMapper,
     pub instant_at_start: Instant,
+    pub scale: i32,
 }
 
 #[derive(Debug)]
@@ -121,6 +122,7 @@ impl Compositor {
         display: Display<Compositor>,
         comm_channel: Channel<CompositorThreadMessage>,
         files_dir: String,
+        dpi: i32,
     ) -> Self {
         let display_hnd = display.handle();
 
@@ -147,10 +149,10 @@ impl Compositor {
 
         // We should also add some default modes here, we can expand this as needed.
         let output = Output::new(
-            "Android Remote Screen".to_string(),
+            "ANDROID-WL-1".to_string(),
             PhysicalProperties {
                 // This is the physical raw size of the display in mm
-                size: Size::from((300, 300)),
+                size: Size::from((272, 153)),
                 subpixel: Subpixel::Unknown,
                 make: "Android".to_string(),
                 model: "Android".to_string(),
@@ -163,10 +165,13 @@ impl Compositor {
         // Add a 1920x1080 default mode
         output.set_preferred(mode);
 
+        // 190 DPI is the threshold boundary for 1x vs 2x integer scaling
+        let scale = if dpi >= 190 { 2 } else { 1 };
+
         output.change_current_state(
             Some(mode),
             Some(smithay::utils::Transform::Normal),
-            Some(Scale::Integer(1)),
+            Some(Scale::Integer(scale)),
             Some(Point::from((0, 0))),
         );
         output.set_preferred(mode);
@@ -407,6 +412,7 @@ impl Compositor {
             data_device_state,
             host_object_mapper: WlDelegateObjectMapper::new(),
             instant_at_start: Instant::now(),
+            scale,
         }
     }
 
@@ -771,7 +777,7 @@ impl Compositor {
             let current = attributes.current();
 
             // We default to pixels (or physical) for these units
-            let buffer_offset = current.buffer_delta.unwrap_or_default().to_physical(1);
+            let buffer_offset = current.buffer_delta.unwrap_or_default().to_physical(self.scale);
             let transform = WlBufferTransform::from(current.buffer_transform);
 
             // TODO: We are going to issue the buffer release immediately
@@ -806,7 +812,7 @@ impl Compositor {
             // subsurface/popup offsets
             buffer_offset_x: buffer_desc.1.x,
             buffer_offset_y: buffer_desc.1.y,
-            surface_offset: Some(layer_info_data.2.into()),
+            surface_offset: Some(layer_info_data.2.to_physical(self.scale).into()),
             buffer: buffer_desc.0,
             transform: buffer_desc.2,
             role_for_surface: role,
@@ -831,11 +837,12 @@ impl Compositor {
 
             // Grab the current window geometry from the XDG surface to find the offset
             // we need to render the toplevel image at.
-            let surface_offset =
-                current_cached_state.geometry.map(|rectangle| (-rectangle.loc.x, -rectangle.loc.y));
+            let surface_offset = current_cached_state
+                .geometry
+                .map(|rectangle| (-rectangle.loc.x * self.scale, -rectangle.loc.y * self.scale));
 
             // We default to pixels (or physical) for these units
-            let buffer_offset = current.buffer_delta.unwrap_or_default().to_physical(1);
+            let buffer_offset = current.buffer_delta.unwrap_or_default().to_physical(self.scale);
             let transform = WlBufferTransform::from(current.buffer_transform);
             let buffer_assignment = &current.buffer;
             let buffer_attachment = self.get_buffer_attachment_for_buffer(buffer_assignment);
@@ -884,7 +891,7 @@ impl Compositor {
     }
 }
 
-pub fn compositor_entry(files_dir: String) -> Sender<CompositorThreadMessage> {
+pub fn compositor_entry(files_dir: String, dpi: i32) -> Sender<CompositorThreadMessage> {
     let display: Display<Compositor> = Display::new().unwrap();
     let display_handle = display.handle();
     let (sender, channel) = channel::<CompositorThreadMessage>();
@@ -895,7 +902,7 @@ pub fn compositor_entry(files_dir: String) -> Sender<CompositorThreadMessage> {
     std::thread::spawn(move || {
         let mut event_loop: EventLoop<CallloopData> = EventLoop::try_new().unwrap();
 
-        let state = Compositor::new(&mut event_loop, display, channel, files_dir);
+        let state = Compositor::new(&mut event_loop, display, channel, files_dir, dpi);
         let mut data =
             CallloopData { compositor: state.into(), display_handle, sender: sender.clone() };
 

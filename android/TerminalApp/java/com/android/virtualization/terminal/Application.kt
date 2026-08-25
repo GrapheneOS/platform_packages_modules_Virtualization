@@ -125,8 +125,11 @@ public class Application : AndroidApplication() {
                         try {
                             // TODO(b/502724009): Configure XKB_CONFIG_ROOT and XDG_RUNTIME_DIR in
                             // JNI.
+                            val dm = resources.displayMetrics
+                            val dpi = dm.densityDpi
+
                             waylandBridgeAvailable = true
-                            nativeEntry(filesDir.absolutePath)
+                            nativeEntry(filesDir.absolutePath, dpi)
                         } catch (e: Exception) {
                             Log.e(TAG, "Failed to start native JNI bridge", e)
                         }
@@ -183,7 +186,7 @@ public class Application : AndroidApplication() {
         }
     }
 
-    private external fun nativeEntry(filesDir: String)
+    private external fun nativeEntry(filesDir: String, dpi: Int)
 
     private external fun waylandSurfaceEventNoArg(activityId: Long, eventType: Int)
 

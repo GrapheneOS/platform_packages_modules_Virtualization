@@ -89,11 +89,13 @@ impl Compositor {
                     if let Ok(xdg_toplevel) = xdg_toplevel_from_id {
                         // Issue the resize request
                         if let Some(toplevel_surface) = self.xdg_state.get_toplevel(&xdg_toplevel) {
-                            // Suggest a new size
+                            // Suggest a new size in logical surface coordinates
+                            let logical_width = (new_dimensions.width / self.scale as u32).max(1);
+                            let logical_height = (new_dimensions.height / self.scale as u32).max(1);
                             toplevel_surface.with_pending_state(|state| {
                                 state.size = Some(Size::from((
-                                    new_dimensions.width.try_into().unwrap(),
-                                    new_dimensions.height.try_into().unwrap(),
+                                    logical_width.try_into().unwrap(),
+                                    logical_height.try_into().unwrap(),
                                 )));
                                 state.decoration_mode = Some(Mode::ServerSide);
                             });
@@ -136,10 +138,13 @@ impl Compositor {
         let wl_surface = WlSurface::from_id(&self.display_handle, surface.unwrap().0.clone());
 
         if let Ok(target_surface) = wl_surface {
+            let logical_x = movex / self.scale as f64;
+            let logical_y = movey / self.scale as f64;
+
             // Leave this here as we can use this to handle input on surface stacks
             let target = under_from_surface_tree(
                 &target_surface,
-                Point::from((movex, movey)),
+                Point::from((logical_x, logical_y)),
                 (0, 0),
                 WindowSurfaceType::POPUP | WindowSurfaceType::SUBSURFACE,
             );
@@ -154,7 +159,7 @@ impl Compositor {
                 self,
                 Some((target_surface, Point::from((0.0, 0.0)))),
                 &MotionEvent {
-                    location: Point::from((movex, movey)),
+                    location: Point::from((logical_x, logical_y)),
                     serial: self.event_serial.next_serial(),
                     time,
                 },
