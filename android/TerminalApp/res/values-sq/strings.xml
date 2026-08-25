@@ -22,12 +22,9 @@
     <string name="action_new_window" msgid="3841978986190779743">"Dritare e re"</string>
     <string name="font_decrease" msgid="6406239424408858375">"Redukto"</string>
     <string name="font_increase" msgid="3229735533537314957">"Rrit"</string>
-    <!-- no translation found for permission_screen_title_required (7391408624663288464) -->
-    <skip />
-    <!-- no translation found for permission_screen_message_required (3698974163815118202) -->
-    <skip />
-    <!-- no translation found for permission_screen_btn_grant (3723376741631899691) -->
-    <skip />
+    <string name="permission_screen_title_required" msgid="7391408624663288464">"Kërkohen lejet"</string>
+    <string name="permission_screen_message_required" msgid="3698974163815118202">"\"Terminali\" kërkon lejen për \"Njoftimet\" për të shfaqur proceset që janë në ekzekutim dhe lejen për \"Pajisjet në afërsi\" për të komunikuar me makinën virtuale të Linux."</string>
+    <string name="permission_screen_btn_grant" msgid="3723376741631899691">"Jep lejet"</string>
     <string name="installer_desc" msgid="3104802716504777741">"Për të hapur terminalin e Linux, duhet të shkarkosh afërsisht <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> të dhëna nëpërmjet rrjetit.\nDëshiron të vazhdosh?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"Shkarko vetëm duke përdorur Wi-Fi"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"Instalo"</string>
@@ -120,13 +117,14 @@
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"Eksperimentale: Aplikacionet e GUI të Wayland në modalitetin me shumë dritare"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"Kërkohet rinisja që të zhabtohet."</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"Nuk ofrohet kur zgjidhet paraqitësi me bazë softueri."</string>
+    <!-- no translation found for settings_usb_passthrough_title (3778378889708049467) -->
+    <skip />
+    <!-- no translation found for settings_usb_passthrough_summary (3658930111969784943) -->
+    <skip />
     <string name="settings_security_title" msgid="4756388412274546313">"Siguria"</string>
-    <!-- no translation found for settings_permissions_title (7056803023417378165) -->
-    <skip />
-    <!-- no translation found for settings_perm_manage_permissions (2815105095484233912) -->
-    <skip />
-    <!-- no translation found for settings_perm_manage_permissions_summary (9088330629825955200) -->
-    <skip />
+    <string name="settings_permissions_title" msgid="7056803023417378165">"Lejet"</string>
+    <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"Menaxho lejet"</string>
+    <string name="settings_perm_manage_permissions_summary" msgid="9088330629825955200">"\"Njoftimet\", \"Pajisjet në afërsi\", \"Mikrofoni\""</string>
     <string name="settings_port_title" msgid="6973105037111811149">"Kontrolli i portës"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Portat e dëgjimit"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"Portat e lejuara të ruajtura"</string>
@@ -272,18 +270,26 @@
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Kjo do të aktivizojë gjithashtu instalimin e imazhit të terminalit."</string>
     <!-- no translation found for security_warning_option_background (4037611472652370984) -->
     <skip />
+    <!-- no translation found for security_warning_file_to_copy_header (5186717456939828725) -->
+    <skip />
+    <!-- no translation found for security_warning_source_label (4910778361523392805) -->
+    <skip />
+    <!-- no translation found for security_warning_destination_label (3447262809241332885) -->
+    <skip />
+    <!-- no translation found for copy_and_run_failed (4171021362999890214) -->
+    <skip />
     <string name="security_blocked_title" msgid="440894692816242342">"Komanda është bllokuar"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"Komanda <xliff:g id="COMMAND">%1$s</xliff:g> është bllokuar nga ekzekutimi në terminalin e vizitorit; ekzekutimi i sigurt nuk mund të përcaktohej"</string>
-    <!-- no translation found for share_folder_intent_dialog_title (8284513033438047342) -->
+    <!-- no translation found for security_blocked_file_title (1656264987493020613) -->
     <skip />
-    <!-- no translation found for share_folder_intent_dialog_message (2935398914077050784) -->
+    <!-- no translation found for security_blocked_source_uri_message (8036885676861613426) -->
     <skip />
-    <!-- no translation found for share_folder_intent_path_header (8017634885309651051) -->
+    <!-- no translation found for security_blocked_dest_path_message (960810449180846171) -->
     <skip />
-    <!-- no translation found for share_folder_intent_btn_allow (7427972817177834604) -->
-    <skip />
-    <!-- no translation found for share_folder_intent_success_toast (4436257938674848025) -->
-    <skip />
-    <!-- no translation found for failed_to_share_folder_permission (1728721302502895529) -->
-    <skip />
+    <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"Kërkesë për ndarjen e dosjes"</string>
+    <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"Aplikacioni i mëposhtëm po kërkon të ndajë një dosje me makinën virtuale të Linux të \"Terminalit\". Skedarët në këtë dosje do të jenë të qasshëm brenda /mnt/shared brenda makinës virtuale."</string>
+    <string name="share_folder_intent_path_header" msgid="8017634885309651051">"Shtegu i dosjes"</string>
+    <string name="share_folder_intent_btn_allow" msgid="7427972817177834604">"Lejo dhe ndaj"</string>
+    <string name="share_folder_intent_success_toast" msgid="4436257938674848025">"Dosja (<xliff:g id="PATH">%1$s</xliff:g>) u nda me \"Terminalin\""</string>
+    <string name="failed_to_share_folder_permission" msgid="1728721302502895529">"Marrja e lejes për t\'u qasur te dosja e zgjedhur dështoi."</string>
 </resources>

@@ -117,6 +117,8 @@
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"प्रायोगिक: मल्टी-विंडोमध्ये Wayland GUI ॲप्स"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"बदल लागू होण्यासाठी रीस्टार्ट करणे आवश्यक आहे."</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"सॉफ्टवेअर रेंडरर निवडलेले असताना उपलब्ध नाही."</string>
+    <string name="settings_usb_passthrough_title" msgid="3778378889708049467">"USB पासथ्रू (प्रायोगिक)"</string>
+    <string name="settings_usb_passthrough_summary" msgid="3658930111969784943">"कनेक्ट केलेल्या USB डिव्हाइसना VM द्वारे थेट अ‍ॅक्सेस करण्याची अनुमती द्या."</string>
     <string name="settings_security_title" msgid="4756388412274546313">"सुरक्षा"</string>
     <string name="settings_permissions_title" msgid="7056803023417378165">"परवानग्या"</string>
     <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"परवानग्या व्यवस्थापित करा"</string>
@@ -264,10 +266,16 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"चेतावणी"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"कमांड कॉपी करा"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"यामुळे टर्मिनल इमेजचे इंस्टॉलेशनदेखील ट्रिगर करेल."</string>
-    <!-- no translation found for security_warning_option_background (4037611472652370984) -->
-    <skip />
+    <string name="security_warning_option_background" msgid="4037611472652370984">"लाँच केल्यावर बॅकग्राउंडमध्ये रन करा"</string>
+    <string name="security_warning_file_to_copy_header" msgid="5186717456939828725">"कॉपी करण्यासाठी फाइल:"</string>
+    <string name="security_warning_source_label" msgid="4910778361523392805">"स्रोत: <xliff:g id="URI">%1$s</xliff:g>"</string>
+    <string name="security_warning_destination_label" msgid="3447262809241332885">"गंतव्यस्थान: <xliff:g id="PATH">%1$s</xliff:g>"</string>
+    <string name="copy_and_run_failed" msgid="4171021362999890214">"व्हर्चुअल मशीनवर फाइल कॉपी करता आली नाही"</string>
     <string name="security_blocked_title" msgid="440894692816242342">"कमांड ब्लॉक केली आहे"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"टर्मिनल अतिथीमध्ये <xliff:g id="COMMAND">%1$s</xliff:g> कमांड ब्लॉक केली गेली आहे, सुरक्षित अंमलबजावणी निर्धारित करता आली नाही"</string>
+    <string name="security_blocked_file_title" msgid="1656264987493020613">"फाइल ट्रान्सफर ब्लॉक केले आहे"</string>
+    <string name="security_blocked_source_uri_message" msgid="8036885676861613426">"विनंती केलेली फाइल (<xliff:g id="URI">%1$s</xliff:g>) अ‍ॅक्सेस केली जाऊ शकत नाही किंवा ती टर्मिनल अ‍ॅपसह शेअर करण्यासाठी अधिकृत नाही."</string>
+    <string name="security_blocked_dest_path_message" msgid="960810449180846171">"गंतव्यस्थान पाथ (<xliff:g id="PATH">%1$s</xliff:g>) अवैध आहे किंवा अनुमती असलेल्या टर्मिनल होम डिरेक्टरीच्या बाहेर निराकरण करतो."</string>
     <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"फोल्डर शेअर करण्याची विनंती"</string>
     <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"खालील अ‍ॅप्लिकेशन टर्मिनल Linux VM सह फोल्डर शेअर करण्याची विनंती करत आहे. या फोल्डरमधील फाइल VM मधील /mnt/shared मध्ये अ‍ॅक्सेसिबल असतील."</string>
     <string name="share_folder_intent_path_header" msgid="8017634885309651051">"फोल्डरचा पाथ"</string>

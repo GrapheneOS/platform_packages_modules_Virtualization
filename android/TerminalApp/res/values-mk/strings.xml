@@ -22,12 +22,9 @@
     <string name="action_new_window" msgid="3841978986190779743">"Нов прозорец"</string>
     <string name="font_decrease" msgid="6406239424408858375">"Намали"</string>
     <string name="font_increase" msgid="3229735533537314957">"Зголеми"</string>
-    <!-- no translation found for permission_screen_title_required (7391408624663288464) -->
-    <skip />
-    <!-- no translation found for permission_screen_message_required (3698974163815118202) -->
-    <skip />
-    <!-- no translation found for permission_screen_btn_grant (3723376741631899691) -->
-    <skip />
+    <string name="permission_screen_title_required" msgid="7391408624663288464">"Потребни се дозволи"</string>
+    <string name="permission_screen_message_required" msgid="3698974163815118202">"За да ги прикажува процесите што се извршуваат, „Терминал“ бара дозвола за известувања, а за да комуницира со виртуелната машина со Linux, бара дозвола за уредите во близина."</string>
+    <string name="permission_screen_btn_grant" msgid="3723376741631899691">"Доделете ги дозволите"</string>
     <string name="installer_desc" msgid="3104802716504777741">"За да го стартувате Linux-терминалот, треба да преземете податоци од приближно <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> преку мрежата.\nДали сакате да продолжите?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"Преземај само преку Wi-Fi"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"Инсталирај"</string>
@@ -120,13 +117,14 @@
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"Експериментално: апликации со GUI на Wayland во повеќе прозорци"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"Потребно е рестартирање за да се примени."</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"Не е достапно кога е избран обработувачот на софтвер."</string>
+    <!-- no translation found for settings_usb_passthrough_title (3778378889708049467) -->
+    <skip />
+    <!-- no translation found for settings_usb_passthrough_summary (3658930111969784943) -->
+    <skip />
     <string name="settings_security_title" msgid="4756388412274546313">"Безбедност"</string>
-    <!-- no translation found for settings_permissions_title (7056803023417378165) -->
-    <skip />
-    <!-- no translation found for settings_perm_manage_permissions (2815105095484233912) -->
-    <skip />
-    <!-- no translation found for settings_perm_manage_permissions_summary (9088330629825955200) -->
-    <skip />
+    <string name="settings_permissions_title" msgid="7056803023417378165">"Дозволи"</string>
+    <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"Управувајте со дозволите"</string>
+    <string name="settings_perm_manage_permissions_summary" msgid="9088330629825955200">"Известувања, уреди во близина, микрофон"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"Контрола на портите"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Порти за примање барања"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"Дозволените порти се зачувани"</string>
@@ -272,18 +270,26 @@
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Ова ќе го активира и инсталирањето на сликата на терминалот."</string>
     <!-- no translation found for security_warning_option_background (4037611472652370984) -->
     <skip />
+    <!-- no translation found for security_warning_file_to_copy_header (5186717456939828725) -->
+    <skip />
+    <!-- no translation found for security_warning_source_label (4910778361523392805) -->
+    <skip />
+    <!-- no translation found for security_warning_destination_label (3447262809241332885) -->
+    <skip />
+    <!-- no translation found for copy_and_run_failed (4171021362999890214) -->
+    <skip />
     <string name="security_blocked_title" msgid="440894692816242342">"Наредбата е блокирана"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"Извршувањето на наредбата <xliff:g id="COMMAND">%1$s</xliff:g> е блокирано во гостинскиот терминал, не можеше да се утврди безбедно извршување"</string>
-    <!-- no translation found for share_folder_intent_dialog_title (8284513033438047342) -->
+    <!-- no translation found for security_blocked_file_title (1656264987493020613) -->
     <skip />
-    <!-- no translation found for share_folder_intent_dialog_message (2935398914077050784) -->
+    <!-- no translation found for security_blocked_source_uri_message (8036885676861613426) -->
     <skip />
-    <!-- no translation found for share_folder_intent_path_header (8017634885309651051) -->
+    <!-- no translation found for security_blocked_dest_path_message (960810449180846171) -->
     <skip />
-    <!-- no translation found for share_folder_intent_btn_allow (7427972817177834604) -->
-    <skip />
-    <!-- no translation found for share_folder_intent_success_toast (4436257938674848025) -->
-    <skip />
-    <!-- no translation found for failed_to_share_folder_permission (1728721302502895529) -->
-    <skip />
+    <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"Барање за споделување папка"</string>
+    <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"Апликацијата подолу бара да сподели папка со виртуелната машина со Linux на „Терминал“. До датотеките во папкава ќе може да се пристапи во /mnt/shared во виртуелната машина."</string>
+    <string name="share_folder_intent_path_header" msgid="8017634885309651051">"Патека на папката"</string>
+    <string name="share_folder_intent_btn_allow" msgid="7427972817177834604">"Дозволи и сподели"</string>
+    <string name="share_folder_intent_success_toast" msgid="4436257938674848025">"<xliff:g id="PATH">%1$s</xliff:g> на споделена папка со „Терминал“"</string>
+    <string name="failed_to_share_folder_permission" msgid="1728721302502895529">"Не можеше да се добие дозвола за пристап до избраната папка."</string>
 </resources>

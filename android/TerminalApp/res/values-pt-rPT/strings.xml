@@ -117,6 +117,8 @@
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"Experimental: apps de GUI Wayland em Multijanelas"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"É necessário reiniciar para que as alterações entrem em vigor."</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"Não disponível quando o renderizador de software está selecionado."</string>
+    <string name="settings_usb_passthrough_title" msgid="3778378889708049467">"Passagem USB (experimental)"</string>
+    <string name="settings_usb_passthrough_summary" msgid="3658930111969784943">"Permita que os dispositivos USB ligados sejam acedidos diretamente pela VM."</string>
     <string name="settings_security_title" msgid="4756388412274546313">"Segurança"</string>
     <string name="settings_permissions_title" msgid="7056803023417378165">"Autorizações"</string>
     <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"Faça a gestão das autorizações"</string>
@@ -264,10 +266,16 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"Aviso"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"Copiar comando"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Esta ação também aciona a instalação da imagem do terminal."</string>
-    <!-- no translation found for security_warning_option_background (4037611472652370984) -->
-    <skip />
+    <string name="security_warning_option_background" msgid="4037611472652370984">"Executar em segundo plano ao iniciar"</string>
+    <string name="security_warning_file_to_copy_header" msgid="5186717456939828725">"Ficheiro a copiar:"</string>
+    <string name="security_warning_source_label" msgid="4910778361523392805">"Origem: <xliff:g id="URI">%1$s</xliff:g>"</string>
+    <string name="security_warning_destination_label" msgid="3447262809241332885">"Destino: <xliff:g id="PATH">%1$s</xliff:g>"</string>
+    <string name="copy_and_run_failed" msgid="4171021362999890214">"Falha ao copiar o ficheiro para a máquina virtual"</string>
     <string name="security_blocked_title" msgid="440894692816242342">"Comando bloqueado"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"O comando <xliff:g id="COMMAND">%1$s</xliff:g> foi impedido de ser executado no convidado do terminal. Não foi possível determinar se a execução era segura"</string>
+    <string name="security_blocked_file_title" msgid="1656264987493020613">"Transferência de ficheiros bloqueada"</string>
+    <string name="security_blocked_source_uri_message" msgid="8036885676861613426">"Não é possível aceder ao ficheiro pedido (<xliff:g id="URI">%1$s</xliff:g>) ou este não está autorizado para partilha com a app Terminal."</string>
+    <string name="security_blocked_dest_path_message" msgid="960810449180846171">"O caminho de destino (<xliff:g id="PATH">%1$s</xliff:g>) é inválido ou é resolvido fora do diretório inicial permitido do Terminal."</string>
     <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"Pedido de partilha de pasta"</string>
     <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"A aplicação abaixo está a pedir para partilhar uma pasta com a VM do Linux do Terminal. Os ficheiros nesta pasta vão estar acessíveis em /mnt/shared na VM."</string>
     <string name="share_folder_intent_path_header" msgid="8017634885309651051">"Caminho da pasta"</string>

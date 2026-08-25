@@ -22,12 +22,9 @@
     <string name="action_new_window" msgid="3841978986190779743">"नयाँ विन्डो"</string>
     <string name="font_decrease" msgid="6406239424408858375">"घटाउनुहोस्"</string>
     <string name="font_increase" msgid="3229735533537314957">"बढाउनुहोस्"</string>
-    <!-- no translation found for permission_screen_title_required (7391408624663288464) -->
-    <skip />
-    <!-- no translation found for permission_screen_message_required (3698974163815118202) -->
-    <skip />
-    <!-- no translation found for permission_screen_btn_grant (3723376741631899691) -->
-    <skip />
+    <string name="permission_screen_title_required" msgid="7391408624663288464">"अनुमति दिनु पर्ने हुन्छ"</string>
+    <string name="permission_screen_message_required" msgid="3698974163815118202">"टर्मिनललाई चलिरहेका प्रोसेसहरू देखाउन नोटिफिकेसनसम्बन्धी अनुमति र Linux भर्चुअल मेसिनसँग सञ्चार गर्न नजिकैका डिभाइससम्बन्धी अनुमति दिनु पर्ने हुन्छ।"</string>
+    <string name="permission_screen_btn_grant" msgid="3723376741631899691">"अनुमति दिनुहोस्"</string>
     <string name="installer_desc" msgid="3104802716504777741">"Linux टर्मिनल सुरु गर्न तपाईंले नेटवर्कमार्फत लगभग <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> जति डेटा डाउनलोड गर्नु पर्ने हुन्छ।\nतपाईं अघि बढ्नु चाहनुहुन्छ?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"Wi-Fi मार्फत मात्र डाउनलोड गर्नुहोस्"</string>
     <string name="installer_btn_install" msgid="1249687873554194768">"इन्स्टल गर्नुहोस्"</string>
@@ -120,13 +117,14 @@
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"परीक्षणका क्रममा रहेको सुविधा: Wayland GUI एपहरू एकभन्दा बढी विन्डोमा खोल्नुहोस्"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"यी सेटिङ लागू गर्न रिस्टार्ट गर्नु पर्ने हुन्छ।"</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"सफ्टवेयर रेन्डरर चयन गरिएका बेला उपलब्ध हुँदैन।"</string>
+    <!-- no translation found for settings_usb_passthrough_title (3778378889708049467) -->
+    <skip />
+    <!-- no translation found for settings_usb_passthrough_summary (3658930111969784943) -->
+    <skip />
     <string name="settings_security_title" msgid="4756388412274546313">"सुरक्षा"</string>
-    <!-- no translation found for settings_permissions_title (7056803023417378165) -->
-    <skip />
-    <!-- no translation found for settings_perm_manage_permissions (2815105095484233912) -->
-    <skip />
-    <!-- no translation found for settings_perm_manage_permissions_summary (9088330629825955200) -->
-    <skip />
+    <string name="settings_permissions_title" msgid="7056803023417378165">"अनुमतिहरू"</string>
+    <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"अनुमतिहरू व्यवस्थापन गर्नुहोस्"</string>
+    <string name="settings_perm_manage_permissions_summary" msgid="9088330629825955200">"नोटिफिकेसन, नजिकैका डिभाइस, माइक्रोफोन"</string>
     <string name="settings_port_title" msgid="6973105037111811149">"पोर्टसम्बन्धी कन्ट्रोल"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"लिसनिङ पोर्टहरू"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"सेभ गरिएका अनुमति दिइएका पोर्टहरू"</string>
@@ -272,18 +270,26 @@
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"यसले टर्मिनलको फोटो इन्स्टल गर्ने प्रक्रिया पनि सुरु गर्ने छ।"</string>
     <!-- no translation found for security_warning_option_background (4037611472652370984) -->
     <skip />
+    <!-- no translation found for security_warning_file_to_copy_header (5186717456939828725) -->
+    <skip />
+    <!-- no translation found for security_warning_source_label (4910778361523392805) -->
+    <skip />
+    <!-- no translation found for security_warning_destination_label (3447262809241332885) -->
+    <skip />
+    <!-- no translation found for copy_and_run_failed (4171021362999890214) -->
+    <skip />
     <string name="security_blocked_title" msgid="440894692816242342">"कमान्ड ब्लक गरिएको छ"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"कमान्ड <xliff:g id="COMMAND">%1$s</xliff:g> लाई टर्मिनल गेस्टमा कार्यान्वयन गर्न रोक लगाइएको छ, कमान्ड कार्यान्वयन गर्ने कार्य सुरक्षित छ कि छैन भन्ने कुरा निर्धारण गर्न सकिएन"</string>
-    <!-- no translation found for share_folder_intent_dialog_title (8284513033438047342) -->
+    <!-- no translation found for security_blocked_file_title (1656264987493020613) -->
     <skip />
-    <!-- no translation found for share_folder_intent_dialog_message (2935398914077050784) -->
+    <!-- no translation found for security_blocked_source_uri_message (8036885676861613426) -->
     <skip />
-    <!-- no translation found for share_folder_intent_path_header (8017634885309651051) -->
+    <!-- no translation found for security_blocked_dest_path_message (960810449180846171) -->
     <skip />
-    <!-- no translation found for share_folder_intent_btn_allow (7427972817177834604) -->
-    <skip />
-    <!-- no translation found for share_folder_intent_success_toast (4436257938674848025) -->
-    <skip />
-    <!-- no translation found for failed_to_share_folder_permission (1728721302502895529) -->
-    <skip />
+    <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"फोल्डर सेयर गर्ने अनुरोध"</string>
+    <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"तलको एपले टर्मिनल Linux VM सँग एउटा फोल्डर सेयर गर्न अनुरोध गरिरहेको छ। यो फोल्डरमा भएका फाइलहरू VM भित्र भएको /mnt/shared मा एक्सेस गर्न सकिने छन्।"</string>
+    <string name="share_folder_intent_path_header" msgid="8017634885309651051">"फोल्डर पाथ"</string>
+    <string name="share_folder_intent_btn_allow" msgid="7427972817177834604">"अनुमति दिनुहोस् र सेयर गर्नुहोस्"</string>
+    <string name="share_folder_intent_success_toast" msgid="4436257938674848025">"टर्मिनलसँग सेयर गरिएको फोल्डर <xliff:g id="PATH">%1$s</xliff:g>"</string>
+    <string name="failed_to_share_folder_permission" msgid="1728721302502895529">"चयन गरिएको फोल्डर एक्सेस गर्ने अनुमति प्राप्त गर्न सकिएन।"</string>
 </resources>
