@@ -80,7 +80,7 @@ impl VirtualMachine {
             .context("grantAccessToVendorTeeServices failed")?;
 
         self.instance
-            .resume_full()
+            .resume()
             .with_context(|| format!("Error resuming VM with CID {}", self.instance.cid))
     }
 }

@@ -151,7 +151,7 @@ impl CrosvmCommand {
         command.add_device_tree_overlays_arg(context.device_tree_overlays);
         command.add_shared_paths_arg(&context.shared_paths);
         command.add_audio_arg(&context.audio);
-        command.add_suspended_arg(context.start_suspended);
+        command.add_suspended_vcpus_arg(context.start_suspended);
 
         Ok(command)
     }
@@ -204,9 +204,9 @@ impl CrosvmCommand {
         }
     }
 
-    fn add_suspended_arg(&mut self, suspended: bool) {
+    fn add_suspended_vcpus_arg(&mut self, suspended: bool) {
         if suspended {
-            self.arg("--suspended");
+            self.arg("--suspended-vcpus");
         }
     }
 

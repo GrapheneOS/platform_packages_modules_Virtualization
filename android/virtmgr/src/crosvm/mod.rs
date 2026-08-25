@@ -1123,18 +1123,6 @@ impl VmInstance {
         Ok(())
     }
 
-    /// Performs full resume of VM.
-    pub fn resume_full(&self) -> Result<(), Error> {
-        let socket_path_cstring = path_to_cstring(&self.crosvm_control_socket_path);
-        // SAFETY: Pointer is valid for the lifetime of the call.
-        let success =
-            unsafe { crosvm_control::crosvm_client_resume_vm_full(socket_path_cstring.as_ptr()) };
-        if !success {
-            bail!("Failed to resume VM");
-        }
-        Ok(())
-    }
-
     /// Sets the guest agent for this VM.
     pub fn set_guest_agent(&self, port: i32) {
         let session = RpcSession::new();
