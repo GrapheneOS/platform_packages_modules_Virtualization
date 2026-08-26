@@ -56,9 +56,11 @@ pub extern "system" fn Java_com_android_virtualization_terminal_Application_moti
         if let Some(event) = handle_android_motion_event(&ndk_motion_event, app_activity_id as u64)
         {
             log::info!("activity_id: {}, motion_event: {:?}", app_activity_id, event);
+            let meta_state_raw = ndk_motion_event.meta_state();
             let mouse_event = AndroidEvent::Mouse(MouseEvent {
                 activity_id: app_activity_id as u64,
                 mouse_event: event,
+                meta_state_raw,
             });
             android_event_send(mouse_event);
         }
@@ -102,6 +104,7 @@ pub extern "system" fn Java_com_android_virtualization_terminal_Application_nati
     mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
     files_dir: JString<'local>,
+    dpi: jint,
 ) {
     let files_dir_str: String = env
         .with_env(|env| -> Result<String> { env.get_string(&files_dir).map(String::from) })
@@ -109,7 +112,7 @@ pub extern "system" fn Java_com_android_virtualization_terminal_Application_nati
 
     // with_env() initialize JavaVM::singleton()
     env.with_env(|_env| -> Result<()> {
-        compositor_native_entry(files_dir_str);
+        compositor_native_entry(files_dir_str, dpi);
         Ok(())
     })
     .resolve::<ThrowRuntimeExAndDefault>()

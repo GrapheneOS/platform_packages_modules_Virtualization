@@ -154,7 +154,12 @@ impl WlHostSurface {
     }
 
     pub fn set_current_draw_list(&mut self, draw_list: &[HostSurfaceId]) {
-        assert!(self.composition_participants.is_empty());
+        if !self.composition_participants.is_empty() {
+            log::warn!(
+                "composition_participants was not empty when setting new draw list! Overwriting."
+            );
+            self.composition_participants.clear();
+        }
 
         self.composition_participants = draw_list.to_owned();
     }

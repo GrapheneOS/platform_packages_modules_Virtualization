@@ -89,11 +89,13 @@ impl Compositor {
                     if let Ok(xdg_toplevel) = xdg_toplevel_from_id {
                         // Issue the resize request
                         if let Some(toplevel_surface) = self.xdg_state.get_toplevel(&xdg_toplevel) {
-                            // Suggest a new size
+                            // Suggest a new size in logical surface coordinates
+                            let logical_width = (new_dimensions.width / self.scale as u32).max(1);
+                            let logical_height = (new_dimensions.height / self.scale as u32).max(1);
                             toplevel_surface.with_pending_state(|state| {
                                 state.size = Some(Size::from((
-                                    new_dimensions.width.try_into().unwrap(),
-                                    new_dimensions.height.try_into().unwrap(),
+                                    logical_width.try_into().unwrap(),
+                                    logical_height.try_into().unwrap(),
                                 )));
                                 state.decoration_mode = Some(Mode::ServerSide);
                             });
@@ -125,21 +127,38 @@ impl Compositor {
         }
     }
 
-    pub fn on_cursor_move(&mut self, surface_id: HostSurfaceId, movex: f64, movey: f64, time: u32) {
+    pub fn on_cursor_move(
+        &mut self,
+        surface_id: HostSurfaceId,
+        movex: f64,
+        movey: f64,
+        time: u32,
+        meta_state_raw: u32,
+    ) {
         log::debug!("cursor_move: {} {} {}", surface_id, movex, movey);
+
+        if let Some(keyboard) = self.main_seat.get_keyboard() {
+            self.sync_modifiers_raw(&keyboard, meta_state_raw, time);
+        }
 
         // The delegate will give us the toplevel window that the pointer was moved on
         // We'll need to proceed down the stack and figure out which window to issue
         // the event to.
         let pointer = self.main_seat.get_pointer().unwrap();
-        let surface = self.host_object_mapper.get_surface_info_from_id(surface_id);
-        let wl_surface = WlSurface::from_id(&self.display_handle, surface.unwrap().0.clone());
+        let Some(surface) = self.host_object_mapper.get_surface_info_from_id(surface_id) else {
+            log::warn!("on_cursor_move received invalid surface_id: {}", surface_id);
+            return;
+        };
+        let wl_surface = WlSurface::from_id(&self.display_handle, surface.0.clone());
 
         if let Ok(target_surface) = wl_surface {
+            let logical_x = movex / self.scale as f64;
+            let logical_y = movey / self.scale as f64;
+
             // Leave this here as we can use this to handle input on surface stacks
             let target = under_from_surface_tree(
                 &target_surface,
-                Point::from((movex, movey)),
+                Point::from((logical_x, logical_y)),
                 (0, 0),
                 WindowSurfaceType::POPUP | WindowSurfaceType::SUBSURFACE,
             );
@@ -154,7 +173,7 @@ impl Compositor {
                 self,
                 Some((target_surface, Point::from((0.0, 0.0)))),
                 &MotionEvent {
-                    location: Point::from((movex, movey)),
+                    location: Point::from((logical_x, logical_y)),
                     serial: self.event_serial.next_serial(),
                     time,
                 },
@@ -169,7 +188,12 @@ impl Compositor {
         h_scroll: f64,
         v_scroll: f64,
         time: u32,
+        meta_state_raw: u32,
     ) {
+        if let Some(keyboard) = self.main_seat.get_keyboard() {
+            self.sync_modifiers_raw(&keyboard, meta_state_raw, time);
+        }
+
         let pointer = self.main_seat.get_pointer().unwrap();
         let axis_frame = AxisFrame::new(time)
             .source(smithay::backend::input::AxisSource::Wheel)
@@ -191,7 +215,12 @@ impl Compositor {
         element_state: WlHostElementState,
         button: WlHostMouseButton,
         time: u32,
+        meta_state_raw: u32,
     ) {
+        if let Some(keyboard) = self.main_seat.get_keyboard() {
+            self.sync_modifiers_raw(&keyboard, meta_state_raw, time);
+        }
+
         let pointer = self.main_seat.get_pointer().unwrap();
 
         if let Some(surface) = pointer.current_focus() {
@@ -395,6 +424,176 @@ impl Compositor {
             );
         }
         // TODO: sync the other mods too? caps_lock probably...
+    }
+
+    fn sync_modifiers_raw(
+        &mut self,
+        keyboard: &KeyboardHandle<Compositor>,
+        meta_state_raw: u32,
+        event_time: u32,
+    ) {
+        let current_mods = keyboard.modifier_state();
+
+        let shift_on = (meta_state_raw & android_rs::AMETA_SHIFT_ON) != 0;
+        if shift_on != current_mods.shift {
+            log::error!(
+                "WAYLAND-ANDROID-BRIDGE: shift mod mismatch, android: {}, smithay: {}, FIXING",
+                shift_on,
+                current_mods.shift
+            );
+            if shift_on {
+                let keycode = if (meta_state_raw & android_rs::AMETA_SHIFT_LEFT_ON) != 0 {
+                    KeyCode::KEY_LEFTSHIFT
+                } else {
+                    KeyCode::KEY_RIGHTSHIFT
+                };
+                keyboard.input::<(), _>(
+                    self,
+                    Keycode::from(u32::from(keycode.code()) + 8),
+                    KeyState::Pressed,
+                    self.event_serial.next_serial(),
+                    event_time,
+                    |_, _, _| smithay::input::keyboard::FilterResult::Forward,
+                );
+            } else {
+                keyboard.input::<(), _>(
+                    self,
+                    Keycode::from(u32::from(KeyCode::KEY_LEFTSHIFT.code()) + 8),
+                    KeyState::Released,
+                    self.event_serial.next_serial(),
+                    event_time,
+                    |_, _, _| smithay::input::keyboard::FilterResult::Forward,
+                );
+                keyboard.input::<(), _>(
+                    self,
+                    Keycode::from(u32::from(KeyCode::KEY_RIGHTSHIFT.code()) + 8),
+                    KeyState::Released,
+                    self.event_serial.next_serial(),
+                    event_time,
+                    |_, _, _| smithay::input::keyboard::FilterResult::Forward,
+                );
+            }
+        }
+        let alt_on = (meta_state_raw & android_rs::AMETA_ALT_ON) != 0;
+        if alt_on != current_mods.alt {
+            log::error!(
+                "WAYLAND-ANDROID-BRIDGE: alt mod mismatch, android: {}, smithay: {}, FIXING",
+                alt_on,
+                current_mods.alt
+            );
+            if alt_on {
+                let keycode = if (meta_state_raw & android_rs::AMETA_ALT_LEFT_ON) != 0 {
+                    KeyCode::KEY_LEFTALT
+                } else {
+                    KeyCode::KEY_RIGHTALT
+                };
+                keyboard.input::<(), _>(
+                    self,
+                    Keycode::from(u32::from(keycode.code()) + 8),
+                    KeyState::Pressed,
+                    self.event_serial.next_serial(),
+                    event_time,
+                    |_, _, _| smithay::input::keyboard::FilterResult::Forward,
+                );
+            } else {
+                keyboard.input::<(), _>(
+                    self,
+                    Keycode::from(u32::from(KeyCode::KEY_LEFTALT.code()) + 8),
+                    KeyState::Released,
+                    self.event_serial.next_serial(),
+                    event_time,
+                    |_, _, _| smithay::input::keyboard::FilterResult::Forward,
+                );
+                keyboard.input::<(), _>(
+                    self,
+                    Keycode::from(u32::from(KeyCode::KEY_RIGHTALT.code()) + 8),
+                    KeyState::Released,
+                    self.event_serial.next_serial(),
+                    event_time,
+                    |_, _, _| smithay::input::keyboard::FilterResult::Forward,
+                );
+            }
+        }
+        let meta_on = (meta_state_raw & android_rs::AMETA_META_ON) != 0;
+        if meta_on != current_mods.logo {
+            log::error!(
+                "WAYLAND-ANDROID-BRIDGE: meta mod mismatch, android: {}, smithay: {}, FIXING",
+                meta_on,
+                current_mods.logo
+            );
+            if meta_on {
+                let keycode = if (meta_state_raw & android_rs::AMETA_META_LEFT_ON) != 0 {
+                    KeyCode::KEY_LEFTMETA
+                } else {
+                    KeyCode::KEY_RIGHTMETA
+                };
+                keyboard.input::<(), _>(
+                    self,
+                    Keycode::from(u32::from(keycode.code()) + 8),
+                    KeyState::Pressed,
+                    self.event_serial.next_serial(),
+                    event_time,
+                    |_, _, _| smithay::input::keyboard::FilterResult::Forward,
+                );
+            } else {
+                keyboard.input::<(), _>(
+                    self,
+                    Keycode::from(u32::from(KeyCode::KEY_LEFTMETA.code()) + 8),
+                    KeyState::Released,
+                    self.event_serial.next_serial(),
+                    event_time,
+                    |_, _, _| smithay::input::keyboard::FilterResult::Forward,
+                );
+                keyboard.input::<(), _>(
+                    self,
+                    Keycode::from(u32::from(KeyCode::KEY_RIGHTMETA.code()) + 8),
+                    KeyState::Released,
+                    self.event_serial.next_serial(),
+                    event_time,
+                    |_, _, _| smithay::input::keyboard::FilterResult::Forward,
+                );
+            }
+        }
+        let ctrl_on = (meta_state_raw & android_rs::AMETA_CTRL_ON) != 0;
+        if ctrl_on != current_mods.ctrl {
+            log::error!(
+                "WAYLAND-ANDROID-BRIDGE: ctrl mod mismatch, android: {}, smithay: {}, FIXING",
+                ctrl_on,
+                current_mods.ctrl
+            );
+            if ctrl_on {
+                let keycode = if (meta_state_raw & android_rs::AMETA_CTRL_LEFT_ON) != 0 {
+                    KeyCode::KEY_LEFTCTRL
+                } else {
+                    KeyCode::KEY_RIGHTCTRL
+                };
+                keyboard.input::<(), _>(
+                    self,
+                    Keycode::from(u32::from(keycode.code()) + 8),
+                    KeyState::Pressed,
+                    self.event_serial.next_serial(),
+                    event_time,
+                    |_, _, _| smithay::input::keyboard::FilterResult::Forward,
+                );
+            } else {
+                keyboard.input::<(), _>(
+                    self,
+                    Keycode::from(u32::from(KeyCode::KEY_LEFTCTRL.code()) + 8),
+                    KeyState::Released,
+                    self.event_serial.next_serial(),
+                    event_time,
+                    |_, _, _| smithay::input::keyboard::FilterResult::Forward,
+                );
+                keyboard.input::<(), _>(
+                    self,
+                    Keycode::from(u32::from(KeyCode::KEY_RIGHTCTRL.code()) + 8),
+                    KeyState::Released,
+                    self.event_serial.next_serial(),
+                    event_time,
+                    |_, _, _| smithay::input::keyboard::FilterResult::Forward,
+                );
+            }
+        }
     }
 
     pub fn on_client_disconnected(&mut self, id: ClientId) {

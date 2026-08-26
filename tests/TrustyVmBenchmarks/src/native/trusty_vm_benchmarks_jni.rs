@@ -17,7 +17,7 @@
 //! JNI bindings to call into `run_vm` from Java.
 
 use android_trusty_commservice::aidl::android::trusty::commservice::ICommService::ICommService;
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result, anyhow, ensure};
 use binder::SpIBinder;
 use jni::JNIEnv;
 use jni::objects::{JClass, JString};
@@ -39,6 +39,7 @@ const ERROR_BOOT: jlong = -1;
 const ERROR_RPC_REGISTRATION: jlong = -2;
 const ERROR_JNI: jlong = -3;
 const RPC_SERVICE_ERROR: jlong = -4;
+const NUM_MEASUREMENTS: usize = 5;
 
 type VmBootResult<T> = std::result::Result<T, VmBootError>;
 
@@ -192,15 +193,25 @@ fn try_rpc_service_latency(payload_size: jint) -> Result<jlong> {
         comm_service.echo(&payload).context("Failed to echo in CommService")?;
     }
 
-    let start = Instant::now();
-    let received_payload = comm_service.echo(&payload).context("Failed to echo in CommService")?;
-    let duration = start.elapsed();
-    debug!("Communication latency in us in vm : {:?}", duration.as_micros());
-    if received_payload != payload {
-        error!("Payload verification failed with recvd payload size {}", received_payload.len());
-        anyhow::bail!("payload verification failed");
+    let mut measurements = Vec::with_capacity(NUM_MEASUREMENTS);
+    for _ in 0..NUM_MEASUREMENTS {
+        let start = Instant::now();
+        let received_payload =
+            comm_service.echo(&payload).context("Failed to echo in CommService")?;
+        let duration = start.elapsed();
+        measurements.push(duration.as_micros());
+
+        ensure!(
+            received_payload == payload,
+            "Payload verification failed with recvd payload size {}",
+            received_payload.len()
+        );
     }
-    duration.as_micros().try_into().context("duration overflowed jlong range")
+
+    measurements.sort();
+    let median = measurements[NUM_MEASUREMENTS / 2];
+    debug!("Communication median latency in us in vm : {:?}", median);
+    median.try_into().context("duration overflowed jlong range")
 }
 
 fn check_vm_connectivity(

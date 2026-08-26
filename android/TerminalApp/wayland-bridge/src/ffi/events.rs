@@ -19,8 +19,8 @@ use android_rs::{
     AMotionEvent_getEventTime, AMotionEvent_getHistoricalAxisValue,
     AMotionEvent_getHistoricalEventTime, AMotionEvent_getHistoricalRawX,
     AMotionEvent_getHistoricalRawY, AMotionEvent_getHistoricalX, AMotionEvent_getHistoricalY,
-    AMotionEvent_getHistorySize, AMotionEvent_getPointerCount, AMotionEvent_getRawX,
-    AMotionEvent_getRawY, AMotionEvent_getX, AMotionEvent_getY,
+    AMotionEvent_getHistorySize, AMotionEvent_getMetaState, AMotionEvent_getPointerCount,
+    AMotionEvent_getRawX, AMotionEvent_getRawY, AMotionEvent_getX, AMotionEvent_getY,
 };
 use jni::Env;
 use jni::objects::JObject;
@@ -70,6 +70,11 @@ impl MotionEvent {
     pub fn button_state(&self) -> u32 {
         // SAFETY: Validated when instantiated
         unsafe { AMotionEvent_getButtonState(self.ptr.as_ptr()) as u32 }
+    }
+
+    pub fn meta_state(&self) -> u32 {
+        // SAFETY: Validated when instantiated
+        unsafe { AMotionEvent_getMetaState(self.ptr.as_ptr()) as u32 }
     }
 
     pub fn history_size(&self) -> usize {
