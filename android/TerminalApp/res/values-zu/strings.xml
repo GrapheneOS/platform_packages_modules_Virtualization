@@ -117,10 +117,8 @@
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"Ukuhlola: Ama-app eWayland GUI emawindini amaningi"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"Ukuqala kabusha kuyadingeka ukuze kusebenze."</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"Ayitholakali uma kukhethwe isikhiqizi sesofthiwe."</string>
-    <!-- no translation found for settings_usb_passthrough_title (3778378889708049467) -->
-    <skip />
-    <!-- no translation found for settings_usb_passthrough_summary (3658930111969784943) -->
-    <skip />
+    <string name="settings_usb_passthrough_title" msgid="3778378889708049467">"Ukudlula kwe-USB (okuhlolwayo)"</string>
+    <string name="settings_usb_passthrough_summary" msgid="3658930111969784943">"Vumela amadivayisi e-USB axhunyiwe ukuthi afinyelelwe ngokuqondile yi-VM."</string>
     <string name="settings_security_title" msgid="4756388412274546313">"Ukuvikela"</string>
     <string name="settings_permissions_title" msgid="7056803023417378165">"Izimvume"</string>
     <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"Lawula izimvume"</string>
@@ -268,24 +266,16 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"Isexwayiso"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"Kopisha umyalo"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Lokhu kuzophinda kuqalise ukufakwa kwesithombe setheminali."</string>
-    <!-- no translation found for security_warning_option_background (4037611472652370984) -->
-    <skip />
-    <!-- no translation found for security_warning_file_to_copy_header (5186717456939828725) -->
-    <skip />
-    <!-- no translation found for security_warning_source_label (4910778361523392805) -->
-    <skip />
-    <!-- no translation found for security_warning_destination_label (3447262809241332885) -->
-    <skip />
-    <!-- no translation found for copy_and_run_failed (4171021362999890214) -->
-    <skip />
+    <string name="security_warning_option_background" msgid="4037611472652370984">"Qalisa ngemuva lapho uqalisa"</string>
+    <string name="security_warning_file_to_copy_header" msgid="5186717456939828725">"Ifayela Elizokopishwa:"</string>
+    <string name="security_warning_source_label" msgid="4910778361523392805">"Umthombo: <xliff:g id="URI">%1$s</xliff:g>"</string>
+    <string name="security_warning_destination_label" msgid="3447262809241332885">"Indawo oya kuyo: <xliff:g id="PATH">%1$s</xliff:g>"</string>
+    <string name="copy_and_run_failed" msgid="4171021362999890214">"Yehlulekile ukukopisha ifayela emshinini obonakalayo"</string>
     <string name="security_blocked_title" msgid="440894692816242342">"Umyalo Uvinjiwe"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"Umyalo we-<xliff:g id="COMMAND">%1$s</xliff:g> uvinjelwe ekusetshenzisweni esihambelini setheminali, ukusetshenziswa okuphephile akukwazanga ukunqunywa"</string>
-    <!-- no translation found for security_blocked_file_title (1656264987493020613) -->
-    <skip />
-    <!-- no translation found for security_blocked_source_uri_message (8036885676861613426) -->
-    <skip />
-    <!-- no translation found for security_blocked_dest_path_message (960810449180846171) -->
-    <skip />
+    <string name="security_blocked_file_title" msgid="1656264987493020613">"Ukudluliswa Kwefayela Kuvinjiwe"</string>
+    <string name="security_blocked_source_uri_message" msgid="8036885676861613426">"Ifayela eliceliwe (<xliff:g id="URI">%1$s</xliff:g>) alikwazi ukufinyelelwa noma aligunyaziwe ukwabelana nge-app Yetheminali."</string>
+    <string name="security_blocked_dest_path_message" msgid="960810449180846171">"Indlela yendawo okuyiwa kuyo (<xliff:g id="PATH">%1$s</xliff:g>) ayivumelekile noma ixazulula ngaphandle kwemvume yomkhombandlela wekhaya Letheminali."</string>
     <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"Yabelana Ngesicelo Sefolda"</string>
     <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"I-app engezansi icela ukwabelana ngefolda neTerminal Linux VM. Amafayela akule folda azotholakala lapha /mnt/shared ngaphakathi kwe-VM."</string>
     <string name="share_folder_intent_path_header" msgid="8017634885309651051">"Ukuya Kufolda"</string>

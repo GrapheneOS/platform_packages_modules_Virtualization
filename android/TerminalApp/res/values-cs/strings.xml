@@ -117,10 +117,8 @@
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"Experimentální: Aplikace s grafickým uživatelským rozhraním Wayland v režimu několika oken"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"Změny se projeví po restartu."</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"Není k dispozici, když je vybrán softwarový modul vykreslení."</string>
-    <!-- no translation found for settings_usb_passthrough_title (3778378889708049467) -->
-    <skip />
-    <!-- no translation found for settings_usb_passthrough_summary (3658930111969784943) -->
-    <skip />
+    <string name="settings_usb_passthrough_title" msgid="3778378889708049467">"USB passthrough (experimentální)"</string>
+    <string name="settings_usb_passthrough_summary" msgid="3658930111969784943">"Povolit virtuálnímu počítači přímý přístup k připojeným zařízením USB."</string>
     <string name="settings_security_title" msgid="4756388412274546313">"Zabezpečení"</string>
     <string name="settings_permissions_title" msgid="7056803023417378165">"Oprávnění"</string>
     <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"Spravovat oprávnění"</string>
@@ -268,24 +266,16 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"Upozornění"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"Kopírovat příkaz"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Také se spustí instalace obrazu terminálu."</string>
-    <!-- no translation found for security_warning_option_background (4037611472652370984) -->
-    <skip />
-    <!-- no translation found for security_warning_file_to_copy_header (5186717456939828725) -->
-    <skip />
-    <!-- no translation found for security_warning_source_label (4910778361523392805) -->
-    <skip />
-    <!-- no translation found for security_warning_destination_label (3447262809241332885) -->
-    <skip />
-    <!-- no translation found for copy_and_run_failed (4171021362999890214) -->
-    <skip />
+    <string name="security_warning_option_background" msgid="4037611472652370984">"Spustit na pozadí při spuštění"</string>
+    <string name="security_warning_file_to_copy_header" msgid="5186717456939828725">"Soubor ke zkopírování:"</string>
+    <string name="security_warning_source_label" msgid="4910778361523392805">"Zdroj: <xliff:g id="URI">%1$s</xliff:g>"</string>
+    <string name="security_warning_destination_label" msgid="3447262809241332885">"Cíl: <xliff:g id="PATH">%1$s</xliff:g>"</string>
+    <string name="copy_and_run_failed" msgid="4171021362999890214">"Soubor se do virtuálního počítače nepodařilo zkopírovat"</string>
     <string name="security_blocked_title" msgid="440894692816242342">"Příkaz byl zablokován"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"Spuštění příkazu <xliff:g id="COMMAND">%1$s</xliff:g> v terminálu hosta bylo zablokováno, bezpečné spuštění nebylo možné určit"</string>
-    <!-- no translation found for security_blocked_file_title (1656264987493020613) -->
-    <skip />
-    <!-- no translation found for security_blocked_source_uri_message (8036885676861613426) -->
-    <skip />
-    <!-- no translation found for security_blocked_dest_path_message (960810449180846171) -->
-    <skip />
+    <string name="security_blocked_file_title" msgid="1656264987493020613">"Přenos souboru byl zablokován"</string>
+    <string name="security_blocked_source_uri_message" msgid="8036885676861613426">"K požadovanému souboru (<xliff:g id="URI">%1$s</xliff:g>) není přístup nebo není autorizován ke sdílení s aplikací Terminál."</string>
+    <string name="security_blocked_dest_path_message" msgid="960810449180846171">"Cílová cesta (<xliff:g id="PATH">%1$s</xliff:g>) není platná nebo se nachází mimo povolený domovský adresář terminálu."</string>
     <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"Žádost o sdílení složky"</string>
     <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"Níže uvedená aplikace žádá o sdílení složky s terminálem Linux ve virtuálním počítači. Soubory v této složce budou přístupné v rámci /mnt/shared uvnitř virtuálního počítače."</string>
     <string name="share_folder_intent_path_header" msgid="8017634885309651051">"Cesta ke složce"</string>

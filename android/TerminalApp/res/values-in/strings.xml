@@ -117,10 +117,8 @@
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"Eksperimental: Aplikasi GUI Wayland dalam mode multi-aplikasi"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"Mulai ulang diperlukan agar perubahan dapat diterapkan."</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"Tidak tersedia jika perender software dipilih."</string>
-    <!-- no translation found for settings_usb_passthrough_title (3778378889708049467) -->
-    <skip />
-    <!-- no translation found for settings_usb_passthrough_summary (3658930111969784943) -->
-    <skip />
+    <string name="settings_usb_passthrough_title" msgid="3778378889708049467">"Passthrough USB (eksperimental)"</string>
+    <string name="settings_usb_passthrough_summary" msgid="3658930111969784943">"Izinkan perangkat USB yang terhubung agar dapat diakses langsung oleh VM."</string>
     <string name="settings_security_title" msgid="4756388412274546313">"Keamanan"</string>
     <string name="settings_permissions_title" msgid="7056803023417378165">"Izin"</string>
     <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"Kelola izin"</string>
@@ -268,24 +266,16 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"Peringatan"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"Salin perintah"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Tindakan ini juga akan memicu penginstalan image terminal."</string>
-    <!-- no translation found for security_warning_option_background (4037611472652370984) -->
-    <skip />
-    <!-- no translation found for security_warning_file_to_copy_header (5186717456939828725) -->
-    <skip />
-    <!-- no translation found for security_warning_source_label (4910778361523392805) -->
-    <skip />
-    <!-- no translation found for security_warning_destination_label (3447262809241332885) -->
-    <skip />
-    <!-- no translation found for copy_and_run_failed (4171021362999890214) -->
-    <skip />
+    <string name="security_warning_option_background" msgid="4037611472652370984">"Jalankan di latar belakang saat diluncurkan"</string>
+    <string name="security_warning_file_to_copy_header" msgid="5186717456939828725">"File yang akan Disalin:"</string>
+    <string name="security_warning_source_label" msgid="4910778361523392805">"Sumber: <xliff:g id="URI">%1$s</xliff:g>"</string>
+    <string name="security_warning_destination_label" msgid="3447262809241332885">"Tujuan: <xliff:g id="PATH">%1$s</xliff:g>"</string>
+    <string name="copy_and_run_failed" msgid="4171021362999890214">"Gagal menyalin file ke virtual machine"</string>
     <string name="security_blocked_title" msgid="440894692816242342">"Perintah Diblokir"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"Perintah <xliff:g id="COMMAND">%1$s</xliff:g> telah diblokir agar tidak dieksekusi di tamu terminal karena tingkat keamanan eksekusi tidak dapat ditentukan"</string>
-    <!-- no translation found for security_blocked_file_title (1656264987493020613) -->
-    <skip />
-    <!-- no translation found for security_blocked_source_uri_message (8036885676861613426) -->
-    <skip />
-    <!-- no translation found for security_blocked_dest_path_message (960810449180846171) -->
-    <skip />
+    <string name="security_blocked_file_title" msgid="1656264987493020613">"Transfer File Diblokir"</string>
+    <string name="security_blocked_source_uri_message" msgid="8036885676861613426">"File yang diminta (<xliff:g id="URI">%1$s</xliff:g>) tidak dapat diakses atau tidak memiliki izin untuk dibagikan ke aplikasi Terminal."</string>
+    <string name="security_blocked_dest_path_message" msgid="960810449180846171">"Jalur tujuan (<xliff:g id="PATH">%1$s</xliff:g>) tidak valid atau berada di luar direktori utama Terminal yang diizinkan."</string>
     <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"Permintaan Berbagi Folder"</string>
     <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"Aplikasi di bawah ini meminta untuk membagikan folder ke VM Linux Terminal. File dalam folder ini akan dapat diakses dalam /mnt/shared di dalam VM."</string>
     <string name="share_folder_intent_path_header" msgid="8017634885309651051">"Jalur Folder"</string>

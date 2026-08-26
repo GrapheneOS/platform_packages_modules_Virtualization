@@ -117,10 +117,8 @@
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"ທົດລອງ: ແອັບ GUI ຂອງ Wayland ໃນໂໝດຫຼາຍໜ້າຈໍ"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"ຕ້ອງຣີສະຕາດເພື່ອໃຫ້ມີຜົນ."</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"ບໍ່ສາມາດໃຊ້ໄດ້ເມື່ອເລືອກໂປຣແກຣມສະແດງຜົນຊອບແວ."</string>
-    <!-- no translation found for settings_usb_passthrough_title (3778378889708049467) -->
-    <skip />
-    <!-- no translation found for settings_usb_passthrough_summary (3658930111969784943) -->
-    <skip />
+    <string name="settings_usb_passthrough_title" msgid="3778378889708049467">"ການທະລຸຜ່ານສັນຍານ USB (ເວີຊັນທົດລອງ)"</string>
+    <string name="settings_usb_passthrough_summary" msgid="3658930111969784943">"ອະນຸຍາດໃຫ້ VM ເຂົ້າເຖິງອຸປະກອນ USB ທີ່ເຊື່ອມຕໍ່ຢູ່ໄດ້ໂດຍກົງ."</string>
     <string name="settings_security_title" msgid="4756388412274546313">"ຄວາມປອດໄພ"</string>
     <string name="settings_permissions_title" msgid="7056803023417378165">"ການອະນຸຍາດ"</string>
     <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"ຈັດການການອະນຸຍາດ"</string>
@@ -268,24 +266,16 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"ຄຳເຕືອນ"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"ສຳເນົາຄຳສັ່ງ"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"ການດຳເນີນການນີ້ຈະກະຕຸ້ນການຕິດຕັ້ງຮູບພາບເທີມິນອນນຳ."</string>
-    <!-- no translation found for security_warning_option_background (4037611472652370984) -->
-    <skip />
-    <!-- no translation found for security_warning_file_to_copy_header (5186717456939828725) -->
-    <skip />
-    <!-- no translation found for security_warning_source_label (4910778361523392805) -->
-    <skip />
-    <!-- no translation found for security_warning_destination_label (3447262809241332885) -->
-    <skip />
-    <!-- no translation found for copy_and_run_failed (4171021362999890214) -->
-    <skip />
+    <string name="security_warning_option_background" msgid="4037611472652370984">"ເອີ້ນໃຊ້ໃນພື້ນຫຼັງເມື່ອເປີດໃຊ້"</string>
+    <string name="security_warning_file_to_copy_header" msgid="5186717456939828725">"ໄຟລ໌ທີ່ຈະສຳເນົາ:"</string>
+    <string name="security_warning_source_label" msgid="4910778361523392805">"ແຫຼ່ງຂໍ້ມູນ: <xliff:g id="URI">%1$s</xliff:g>"</string>
+    <string name="security_warning_destination_label" msgid="3447262809241332885">"ປາຍທາງ: <xliff:g id="PATH">%1$s</xliff:g>"</string>
+    <string name="copy_and_run_failed" msgid="4171021362999890214">"ສຳເນົາໄຟລ໌ໃສ່ເຄື່ອງສະເໝືອນບໍ່ສຳເລັດ"</string>
     <string name="security_blocked_title" msgid="440894692816242342">"ຄຳສັ່ງຖືກບລັອກ"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"ລະບົບບລັອກບໍ່ໃຫ້ເປີດໃຊ້ຄຳສັ່ງ <xliff:g id="COMMAND">%1$s</xliff:g> ໃນເຄື່ອງຜູ້ໃຊ້ປາຍທາງ, ເນື່ອງຈາກບໍ່ສາມາດລະບຸການດຳເນີນການທີ່ປອດໄພໄດ້"</string>
-    <!-- no translation found for security_blocked_file_title (1656264987493020613) -->
-    <skip />
-    <!-- no translation found for security_blocked_source_uri_message (8036885676861613426) -->
-    <skip />
-    <!-- no translation found for security_blocked_dest_path_message (960810449180846171) -->
-    <skip />
+    <string name="security_blocked_file_title" msgid="1656264987493020613">"ການໂອນໄຟລ໌ຖືກບລັອກ"</string>
+    <string name="security_blocked_source_uri_message" msgid="8036885676861613426">"ບໍ່ສາມາດເຂົ້າເຖິງໄຟລ໌ທີ່ຮ້ອງຂໍ (<xliff:g id="URI">%1$s</xliff:g>) ຫຼື ບໍ່ມີສິດແບ່ງປັນກັບແອັບ Terminal."</string>
+    <string name="security_blocked_dest_path_message" msgid="960810449180846171">"ເສັ້ນທາງປາຍທາງ (<xliff:g id="PATH">%1$s</xliff:g>) ບໍ່ຖືກຕ້ອງ ຫຼື ແກ້ໄຂນອກແຟ້ມໜ້າຫຼັກຂອງ Terminal ທີ່ອະນຸຍາດ."</string>
     <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"ຮ້ອງຂໍໃຫ້ແບ່ງປັນໂຟນເດີ"</string>
     <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"ແອັບພລິເຄຊັນທາງລຸ່ມກຳລັງຮ້ອງຂໍໃຫ້ແບ່ງປັນໂຟນເດີກັບ Terminal Linux VM. ໄຟລ໌ໃນໂຟນເດີນີ້ຈະສາມາດເຂົ້າເຖິງໄດ້ພາຍໃນ /mnt/shared ຢູ່ໃນ VM."</string>
     <string name="share_folder_intent_path_header" msgid="8017634885309651051">"ເສັ້ນທາງໂຟນເດີ"</string>

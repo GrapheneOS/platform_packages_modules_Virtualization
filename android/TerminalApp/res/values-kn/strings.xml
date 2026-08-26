@@ -117,10 +117,8 @@
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"ಪ್ರಾಯೋಗಿಕ: ಬಹು-ವಿಂಡೋದಲ್ಲಿ Wayland GUI ಆ್ಯಪ್‌ಗಳು"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"ಜಾರಿಗೆ ಬರಲು ಮರುಪ್ರಾರಂಭಿಸಬೇಕಿದೆ."</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"ಸಾಫ್ಟ್‌ವೇರ್ ರೆಂಡರರ್ ಅನ್ನು ಆಯ್ಕೆಮಾಡಿದಾಗ ಲಭ್ಯವಿರುವುದಿಲ್ಲ."</string>
-    <!-- no translation found for settings_usb_passthrough_title (3778378889708049467) -->
-    <skip />
-    <!-- no translation found for settings_usb_passthrough_summary (3658930111969784943) -->
-    <skip />
+    <string name="settings_usb_passthrough_title" msgid="3778378889708049467">"USB ಪಾಸ್‌ತ್ರೂ (ಪ್ರಾಯೋಗಿಕ)"</string>
+    <string name="settings_usb_passthrough_summary" msgid="3658930111969784943">"ಕನೆಕ್ಟ್ ಮಾಡಲಾದ USB ಸಾಧನಗಳನ್ನು ನೇರವಾಗಿ VM ಮೂಲಕ ಆ್ಯಕ್ಸೆಸ್ ಮಾಡಲು ಅನುಮತಿಸಿ."</string>
     <string name="settings_security_title" msgid="4756388412274546313">"ಭದ್ರತೆ"</string>
     <string name="settings_permissions_title" msgid="7056803023417378165">"ಅನುಮತಿಗಳು"</string>
     <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"ಅನುಮತಿಗಳನ್ನು ನಿರ್ವಹಿಸಿ"</string>
@@ -268,24 +266,16 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"ಎಚ್ಚರಿಕೆ"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"ಕಮಾಂಡ್ ಅನ್ನು ಕಾಪಿ ಮಾಡಿ"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"ಇದು ಟರ್ಮಿನಲ್ ಚಿತ್ರದ ಇನ್‌ಸ್ಟಾಲೇಶನ್ ಅನ್ನು ಸಹ ಟ್ರಿಗರ್ ಮಾಡುತ್ತದೆ."</string>
-    <!-- no translation found for security_warning_option_background (4037611472652370984) -->
-    <skip />
-    <!-- no translation found for security_warning_file_to_copy_header (5186717456939828725) -->
-    <skip />
-    <!-- no translation found for security_warning_source_label (4910778361523392805) -->
-    <skip />
-    <!-- no translation found for security_warning_destination_label (3447262809241332885) -->
-    <skip />
-    <!-- no translation found for copy_and_run_failed (4171021362999890214) -->
-    <skip />
+    <string name="security_warning_option_background" msgid="4037611472652370984">"ಪ್ರಾರಂಭಿಸಿದಾಗ ಹಿನ್ನೆಲೆಯಲ್ಲಿ ರನ್ ಮಾಡಿ"</string>
+    <string name="security_warning_file_to_copy_header" msgid="5186717456939828725">"ಕಾಪಿ ಮಾಡಬೇಕಾದ ಫೈಲ್:"</string>
+    <string name="security_warning_source_label" msgid="4910778361523392805">"ಮೂಲ: <xliff:g id="URI">%1$s</xliff:g>"</string>
+    <string name="security_warning_destination_label" msgid="3447262809241332885">"ಡೆಸ್ಟಿನೇಶನ್: <xliff:g id="PATH">%1$s</xliff:g>"</string>
+    <string name="copy_and_run_failed" msgid="4171021362999890214">"ವರ್ಚುವಲ್ ಮಷಿನ್‌ಗೆ ಫೈಲ್ ಅನ್ನು ಕಾಪಿ ಮಾಡಲು ವಿಫಲವಾಗಿದೆ"</string>
     <string name="security_blocked_title" msgid="440894692816242342">"ಕಮಾಂಡ್ ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"ಟರ್ಮಿನಲ್ ಅತಿಥಿಯಲ್ಲಿ ಕಮಾಂಡ್ <xliff:g id="COMMAND">%1$s</xliff:g> ಅನ್ನು ಕಾರ್ಯಗತಗೊಳಿಸದಂತೆ ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ, ಸುರಕ್ಷಿತ ಕಾರ್ಯಗತಗೊಳಿಸುವಿಕೆಯನ್ನು ನಿರ್ಧರಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ"</string>
-    <!-- no translation found for security_blocked_file_title (1656264987493020613) -->
-    <skip />
-    <!-- no translation found for security_blocked_source_uri_message (8036885676861613426) -->
-    <skip />
-    <!-- no translation found for security_blocked_dest_path_message (960810449180846171) -->
-    <skip />
+    <string name="security_blocked_file_title" msgid="1656264987493020613">"ಫೈಲ್ ವರ್ಗಾವಣೆಯನ್ನು ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ"</string>
+    <string name="security_blocked_source_uri_message" msgid="8036885676861613426">"ವಿನಂತಿಸಲಾದ ಫೈಲ್ (<xliff:g id="URI">%1$s</xliff:g>) ಅನ್ನು ಆ್ಯಕ್ಸೆಸ್ ಮಾಡಲು ಸಾಧ್ಯವಿಲ್ಲ ಅಥವಾ ಟರ್ಮಿನಲ್ ಆ್ಯಪ್ ಜೊತೆಗೆ ಹಂಚಿಕೊಳ್ಳಲು ಅದಕ್ಕೆ ಅಧಿಕಾರವಿಲ್ಲ."</string>
+    <string name="security_blocked_dest_path_message" msgid="960810449180846171">"ಡೆಸ್ಟಿನೇಶನ್ ಪಾಥ್ (<xliff:g id="PATH">%1$s</xliff:g>) ಅಮಾನ್ಯವಾಗಿದೆ ಅಥವಾ ಅನುಮತಿಸಲಾದ ಟರ್ಮಿನಲ್ ಹೋಮ್ ಡೈರೆಕ್ಟರಿಯ ಹೊರಗೆ ಬಗೆಹರಿಸುತ್ತದೆ."</string>
     <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"ಫೋಲ್ಡರ್ ಹಂಚಿಕೊಳ್ಳುವ ವಿನಂತಿ"</string>
     <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"ಕೆಳಗಿನ ಆ್ಯಪ್ ಟರ್ಮಿನಲ್ Linux VM ಜೊತೆಗೆ ಫೋಲ್ಡರ್ ಅನ್ನು ಹಂಚಿಕೊಳ್ಳಲು ವಿನಂತಿಸುತ್ತಿದೆ. ಈ ಫೋಲ್ಡರ್‌ನಲ್ಲಿರುವ ಫೈಲ್‌ಗಳನ್ನು VM ಒಳಗಿನ /mnt/shared ನಲ್ಲಿ ಆ್ಯಕ್ಸೆಸ್ ಮಾಡಬಹುದು."</string>
     <string name="share_folder_intent_path_header" msgid="8017634885309651051">"ಫೋಲ್ಡರ್ ಪಾಥ್"</string>
