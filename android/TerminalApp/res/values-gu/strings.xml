@@ -117,10 +117,8 @@
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"પ્રાયોગિક: એકથી વધુ વિન્ડોમાં Wayland GUI ઍપ"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"ફેરફાર લાગુ કરવા માટે ફરી શરૂ કરવું જરૂરી છે."</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"જ્યારે સૉફ્ટવેર રેન્ડરર પસંદ કરવામાં આવે ત્યારે ઉપલબ્ધ નથી."</string>
-    <!-- no translation found for settings_usb_passthrough_title (3778378889708049467) -->
-    <skip />
-    <!-- no translation found for settings_usb_passthrough_summary (3658930111969784943) -->
-    <skip />
+    <string name="settings_usb_passthrough_title" msgid="3778378889708049467">"USB પાસથ્રૂ (પ્રાયોગિક)"</string>
+    <string name="settings_usb_passthrough_summary" msgid="3658930111969784943">"કનેક્ટેડ USB ડિવાઇસને VM દ્વારા સીધા ઍક્સેસ કરવાની મંજૂરી આપો."</string>
     <string name="settings_security_title" msgid="4756388412274546313">"સુરક્ષા"</string>
     <string name="settings_permissions_title" msgid="7056803023417378165">"પરવાનગીઓ"</string>
     <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"પરવાનગીઓને મેનેજ કરો"</string>
@@ -268,24 +266,16 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"ચેતવણી"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"આદેશ કૉપિ કરો"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"આ ટર્મિનલની છબીના ઇન્સ્ટૉલેશનને પણ ટ્રિગર કરશે."</string>
-    <!-- no translation found for security_warning_option_background (4037611472652370984) -->
-    <skip />
-    <!-- no translation found for security_warning_file_to_copy_header (5186717456939828725) -->
-    <skip />
-    <!-- no translation found for security_warning_source_label (4910778361523392805) -->
-    <skip />
-    <!-- no translation found for security_warning_destination_label (3447262809241332885) -->
-    <skip />
-    <!-- no translation found for copy_and_run_failed (4171021362999890214) -->
-    <skip />
+    <string name="security_warning_option_background" msgid="4037611472652370984">"લૉન્ચ કરવા પર બૅકગ્રાઉન્ડમાં ચલાવો"</string>
+    <string name="security_warning_file_to_copy_header" msgid="5186717456939828725">"કૉપિ કરવા માટેની ફાઇલ:"</string>
+    <string name="security_warning_source_label" msgid="4910778361523392805">"સૉર્સ: <xliff:g id="URI">%1$s</xliff:g>"</string>
+    <string name="security_warning_destination_label" msgid="3447262809241332885">"નિર્ધારિત સ્થાન: <xliff:g id="PATH">%1$s</xliff:g>"</string>
+    <string name="copy_and_run_failed" msgid="4171021362999890214">"ફાઇલને વર્ચ્યુઅલ મશીન પર કૉપિ કરવામાં નિષ્ફળ રહ્યાં"</string>
     <string name="security_blocked_title" msgid="440894692816242342">"આદેશ બ્લૉક કરવામાં આવ્યો"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"<xliff:g id="COMMAND">%1$s</xliff:g>આદેશને ટર્મિનલ ગેસ્ટમાં અમલ કરવાથી બ્લૉક કરવામાં આવ્યો છે, સલામત અમલ નક્કી કરી શકાયો નથી"</string>
-    <!-- no translation found for security_blocked_file_title (1656264987493020613) -->
-    <skip />
-    <!-- no translation found for security_blocked_source_uri_message (8036885676861613426) -->
-    <skip />
-    <!-- no translation found for security_blocked_dest_path_message (960810449180846171) -->
-    <skip />
+    <string name="security_blocked_file_title" msgid="1656264987493020613">"ફાઇલ ટ્રાન્સફર બ્લૉક કરવામાં આવી છે"</string>
+    <string name="security_blocked_source_uri_message" msgid="8036885676861613426">"વિનંતી કરેલી ફાઇલ (<xliff:g id="URI">%1$s</xliff:g>) ઍક્સેસ કરી શકાતી નથી અથવા ટર્મિનલ ઍપ સાથે શેર કરવા માટે અધિકૃત નથી."</string>
+    <string name="security_blocked_dest_path_message" msgid="960810449180846171">"નિર્ધારિત સ્થાનનો પાથ (<xliff:g id="PATH">%1$s</xliff:g>) અમાન્ય છે અથવા ટર્મિનલની મંજૂર કરેલી હોમ ડિરેક્ટરીની બહાર ઉકેલાય છે."</string>
     <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"ફોલ્ડર શેર કરવાની વિનંતી"</string>
     <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"નીચેની ઍપ્લિકેશન ટર્મિનલ Linux VM સાથે ફોલ્ડર શેર કરવાની વિનંતી કરી રહી છે. આ ફોલ્ડરમાંની ફાઇલો VMની અંદર /mnt/sharedમાં ઍક્સેસિબલ રહેશે."</string>
     <string name="share_folder_intent_path_header" msgid="8017634885309651051">"ફોલ્ડરનો પાથ"</string>

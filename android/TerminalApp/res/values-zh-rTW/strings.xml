@@ -117,10 +117,8 @@
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"實驗功能：多視窗 Wayland GUI 應用程式"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"必須重新啟動才能生效。"</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"選取軟體轉譯器時無法使用。"</string>
-    <!-- no translation found for settings_usb_passthrough_title (3778378889708049467) -->
-    <skip />
-    <!-- no translation found for settings_usb_passthrough_summary (3658930111969784943) -->
-    <skip />
+    <string name="settings_usb_passthrough_title" msgid="3778378889708049467">"USB 直通 (實驗功能)"</string>
+    <string name="settings_usb_passthrough_summary" msgid="3658930111969784943">"允許 VM 直接存取連接的 USB 裝置。"</string>
     <string name="settings_security_title" msgid="4756388412274546313">"安全性"</string>
     <string name="settings_permissions_title" msgid="7056803023417378165">"權限"</string>
     <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"管理權限"</string>
@@ -268,24 +266,16 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"警告"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"複製指令"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"這也會觸發終端機映像檔的安裝程序。"</string>
-    <!-- no translation found for security_warning_option_background (4037611472652370984) -->
-    <skip />
-    <!-- no translation found for security_warning_file_to_copy_header (5186717456939828725) -->
-    <skip />
-    <!-- no translation found for security_warning_source_label (4910778361523392805) -->
-    <skip />
-    <!-- no translation found for security_warning_destination_label (3447262809241332885) -->
-    <skip />
-    <!-- no translation found for copy_and_run_failed (4171021362999890214) -->
-    <skip />
+    <string name="security_warning_option_background" msgid="4037611472652370984">"啟動時在背景執行"</string>
+    <string name="security_warning_file_to_copy_header" msgid="5186717456939828725">"待複製檔案："</string>
+    <string name="security_warning_source_label" msgid="4910778361523392805">"來源：<xliff:g id="URI">%1$s</xliff:g>"</string>
+    <string name="security_warning_destination_label" msgid="3447262809241332885">"目的地：<xliff:g id="PATH">%1$s</xliff:g>"</string>
+    <string name="copy_and_run_failed" msgid="4171021362999890214">"無法將檔案複製到虛擬機器"</string>
     <string name="security_blocked_title" msgid="440894692816242342">"指令已封鎖"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"無法判斷指令「<xliff:g id="COMMAND">%1$s</xliff:g>」是否安全，因此已禁止在終端機客體機器執行"</string>
-    <!-- no translation found for security_blocked_file_title (1656264987493020613) -->
-    <skip />
-    <!-- no translation found for security_blocked_source_uri_message (8036885676861613426) -->
-    <skip />
-    <!-- no translation found for security_blocked_dest_path_message (960810449180846171) -->
-    <skip />
+    <string name="security_blocked_file_title" msgid="1656264987493020613">"檔案傳輸已封鎖"</string>
+    <string name="security_blocked_source_uri_message" msgid="8036885676861613426">"要求的檔案 (<xliff:g id="URI">%1$s</xliff:g>) 無法存取，或未授權與「終端機」應用程式共用。"</string>
+    <string name="security_blocked_dest_path_message" msgid="960810449180846171">"目的地路徑 (<xliff:g id="PATH">%1$s</xliff:g>) 無效，或其解析位置不在允許的終端機主目錄中。"</string>
     <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"共用資料夾要求"</string>
     <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"下方應用程式要求與終端機 Linux VM 共用資料夾，VM 內的 /mnt/shared 將可存取這個資料夾中的檔案。"</string>
     <string name="share_folder_intent_path_header" msgid="8017634885309651051">"資料夾路徑"</string>

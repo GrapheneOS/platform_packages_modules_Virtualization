@@ -117,10 +117,8 @@
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"Esperimentala: Wayland-en erabiltzaile-interfaze grafiko (GUI) bidezko aplikazioak leiho bat baino gehiagoko moduan"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"Aldaketak aplikatzeko, gailua berrabiarazi behar da."</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"Ez dago erabilgarri software-errendatzailea hautatuta dagoenean."</string>
-    <!-- no translation found for settings_usb_passthrough_title (3778378889708049467) -->
-    <skip />
-    <!-- no translation found for settings_usb_passthrough_summary (3658930111969784943) -->
-    <skip />
+    <string name="settings_usb_passthrough_title" msgid="3778378889708049467">"USB bidezko zuzeneko sarbidea (esperimentala)"</string>
+    <string name="settings_usb_passthrough_summary" msgid="3658930111969784943">"Eman USB bidezko gailuak zuzenean makina birtualetik atzitzeko baimena."</string>
     <string name="settings_security_title" msgid="4756388412274546313">"Segurtasuna"</string>
     <string name="settings_permissions_title" msgid="7056803023417378165">"Baimenak"</string>
     <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"Kudeatu baimenak"</string>
@@ -268,24 +266,16 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"Abisua"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"Kopiatu agindua"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Terminalaren irudiaren instalazioa ere abiaraziko da."</string>
-    <!-- no translation found for security_warning_option_background (4037611472652370984) -->
-    <skip />
-    <!-- no translation found for security_warning_file_to_copy_header (5186717456939828725) -->
-    <skip />
-    <!-- no translation found for security_warning_source_label (4910778361523392805) -->
-    <skip />
-    <!-- no translation found for security_warning_destination_label (3447262809241332885) -->
-    <skip />
-    <!-- no translation found for copy_and_run_failed (4171021362999890214) -->
-    <skip />
+    <string name="security_warning_option_background" msgid="4037611472652370984">"Exekutatu atzeko planoan abiaraztean"</string>
+    <string name="security_warning_file_to_copy_header" msgid="5186717456939828725">"Kopiatu beharreko fitxategia:"</string>
+    <string name="security_warning_source_label" msgid="4910778361523392805">"Iturburua: <xliff:g id="URI">%1$s</xliff:g>"</string>
+    <string name="security_warning_destination_label" msgid="3447262809241332885">"Helmuga: <xliff:g id="PATH">%1$s</xliff:g>"</string>
+    <string name="copy_and_run_failed" msgid="4171021362999890214">"Ezin izan da kopiatu fitxategia makina birtualean"</string>
     <string name="security_blocked_title" msgid="440894692816242342">"Blokeatu egin da agindua"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"<xliff:g id="COMMAND">%1$s</xliff:g> aginduaren exekuzioa blokeatu egin da terminaleko gonbidatu-ingurunean, ezin izan baita zehaztu modu seguruan exekutatu ahal den"</string>
-    <!-- no translation found for security_blocked_file_title (1656264987493020613) -->
-    <skip />
-    <!-- no translation found for security_blocked_source_uri_message (8036885676861613426) -->
-    <skip />
-    <!-- no translation found for security_blocked_dest_path_message (960810449180846171) -->
-    <skip />
+    <string name="security_blocked_file_title" msgid="1656264987493020613">"Fitxategi-transferentzia blokeatu da"</string>
+    <string name="security_blocked_source_uri_message" msgid="8036885676861613426">"Ezin da atzitu eskatutako fitxategia (<xliff:g id="URI">%1$s</xliff:g>), edo ez duzu hura Terminal aplikazioarekin partekatzeko baimenik."</string>
+    <string name="security_blocked_dest_path_message" msgid="960810449180846171">"Helmugako bide-izenak (<xliff:g id="PATH">%1$s</xliff:g>) ez du balio edo Terminal-en onartutako hasierako direktoriotik kanpo dago."</string>
     <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"Karpeta partekatzeko eskaera"</string>
     <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"Beheko aplikazioak Terminal-en Linux-eko makina birtualarekin karpeta bat partekatzeko baimena eskatu du. Karpeta horretako fitxategiak makina birtualeko /mnt/shared karpetan atzitu ahalko dira."</string>
     <string name="share_folder_intent_path_header" msgid="8017634885309651051">"Karpetaren bide-izena"</string>

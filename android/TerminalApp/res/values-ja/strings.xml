@@ -123,10 +123,8 @@
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"試験運用版: マルチウィンドウの Wayland GUI アプリ"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"有効にするには再起動が必要です。"</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"ソフトウェア レンダラが選択されている場合は使用できません。"</string>
-    <!-- no translation found for settings_usb_passthrough_title (3778378889708049467) -->
-    <skip />
-    <!-- no translation found for settings_usb_passthrough_summary (3658930111969784943) -->
-    <skip />
+    <string name="settings_usb_passthrough_title" msgid="3778378889708049467">"USB パススルー（試験運用版）"</string>
+    <string name="settings_usb_passthrough_summary" msgid="3658930111969784943">"接続されている USB デバイスに VM から直接アクセスできるようにします。"</string>
     <string name="settings_security_title" msgid="4756388412274546313">"セキュリティ"</string>
     <string name="settings_permissions_title" msgid="7056803023417378165">"権限"</string>
     <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"権限の管理"</string>
@@ -274,24 +272,16 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"警告"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"コマンドをコピー"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"この操作により、ターミナル イメージのインストールも開始されます。"</string>
-    <!-- no translation found for security_warning_option_background (4037611472652370984) -->
-    <skip />
-    <!-- no translation found for security_warning_file_to_copy_header (5186717456939828725) -->
-    <skip />
-    <!-- no translation found for security_warning_source_label (4910778361523392805) -->
-    <skip />
-    <!-- no translation found for security_warning_destination_label (3447262809241332885) -->
-    <skip />
-    <!-- no translation found for copy_and_run_failed (4171021362999890214) -->
-    <skip />
+    <string name="security_warning_option_background" msgid="4037611472652370984">"起動時にバックグラウンドで実行する"</string>
+    <string name="security_warning_file_to_copy_header" msgid="5186717456939828725">"コピーするファイル:"</string>
+    <string name="security_warning_source_label" msgid="4910778361523392805">"ソース: <xliff:g id="URI">%1$s</xliff:g>"</string>
+    <string name="security_warning_destination_label" msgid="3447262809241332885">"リンク先: <xliff:g id="PATH">%1$s</xliff:g>"</string>
+    <string name="copy_and_run_failed" msgid="4171021362999890214">"仮想マシンにファイルをコピーできませんでした"</string>
     <string name="security_blocked_title" msgid="440894692816242342">"コマンドがブロックされました"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"コマンド <xliff:g id="COMMAND">%1$s</xliff:g> は、安全性を確認できないためターミナル ゲストでの実行がブロックされました。"</string>
-    <!-- no translation found for security_blocked_file_title (1656264987493020613) -->
-    <skip />
-    <!-- no translation found for security_blocked_source_uri_message (8036885676861613426) -->
-    <skip />
-    <!-- no translation found for security_blocked_dest_path_message (960810449180846171) -->
-    <skip />
+    <string name="security_blocked_file_title" msgid="1656264987493020613">"ファイル転送がブロックされました"</string>
+    <string name="security_blocked_source_uri_message" msgid="8036885676861613426">"リクエストされたファイル（<xliff:g id="URI">%1$s</xliff:g>）にアクセスできないか、ターミナル アプリとの共有が許可されていません。"</string>
+    <string name="security_blocked_dest_path_message" msgid="960810449180846171">"リンク先のパス（<xliff:g id="PATH">%1$s</xliff:g>）が無効であるか、許可されているターミナルのホーム ディレクトリ外に解決されています。"</string>
     <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"フォルダの共有リクエスト"</string>
     <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"以下のアプリが、ターミナル Linux VM とのフォルダの共有をリクエストしています。このフォルダ内のファイルは、VM 内の /mnt/shared からアクセスできます。"</string>
     <string name="share_folder_intent_path_header" msgid="8017634885309651051">"フォルダパス"</string>

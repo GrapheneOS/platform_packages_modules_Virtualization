@@ -117,10 +117,8 @@
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"পৰীক্ষামূলক: মাল্টি-ৱিণ্ড’ত Wayland GUI এপ্‌"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"কাৰ্যকৰী হ’বলৈ ৰিষ্টাৰ্ট কৰাৰ প্ৰয়োজন।"</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"ছফ্টৱেৰ ৰেণ্ডাৰাৰ বাছনি কৰিলে উপলব্ধ নহয়।"</string>
-    <!-- no translation found for settings_usb_passthrough_title (3778378889708049467) -->
-    <skip />
-    <!-- no translation found for settings_usb_passthrough_summary (3658930111969784943) -->
-    <skip />
+    <string name="settings_usb_passthrough_title" msgid="3778378889708049467">"USB পাছথ্ৰু (পৰীক্ষামূলক)"</string>
+    <string name="settings_usb_passthrough_summary" msgid="3658930111969784943">"সংযুক্ত USB ডিভাইচসমূহক VMৰ দ্বাৰা পোনপটীয়াকৈ এক্সেছ কৰিবলৈ অনুমতি দিয়ক।"</string>
     <string name="settings_security_title" msgid="4756388412274546313">"সুৰক্ষা"</string>
     <string name="settings_permissions_title" msgid="7056803023417378165">"অনুমতি"</string>
     <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"অনুমতি পৰিচালনা কৰক"</string>
@@ -268,24 +266,16 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"সকীয়নি"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"প্ৰতিলিপি কৰাৰ কামাণ্ড"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"টাৰ্মিনেলৰ প্ৰতিচ্ছবি ইনষ্টল কৰাটোও এইটোৱে ট্ৰিগাৰ কৰিব।"</string>
-    <!-- no translation found for security_warning_option_background (4037611472652370984) -->
-    <skip />
-    <!-- no translation found for security_warning_file_to_copy_header (5186717456939828725) -->
-    <skip />
-    <!-- no translation found for security_warning_source_label (4910778361523392805) -->
-    <skip />
-    <!-- no translation found for security_warning_destination_label (3447262809241332885) -->
-    <skip />
-    <!-- no translation found for copy_and_run_failed (4171021362999890214) -->
-    <skip />
+    <string name="security_warning_option_background" msgid="4037611472652370984">"লঞ্চ কৰাৰ সময়ত নেপথ্যত চলাওক"</string>
+    <string name="security_warning_file_to_copy_header" msgid="5186717456939828725">"প্ৰতিলিপি কৰিবলগীয়া ফাইল:"</string>
+    <string name="security_warning_source_label" msgid="4910778361523392805">"উৎস: <xliff:g id="URI">%1$s</xliff:g>"</string>
+    <string name="security_warning_destination_label" msgid="3447262809241332885">"গন্তব্যস্থান: <xliff:g id="PATH">%1$s</xliff:g>"</string>
+    <string name="copy_and_run_failed" msgid="4171021362999890214">"ভাৰ্চুৱেল মেচিনলৈ ফাইল প্ৰতিলিপি কৰিব পৰা নগ’ল"</string>
     <string name="security_blocked_title" msgid="440894692816242342">"কামাণ্ড অৱৰোধ কৰা হৈছে"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"টাৰ্মিনেল অতিথিৰ পৰা কামাণ্ড <xliff:g id="COMMAND">%1$s</xliff:g> কাৰ্যকৰী কৰাটো অৱৰোধ কৰা হৈছে, সুৰক্ষিত কাৰ্যকৰীকৰণ নিৰ্ধাৰণ কৰিব পৰা নগ’ল"</string>
-    <!-- no translation found for security_blocked_file_title (1656264987493020613) -->
-    <skip />
-    <!-- no translation found for security_blocked_source_uri_message (8036885676861613426) -->
-    <skip />
-    <!-- no translation found for security_blocked_dest_path_message (960810449180846171) -->
-    <skip />
+    <string name="security_blocked_file_title" msgid="1656264987493020613">"ফাইল স্থানান্তৰণ অৱৰোধ কৰা হৈছে"</string>
+    <string name="security_blocked_source_uri_message" msgid="8036885676861613426">"অনুৰোধ কৰা ফাইল (<xliff:g id="URI">%1$s</xliff:g>) এক্সেছ কৰিব নোৱাৰি বা সেইটো টাৰ্মিনেল এপ্‌টোৰ সৈতে শ্বেয়াৰ কৰিবৰ বাবে কৰ্তৃত্ব নাই।"</string>
+    <string name="security_blocked_dest_path_message" msgid="960810449180846171">"গন্তব্য পথটো (<xliff:g id="PATH">%1$s</xliff:g>) অমান্য বা অনুমোদিত টাৰ্মিনেলৰ গৃহ ডাইৰেক্টৰীৰ বাহিৰত সমাধান কৰে।"</string>
     <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"ফ’ল্ডাৰ শ্বেয়াৰ কৰাৰ অনুৰোধ"</string>
     <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"তলত উল্লেখিত এপ্লিকেশ্বনটোৱে টাৰ্মিনেল Linux VMৰ সৈতে এটা ফ’ল্ডাৰ শ্বেয়াৰ কৰিবলৈ অনুৰোধ কৰিছে। এই ফ’ল্ডাৰটোত থকা ফাইলসমূহ VMৰ ভিতৰত /mnt/sharedত এক্সেছ কৰিব পৰা যাব।"</string>
     <string name="share_folder_intent_path_header" msgid="8017634885309651051">"ফ’ল্ডাৰৰ পাথ"</string>

@@ -117,10 +117,8 @@
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"ทดลอง: แอป GUI ของ Wayland ในโหมดหลายหน้าต่าง"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"ต้องรีสตาร์ทเพื่อให้มีผล"</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"ไม่พร้อมใช้งานเมื่อเลือกโปรแกรมแสดงผลซอฟต์แวร์"</string>
-    <!-- no translation found for settings_usb_passthrough_title (3778378889708049467) -->
-    <skip />
-    <!-- no translation found for settings_usb_passthrough_summary (3658930111969784943) -->
-    <skip />
+    <string name="settings_usb_passthrough_title" msgid="3778378889708049467">"การปล่อยผ่านสัญญาณ USB (ทดลอง)"</string>
+    <string name="settings_usb_passthrough_summary" msgid="3658930111969784943">"อนุญาตให้ VM เข้าถึงอุปกรณ์ USB ที่เชื่อมต่ออยู่ได้โดยตรง"</string>
     <string name="settings_security_title" msgid="4756388412274546313">"ความปลอดภัย"</string>
     <string name="settings_permissions_title" msgid="7056803023417378165">"สิทธิ์"</string>
     <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"จัดการสิทธิ์"</string>
@@ -268,24 +266,16 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"คำเตือน"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"คัดลอกคำสั่ง"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"การดำเนินการนี้จะทริกเกอร์การติดตั้งรูปภาพเทอร์มินัลด้วย"</string>
-    <!-- no translation found for security_warning_option_background (4037611472652370984) -->
-    <skip />
-    <!-- no translation found for security_warning_file_to_copy_header (5186717456939828725) -->
-    <skip />
-    <!-- no translation found for security_warning_source_label (4910778361523392805) -->
-    <skip />
-    <!-- no translation found for security_warning_destination_label (3447262809241332885) -->
-    <skip />
-    <!-- no translation found for copy_and_run_failed (4171021362999890214) -->
-    <skip />
+    <string name="security_warning_option_background" msgid="4037611472652370984">"ทำงานในเบื้องหลังเมื่อเปิดใช้งาน"</string>
+    <string name="security_warning_file_to_copy_header" msgid="5186717456939828725">"ไฟล์ที่จะคัดลอก:"</string>
+    <string name="security_warning_source_label" msgid="4910778361523392805">"แหล่งที่มา: <xliff:g id="URI">%1$s</xliff:g>"</string>
+    <string name="security_warning_destination_label" msgid="3447262809241332885">"ปลายทาง: <xliff:g id="PATH">%1$s</xliff:g>"</string>
+    <string name="copy_and_run_failed" msgid="4171021362999890214">"คัดลอกไฟล์ไปยังเครื่องเสมือนไม่สำเร็จ"</string>
     <string name="security_blocked_title" msgid="440894692816242342">"คำสั่งถูกบล็อก"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"ระบบบล็อกไม่ให้เรียกใช้คำสั่ง <xliff:g id="COMMAND">%1$s</xliff:g> ในเครื่องเกสต์เนื่องจากไม่สามารถระบุการดำเนินการที่ปลอดภัยได้"</string>
-    <!-- no translation found for security_blocked_file_title (1656264987493020613) -->
-    <skip />
-    <!-- no translation found for security_blocked_source_uri_message (8036885676861613426) -->
-    <skip />
-    <!-- no translation found for security_blocked_dest_path_message (960810449180846171) -->
-    <skip />
+    <string name="security_blocked_file_title" msgid="1656264987493020613">"การโอนไฟล์ถูกบล็อก"</string>
+    <string name="security_blocked_source_uri_message" msgid="8036885676861613426">"เข้าถึงไฟล์ที่ขอ (<xliff:g id="URI">%1$s</xliff:g>) ไม่ได้หรือไม่มีสิทธิ์แชร์กับแอป Terminal"</string>
+    <string name="security_blocked_dest_path_message" msgid="960810449180846171">"เส้นทางปลายทาง (<xliff:g id="PATH">%1$s</xliff:g>) ไม่ถูกต้องหรือแก้ไขนอกไดเรกทอรีหน้าแรกของเทอร์มินัลที่อนุญาต"</string>
     <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"คำขอแชร์โฟลเดอร์"</string>
     <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"แอปพลิเคชันด้านล่างกำลังขอแชร์โฟลเดอร์กับเทอร์มินัล Linux VM ไฟล์ในโฟลเดอร์นี้จะเข้าถึงได้ภายใน /mnt/shared ใน VM"</string>
     <string name="share_folder_intent_path_header" msgid="8017634885309651051">"เส้นทางโฟลเดอร์"</string>
