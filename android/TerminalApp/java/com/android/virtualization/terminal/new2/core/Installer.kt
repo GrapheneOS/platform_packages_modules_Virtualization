@@ -17,6 +17,7 @@ package com.android.virtualization.terminal.new2.core
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -104,6 +105,9 @@ object Installer {
     private val _totalImageSizeBytes = MutableStateFlow(ESTIMATED_DOWNLOAD_SIZE)
     val totalImageSizeBytes = _totalImageSizeBytes.asStateFlow()
 
+    var isMobileNetworkSupported: Boolean = false
+        private set
+
     private var installJob: Job? = null
 
     /** Whether an installation or upgrade process is currently active. */
@@ -113,10 +117,17 @@ object Installer {
     fun initialize(context: Context) {
         this.context = context.applicationContext
         this.installedImage = InstalledImage.getDefault(this.context)
+        this.isMobileNetworkSupported = checkMobileNetworkSupported(this.context)
 
         _installState.value = InstallState.Checking
         repositoryScope.launch { checkInstallStatus() }
         repositoryScope.launch { checkInstallSize() }
+    }
+
+    private fun checkMobileNetworkSupported(context: Context): Boolean {
+        val pm = context.packageManager
+        return pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY) ||
+            pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_DATA)
     }
 
     fun install() {
@@ -310,7 +321,7 @@ object Installer {
             Log.d("Installer", "cannot install because network disconnected")
             return false
         }
-        if (wifiOnly.value && monitor.isNetworkMetered.value) {
+        if (isMobileNetworkSupported && wifiOnly.value && monitor.isNetworkMetered.value) {
             Log.d("Installer", "cannot install because wifi not available")
             return false
         }

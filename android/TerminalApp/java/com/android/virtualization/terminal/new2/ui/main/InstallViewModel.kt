@@ -54,6 +54,9 @@ class InstallViewModel : ViewModel() {
     /** Whether to only download/install when connected to Wi-Fi. */
     val wifiOnly: StateFlow<Boolean> = Installer.wifiOnly
 
+    /** Whether the device supports mobile network. */
+    val isMobileNetworkSupported: Boolean = Installer.isMobileNetworkSupported
+
     /** Total image size to be installed */
     val totalImageSizeBytes: StateFlow<Long> = Installer.totalImageSizeBytes
 
