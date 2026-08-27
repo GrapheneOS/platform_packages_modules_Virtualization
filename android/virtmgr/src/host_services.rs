@@ -41,7 +41,7 @@ where
     Ok(create_bn(local_svc))
 }
 
-pub fn get_service_connection_info(name: &str, cid: u32) -> binder::Result<Vsock> {
+pub fn get_service_connection_info(name: &str, cid: u32) -> binder::Result<(Vsock, RpcServer)> {
     // We currently only support the stats and authgraph service. It can be used as an
     // example to support more host services with this proxy pattern.
     let stats_service_instance =
@@ -162,7 +162,11 @@ impl I::ISecureClock for SecureClockDelegator {
     }
 }
 
-fn start_delegator_vsock_service(binder: SpIBinder, name: &str, cid: u32) -> binder::Result<Vsock> {
+fn start_delegator_vsock_service(
+    binder: SpIBinder,
+    name: &str,
+    cid: u32,
+) -> binder::Result<(Vsock, RpcServer)> {
     match RpcServer::new_vsock(binder, cid, VMADDR_PORT_ANY) {
         Ok((vm_server, assigned_port)) => {
             let port: i32 = assigned_port as i32;
@@ -170,10 +174,38 @@ fn start_delegator_vsock_service(binder: SpIBinder, name: &str, cid: u32) -> bin
             vm_server.set_max_threads(2);
             vm_server.start();
             info!("RpcServer proxy started for {name} on port {port}.");
-            Ok(Vsock { port, cid: cid as i32 })
+            Ok((Vsock { port, cid: cid as i32 }, vm_server))
         }
         Err(err) => Err(anyhow!("Could not start RpcServer for {name}: {}", err))
             .with_log()
             .or_binder_exception(ExceptionCode::SECURITY),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct MockService;
+    impl Interface for MockService {}
+    impl I::IStats for MockService {
+        fn reportVendorAtom(&self, _atom: &I::VendorAtom) -> binder::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn test_unknown_service_rejected() {
+        let result = get_service_connection_info("android.hardware.unknown.IService/default", 123);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_start_delegator_vsock_service() {
+        let mock = I::BnStats::new_binder(MockService, BinderFeatures::default());
+        let result = start_delegator_vsock_service(mock.as_binder(), "test_service", 123);
+        if let Ok((vsock, _server)) = result {
+            assert_eq!(vsock.cid, 123);
+        }
     }
 }

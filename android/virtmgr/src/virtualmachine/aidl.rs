@@ -532,7 +532,7 @@ fn vsock_stream_to_pfd(stream: VsockStream) -> ParcelFileDescriptor {
 
 struct HostRpcProvider {
     vm_instance: Arc<VmInstance>,
-    proxied_services: Mutex<HashMap<String, Vsock>>,
+    proxied_services: Mutex<HashMap<String, (Vsock, RpcServer)>>,
 }
 
 impl Interface for HostRpcProvider {}
@@ -558,13 +558,13 @@ impl IRpcProvider for HostRpcProvider {
         .with_log()
         .or_binder_exception(ExceptionCode::SECURITY)?;
 
-        if let Some(p) = self.proxied_services.lock().unwrap().get(name) {
+        if let Some((p, _)) = self.proxied_services.lock().unwrap().get(name) {
             return Ok(ServiceConnectionInfo::Vsock(p.clone()));
         }
 
-        let info = crate::host_services::get_service_connection_info(name, cid)?;
-        self.proxied_services.lock().unwrap().insert(name.to_string(), info.clone());
-        Ok(ServiceConnectionInfo::Vsock(info.clone()))
+        let (info, server) = crate::host_services::get_service_connection_info(name, cid)?;
+        self.proxied_services.lock().unwrap().insert(name.to_string(), (info.clone(), server));
+        Ok(ServiceConnectionInfo::Vsock(info))
     }
 }
 
