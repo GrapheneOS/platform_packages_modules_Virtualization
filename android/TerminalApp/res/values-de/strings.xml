@@ -117,10 +117,8 @@
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"Experimentell: Wayland-GUI-Apps im Mehrfenstermodus"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"Damit die Änderungen wirksam werden, ist ein Neustart erforderlich."</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"Nicht verfügbar, wenn Software-Renderer ausgewählt ist."</string>
-    <!-- no translation found for settings_usb_passthrough_title (3778378889708049467) -->
-    <skip />
-    <!-- no translation found for settings_usb_passthrough_summary (3658930111969784943) -->
-    <skip />
+    <string name="settings_usb_passthrough_title" msgid="3778378889708049467">"USB-Passthrough (experimentell)"</string>
+    <string name="settings_usb_passthrough_summary" msgid="3658930111969784943">"Zulassen, dass die VM direkt auf verbundene USB-Geräte zugreift."</string>
     <string name="settings_security_title" msgid="4756388412274546313">"Sicherheit"</string>
     <string name="settings_permissions_title" msgid="7056803023417378165">"Berechtigungen"</string>
     <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"Berechtigungen verwalten"</string>
@@ -268,24 +266,16 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"Warnung"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"Befehl kopieren"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"Dadurch wird auch die Installation des Terminal-Images ausgelöst."</string>
-    <!-- no translation found for security_warning_option_background (4037611472652370984) -->
-    <skip />
-    <!-- no translation found for security_warning_file_to_copy_header (5186717456939828725) -->
-    <skip />
-    <!-- no translation found for security_warning_source_label (4910778361523392805) -->
-    <skip />
-    <!-- no translation found for security_warning_destination_label (3447262809241332885) -->
-    <skip />
-    <!-- no translation found for copy_and_run_failed (4171021362999890214) -->
-    <skip />
+    <string name="security_warning_option_background" msgid="4037611472652370984">"Beim Start im Hintergrund ausführen"</string>
+    <string name="security_warning_file_to_copy_header" msgid="5186717456939828725">"Zu kopierende Datei:"</string>
+    <string name="security_warning_source_label" msgid="4910778361523392805">"Quelle: <xliff:g id="URI">%1$s</xliff:g>"</string>
+    <string name="security_warning_destination_label" msgid="3447262809241332885">"Ziel: <xliff:g id="PATH">%1$s</xliff:g>"</string>
+    <string name="copy_and_run_failed" msgid="4171021362999890214">"Datei konnte nicht auf die virtuelle Maschine kopiert werden"</string>
     <string name="security_blocked_title" msgid="440894692816242342">"Befehl blockiert"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"Die Ausführung des Befehls „<xliff:g id="COMMAND">%1$s</xliff:g>“ wurde im Gastsystem blockiert. Eine sichere Ausführung konnte nicht ermittelt werden."</string>
-    <!-- no translation found for security_blocked_file_title (1656264987493020613) -->
-    <skip />
-    <!-- no translation found for security_blocked_source_uri_message (8036885676861613426) -->
-    <skip />
-    <!-- no translation found for security_blocked_dest_path_message (960810449180846171) -->
-    <skip />
+    <string name="security_blocked_file_title" msgid="1656264987493020613">"Dateiübertragung blockiert"</string>
+    <string name="security_blocked_source_uri_message" msgid="8036885676861613426">"Auf die angeforderte Datei (<xliff:g id="URI">%1$s</xliff:g>) kann nicht zugegriffen werden oder sie ist nicht für die Freigabe mit der Terminal App autorisiert."</string>
+    <string name="security_blocked_dest_path_message" msgid="960810449180846171">"Der Zielpfad (<xliff:g id="PATH">%1$s</xliff:g>) ist ungültig oder wird außerhalb des zulässigen Terminal-Basisverzeichnisses aufgelöst."</string>
     <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"Anfrage zur Ordnerfreigabe"</string>
     <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"Die folgende Anwendung fordert an, einen Ordner für die Terminal-Linux-VM freizugeben. Dateien in diesem Ordner sind in der VM unter „/mnt/shared“ zugänglich."</string>
     <string name="share_folder_intent_path_header" msgid="8017634885309651051">"Ordnerpfad"</string>

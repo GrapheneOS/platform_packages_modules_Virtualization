@@ -117,10 +117,8 @@
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"آزمایشی: برنامه‌های دارای میانای کاربر گرافیکی Wayland در حالت چندپنجره‌ای"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"برای اعمال تغییرات، بازراه‌اندازی لازم است."</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"در حالت انتخاب پردازش‌کننده نرم‌افزار، این گزینه دردسترس نیست."</string>
-    <!-- no translation found for settings_usb_passthrough_title (3778378889708049467) -->
-    <skip />
-    <!-- no translation found for settings_usb_passthrough_summary (3658930111969784943) -->
-    <skip />
+    <string name="settings_usb_passthrough_title" msgid="3778378889708049467">"گذرگاه USB (آزمایشی)"</string>
+    <string name="settings_usb_passthrough_summary" msgid="3658930111969784943">"به ماشین مجازی اجازه داده می‌شود مستقیماً به دستگاه‌های USB متصل‌شده دسترسی داشته باشد."</string>
     <string name="settings_security_title" msgid="4756388412274546313">"امنیت"</string>
     <string name="settings_permissions_title" msgid="7056803023417378165">"اجازه‌ها"</string>
     <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"مدیریت کردن اجازه‌ها"</string>
@@ -268,24 +266,16 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"هشدار"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"کپی کردن فرمان"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"این کار همچنین باعث نصب تصویر پایانه می‌شود."</string>
-    <!-- no translation found for security_warning_option_background (4037611472652370984) -->
-    <skip />
-    <!-- no translation found for security_warning_file_to_copy_header (5186717456939828725) -->
-    <skip />
-    <!-- no translation found for security_warning_source_label (4910778361523392805) -->
-    <skip />
-    <!-- no translation found for security_warning_destination_label (3447262809241332885) -->
-    <skip />
-    <!-- no translation found for copy_and_run_failed (4171021362999890214) -->
-    <skip />
+    <string name="security_warning_option_background" msgid="4037611472652370984">"اجرا در پس‌زمینه هنگام فعال‌سازی"</string>
+    <string name="security_warning_file_to_copy_header" msgid="5186717456939828725">"فایل جهت کپی کردن:"</string>
+    <string name="security_warning_source_label" msgid="4910778361523392805">"منبع: <xliff:g id="URI">%1$s</xliff:g>"</string>
+    <string name="security_warning_destination_label" msgid="3447262809241332885">"مقصد: <xliff:g id="PATH">%1$s</xliff:g>"</string>
+    <string name="copy_and_run_failed" msgid="4171021362999890214">"کپی فایل در دستگاه مجازی ناموفق بود"</string>
     <string name="security_blocked_title" msgid="440894692816242342">"فرمان مسدود شد"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"اجرای فرمان <xliff:g id="COMMAND">%1$s</xliff:g> در محیط مهمان پایانه مسدود شده است، امکان تشخیص ایمن بودن اجرا وجود ندارد"</string>
-    <!-- no translation found for security_blocked_file_title (1656264987493020613) -->
-    <skip />
-    <!-- no translation found for security_blocked_source_uri_message (8036885676861613426) -->
-    <skip />
-    <!-- no translation found for security_blocked_dest_path_message (960810449180846171) -->
-    <skip />
+    <string name="security_blocked_file_title" msgid="1656264987493020613">"انتقال دادن فایل مسدود شد"</string>
+    <string name="security_blocked_source_uri_message" msgid="8036885676861613426">"فایل درخواستی (<xliff:g id="URI">%1$s</xliff:g>) قابل‌دسترسی نیست یا برای هم‌رسانی با برنامه «پایانه» مجاز نیست."</string>
+    <string name="security_blocked_dest_path_message" msgid="960810449180846171">"مسیر مقصد (<xliff:g id="PATH">%1$s</xliff:g>) نامعتبر است یا خارج از فهرست راهنمای اصلی مجاز «پایانه» حل‌وفصل می‌شود."</string>
     <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"درخواست هم‌رسانی پوشه"</string>
     <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"برنامه زیر درخواست دارد پوشه‌ای را با «ماشین مجازی Linux پایانه» هم‌رسانی کند. فایل‌های این پوشه در مسیر ‎/mnt/shared در ماشین مجازی دردسترس خواهند بود."</string>
     <string name="share_folder_intent_path_header" msgid="8017634885309651051">"مسیر پوشه"</string>

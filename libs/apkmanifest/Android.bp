@@ -2,15 +2,21 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
-cc_library_shared {
+cc_library {
     name: "libapkmanifest_native",
     defaults: ["avf_build_flags_cc"],
     srcs: ["native/*.cpp"],
     shared_libs: [
-        "libandroidfw",
         "libbase",
+        "libcrypto",
         "liblog",
+        "libselinux",
         "libutils",
+    ],
+    static_libs: [
+        "libandroidfw",
+        "libcom.android.sysprop.incremental",
+        "libincfs",
     ],
 }
 
@@ -36,9 +42,20 @@ rust_defaults {
         "libanyhow",
         "libapkzip",
         "libapkmanifest_bindgen",
+        "libcxx",
         "libscopeguard",
     ],
-    shared_libs: ["libapkmanifest_native"],
+    shared_libs: [
+        "libbase",
+        "libcrypto",
+        "liblog",
+        "libselinux",
+        "libutils",
+    ],
+    static_libs: [
+        "libandroidfw",
+        "libapkmanifest_native",
+    ],
     multilib: {
         lib32: {
             enabled: false,

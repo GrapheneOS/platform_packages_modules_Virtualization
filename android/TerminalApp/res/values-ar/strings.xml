@@ -117,10 +117,8 @@
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"ميزة تجريبية: تطبيقات واجهة المستخدم التصويرية ببروتوكول Wayland في وضع النوافذ المتعددة"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"يجب إعادة التشغيل لتطبيق هذه الإعدادات."</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"غير متاح في حال تم اختيار عارض للبرامج."</string>
-    <!-- no translation found for settings_usb_passthrough_title (3778378889708049467) -->
-    <skip />
-    <!-- no translation found for settings_usb_passthrough_summary (3658930111969784943) -->
-    <skip />
+    <string name="settings_usb_passthrough_title" msgid="3778378889708049467">"تقنية مرور إشارة USB (ميزة تجريبية)"</string>
+    <string name="settings_usb_passthrough_summary" msgid="3658930111969784943">"يمكنك السماح للجهاز الافتراضي بالوصول مباشرةً إلى أجهزة USB المتصلة."</string>
     <string name="settings_security_title" msgid="4756388412274546313">"الأمان"</string>
     <string name="settings_permissions_title" msgid="7056803023417378165">"الأذونات"</string>
     <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"إدارة الأذونات"</string>
@@ -268,24 +266,16 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"تحذير"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"نسخ الأمر"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"سيؤدي هذا الإجراء أيضًا إلى بدء تثبيت النسخة الخاصة بالمحطة الطرفية."</string>
-    <!-- no translation found for security_warning_option_background (4037611472652370984) -->
-    <skip />
-    <!-- no translation found for security_warning_file_to_copy_header (5186717456939828725) -->
-    <skip />
-    <!-- no translation found for security_warning_source_label (4910778361523392805) -->
-    <skip />
-    <!-- no translation found for security_warning_destination_label (3447262809241332885) -->
-    <skip />
-    <!-- no translation found for copy_and_run_failed (4171021362999890214) -->
-    <skip />
+    <string name="security_warning_option_background" msgid="4037611472652370984">"بدء التنفيذ في الخلفية عند التفعيل"</string>
+    <string name="security_warning_file_to_copy_header" msgid="5186717456939828725">"الملف المطلوب نسخه:"</string>
+    <string name="security_warning_source_label" msgid="4910778361523392805">"المصدر: <xliff:g id="URI">%1$s</xliff:g>"</string>
+    <string name="security_warning_destination_label" msgid="3447262809241332885">"الوجهة: <xliff:g id="PATH">%1$s</xliff:g>"</string>
+    <string name="copy_and_run_failed" msgid="4171021362999890214">"تعذَّر نسخ الملف إلى الجهاز الافتراضي"</string>
     <string name="security_blocked_title" msgid="440894692816242342">"تم حظر الأمر"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"تم حظر تنفيذ الأمر \"<xliff:g id="COMMAND">%1$s</xliff:g>\" في جهاز الضيف عبر تطبيق Terminal، وتعذّر تحديد ما إذا كان التنفيذ آمنًا"</string>
-    <!-- no translation found for security_blocked_file_title (1656264987493020613) -->
-    <skip />
-    <!-- no translation found for security_blocked_source_uri_message (8036885676861613426) -->
-    <skip />
-    <!-- no translation found for security_blocked_dest_path_message (960810449180846171) -->
-    <skip />
+    <string name="security_blocked_file_title" msgid="1656264987493020613">"تم حظر نقل الملفات"</string>
+    <string name="security_blocked_source_uri_message" msgid="8036885676861613426">"يتعذّر الوصول إلى الملف المطلوب (<xliff:g id="URI">%1$s</xliff:g>) أو لم يتم السماح بمشاركته مع تطبيق Terminal."</string>
+    <string name="security_blocked_dest_path_message" msgid="960810449180846171">"مسار الوجهة (<xliff:g id="PATH">%1$s</xliff:g>) غير صالح أو يؤدي إلى خارج دليل Terminal الرئيسي المسموح به."</string>
     <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"طلب مشاركة المجلد"</string>
     <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"يطلب التطبيق أدناه مشاركة مجلد مع جهاز Linux الافتراضي في Terminal. وستكون الملفات في هذا المجلد متاحة ضمن ‎/mnt/shared داخل هذا الجهاز."</string>
     <string name="share_folder_intent_path_header" msgid="8017634885309651051">"مسار المجلد"</string>

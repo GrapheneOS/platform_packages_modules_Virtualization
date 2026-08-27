@@ -117,10 +117,8 @@
     <string name="settings_wayland_bridge_title" msgid="6435343386766743356">"ការ​ពិសោធ៖ កម្មវិធី GUI របស់ Wayland នៅក្នុង​ពហុវិនដូ"</string>
     <string name="settings_wayland_bridge_summary" msgid="4626064774918073590">"តម្រូវឱ្យចាប់ផ្ដើមឡើងវិញ ដើម្បីឱ្យមានប្រសិទ្ធភាព។"</string>
     <string name="settings_wayland_bridge_disabled_summary" msgid="8851567271164775820">"មិនអាចប្រើបានទេ នៅពេលជ្រើសរើសកម្មវិធីបំប្លែង។"</string>
-    <!-- no translation found for settings_usb_passthrough_title (3778378889708049467) -->
-    <skip />
-    <!-- no translation found for settings_usb_passthrough_summary (3658930111969784943) -->
-    <skip />
+    <string name="settings_usb_passthrough_title" msgid="3778378889708049467">"ការឆ្លង​កាត់ USB (ស្ថិតក្នុងដំណាក់កាលពិសោធន៍)"</string>
+    <string name="settings_usb_passthrough_summary" msgid="3658930111969784943">"អនុញ្ញាតឱ្យ VM ចូលប្រើឧបករណ៍ USB ដែលបានភ្ជាប់ដោយផ្ទាល់។"</string>
     <string name="settings_security_title" msgid="4756388412274546313">"សុវត្ថិភាព"</string>
     <string name="settings_permissions_title" msgid="7056803023417378165">"ការអនុញ្ញាត"</string>
     <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"គ្រប់គ្រង​ការអនុញ្ញាត"</string>
@@ -268,24 +266,16 @@
     <string name="security_warning_icon_desc" msgid="5352067315945224915">"ការ​ព្រមាន"</string>
     <string name="security_warning_copy_desc" msgid="2348426325523208441">"ចម្លង​ឃ្លាបញ្ជា"</string>
     <string name="security_warning_install_trigger" msgid="2901143124289087596">"ការធ្វើបែបនេះក៏នឹងបើកដំណើរការការដំឡើងរូបភាពទែមីណាល់ផងដែរ។"</string>
-    <!-- no translation found for security_warning_option_background (4037611472652370984) -->
-    <skip />
-    <!-- no translation found for security_warning_file_to_copy_header (5186717456939828725) -->
-    <skip />
-    <!-- no translation found for security_warning_source_label (4910778361523392805) -->
-    <skip />
-    <!-- no translation found for security_warning_destination_label (3447262809241332885) -->
-    <skip />
-    <!-- no translation found for copy_and_run_failed (4171021362999890214) -->
-    <skip />
+    <string name="security_warning_option_background" msgid="4037611472652370984">"ដំណើរការនៅផ្ទៃខាងក្រោយ នៅពេលបើកដំណើរការ"</string>
+    <string name="security_warning_file_to_copy_header" msgid="5186717456939828725">"ឯកសារដែលត្រូវចម្លង៖"</string>
+    <string name="security_warning_source_label" msgid="4910778361523392805">"ប្រភព៖ <xliff:g id="URI">%1$s</xliff:g>"</string>
+    <string name="security_warning_destination_label" msgid="3447262809241332885">"គោលដៅ៖ <xliff:g id="PATH">%1$s</xliff:g>"</string>
+    <string name="copy_and_run_failed" msgid="4171021362999890214">"មិនអាចចម្លងឯកសារទៅម៉ាស៊ីននិម្មិតបានទេ"</string>
     <string name="security_blocked_title" msgid="440894692816242342">"បានទប់ស្កាត់ឃ្លាបញ្ជា"</string>
     <string name="security_blocked_message" msgid="8865764636528856862">"ឃ្លាបញ្ជា <xliff:g id="COMMAND">%1$s</xliff:g> ត្រូវបានទប់ស្កាត់មិនឱ្យដំណើរការនៅក្នុងភ្ញៀវទែមីណាល់ មិនអាចកំណត់ការដំណើរការដែលមានសុវត្ថិភាពបានទេ"</string>
-    <!-- no translation found for security_blocked_file_title (1656264987493020613) -->
-    <skip />
-    <!-- no translation found for security_blocked_source_uri_message (8036885676861613426) -->
-    <skip />
-    <!-- no translation found for security_blocked_dest_path_message (960810449180846171) -->
-    <skip />
+    <string name="security_blocked_file_title" msgid="1656264987493020613">"បានទប់ស្កាត់ការផ្ទេរ​ឯកសារ"</string>
+    <string name="security_blocked_source_uri_message" msgid="8036885676861613426">"មិនអាចចូលប្រើឯកសារដែលបានស្នើសុំ (<xliff:g id="URI">%1$s</xliff:g>) ឬមិនមានការអនុញ្ញាតឱ្យចែករំលែកជាមួយកម្មវិធីទែមីណាល់ទេ។"</string>
+    <string name="security_blocked_dest_path_message" msgid="960810449180846171">"ច្រកគោលដៅ (<xliff:g id="PATH">%1$s</xliff:g>) មិនត្រឹមត្រូវ ឬដោះស្រាយនៅក្រៅថតឯកសារគោលនៃទែមីណាល់ដែលបានអនុញ្ញាត។"</string>
     <string name="share_folder_intent_dialog_title" msgid="8284513033438047342">"សំណើសុំចែករំលែកថត"</string>
     <string name="share_folder_intent_dialog_message" msgid="2935398914077050784">"កម្មវិធីខាងក្រោមនេះកំពុងស្នើសុំចែករំលែកថតជាមួយ Terminal Linux VM។ ឯកសារនៅក្នុងថតនេះនឹងអាចចូលប្រើបាននៅក្នុង /mnt/shared នៅក្នុង VM។"</string>
     <string name="share_folder_intent_path_header" msgid="8017634885309651051">"ផ្លូវទៅកាន់ថត"</string>
