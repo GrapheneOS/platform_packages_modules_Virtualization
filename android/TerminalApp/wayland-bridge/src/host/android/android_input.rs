@@ -196,10 +196,7 @@ pub fn handle_android_motion_event(
     }
 }
 
-pub fn handle_android_key_event(
-    key_event: &NdkKeyEvent,
-    app_activity_id: u64,
-) -> Option<AndroidEvent> {
+pub fn handle_android_key_event(key_event: &NdkKeyEvent) -> Option<AndroidEvent> {
     let action = key_event.action() as u32;
     // convert nanosec to millisec
     let event_time = (key_event.event_time() / 1_000_000) as u32;
@@ -218,7 +215,6 @@ pub fn handle_android_key_event(
     };
 
     Some(AndroidEvent::Key(KeyEvent::Key {
-        app_activity_id,
         time: event_time,
         // evdev is 8 off from xkb
         key: u32::from(linux_key.code()) + 8,

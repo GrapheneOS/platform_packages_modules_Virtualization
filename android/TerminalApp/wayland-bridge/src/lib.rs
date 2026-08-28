@@ -161,7 +161,7 @@ pub fn compositor_native_entry(files_dir: String, dpi: i32) {
                     }
                 },
                 AndroidEvent::Key(event) => match event {
-                    KeyEvent::Key {app_activity_id: _, time, key, state, meta_state}=> {
+                    KeyEvent::Key {time, key, state, meta_state}=> {
                         app.host_req_keyboard_input(key, Some(time), state, meta_state);
                     },
                 }
