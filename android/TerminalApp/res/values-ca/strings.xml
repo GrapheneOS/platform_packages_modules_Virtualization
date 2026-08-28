@@ -23,7 +23,7 @@
     <string name="font_decrease" msgid="6406239424408858375">"Redueix"</string>
     <string name="font_increase" msgid="3229735533537314957">"Augmenta"</string>
     <string name="permission_screen_title_required" msgid="7391408624663288464">"Calen permisos"</string>
-    <string name="permission_screen_message_required" msgid="3698974163815118202">"Per funcionar correctament, el terminal necessita el permís de notificacions per mostrar els processos en curs i el permís per accedir a dispositius propers per comunicar-se amb la màquina virtual de Linux."</string>
+    <string name="permission_screen_message_required" msgid="3698974163815118202">"Per funcionar correctament, el terminal necessita el permís de notificacions per mostrar els processos en curs i el permís de dispositius propers per comunicar-se amb la màquina virtual de Linux."</string>
     <string name="permission_screen_btn_grant" msgid="3723376741631899691">"Concedeix permisos"</string>
     <string name="installer_desc" msgid="3104802716504777741">"Per iniciar el terminal de Linux, has de baixar uns <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> de dades a través de la xarxa.\nVols continuar?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"Baixa només mitjançant la Wi‑Fi"</string>
