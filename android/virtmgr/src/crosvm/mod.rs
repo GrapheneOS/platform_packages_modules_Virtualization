@@ -696,8 +696,8 @@ impl VmInstance {
 
         // Now that the VM is gone, shut down the VirtualMachineService server to eagerly free up
         // the server threads.
-        let vm_service = self.vm_service.lock().unwrap();
-        if let Some(service) = &*vm_service {
+        let vm_service = self.vm_service.lock().unwrap().take();
+        if let Some(service) = vm_service {
             if let Err(e) = service.shutdown() {
                 error!("Failed to shutdown VirtualMachineService RPC Binder server: {e:#}");
             }
