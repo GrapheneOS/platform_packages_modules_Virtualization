@@ -53,6 +53,7 @@ import android.os.ParcelFileDescriptor;
 import android.os.ParcelFileDescriptor.AutoCloseInputStream;
 import android.os.ParcelFileDescriptor.AutoCloseOutputStream;
 import android.os.SystemProperties;
+import android.os.statsd.virt.nano.VirtProtoEnums;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.system.Os;
 import android.system.OsConstants;
@@ -1679,7 +1680,7 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
 
             AtomsProto.VmExited atomVmExited = data.get(2).atom.getVmExited();
             assertThat(atomVmExited.vmIdentifier).isEqualTo("test_telemetry_pushed_atoms");
-            assertThat(atomVmExited.deathReason).isEqualTo(AtomsProto.VmExited.SHUTDOWN);
+            assertThat(atomVmExited.deathReason).isEqualTo(VirtProtoEnums.SHUTDOWN);
             assertThat(atomVmExited.exitSignal).isEqualTo(0);
             if (isPkvmHypervisor()) {
                 assertThat(atomVmExited.guestTimeMillis).isGreaterThan(0);
