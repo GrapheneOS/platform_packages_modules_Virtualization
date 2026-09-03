@@ -47,6 +47,7 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.os.Build;
 import android.os.IBinder;
 import android.os.Parcel;
 import android.os.ParcelFileDescriptor;
@@ -4528,9 +4529,27 @@ public class MicrodroidTests extends MicrodroidDeviceTestBase {
             }
         }
 
+        // This selinux denial was fixed (see b/527796795, b/515048259). However
+        // the test still needs to pass against older platform releases.
+        boolean allowZramShutdownDenial = !isZramFixSupported();
+
+        List<String> unexpectedDenials = new ArrayList<>();
+        for (String denial : rawDenials) {
+            if (allowZramShutdownDenial
+                    && denial.matches(".*avc:\\s+denied.*comm=\"init\".*name=\"zram0\".*")) {
+                continue;
+            }
+            unexpectedDenials.add(denial);
+        }
+
         assertWithMessage("Unexpected SELinux denials during VM lifecycle")
-                .that(rawDenials)
+                .that(unexpectedDenials)
                 .isEmpty();
+    }
+
+    private static boolean isZramFixSupported() {
+        return Build.VERSION.SDK_INT >= 36
+                && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_1;
     }
 
     private List<String> findSelinuxDenials(String logs) {
