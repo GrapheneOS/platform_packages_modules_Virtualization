@@ -23,7 +23,7 @@
     <string name="font_decrease" msgid="6406239424408858375">"Азайту"</string>
     <string name="font_increase" msgid="3229735533537314957">"Арттыру"</string>
     <string name="permission_screen_title_required" msgid="7391408624663288464">"Рұқсат қажет"</string>
-    <string name="permission_screen_message_required" msgid="3698974163815118202">"Терминалға орындалып жатқан процестерді көрсету үшін \"Хабарландырулар\" рұқсаты, ал Linux виртуалдық машинасымен байланысу үшін \"Маңайдағы құрылғылар\" рұқсаты қажет."</string>
+    <string name="permission_screen_message_required" msgid="3698974163815118202">"Terminal қолданбасына орындалып жатқан процестерді көрсету үшін \"Хабарландырулар\" рұқсаты, ал Linux виртуалдық машинасымен байланысу үшін \"Маңайдағы құрылғылар\" рұқсаты қажет."</string>
     <string name="permission_screen_btn_grant" msgid="3723376741631899691">"Рұқсат беру"</string>
     <string name="installer_desc" msgid="3104802716504777741">"Linux терминалын іске қосу үшін желі арқылы шамамен <xliff:g id="EXPECTED_SIZE">‎%1$s‎</xliff:g> деректі жүктеп алу қажет.\nЖалғастырғыңыз келе ме?"</string>
     <string name="installer_chkbox_wifi_only" msgid="537964393002020019">"Тек Wi-Fi арқылы жүктеп алу"</string>
@@ -122,7 +122,7 @@
     <string name="settings_security_title" msgid="4756388412274546313">"Қауіпсіздік"</string>
     <string name="settings_permissions_title" msgid="7056803023417378165">"Рұқсаттар"</string>
     <string name="settings_perm_manage_permissions" msgid="2815105095484233912">"Рұқсаттарды басқару"</string>
-    <string name="settings_perm_manage_permissions_summary" msgid="9088330629825955200">"Хабарландырулар, Маңайдағы құрылғылар, Микрофон"</string>
+    <string name="settings_perm_manage_permissions_summary" msgid="9088330629825955200">"\"Хабарландырулар\", \"Маңайдағы құрылғылар\", \"Микрофон\""</string>
     <string name="settings_port_title" msgid="6973105037111811149">"Портты басқару"</string>
     <string name="settings_port_title_active_ports" msgid="5302611451522156465">"Тыңдау порттары"</string>
     <string name="settings_port_title_saved_ports" msgid="5564108279395986244">"Рұқсат берілген порттар сақталды"</string>
