@@ -25,7 +25,7 @@ use std::time::Duration;
 pub struct Timeouts {
     /// Total time that odrefresh may take to perform compilation
     pub odrefresh_max_execution_time: Duration,
-    /// Time allowed for the CompOS VM to start up and become ready.
+    /// Time we wait for a VM to start and notify us that its payload is ready.
     pub vm_max_time_to_ready: Duration,
     /// Time we wait for a VM to exit once the payload has finished.
     pub vm_max_time_to_exit: Duration,
@@ -38,7 +38,11 @@ pub static TIMEOUTS: LazyLock<Timeouts> = LazyLock::new(|| {
     Timeouts {
         // TODO(b/448607351): consider reverting to have a smaller timeout on real HW.
         odrefresh_max_execution_time: Duration::from_secs(480),
-        vm_max_time_to_ready: Duration::from_secs(15 * multiplier),
+        // Match virtmgr's BOOT_HANGUP_TIMEOUT (60s * multiplier) in android/virtmgr/src/crosvm/
+        // since the previous 15s timeout was exceeded on busy devices (b/562725529).
+        // TODO(b/567192843): Revisit how libvmclient handles waiting and timeouts for Microdroid
+        // VMs (e.g. separating waiting for PayloadState::Started from PayloadState::Ready).
+        vm_max_time_to_ready: Duration::from_secs(60 * multiplier),
         vm_max_time_to_exit: Duration::from_secs(5 * multiplier),
     }
 });
